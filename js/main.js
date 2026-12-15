@@ -15,6 +15,7 @@ import * as CITY from './city.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
 import * as LB from './lobby.js';
+import { L, LANG, setLang, applyDom } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -24,12 +25,14 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 const box = $('box'), hud = $('hud'), hx = hud.getContext('2d');
 const MOB = matchMedia('(pointer:coarse)').matches;
-const toggleMusic = A.bindSoundButtons($);
+applyDom();
+const toggleMusic = A.bindSoundButtons($, L);
+$('langBtn').textContent = LANG === 'ko' ? 'English' : '한국어'; $('langBtn').addEventListener('click', () => setLang(LANG === 'ko' ? 'en' : 'ko'));
 
 /* ================= zones, time of day, weather ================= */
 const ZONES = CO.ZONES;
 const LOOP = CO.LOOP;
-$('route').innerHTML = ZONES.map((z, i) => `<li id="z${i}"><b>${z.name}</b>${(z.at / 1000).toFixed(1)}km</li>`).join('');
+$('route').innerHTML = ZONES.map((z, i) => `<li id="z${i}"><b>${L(z.name)}</b>${(z.at / 1000).toFixed(1)}km</li>`).join('');
 const zoneIdx = d => { const m = ((d % LOOP) + LOOP) % LOOP; let k = 0; ZONES.forEach((z, i) => { if (m >= z.at) k = i; }); return k; };
 const kindAt = d => ZONES[zoneIdx(d)].kind;
 
@@ -153,7 +156,7 @@ const TL = n => { const t = texL.load('assets/tex/' + n, tt => { for (const c of
 const AS = {};
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
 let binDone = 0; const BIN_N = 8;
-const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = `에셋 불러오는 중 ${Math.round(f * 100)}%`; };
+const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
   const s = atob((await r.text()).trim()), u = new Uint8Array(s.length);
@@ -377,7 +380,7 @@ function seedWorld() {
   decoNext = 230;
   for (const f of far) scene.remove(f); far = [];
   for (let z = -900; z < 0; z += rnd(25, 60)) for (const s of [-1, 1]) { const t = CITY.farTower(s); t.position.z = z; scene.add(t); far.push(t); }
-  for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - 20); }
+  for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - (CO.wrap(dist) < 60 ? 90 : 30)); }
   for (let i = 0; i < 16; i++) spawnWalker(-i * 18 - 6);
 }
 
@@ -643,12 +646,12 @@ async function exitLobby() {
   mode = 'play'; last = performance.now(); lobbyBusy = false; pop('다시 거리로 · ↓ 킥보드 타기', '#ffd23f'); await fade(0, 500);
 }
 function useBoost() { if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
-function pop(t, c = '#fff', s = 1) { pops.push({ t, c, s, l: 1.2 }); }
+function pop(t, c = '#fff', s = 1) { pops.push({ t: L(t), c, s, l: 1.2 }); }
 
 function start() {
   if (mode === 'load') return;
   dist = 0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
-  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); camGY = 0;
+  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); camGY = 0;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; camIntro = 0; camLagX = 0; camVX = 0; $('start').hidden = true; $('over').hidden = true; last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -670,9 +673,9 @@ function crash(r, o) {
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
   const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
   if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
-  const RR = REASON[r] || REASON.car; $('why').textContent = RR[0]; $('why2').textContent = RR[1];
-  $('res').textContent = `${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`;
-  $('best').textContent = nb ? '최고 기록 갱신!' : `최고 기록 ${best.toLocaleString()}점`;
+  const RR = REASON[r] || REASON.car; $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
+  $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
+  $('best').textContent = L(nb ? '최고 기록 갱신!' : `최고 기록 ${best.toLocaleString()}점`);
   setTimeout(() => { $('over').hidden = false; $('again').focus(); }, 1100);
 }
 
@@ -711,6 +714,7 @@ function step(dt) {
   if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
   P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
   P.x += P.vx * dt;
+  if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
   const wall = sg.bridge || sg.indoor;
   let lo = cx - hw, hi = cx + hw;
   if (P.walk && ['road', 'walk', 'curb', 'cross'].includes(sg.kind)) { lo = Math.min(lo, -19.4); hi = Math.max(hi, 10.2); }
@@ -835,7 +839,7 @@ function step(dt) {
     const sd = P.x > 0 ? 1 : -1;
     for (const o of scenery) { const L = o.userData.lobby; if (L && L.side === sd && Math.abs(o.position.z) < L.d / 2 - .8) { lobbyNear = L; break; } }
   }
-  $('lobbyBtn').classList.remove('in'); $('lobbyBtn').hidden = !lobbyNear; if (lobbyNear) $('lobbyBtn').textContent = (MOB ? '' : 'E · ') + lobbyNear.name + (lobbyNear.kind === 'cafe' ? ' 들어가기' : ' 로비 들어가기');
+  $('lobbyBtn').classList.remove('in'); $('lobbyBtn').hidden = !lobbyNear; if (lobbyNear) $('lobbyBtn').textContent = L((MOB ? '' : 'E · ') + lobbyNear.name + (lobbyNear.kind === 'cafe' ? ' 들어가기' : ' 로비 들어가기'));
   comboT -= dt; if (comboT <= 0 && combo > 0) { combo = 0; }
   for (const p of pops) p.l -= dt; pops = pops.filter(p => p.l > 0);
 }
@@ -994,7 +998,9 @@ function updateCamera(dt, rdt) {
     if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 5.5 + Math.min(2, camCrashT);
     want.set(P.x + Math.sin(a) * r, P.gy + 2.2 + Math.min(1.5, camCrashT * .6), Math.cos(a) * r); look.set(P.x, P.gy + .8, 0); fovT = 55;
   } else camCrashT = -1;
-  cam.fov += (fovT - cam.fov) * k(mode === 'play' && camIntro < 2.2 ? 20 : 3.5); cam.updateProjectionMatrix();
+  // narrow (portrait) screens keep the same horizontal view as a 3:2 screen
+  const fovF = cam.aspect < 1.5 ? Math.min(104, 2 * Math.atan(Math.tan(fovT * Math.PI / 360) * 1.5 / cam.aspect) * 180 / Math.PI) : fovT;
+  cam.fov += (fovF - cam.fov) * k(mode === 'play' && camIntro < 2.2 ? 20 : 3.5); cam.updateProjectionMatrix();
   const snap = mode === 'play' && camIntro < 2.2;
   camPos.x += (want.x - camPos.x) * (snap ? 1 : k(6)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.air ? 3 : 6)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
   // handheld drift + road vibration + impact shake
@@ -1011,7 +1017,7 @@ function updateCamera(dt, rdt) {
 
 /* ================= HUD ================= */
 function rr(x, y, w, h, r) { hx.beginPath(); hx.roundRect ? hx.roundRect(x, y, w, h, r) : hx.rect(x, y, w, h); }
-function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif') { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(s, x, y); }
+function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif') { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y); }
 let HW = 800, HH = 450;
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH);
@@ -1055,11 +1061,11 @@ function drawHud(look) {
   // zone banner
   if (banner > 0 && zi >= 0) {
     const z = ZONES[zi]; hx.globalAlpha = clamp(Math.min(banner * 2, (3.2 - banner) * 3), 0, 1);
-    const w = Math.min(HW - 40, 340); hx.fillStyle = 'rgba(200,16,63,.9)'; rr(HW / 2 - w / 2, 70, w, 62, 14); hx.fill();
+    hx.font = '700 12px "Noto Sans KR",sans-serif'; let w = hx.measureText(L(z.sub)).width + 40; hx.font = '400 26px "Black Han Sans",sans-serif'; w = Math.min(HW - 24, Math.max(340, w, hx.measureText(L(z.name)).width + 48)); hx.fillStyle = 'rgba(200,16,63,.9)'; rr(HW / 2 - w / 2, 70, w, 62, 14); hx.fill();
     txt(z.name, HW / 2, 102, 26, '#fff', 'center', 400, '"Black Han Sans",sans-serif'); txt(z.sub, HW / 2, 122, 12, '#ffe3ea', 'center', 700); hx.globalAlpha = 1;
   }
   { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play') {
-    const t = `${h.m}m 앞 · ${h.txt}`; hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? 142 : 74;
+    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? 142 : 74;
     hx.fillStyle = 'rgba(166,214,8,.92)'; rr(HW / 2 - w / 2, y, w, 30, 15); hx.fill(); txt(t, HW / 2, y + 21, 15, '#16210a', 'center', 900); } }
   if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, HH * .36, sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif'); hx.restore(); }
   pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900); hx.restore(); hx.globalAlpha = 1; });
@@ -1088,7 +1094,7 @@ function loop(now) {
   else T += rdt;
   if (mode === 'lobby') {
     if (LB.update(rdt, keys, cam, T) === 'exit') exitLobby();
-    $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = '나가기'; $('lobbyBtn').classList.add('in');
+    $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = L('나가기'); $('lobbyBtn').classList.add('in');
     FX.uniforms.amt.value = 0; FX.uniforms.ca.value = 0; FX.uniforms.lens.value = 0; FX.uniforms.sunI.value = 0; FX.uniforms.wet.value = 0; FX.uniforms.vig.value = .3;
     flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash; FX.uniforms.time.value = T; FX.uniforms.warm.value = .2; FX.uniforms.night.value = 0;
     R.toneMappingExposure = .78; bloom.strength = .22; bloom.threshold = .95;
@@ -1134,6 +1140,6 @@ Promise.all(loads).then(() => {
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('go').focus();
-}).catch(err => { $('ltxt').textContent = '에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'; console.error(err); });
+}).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { LB, addItem, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };

@@ -196,7 +196,7 @@ export class Rider {
 }
 
 /* ---------- pedestrians: Xbot in office colours, walking with a phone ---------- */
-const OUTFITS = [0x2d3748, 0xb04a3a, 0x8aa1b8, 0x3b3f46, 0xd8cfc0, 0x56708c, 0x6b4f3a, 0x1f2a3a];
+const OUTFITS = [0x2d3748, 0xb04a3a, 0x8aa1b8, 0x3b3f46, 0x3f6b58, 0x56708c, 0x6b4f3a, 0x1f2a3a];
 const phoneMat = new THREE.MeshBasicMaterial({ color: 0x9fe6ff, toneMapped: false });
 // world-space retarget of a Mixamo clip between rigs whose bones differ in local axes / rest pose
 export function retarget(dstG, srcG, clipName, restName = 'TPose') {

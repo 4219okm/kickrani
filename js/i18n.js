@@ -1,0 +1,91 @@
+// 킥라니 — language support. Source strings are Korean; L() returns the English text when the
+// player's language is not Korean (override with ?lang=ko / ?lang=en, remembered in localStorage).
+let saved = null; try { saved = localStorage.getItem('kickrani-lang'); } catch (e) { }
+const q = new URLSearchParams(location.search).get('lang');
+export const LANG = (q === 'ko' || q === 'en') ? q : saved || ((navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en');
+if (q === 'ko' || q === 'en') { try { localStorage.setItem('kickrani-lang', q); } catch (e) { } }
+export function setLang(l) { try { localStorage.setItem('kickrani-lang', l); } catch (e) { } const u = new URL(location.href); u.searchParams.set('lang', l); location.href = u.href; }
+
+const EN = {
+  // zones
+  '판교역': 'Pangyo Station', '판교역로 160': '160 Pangyoyeok-ro', '신분당선': 'Shinbundang Line', '경강선': 'Gyeonggang Line',
+  '판교역로 인도': 'Pangyoyeok-ro Sidewalk', '보행자와 가로수 사이로 질주': 'Weave between walkers and street trees',
+  '나드리육교': 'Nadeuri Footbridge', '판교역로를 건너는 보행육교': 'The footbridge over Pangyoyeok-ro',
+  '판교 백화점': 'Pangyo Department Store', '1층 아트리움 관통': 'Straight through the atrium', '쇼핑객 주의': 'Mind the shoppers',
+  '판교역로 횡단': 'Pangyoyeok-ro Crossing', '횡단보도 건너 차도 합류': 'Cross and rejoin the road',
+  '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
+  '화랑공원': 'Hwarang Park', '산책로 질주': 'Race the park trail', '조깅하는 시민 주의': 'Watch for joggers',
+  '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
+  '백현동 카페거리': 'Baekhyeon Cafe Street', '카페거리 인도': 'Cafe street sidewalk', '손님 갑툭튀': 'Customers pop out',
+  '제2테크노밸리': 'Techno Valley 2', '야근 행렬': 'The overtime crowd',
+  // hints
+  '인도로 올라갑니다': 'Up onto the sidewalk', '나드리육교 진입': 'Footbridge ahead', '백화점 정문 진입': 'Into the department store',
+  '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 인도 진입': 'Onto the cafe street sidewalk',
+  // HUD
+  '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '헬멧 ON': 'Helmet ON', '부스트!': 'BOOST!', '부스트 게이지': 'Boost gauge',
+  '부스트 준비': 'Boost ready', '부스트 버튼': 'tap Boost', '부스트 준비 완료': 'Boost ready',
+  '카페 구경 중': 'Inside the cafe', '로비 구경 중': 'Inside the lobby', '킥보드는 손으로 끌고': 'pushing the scooter by hand',
+  '화면을 끌어 걷기': 'Drag to walk', '입구로 나가면 다시 거리로': 'walk out the door to leave',
+  '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',
+  // pops and warnings
+  '내려서 걷기': 'On foot', '인도 쪽 건물 앞에서 E로 입장': 'press E in front of a building to enter', '다시 탑승!': 'Back on the scooter!',
+  '다시 거리로': 'Back on the street', '↓ 킥보드 타기': '↓ to ride', '카페인 부스트!': 'Caffeine boost!', '배터리 부족': 'Battery low',
+  '비가 내리기 시작해요': 'It is starting to rain', '부스트 돌파!': 'Boost smash!', '헬멧 방어!': 'Helmet save!', '헬멧 착용': 'Helmet on',
+  '점프대!': 'Ramp!', '배달 오토바이 역주행!': 'Wrong-way delivery bike!', '고라니 출몰!': 'Water deer!', '무단횡단 주의!': 'Jaywalker!',
+  '인도 위 배달 오토바이!': 'Delivery bike on the sidewalk!', '나가기': 'Leave',
+  // crash reasons
+  '승용차 추돌': 'Rear-ended a car', '판교역로 출근길 정체를 얕봤어요.': 'You underestimated the morning jam.',
+  '택시 끼어들기': 'Cut off by a taxi', '깜빡이 켜는 순간 이미 늦었다.': 'By the time the blinker came on, it was too late.',
+  '광역버스와 충돌': 'Hit a commuter bus', '빨간 버스는 양보하지 않는다.': 'The red bus yields to no one.',
+  '배달 오토바이 역주행': 'Wrong-way delivery bike', '점심시간 판교의 배달 전쟁.': 'The lunchtime delivery wars.',
+  '옆에서 뛰어든 고라니와 정면충돌. 진짜 킥라니가 되었다.': 'A water deer leapt out from the side. Head-on.',
+  '무단횡단 직장인': 'Jaywalking office worker', '폰 보며 건너던 개발자를 못 봤어요.': 'A developer crossing with eyes on the phone.',
+  '라바콘 직격': 'Straight into a traffic cone', '공사 중인 판교 도로.': 'Roadworks, as always.',
+  '공사 펜스 충돌': 'Hit a construction fence', '점프했어야 했는데.': 'Should have jumped.',
+  '방호벽 충돌': 'Hit a concrete barrier', '콘크리트는 이길 수 없다.': 'Concrete always wins.',
+  '배터리 방전': 'Battery dead', '오늘은 걸어서 출근합니다.': 'Walking to work today.',
+  '가로수 충돌': 'Hit a street tree', '인도 위 가로수는 피해서 달리세요.': 'Steer around the trees on the sidewalk.',
+  '기둥 정면충돌': 'Head-on with a pole', '가로등·신호등 기둥은 움직이지 않는다.': 'Lamp posts do not move.',
+  '시설물 충돌': 'Hit street furniture', '벤치·볼라드도 점프로 넘을 수 있어요.': 'Benches and bollards can be jumped.',
+  '보행자와 충돌': 'Hit a pedestrian', '인도는 사람이 먼저예요.': 'People come first on the sidewalk.',
+  '버스 기다리던 시민과 충돌': 'Hit someone at the bus stop', '정류장 앞은 천천히.': 'Slow down by bus stops.',
+  '쇼핑객과 충돌': 'Hit a shopper', '백화점 1층을 킥보드로 질주한 대가.': 'The price of racing through a department store.',
+  '조깅하는 시민과 충돌': 'Hit a jogger', '화랑공원 산책로는 보행자 우선.': 'Walkers have priority on the park trail.',
+  '인도 위 배달 오토바이': 'Delivery bike on the sidewalk', '인도에서 마주친 배달 오토바이.': 'Met a delivery bike on the sidewalk.',
+  '매장 키오스크 충돌': 'Hit a store kiosk', '쇼핑 대신 키오스크를 들이받았다.': 'Rammed a kiosk instead of shopping.',
+  '대형 화분 충돌': 'Hit a large planter', '백화점 조경을 박살냈다.': 'So much for the landscaping.',
+  '맞은편 차량과 정면충돌': 'Head-on with oncoming traffic', '횡단보도는 신호를 지켜서.': 'Mind the lights at the crossing.',
+  '사고 발생!': 'Crash!', '최고 기록 갱신!': 'New best!',
+  // buildings
+  'R&D센터': 'R&D Center', '게임 스튜디오': 'Game Studio', 'IT 캠퍼스': 'IT Campus', 'AI 연구소': 'AI Lab', '스타트업 허브': 'Startup Hub',
+  '판교 타워': 'Pangyo Tower', '클라우드센터': 'Cloud Center', '모빌리티랩': 'Mobility Lab', '핀테크센터': 'Fintech Center', '반도체연구소': 'Chip Lab',
+  '카페 판교': 'Cafe Pangyo', '백현 로스터리': 'Baekhyeon Roastery', '카페 운중': 'Cafe Unjung', '브루잉랩': 'Brewing Lab', '모닝 카페': 'Morning Cafe',
+  // buttons
+  '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost'
+};
+const RULES = [
+  [/^(.+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^(.+) 입장$/, (m, a) => `Entered ${L(a)}`],
+  [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
+  [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],
+  [/^(\d+)m 앞$/, (m, a) => `in ${a} m`], [/^아슬아슬! \+(\d+)$/, (m, a) => `Close call! +${a}`], [/^배터리 \+(\d+)%$/, (m, a) => `Battery +${a}%`],
+  [/^배터리 (\d+)%$/, (m, a) => `Battery ${a}%`], [/^([\d,.]+)점(?:\s+×(\d+) 콤보)?$/, (m, a, c) => `${a} pts${c ? `  ×${c} combo` : ''}`],
+  [/^최고 기록 ([\d,.]+)점$/, (m, a) => `Best ${a} pts`], [/^(오전|오후) (\d+:\d+)$/, (m, p, t) => `${t} ${p === '오전' ? 'AM' : 'PM'}`],
+  [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
+];
+const cache = new Map();
+export function L(s) {
+  if (LANG === 'ko' || typeof s !== 'string' || !/[가-힣]/.test(s)) return s;
+  let r = cache.get(s); if (r !== undefined) return r;
+  if (EN[s] !== undefined) r = EN[s];
+  else { for (const [re, f] of RULES) { const m = s.match(re); if (m) { r = f(...m); break; } } }
+  if (r === undefined) r = s.includes(' · ') ? s.split(' · ').map(L).join(' · ') : s;
+  if (cache.size > 3000) cache.clear(); cache.set(s, r); return r;
+}
+// static page text: elements carry their English text in data-en
+export function applyDom() {
+  document.documentElement.lang = LANG;
+  if (LANG === 'ko') return;
+  for (const el of document.querySelectorAll('[data-en]')) el.innerHTML = el.dataset.en;
+  for (const el of document.querySelectorAll('[data-en-label]')) el.setAttribute('aria-label', el.dataset.enLabel);
+  document.title = 'Kickrani — Pangyo scooter run';
+}

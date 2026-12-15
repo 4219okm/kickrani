@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>킥라니</title>
+<meta name="description" content="Kickrani — ride a shared kick scooter through Pangyo, Korea: weave through traffic, cross the footbridge, cut through a department store and a park. 판교를 킥보드로 질주하는 3D 러너 게임.">
 <meta name="claude:search" content="킥라니는 판교역로 160 판교역 앞에서 출발해 공유 킥보드로 판교 거리를 질주하는 3D 레이싱 러너 게임입니다. 반사되는 유리 빌딩, 광역버스와 승용차, 걷는 직장인, 비와 낮밤이 바뀌는 날씨 속에서 차 사이를 비집고 추월하며 고라니와 공사 구간을 피하고 커피로 부스트를 모읍니다. 3인칭 추격 카메라, 모션 블러와 블룸이 들어간 오토바이 레이싱 같은 엔드리스 러너.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,6 +45,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:#c8f25a}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
 @media(max-width:600px){.ctl{right:6px;bottom:6px}.ctl button{padding:0 9px;font-size:11px}}
+body.fill{overflow:hidden;background:#000}body.fill header,body.fill .route,body.fill .help,body.fill .note{display:none}body.fill main{padding:0;margin:0}body.fill .wrap{max-width:none}
+body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0}
+@media(max-width:700px),(max-height:480px){.ctl{right:auto;left:8px;bottom:auto;top:42%;transform:translateY(-50%);flex-direction:column;gap:5px}
+.ctl button{width:36px;min-height:36px;padding:0;font-size:0;border-radius:50%}.ctl button::before{content:attr(data-ic);font-size:15px}.ctl button[aria-pressed=false]{opacity:.45}}
+button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 .route li b{display:block;color:var(--ink);font-size:15px}
@@ -58,48 +64,50 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 </style>
 </head>
 <body>
+<script>if(self!==top||matchMedia('(pointer:coarse)').matches||/[?&]embed/.test(location.search)||innerHeight<560)document.body.classList.add('fill')</script>
 <header><div class="wrap">
-<h1>킥라니<span>판교</span></h1>
-<p>판교역로 160, 판교역 앞에서 출발. 차 사이를 비집고, 고라니를 피해, 테크노밸리까지 질주하라.</p>
+<h1 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h1>
+<p data-en="Start at Pangyo Station. Weave through traffic, dodge the water deer and race to Techno Valley.">판교역로 160, 판교역 앞에서 출발. 차 사이를 비집고, 고라니를 피해, 테크노밸리까지 질주하라.</p>
 </div></header>
 <main><div class="wrap">
 <div class="box" id="box">
 <canvas id="gl"></canvas>
-<canvas id="hud" aria-label="킥라니 3D 게임 화면"></canvas>
-<button id="boostBtn" aria-label="부스트">부스트</button>
+<canvas id="hud" aria-label="킥라니 3D 게임 화면" data-en-label="Kickrani 3D game view"></canvas>
+<button id="boostBtn" aria-label="부스트" data-en="Boost" data-en-label="Boost">부스트</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
 <div id="fade"></div>
-<div class="ctl"><button id="pauseBtn">일시정지</button><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn">전체화면</button></div>
+<div class="ctl"><button id="pauseBtn" data-ic="❚❚" aria-label="일시정지" data-en="Pause" data-en-label="Pause">일시정지</button><button id="bm" data-ic="♪" aria-pressed="true">음악 켬</button><button id="bs" data-ic="🔊" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-ic="⛶" data-en="Fullscreen">전체화면</button></div>
 <div class="ov" id="start"><div class="pn">
-<h2>킥라니</h2>
+<h2 data-en="Kickrani">킥라니</h2>
 <div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
 <div id="startPanel" hidden>
-<p>← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
-<p>휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
-<button id="go">판교역에서 출발</button>
+<p data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
+<p data-en="Phone: drag left/right to steer, tap to jump, swipe down to walk">휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
+<button id="go" data-en="Start from Pangyo Station">판교역에서 출발</button>
+<p><button id="langBtn" class="lang">English</button></p>
 </div>
 </div></div>
 <div class="ov" id="pauseOv" hidden><div class="pn">
-<h2>일시정지</h2>
-<p>P 또는 아래 버튼으로 계속합니다</p>
-<button id="resume">계속 달리기</button>
+<h2 data-en="Paused">일시정지</h2>
+<p data-en="Press P or the button below to continue">P 또는 아래 버튼으로 계속합니다</p>
+<button id="resume" data-en="Resume">계속 달리기</button>
 </div></div>
 <div class="ov" id="over" hidden><div class="pn">
 <h2 id="why">사고 발생!</h2>
 <p id="why2"></p>
 <div class="big" id="res">0km</div>
 <p id="best"></p>
-<button id="again">다시 달리기</button>
+<button id="again" data-en="Ride again">다시 달리기</button>
 </div></div>
 </div>
 <ol class="route" id="route"></ol>
 <div class="help">
-<div><h3>주행</h3><p><kbd>←</kbd> <kbd>→</kbd> 조향, <kbd>↓</kbd> 킥보드에서 내려 손으로 끌고 걷기(다시 누르면 탑승 · 걷는 동안 배터리 절약). 걸어서 인도 쪽 건물 앞에 서면 <kbd>E</kbd>로 문을 열고 로비·카페 안을 구경할 수 있어요, <kbd>Space</kbd> 점프(공중에서 한 번 더). 차와 차 사이를 비집고 추월하세요.</p></div>
-<div><h3>아슬아슬 콤보</h3><p>차나 장애물을 바짝 스치면 슬로모션과 함께 콤보 점수와 부스트 게이지가 올라요.</p></div>
-<div><h3>부스트</h3><p>커피와 아슬아슬 추월로 게이지를 채우고 <kbd>Shift</kbd>. 부스트 중엔 부딪혀도 날려버립니다.</p></div>
-<div><h3>배터리와 날씨</h3><p>배터리가 0%면 끝. 비가 오면 노면이 젖고, 밤에는 헤드라이트에 의지해야 해요. 음악은 <kbd>M</kbd>.</p></div>
+<div><h3 data-en="Riding">주행</h3><p data-en="<kbd>←</kbd> <kbd>→</kbd> steer, <kbd>Space</kbd> jump (once more in the air). <kbd>↓</kbd> gets you off to walk the scooter by hand (press again to ride; walking saves battery). On foot, stand in front of a building by the sidewalk and press <kbd>E</kbd> to walk into its lobby or cafe."><kbd>←</kbd> <kbd>→</kbd> 조향, <kbd>↓</kbd> 킥보드에서 내려 손으로 끌고 걷기(다시 누르면 탑승 · 걷는 동안 배터리 절약). 걸어서 인도 쪽 건물 앞에 서면 <kbd>E</kbd>로 문을 열고 로비·카페 안을 구경할 수 있어요, <kbd>Space</kbd> 점프(공중에서 한 번 더). 차와 차 사이를 비집고 추월하세요.</p></div>
+<div><h3 data-en="Close-call combo">아슬아슬 콤보</h3><p data-en="Skim past cars and obstacles for slow motion, combo points and boost gauge.">차나 장애물을 바짝 스치면 슬로모션과 함께 콤보 점수와 부스트 게이지가 올라요.</p></div>
+<div><h3 data-en="Boost">부스트</h3><p data-en="Fill the gauge with coffee and close calls, then press <kbd>Shift</kbd>. While boosting you smash through obstacles.">커피와 아슬아슬 추월로 게이지를 채우고 <kbd>Shift</kbd>. 부스트 중엔 부딪혀도 날려버립니다.</p></div>
+<div><h3 data-en="Battery and weather">배터리와 날씨</h3><p data-en="The run ends at 0% battery. Rain makes the road slick and at night you rely on the headlight. <kbd>M</kbd> toggles music.">배터리가 0%면 끝. 비가 오면 노면이 젖고, 밤에는 헤드라이트에 의지해야 해요. 음악은 <kbd>M</kbd>.</p></div>
 </div>
-<p class="note">실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 하늘 조명(HDRI), 아스팔트·보도블록·잔디 텍스처, 콘크리트 방호벽·가로수·벤치·화분 모델은 Poly Haven의 CC0 에셋이고, 인물 모델과 동작은 three.js 예제에 포함된 Mixamo 캐릭터입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지.</p>
+<p class="note" data-en="A fictional game set among real Pangyo place names. Sky lighting (HDRI), asphalt, paving and grass textures and the barrier, tree, bench and planter models are CC0 assets from Poly Haven; the characters and motions are the Mixamo characters bundled with the three.js examples. In real life: wear a helmet, one rider only, never ride against traffic.">실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 하늘 조명(HDRI), 아스팔트·보도블록·잔디 텍스처, 콘크리트 방호벽·가로수·벤치·화분 모델은 Poly Haven의 CC0 에셋이고, 인물 모델과 동작은 three.js 예제에 포함된 Mixamo 캐릭터입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지.</p>
 </div></main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/main.js"></script>

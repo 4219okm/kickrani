@@ -127,11 +127,11 @@ export function musicTick(speed, intensity, night) {
   }
 }
 
-export function bindSoundButtons($) {
+export function bindSoundButtons($, L = s => s) {
   const upd = () => {
     try { localStorage.setItem('kickrani-sound', JSON.stringify({ m: musicOn, s: sfxOn })); } catch (e) { }
-    $('bm').setAttribute('aria-pressed', musicOn); $('bm').textContent = musicOn ? '음악 켬' : '음악 끔';
-    $('bs').setAttribute('aria-pressed', sfxOn); $('bs').textContent = sfxOn ? '효과음 켬' : '효과음 끔';
+    $('bm').setAttribute('aria-pressed', musicOn); $('bm').textContent = L(musicOn ? '음악 켬' : '음악 끔');
+    $('bs').setAttribute('aria-pressed', sfxOn); $('bs').textContent = L(sfxOn ? '효과음 켬' : '효과음 끔');
     if (ac) { mg.gain.cancelScheduledValues(now()); mg.gain.setValueAtTime(musicOn ? .5 : 0, now()); sg.gain.setValueAtTime(sfxOn ? 1 : 0, now()); }
   };
   $('bm').onclick = e => { ainit(); musicOn = !musicOn; upd(); e.currentTarget.blur(); };
