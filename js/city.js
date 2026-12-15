@@ -74,7 +74,7 @@ export function initCity(aniso) {
     const t = TX.leaves(s, h);
     const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: .42, side: THREE.DoubleSide, roughness: .85, metalness: 0 });
     m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: .42, side: THREE.DoubleSide });
-    return m;
+    seeThrough(m); return m;
   });
   C.hedge = new THREE.MeshStandardMaterial({ map: TX.leaves(99, 100), alphaTest: .35, side: THREE.DoubleSide, roughness: .9 });
   C.lampHead = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, emissive: 0xfff0d0, emissiveIntensity: 0, roughness: .3, metalness: .5 });
@@ -118,6 +118,12 @@ function crownGeo(seed, size) {
 const crowns = [];
 function crown(i) { return crowns[i] || (crowns[i] = crownGeo(1000 + i * 77, 2.3)); }
 /* ---------- photoscanned props (Poly Haven, CC0), prepared for realtime: see README ---------- */
+// leaves close to the camera (between it and the rider) dissolve with a dither, so trees never hide the action
+export function seeThrough(m, d0 = 5, d1 = 13) {
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    { float vd = vViewPosition.z; if (vd < ${d1.toFixed(1)}) { float f = smoothstep(${d0.toFixed(1)}, ${d1.toFixed(1)}, vd); if (f < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) + .02) discard; } }`); };
+  m.customProgramCacheKey = () => 'seeThrough' + d0 + d1; return m;
+}
 export const MODELS = {};
 export function setModels(src) {
   for (const k in src) {
@@ -127,6 +133,7 @@ export function setModels(src) {
       const m = o.material; m.envMapIntensity = .7;
       if (m.alphaTest > 0 || m.transparent) { m.transparent = false; m.alphaTest = .4; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; }
       if (m.alphaTest > 0 && k === 'tree') m.color.setRGB(.62, .8, .5);
+      if (k === 'tree') seeThrough(m, m.alphaTest > 0 ? 5 : 3, m.alphaTest > 0 ? 13 : 7);
       parts.push({ geo, mat: m, leaf: m.alphaTest > 0 });
     });
     MODELS[k] = parts;

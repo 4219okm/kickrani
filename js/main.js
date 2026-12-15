@@ -315,7 +315,10 @@ function roadDeco(z) {
   place(CITY.crossing(), z, XCOL);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.diamond, x, 1.4, 3.4), z + 30);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.arrow, x, 1.4, 3.4), z + 14);
-  if (Math.random() < .6 && !CO.riding(1, d - 45) && !CO.riding(1, d - 15) && !CO.riding(1, d - 75)) { place(CITY.busStop(), z + 45); spawnWaiting(z + 45); }
+  if (Math.random() < .6 && !CO.riding(1, d - 45) && !CO.riding(1, d - 15) && !CO.riding(1, d - 75)) {
+    for (let i = scenery.length - 1; i >= 0; i--) { const o = scenery[i]; if (o.userData.cols && o.position.x > 4.8 && o.position.x < 9.9 && Math.abs(o.position.z - (z + 45)) < 5.5) { dispose(o); scenery.splice(i, 1); } }
+    place(CITY.busStop(), z + 45); spawnWaiting(z + 45);
+  }
   if (Math.random() < .55) spawnCrosser(z);
   decoNext = rnd(200, 280);
 }
@@ -395,7 +398,8 @@ function spawnTraffic(ours, z = SP, lane) {
   if (ours) {
     const isBus = Math.random() < .14, isTaxi = !isBus && Math.random() < .25;
     const g = isBus ? ACT.bus() : ACT.car({ taxi: isTaxi, color: isTaxi ? 0xe8e4dc : undefined });
-    const l = lane ?? pick(LANES);
+    let l = lane ?? pick(LANES);
+    if (lane === undefined && !spotFree(l, z - 10, z + 10, 1.2)) { l = LANES.find(x => spotFree(x, z - 10, z + 10, 1.2)); if (l === undefined) return null; }
     g.position.set(l, 0, z);
     return addDyn({ g, t: isBus ? 'bus' : isTaxi ? 'taxi' : 'car', v: isBus ? rnd(7, 10) : rnd(9, 15), x: l, tx: l, lc: 0 });
   }
@@ -411,7 +415,7 @@ function spawnWalker(z) {
   if (CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25)) return;
   if (CO.riding(s, d) && Math.random() < .45) return;
   const g = ACT.human('walk');
-  const x = s > 0 ? rnd(7.2, 10) : rnd(-19, -16.5); const dir = Math.random() < .5 ? 1 : -1;
+  const x = walkBand(s); const dir = Math.random() < .5 ? 1 : -1;
   g.position.set(x, .16, z); g.rotation.y = dir > 0 ? 0 : Math.PI;
   addDyn({ g, t: 'walker', v: -dir * rnd(1.2, 1.6), x });
 }
@@ -425,7 +429,7 @@ function spawnShopper(z) {
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.px(dd), hw = CO.phw(dd), y = CO.py(dd);
   if (s.bridge && Math.random() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
-  const off = () => rnd(-hw + .45, hw - .45);
+  const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   const pool = s.indoor ? ['shopper', 'shopper', 'kiosk', 'planter', 'shopper', 'kiosk'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
   const t = pick(pool);
   if ((t === 'pwalk' || t === 'shopper' || t === 'jogger') && AS.xbot) {
@@ -436,6 +440,7 @@ function spawnPathObstacle(dd) {
     return;
   }
   if (t === 'pbike') { const o = off(); const g = ACT.deliveryBike(AS.xbot); g.rotation.y = Math.PI; g.position.set(cx + o, y, SP); addDyn({ g, t: 'bike', why: 'pbike', v: -rnd(4, 6), x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
+  if ((t === 'kiosk' || t === 'planter' || t === 'cone') && !spotFree(cx, SP - 10, SP + 6, hw)) return;
   if (t === 'kiosk' || t === 'planter') { const o = off(); const g = t === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(cx + o, y, SP); g.rotation.y = rnd(-.3, .3); addDyn({ g, t, v: 0, x: cx + o }); return; }
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.px(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), SP - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
   if (t === 'gorani') { const g = ACT.gorani(); const sd = Math.random() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, SP); g.rotation.y = sd > 0 ? Math.PI : 0; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
@@ -454,6 +459,19 @@ function spawnCrosser(z) {
   g.position.set(s > 0 ? 7 : -15, .16, z + rnd(-2, 2)); g.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
   addDyn({ g, t: 'ped', v: 0, x: g.position.x, dir: -s, walk: 1.5, go: 0 });
 }
+// is the spot free of other things? cls: which kinds block ('static' obstacles, 'item's, 'all')
+const STATIC_T = new Set(['cone', 'fence', 'jersey', 'ramp', 'kiosk', 'planter']);
+function spotFree(x, z0, z1, rx, cls = 'all') {
+  for (const o of dyn) {
+    const st = STATIC_T.has(o.t), it = o.t === 'item';
+    if (cls === 'static' && !st || cls === 'item' && !it || o.t === 'oncoming' || o.t === 'decor') continue;
+    const z = o.g.position.z, hz = o.g.userData.len ? o.g.userData.len / 2 + 2 : 1.2, hx = o.t === 'fence' || o.t === 'jersey' ? 1.5 : o.g.userData.w ? o.g.userData.w / 2 : .4;
+    if (z > z0 - hz && z < z1 + hz && Math.abs(o.g.position.x - x) < rx + hx) return false;
+  }
+  return true;
+}
+// free bands on the sidewalks between lamp posts, signs, trees and benches
+const walkBand = s => s > 0 ? pick([rnd(5.7, 6.9), rnd(8.05, 8.75)]) : rnd(-17.5, -15);
 function spawnObstacle() {
   if (!CO.onRoad(dist - SP)) { spawnPathObstacle(dist - SP); return; }
   const k = kindAt(dist);
@@ -466,40 +484,61 @@ function spawnObstacle() {
   }[k];
   let t = pick(pool);
   if (dist < 150 && ['bike', 'gorani', 'fence', 'jersey'].includes(t)) t = 'car';
-  const l = pick(LANES);
-  if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, SP, l); if (t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
+  let l = pick(LANES);
+  if (!spotFree(l, SP - 8, SP + 8, 1.2)) { l = LANES.find(x => spotFree(x, SP - 8, SP + 8, 1.2)); if (l === undefined) return; }
+  if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, SP, l); if (o && t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
   if (t === 'bike') { const g = ACT.deliveryBike(AS.xbot); g.rotation.y = Math.PI; g.position.set(l, 0, SP); addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); return; }
   if (t === 'gorani') { const g = ACT.gorani(); const s = Math.random() < .5 ? 1 : -1; g.position.set(s > 0 ? 12 : -16, 0, SP); g.rotation.y = s > 0 ? Math.PI : 0; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); return; }
   if (t === 'ped') { spawnCrosser(SP); dyn[dyn.length - 1].jay = 1; return; }
   if (t === 'cone') {
-    const ls = LANES.slice().sort(() => Math.random() - .5).slice(0, dist > 600 && Math.random() < .5 ? 2 : 1);
+    const ls = LANES.filter(x => spotFree(x, SP - 8, SP + 3, 1)).sort(() => Math.random() - .5).slice(0, dist > 600 && Math.random() < .5 ? 2 : 1);
     for (const ln of ls) for (let i = 0; i < 3; i++) { const g = ACT.cone(); g.position.set(ln + rnd(-.6, .6), 0, SP - i * 2.2); addDyn({ g, t: 'cone', v: 0, x: g.position.x }); }
     return;
   }
+  if ((t === 'fence' || t === 'jersey') && !spotFree(0, SP - 8, SP + 8, 4.5)) return;
   if (t === 'fence') { const x = pick([-1.5, 1.5]); const g = ACT.barrierFence(); g.position.set(x, 0, SP); addDyn({ g, t: 'fence', v: 0, x }); return; }
   if (t === 'jersey' && AS.jersey) { const x = pick([-1.5, 1.5]); const g = ACT.jersey(AS.jersey); g.position.set(x, 0, SP); addDyn({ g, t: 'jersey', v: 0, x }); return; }
 }
 function spawnItems() {
   const dd = dist - SP;
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
-    const s = CO.segAt(dd), hw = CO.phw(dd), o = pick([-hw * .5, 0, hw * .5]);
+    const s = CO.segAt(dd), hw = CO.phw(dd); let o = pick([-hw * .5, 0, hw * .5]);
     if (s.kind === 'curb' || s.kind === 'door') return;
+    if (s.onR) o = pick([6.3, 8.4]) - CO.px(dd); if (s.onL) o = pick([-17.2, -15.4]) - CO.px(dd);
+    if (!spotFree(CO.px(dd) + o, SP - 18, SP + 3, .8, 'static')) return;
     if (batt < 45 && Math.random() < .5) { addItem('batt', CO.px(dd) + o, CO.py(dd) + 1, SP); return; }
     for (let i = 0; i < 6; i++) { const d = dd + i * 3; addItem('coffee', CO.px(d) + o, CO.py(d) + .9, SP - i * 3); }
     return;
   }
-  const r = Math.random(), l = pick(LANES);
-  if (r < .12 && dist > 200) { // ramp with an arc of coffee in the air
+  const r = Math.random(); let l = pick(LANES);
+  if (r < .12 && dist > 200 && spotFree(l, SP - 30, SP + 6, 1.4)) { // ramp with an arc of coffee in the air
     const g = ACT.ramp(); g.position.set(l, 0, SP); addDyn({ g, t: 'ramp', v: 0, x: l });
     for (let i = 0; i < 7; i++) addItem('coffee', l, 1.6 + Math.sin(i / 6 * Math.PI) * 2.6, SP - 6 - i * 3.2);
     return;
   }
+  l = pick([-1.5, 1.5]); if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) { l = -l; if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) return; }
   const t = batt < 45 && r < .5 ? 'batt' : r < .2 && !P.shield ? 'helmet' : r < .32 ? 'batt' : 'coffee';
   if (t === 'coffee') { const arc = Math.random() < .3; for (let i = 0; i < 6; i++) addItem('coffee', l, arc ? .9 + Math.sin(i / 5 * Math.PI) * 1.6 : .9, SP - i * 3); return; }
   addItem(t, l, 1, SP);
 }
+const ITEM_COL = { coffee: 0xffc45a, batt: 0x7dff5a, helmet: 0x5ad8ff };
+const itemGlow = {}, itemBeam = {}, itemRing = {};
+const beamGeo = new THREE.PlaneGeometry(.5, 3.6), ringGeo = new THREE.RingGeometry(.42, .6, 32).rotateX(-Math.PI / 2);
+{ const dot = TX.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 128);
+  const bt = TX.canvasTex(32, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.75, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); const gx = g.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = gx; g.fillRect(0, 0, w, h); });
+  for (const k in ITEM_COL) {
+    itemGlow[k] = new THREE.SpriteMaterial({ map: dot, color: ITEM_COL[k], transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    itemBeam[k] = new THREE.MeshBasicMaterial({ map: bt, color: ITEM_COL[k], transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    itemRing[k] = new THREE.MeshBasicMaterial({ color: ITEM_COL[k], transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  } }
 function addItem(type, x, y, z) {
   const g = type === 'coffee' ? ACT.coffeeCup() : type === 'batt' ? ACT.battery() : ACT.helmetItem();
+  // light effect so pick-ups never read as obstacles: halo, light pillar and a pulsing ring on the ground
+  const col = ITEM_COL[type], big = type !== 'coffee';
+  const halo = new THREE.Sprite(itemGlow[type]); halo.scale.setScalar(big ? 2.6 : 1.5); g.add(halo);
+  if (big) { const beam = new THREE.Mesh(beamGeo, itemBeam[type]); beam.position.y = 1.6; g.add(beam); const b2 = beam.clone(); b2.rotation.y = Math.PI / 2; g.add(b2); }
+  const ring = new THREE.Mesh(ringGeo, itemRing[type]); ring.position.y = -y + CO.py(dist - z) + .05; ring.scale.setScalar(big ? 1.5 : .8); ring.renderOrder = 2; g.add(ring);
+  g.userData.fx = { halo, ring, s: big ? 2.6 : 1.5, rs: big ? 1.5 : .8 };
   g.position.set(x, y, z); addDyn({ g, t: 'item', kind: type, v: 0, x, y0: y, a: Math.random() * 6 });
 }
 
@@ -600,7 +639,7 @@ function pop(t, c = '#fff', s = 1) { pops.push({ t, c, s, l: 1.2 }); }
 function start() {
   if (mode === 'load') return;
   dist = 0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
-  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false }); camGY = 0;
+  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); camGY = 0;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; camIntro = 0; camLagX = 0; camVX = 0; $('start').hidden = true; $('over').hidden = true; last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -651,9 +690,13 @@ function step(dt) {
   P.x += cx - P.cx; P.cx = cx; P.gy = CO.py(dist);
   const sg = CO.segAt(dist); P.indoor = !!sg.indoor || (!!sg.mall && P.x < CO.MALL_FRONT - .3);
   let input = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
-  let targetVx = input * (P.walk ? 3 : 13);
-  if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 8, -11, 11);
-  P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? 5 : 8));
+  // eased steering: input ramps in (a tap is a small nudge, holding builds up), releases quickly,
+  // and the top lateral speed is scaled to the width of the path so narrow sections stay controllable
+  P.steer += (input - P.steer) * Math.min(1, dt * (input === 0 || input * P.steer < 0 ? 9 : 4.2));
+  const vLat = P.walk ? 3 : clamp(2.6 + hw * 1.25, 4.4, 7.6);
+  let targetVx = P.steer * vLat;
+  if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 5, -vLat, vLat);
+  P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? 4.5 : 7));
   P.x += P.vx * dt;
   const wall = sg.bridge || sg.indoor;
   let lo = cx - hw, hi = cx + hw;
@@ -662,7 +705,7 @@ function step(dt) {
   if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   if (P.walk) { /* bounds handled above */ } else if (P.x - cx > hw) { if (P.vx > 3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x + .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.min(P.vx, 0); P.x = Math.max(cx + hw, P.x - 9 * dt); }
   if (!P.walk && P.x - cx < -hw) { if (P.vx < -3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x - .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.max(P.vx, 0); P.x = Math.min(cx - hw, P.x + 9 * dt); }
-  P.lean += ((P.walk ? 0 : -P.vx * .045) - (P.walk ? 0 : CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 6);
+  P.lean += ((P.walk ? 0 : -P.vx * .05) - (P.walk ? 0 : CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 6);
   // vertical (P.y is the height above the course surface)
   P.vy -= 20 * dt; P.y += P.vy * dt;
   if (P.y <= 0) { if (P.air) { A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
@@ -691,7 +734,8 @@ function step(dt) {
   nextItem -= dz; if (nextItem <= 0) { spawnItems(); nextItem = rnd(55, 95); }
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(.6, 2.2); }
   // dynamic actors
-  const near = 0;
+  { const cars = dyn.filter(o => (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead);
+    for (const a of cars) for (const b of cars) { if (a === b || Math.abs(a.g.position.x - b.g.position.x) > 1.6) continue; const gap = a.g.position.z - b.g.position.z - (a.g.userData.len + b.g.userData.len) / 2; if (gap > 0 && gap < 5 && a.v > b.v) a.v = b.v; } }
   for (let i = dyn.length - 1; i >= 0; i--) {
     const o = dyn[i], g = o.g;
     const prevZ = g.position.z;
@@ -700,8 +744,8 @@ function step(dt) {
     if (g.userData.mixer) { const vis = g.position.z > -170; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
     if (o.t === 'taxi' && !o.lc && g.position.z > -90 && g.position.z < -30 && Math.random() < dt * .8) { // sudden lane change with blinker
-      const opts = LANES.filter(l => Math.abs(l - o.x) === 3); o.tx = pick(opts); o.lc = 1; o.blinkT = 0;
-      A.tone(880, .05, 'square', .015);
+      const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
+      if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
     if (o.lc === 1) {
       o.blinkT += dt; const on = Math.floor(o.blinkT * 3) % 2 === 0;
@@ -727,6 +771,7 @@ function step(dt) {
     if (o.t === 'walker' && Math.abs(g.position.z) < 200) g.userData.mixer?.update(0);
     if (o.t === 'item') {
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
+      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; score += 10 * (1 + combo * .1); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); }
@@ -898,7 +943,7 @@ function updatePlayerVisual(dt, look) {
   if (!rider) return;
   const r = rider.root;
   r.position.set(P.x, P.gy + P.y, 0); r.rotation.order = 'YXZ';
-  const yawT = -Math.atan(CO.slopeX(dist + 2)) - P.vx * .012; P.yaw += (yawT - P.yaw) * Math.min(1, dt * 8);
+  const yawT = -Math.atan(CO.slopeX(dist + 2)) - P.vx * .016; P.yaw += (yawT - P.yaw) * Math.min(1, dt * 8);
   const pitch = Math.atan(CO.slopeY(dist));
   r.rotation.set((P.air ? -.06 - P.vy * .008 : -Math.min(.04, (speed - 16) * .002)) + pitch, P.yaw, P.lean);
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= (mode === 'play' ? speed : 0) * dt / .13;
@@ -920,7 +965,7 @@ function updateCamera(dt, rdt) {
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
-  camVX += ((u - camLagX) * 26 - camVX * 9) * rdt; camLagX += camVX * rdt;
+  camVX += ((u - camLagX) * 20 - camVX * 9) * rdt; camLagX += camVX * rdt;
   const bx = CO.px(dist - 6), ax = CO.px(dist + 22 + sp * 4), by = CO.py(dist - 5), ay = CO.py(dist + 20);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   const want = _v.set(bx + camLagX * .8 - P.lean * 1.4, camGY + 4.1 + P.y * .35 - sp * .25 - bo * .35 + (P.air ? .4 : 0) - (P.indoor ? .3 : 0), 6.2 + sp * .6 + bo * 1.2 - camPunch * 1.2);
@@ -1074,4 +1119,4 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('go').focus();
 }).catch(err => { $('ltxt').textContent = '에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'; console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
