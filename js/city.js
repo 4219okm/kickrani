@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
 
 export const C = {}; // shared materials
-export const night = { mats: [], glows: [], pools: [], signs: [] };
+export const night = { mats: [], glows: [], pools: [], signs: [], inner: [] };
 const geo = {};
 const G = (k, f) => geo[k] || (geo[k] = f());
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -88,13 +88,11 @@ export function initCity(aniso) {
   C.sigG = new THREE.MeshBasicMaterial({ color: 0x24ff9a, toneMapped: false });
   C.sigR = new THREE.MeshBasicMaterial({ color: 0xff2a3a, toneMapped: false });
   C.sigOff = std(0x15171a, { roughness: .3 });
-  // illustrated posters and shopfronts (assets/img)
-  const IMG = n => { const t = new THREE.TextureLoader().load('assets/img/' + n); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+  // street posters and the big screen ad, drawn in code
   const lit = (t, e) => { const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: e, roughness: .35 }); night.signs.push(m); return m; };
-  C.posters = [1, 2, 3, 4].map(i => lit(IMG(`ad_${i}.jpg`), .35));
-  C.bigAd = lit(IMG('busad.jpg'), .45);
-  C.shopImg = [1, 2, 3, 4, 5, 6].map(i => lit(IMG(`shop_${i}.jpg`), .3));
-  C.ads = [1, 2, 3, 4, 5].map(s => { const t = TX.adPanel(s * 97); const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .35, roughness: .2 }); night.signs.push(m); return m; });
+  C.posters = Array.from({ length: TX.POSTER_N }, (_, i) => lit(TX.poster(i), .35));
+  C.bigAd = lit(TX.billboard(), .45);
+  C.ads = C.posters;
   C.cloudMats = [1, 2, 3, 4].map(s => new THREE.SpriteMaterial({ map: TX.cloud(s * 31), transparent: true, depthWrite: false, fog: false, opacity: .9 }));
   C.water = new THREE.MeshStandardMaterial({ color: 0x34586a, roughness: .05, metalness: .2, envMapIntensity: 1.2 });
   C.reed = std(0x8b9558, { roughness: .9 });
@@ -375,20 +373,6 @@ export function building(o) {
   g.position.x = o.x ?? (o.side > 0 ? 13 + w / 2 + rnd(0, 4) : -(22 + w / 2 + rnd(0, 4)));
   return g;
 }
-export function shop(side) {
-  const w = rnd(8, 11), h = rnd(9, 15), d = rnd(7, 10);
-  const g = building({ side, w, h, d, mat: pick([FAC[6], FAC[1], FAC[7]]) });
-  g.position.x = side > 0 ? 11.8 + w / 2 : -(20.8 + w / 2);
-  const face = -side * (w / 2 + .9);
-  const col = pick(['#2f7d6b', '#b2403a', '#2d5a9b', '#c98a1b', '#3a3a3a', '#7a4fa0']);
-  // illustrated shopfront across the ground floor, name sign above it
-  const fw = d * .94, fh = fw / 2.45, [kind, img] = pick([['카페', 0], ['브런치', 0], ['베이커리', 1], ['편의점', 2], ['치킨', 3], ['꽃집', 4], ['북카페', 5], ['서점', 5], ['와인바', 0], ['라멘', 3]]);
-  const sf = mesh(new THREE.PlaneGeometry(fw, fh), C.shopImg[img], -side * (w / 2 + .66), fh / 2 + .16, 0, false, true); sf.rotation.y = -side * Math.PI / 2; g.add(sf);
-  const l = labelMesh(kind, Math.min(d * .6, 4), .9, col, '#fff', null, true);
-  l.position.set(-side * (w / 2 + .7), fh + .75, 0); l.rotation.y = -side * Math.PI / 2; g.add(l);
-  return { g, d };
-}
-
 /* ---------- landmarks near Pangyo station (from the satellite view) ---------- */
 export function curveTower() {
   const g = new THREE.Group(); g.userData.own = 1;

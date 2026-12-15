@@ -282,7 +282,6 @@ export function cloud(seed) {
 }
 
 // Gyeonggi red express bus livery (one side, 12 m)
-const busAd = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/img/busad.jpg' }) : null;
 export function busSide(route) {
   const t = canvasTex(1024, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
@@ -297,9 +296,8 @@ export function busSide(route) {
     g.fillText('경기 광역급행', w * .32, h * .73);
     g.font = '400 48px "Black Han Sans",sans-serif'; g.fillText(route, w * .6, h * .73);
   });
-  // wrap advertisement on the lower body panel, painted once the picture has loaded
-  const paint = () => { const g = t.image.getContext('2d'), w = 1024, h = 256, iw = busAd.naturalWidth, ih = busAd.naturalHeight, sh = iw / 6.2; g.drawImage(busAd, 0, ih * .5 - sh / 2, iw, sh, w * .29, h * .3, w * .44, w * .44 / 6.2); t.needsUpdate = true; };
-  if (busAd) { if (busAd.complete && busAd.naturalWidth) paint(); else busAd.addEventListener('load', paint); }
+  // advertisement strip on the lower body panel
+  { const g = t.image.getContext('2d'), w = 1024, h = 256, ad = billboard(true).image; g.drawImage(ad, w * .29, h * .3, w * .44, w * .44 / 6.2); }
   return t;
 }
 
@@ -319,18 +317,78 @@ export function ledSign(text, col = '#ffb020') {
   });
 }
 
-export function adPanel(seed) {
-  const r = rng(seed), hue = Math.floor(r() * 360);
-  const lines = ['판교 IT 채용박람회', '오늘도 야근 없는 판교', '신분당선 연장 개통', '스마트 모빌리티 위크', '판교 테크 페스티벌', '커피 한 잔의 여유'];
-  return canvasTex(256, 512, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, w, h);
-    gr.addColorStop(0, `hsl(${hue},70%,55%)`); gr.addColorStop(1, `hsl(${(hue + 60) % 360},70%,30%)`);
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.arc(w * .7, h * .35, w * .5, 0, 7); g.fill();
-    g.fillStyle = '#fff'; g.font = '400 34px "Black Han Sans",sans-serif'; g.textAlign = 'center';
-    const t = lines[Math.floor(r() * lines.length)];
-    const parts = t.split(' ');
-    parts.forEach((p, i) => g.fillText(p, w / 2, h * .62 + i * 42));
+/* ---------- street posters: flat colour, big type, one simple shape each ---------- */
+const HAN = '"Black Han Sans","Noto Sans KR",sans-serif', NOTO = '"Noto Sans KR",sans-serif';
+// lines of text fitted to a width; returns the y after the last line
+function fitLines(g, lines, x, y, maxW, size, lh = 1.08, font = HAN, wt = 400) {
+  let fs = size; g.font = `${wt} ${fs}px ${font}`;
+  const wd = Math.max(...lines.map(l => g.measureText(l).width)); if (wd > maxW) fs = Math.floor(fs * maxW / wd);
+  g.font = `${wt} ${fs}px ${font}`; for (const l of lines) { y += fs * lh; g.fillText(l, x, y); } return y;
+}
+const POSTERS = [
+  (g, w, h) => { // helmet campaign
+    g.fillStyle = '#b7e23a'; g.fillRect(0, 0, w, h); g.fillStyle = '#16171b';
+    g.beginPath(); g.moveTo(w * .2, h * .36); g.bezierCurveTo(w * .2, h * .1, w * .8, h * .1, w * .8, h * .36); g.closePath(); g.fill(); g.fillRect(w * .14, h * .36, w * .72, h * .022);
+    g.fillStyle = '#b7e23a'; for (const x of [.4, .5, .6]) g.fillRect(w * x - 4, h * .2, 8, h * .09);
+    g.fillStyle = '#16171b'; g.textAlign = 'left'; fitLines(g, ['헬멧은', '쓰고 타자'], w * .1, h * .47, w * .8, 62);
+    g.font = `700 17px ${NOTO}`; g.fillText('판교 안전 캠페인', w * .1, h * .93);
+  },
+  (g, w, h) => { // tech festival
+    g.fillStyle = '#14275e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e5484d'; g.beginPath(); g.arc(w * .36, h * .2, w * .22, 0, 7); g.fill(); g.fillStyle = '#f2c230'; g.beginPath(); g.arc(w * .62, h * .26, w * .17, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(w * .52, h * .16, w * .26, 0, 7); g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'left'; fitLines(g, ['판교', '테크', '페스티벌'], w * .1, h * .4, w * .8, 60);
+    g.font = `700 17px ${NOTO}`; g.fillStyle = '#c9d4f5'; g.fillText('판교역 광장', w * .1, h * .93);
+  },
+  (g, w, h) => { // iced americano
+    g.fillStyle = '#f1e6d0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#5b3a22'; g.beginPath(); g.moveTo(w * .3, h * .16); g.lineTo(w * .7, h * .16); g.lineTo(w * .64, h * .42); g.lineTo(w * .36, h * .42); g.closePath(); g.fill();
+    g.fillStyle = '#2c2a28'; g.fillRect(w * .26, h * .13, w * .48, h * .03); g.fillStyle = '#c8103f'; g.save(); g.translate(w * .56, h * .15); g.rotate(.22); g.fillRect(-3, -h * .1, 6, h * .1); g.restore();
+    g.fillStyle = '#3b2616'; g.textAlign = 'left'; fitLines(g, ['아이스', '아메리카노'], w * .1, h * .49, w * .8, 48);
+    g.fillStyle = '#c8103f'; g.beginPath(); g.arc(w * .72, h * .82, w * .2, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `400 34px ${HAN}`; g.fillText('2,000', w * .72, h * .82 + 6); g.font = `700 13px ${NOTO}`; g.fillText('원', w * .72, h * .82 + 26);
+  },
+  (g, w, h) => { // running crew
+    g.fillStyle = '#e2572b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-20, h * (.36 - i * .07)); g.lineTo(w + 20, h * (.16 - i * .07)); g.stroke(); }
+    g.fillStyle = '#fff'; g.textAlign = 'left'; fitLines(g, ['주말', '러닝 크루'], w * .1, h * .44, w * .8, 64);
+    g.font = `700 17px ${NOTO}`; g.fillText('화랑공원 · 토 07:00', w * .1, h * .93);
+  },
+  (g, w, h) => { // hiring fair
+    g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#b7e23a'; g.fillRect(w * .1, h * .12, w * .34, h * .03);
+    g.fillStyle = '#16171b'; g.textAlign = 'left'; fitLines(g, ['개발자', '모십니다'], w * .1, h * .2, w * .8, 66);
+    g.font = `400 150px ${HAN}`; g.fillStyle = '#16171b'; g.fillText('{ }', w * .1, h * .78);
+    g.font = `700 17px ${NOTO}`; g.fillText('판교 IT 채용박람회', w * .1, h * .93);
+  },
+  (g, w, h) => { // station sign
+    g.fillStyle = '#0f5b46'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#d4003b'; g.lineWidth = 16; g.beginPath(); g.arc(w / 2, h * .26, w * .25, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h * .26, w * .25 - 8, 0, 7); g.fill();
+    g.fillStyle = '#16171b'; g.textAlign = 'center'; g.font = `400 44px ${HAN}`; g.fillText('판교', w / 2, h * .26 + 16);
+    g.fillStyle = '#fff'; g.textAlign = 'left'; fitLines(g, ['강남까지', '15분'], w * .1, h * .5, w * .8, 62);
+    g.font = `700 17px ${NOTO}`; g.fillStyle = '#bfe3d6'; g.fillText('신분당선 · 경강선', w * .1, h * .93);
+  },
+  (g, w, h) => { // leave on time
+    g.fillStyle = '#1b1d22'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#f2c230'; g.lineWidth = 9; g.beginPath(); g.arc(w / 2, h * .25, w * .27, 0, 7); g.stroke(); g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h * .25); g.lineTo(w / 2, h * .25 - w * .19); g.moveTo(w / 2, h * .25); g.lineTo(w / 2 + w * .13, h * .25); g.stroke();
+    g.fillStyle = '#f2c230'; g.textAlign = 'left'; fitLines(g, ['오늘은', '칼퇴'], w * .1, h * .49, w * .8, 72);
+    g.font = `700 17px ${NOTO}`; g.fillStyle = '#d7d3c6'; g.fillText('저녁이 있는 판교', w * .1, h * .93);
+  },
+  (g, w, h) => { // one rider only
+    g.fillStyle = '#c8103f'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff';
+    g.font = `400 190px ${HAN}`; g.textAlign = 'left'; g.fillText('1', w * .1, h * .4); g.font = `400 54px ${HAN}`; g.fillText('명', w * .52, h * .4);
+    fitLines(g, ['킥보드는', '한 명만'], w * .1, h * .47, w * .8, 60);
+    g.font = `700 17px ${NOTO}`; g.fillStyle = '#ffd9e2'; g.fillText('둘이 타면 위험해요', w * .1, h * .93);
+  }
+];
+export const POSTER_N = POSTERS.length;
+export function poster(i) { return canvasTex(256, 512, POSTERS[i % POSTERS.length]); }
+// wide screen ad (2:1), also used as the strip along the bus
+export function billboard(wide) {
+  return canvasTex(1024, wide ? 166 : 512, (g, w, h) => {
+    g.fillStyle = '#101216'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b7e23a'; g.beginPath(); g.arc(w * .84, h * .5, h * .62, 0, 7); g.fill();
+    g.fillStyle = '#101216'; g.textAlign = 'center'; g.font = `400 ${Math.round(h * .5)}px ${HAN}`; g.fillText('1', w * .84, h * .68);
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `400 ${Math.round(h * (wide ? .52 : .27))}px ${HAN}`; g.fillText('킥보드는 한 명만', w * .05, h * (wide ? .68 : .48));
+    if (!wide) { g.font = `700 ${Math.round(h * .085)}px ${NOTO}`; g.fillStyle = '#b9bdc6'; g.fillText('헬멧 쓰고 · 인도는 천천히 · 판교 안전 캠페인', w * .05, h * .68); }
   });
 }
 

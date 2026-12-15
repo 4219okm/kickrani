@@ -79,6 +79,11 @@ const headLight = new THREE.SpotLight(0xfff1d6, 0, 55, .42, .7, 1.4); scene.add(
 
 const sky = new Sky(); sky.scale.setScalar(1800); scene.add(sky);
 const SU = sky.material.uniforms; SU.mieCoefficient.value = .004; SU.mieDirectionalG.value = .82;
+// the stock sky clips to white under filmic tone mapping: fold it through a soft exposure curve so the blue and
+// the horizon gradient survive; the sun's disc keeps its brightness
+SU.gain = { value: 1 }; SU.sat = { value: 1 };
+sky.material.fragmentShader = sky.material.fragmentShader.replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\nuniform float gain;\nuniform float sat;')
+  .replace('gl_FragColor = vec4( retColor, 1.0 );', '{ vec3 c = ( 1. - exp( -retColor * gain ) ) * 1.25; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, sat ); retColor = c + max( retColor - 8., 0. ); }\n\t\t\tgl_FragColor = vec4( retColor, 1.0 );');
 const sunDir = new THREE.Vector3();
 const stars = (() => {
   const g = new THREE.BufferGeometry(), p = [];
@@ -93,7 +98,7 @@ scene.add(moon);
 const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: MOB ? 2 : 4 });
 const composer = new EffectComposer(R, rt);
 const renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .35, .55, .92); composer.addPass(bloom);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .12, .42, 1.4); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const FX = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, amt: { value: 0 }, ca: { value: 0 }, vig: { value: .3 }, time: { value: 0 }, flash: { value: 0 }, wet: { value: 0 }, lens: { value: 0 }, hit: { value: 0 }, warm: { value: 0 }, night: { value: 0 }, sunUV: { value: new THREE.Vector2(-9, -9) }, sunI: { value: 0 }, aspect: { value: 1.7 } },
@@ -123,26 +128,24 @@ const FX = new ShaderPass({
     col/=12.;
     // film grade: gentle S-curve, saturation, split toning (cool shadows / warm highlights), time-of-day tint
     float lum=dot(col,vec3(.2126,.7152,.0722));
-    col=mix(vec3(lum),col,1.12+warm*.1-night*.05);
-    col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.38+col*.62;
+    col=mix(vec3(lum),col,1.08+warm*.08-night*.05);
+    col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.46+col*.54;
     vec3 sh=mix(vec3(.93,1.,1.07),vec3(.85,.95,1.15),night),hi=mix(vec3(1.05,1.01,.94),vec3(1.12,.98,.86),warm);
     col*=mix(sh,hi,smoothstep(.15,.85,lum));
-    col=col*.97+.012*vec3(.6,.7,1.);
+    col=col*.99+.004*vec3(.6,.7,1.);
     // sun glare: only when the sun pixel itself is bright (occluded by buildings -> no glare)
     if(sunI>0.){
       vec3 sp=texture2D(tDiffuse,clamp(sunUV,0.,1.)).rgb;float vis=smoothstep(.82,.98,dot(sp,vec3(.33)))*step(0.,sunUV.x)*step(sunUV.x,1.)*step(0.,sunUV.y)*step(sunUV.y,1.);
       vec2 sd=(vUv-sunUV)*vec2(aspect,1.);float sr=length(sd);
       vec3 sc=mix(vec3(1.,.93,.8),vec3(1.,.62,.35),warm);
-      float gl=exp(-sr*7.)*.45+exp(-sr*25.)*.6+exp(-abs(sd.y)*90.)*exp(-abs(sd.x)*2.5)*.25;
-      vec2 gv=vec2(.5)-sunUV;float gh=0.;
-      for(int i=1;i<4;i++){vec2 gp=sunUV+gv*float(i)*.7;float gr=length((vUv-gp)*vec2(aspect,1.));gh+=smoothstep(.06+float(i)*.02,.0,gr)*.06;}
-      col+=sc*(gl+gh*vec3(.6,.9,1.))*vis*sunI;
+      float gl=exp(-sr*7.)*.3+exp(-sr*25.)*.42;
+      col+=sc*gl*vis*sunI;
     }
     col*=1.-vig*smoothstep(.38,.95,r*1.3);
     col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.9,.95,1.05),wet*.18);
     col+=flash;
     col=mix(col,vec3(1.,.15,.2),hit*.35*smoothstep(.2,.9,r*1.4));
-    col+=(h(vUv*vec2(1600.,900.)+time)-.5)*.028;
+    col+=(h(vUv*vec2(1600.,900.)+time)-.5)*.012;
     gl_FragColor=vec4(col,1.);
   }`
 });
@@ -264,7 +267,7 @@ function sideFree(s, z) { return !CO.blocked(s, dist - z); }
 function dispose(o) { scene.remove(o); if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
 const side = { '-1': 0, '1': 0 }; let propNext = 0, lampFlip = 0, decoNext = 0, farNext = 0, treeNext = 0;
 const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '판교 타워', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
-const heroAt = { '-1': -1e9, '1': -1e9 }; // last landmark cafe on each side, so they stay well apart
+const SHOPMIX = ['cafe', 'cafe', 'cafe', 'bakery', 'bakery', 'books', 'flowers', 'store', 'ramen', 'ramen'], lastShop = { '-1': '', '1': '' };
 function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
   if (!CO.lotFree(s, d, d + 24)) return 12;
@@ -294,7 +297,12 @@ function sceneryAt(s, z) {
     if (s < 0) { place(CITY.water(-30, 26), z - 13); place(CITY.reeds(-22.5), z - 6); place(CITY.reeds(-37.5), z - 18); if (Math.random() < .35) place(CITY.hill(-1), z - 13); return 26; }
     place(CITY.tree(rnd(13, 20), 1.3), z); if (Math.random() < .5) { const w = rnd(10, 14), dd = rnd(10, 14); place(CITY.building({ side: s, w, h: rnd(12, 22), d: dd, mat: CITY.FAC[6] }), z - 4 - dd / 2); return dd + 5; } return rnd(6, 10);
   }
-  if (k === 'cafe') { const name = pick(['카페 판교', '백현 로스터리', '카페 운중', '브루잉랩', '모닝 카페']), hero = !window.__nohero && d - heroAt[s] > 70 && Math.random() < .3, { g, d: dd } = hero ? HERO.cafeHouse(s, name) : CITY.shop(s); if (hero) heroAt[s] = d; place(g, z - dd / 2); g.userData.lobby = { side: s, d: dd, name, kind: 'cafe' }; return dd + rnd(.5, 2); }
+  if (k === 'cafe') { // a row of shop houses, never two of a kind side by side
+    let type = pick(SHOPMIX); for (let n = 0; n < 4 && type === lastShop[s]; n++) type = pick(SHOPMIX); lastShop[s] = type;
+    const { g, d: dd, name, enter } = HERO.shopHouse(s, type); place(g, z - dd / 2);
+    if (enter) g.userData.lobby = { side: s, d: dd, name, kind: 'cafe' };
+    return dd + rnd(.4, 1.6);
+  }
   return 12;
 }
 function streetProps(z) {
@@ -365,7 +373,7 @@ function fillScenery(dz) {
   if (sg.indoor && Math.random() < dz * .12) spawnShopper(SP + rnd(0, 10));
 }
 function seedWorld() {
-  for (const o of scenery) dispose(o); for (const o of dyn) scene.remove(o.g); scenery = []; dyn = []; heroAt[-1] = heroAt[1] = -1e9;
+  for (const o of scenery) dispose(o); for (const o of dyn) scene.remove(o.g); scenery = []; dyn = [];
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
   pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
@@ -701,7 +709,6 @@ const REASON = {
   shopper: ['쇼핑객과 충돌', '백화점 1층을 킥보드로 질주한 대가.'], jogger: ['조깅하는 시민과 충돌', '화랑공원 산책로는 보행자 우선.'], pbike: ['인도 위 배달 오토바이', '인도에서 마주친 배달 오토바이.'],
   kiosk: ['매장 키오스크 충돌', '쇼핑 대신 키오스크를 들이받았다.'], planter: ['대형 화분 충돌', '백화점 조경을 박살냈다.'], oncoming: ['맞은편 차량과 정면충돌', '횡단보도는 신호를 지켜서.']
 };
-const WHO = { bike: 'rider', pbike: 'rider', ped: 'worker', pwalk: 'worker', walker: 'worker', waiting: 'worker', jogger: 'worker', shopper: 'guard', kiosk: 'guard', planter: 'guard', batt: 'vendor', furn: 'vendor', tree: 'vendor' };
 function crash(r, o) {
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
@@ -709,7 +716,7 @@ function crash(r, o) {
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
   const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
   if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
-  const RR = REASON[r] || REASON.car; { const w = WHO[r]; $('who').hidden = !w; if (w) $('who').src = `assets/img/who_${w}.jpg`; }
+  const RR = REASON[r] || REASON.car;
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
   $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
   $('best').textContent = L(nb ? '최고 기록 갱신!' : `최고 기록 ${best.toLocaleString()}점`);
@@ -921,12 +928,15 @@ function updateLook(dt, rdt) {
   const el = THREE.MathUtils.degToRad(ds.el), az = THREE.MathUtils.degToRad(ds.az);
   sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az) * .6 - .4).normalize();
   SU.sunPosition.value.copy(sunDir);
-  SU.turbidity.value = lerp(1.6, 14, cl); SU.rayleigh.value = lerp(2.0, 3.0, ds.el < 15 ? 1 - ds.el / 15 : 0) * lerp(1, .5, cl);
+  const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
+  SU.turbidity.value = lerp(lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = lerp(3, 2.6, lowSun) * lerp(1, .5, cl);
+  SU.gain.value = .35; SU.sat.value = lerp(1.3, .75, cl);
+  if (window.__sky) { const k = window.__sky; SU.turbidity.value = k[0]; SU.rayleigh.value = k[1]; SU.gain.value = k[2]; SU.sat.value = k[3]; } // dev
   sky.position.copy(cam.position);
   stars.position.copy(cam.position); stars.material.opacity = nightK * (1 - cl * .8);
   moon.position.copy(cam.position).add(_v.set(-.35, .55, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = nightK * (1 - cl * .7);
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
-  scene.fog.color.copy(fogCol); scene.fog.near = lerp(80, 30, rainAmt); scene.fog.far = lerp(560, 230, rainAmt);
+  scene.fog.color.copy(fogCol); scene.fog.near = lerp(100, 30, rainAmt); scene.fog.far = lerp(680, 230, rainAmt);
   const sunVis = nightK > .6 ? .12 : 1;
   sun.color.setHex(ds.sunCol); sun.intensity = ds.sunI * lerp(1, .25, cl) * sunVis;
   const ld = nightK > .6 ? _v.set(.35, .8, -.3) : _v.copy(sunDir).setY(Math.max(.22, sunDir.y));
@@ -940,17 +950,19 @@ function updateLook(dt, rdt) {
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
   for (const m of CITY.night.mats) {
-    if (m.userData.lamp) m.emissiveIntensity = lampOn * 6;
-    else if (m.userData.lobby) m.emissiveIntensity = .25 + lampOn * .9;
-    else if (m.userData.reflect) m.emissiveIntensity = lampOn * .8;
-    else m.emissiveIntensity = .03 + lampOn * 1.25;
+    if (m.userData.lamp) m.emissiveIntensity = lampOn * 4;
+    else if (m.userData.lobby) m.emissiveIntensity = .22 + lampOn * .75;
+    else if (m.userData.reflect) m.emissiveIntensity = lampOn * .6;
+    else m.emissiveIntensity = .03 + lampOn * .85;
   }
-  for (const m of CITY.night.glows) m.opacity = lampOn * .9;
-  for (const m of CITY.night.pools) m.opacity = lampOn * .55;
-  for (const m of CITY.night.signs) m.emissiveIntensity = (.25 + lampOn * 1.6) * (1 - indoorK * .6);
+  for (const m of CITY.night.glows) m.opacity = lampOn * .5;
+  for (const m of CITY.night.pools) m.opacity = lampOn * .2;
+  for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
+  for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
+  HERO.mats.innerMall.color.setScalar(lerp(lerp(.8, 1.1, lampOn), 1.5, indoorK));
   headLight.intensity = (lampOn * 60 + rainAmt * 10) * (1 - wet * .55);
-  bloom.strength = lerp(.28, .85, lampOn) + rainAmt * .1 + (boost > 0 ? .15 : 0);
-  bloom.threshold = lerp(.95, .7, lampOn);
+  bloom.strength = lerp(.07, .34, lampOn) + rainAmt * .06 + (boost > 0 ? .08 : 0);
+  bloom.threshold = lerp(1.7, .95, lampOn);
   bloom.strength *= 1 - indoorK * .75; bloom.threshold = lerp(bloom.threshold, 1, indoorK);
   // wet road
   roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(.6, .36, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
@@ -1064,9 +1076,23 @@ function updateCamera(dt, rdt) {
 
 /* ================= HUD ================= */
 function rr(x, y, w, h, r) { hx.beginPath(); hx.roundRect ? hx.roundRect(x, y, w, h, r) : hx.rect(x, y, w, h); }
-const pic = n => Object.assign(new Image(), { src: 'assets/img/' + n });
-const ZIMG = ZONES.map((_, i) => pic(`zone_${String(i + 1).padStart(2, '0')}.jpg`)), ICON = { coffee: pic('item_coffee.png'), batt: pic('item_battery.png'), helmet: pic('item_helmet.png') };
-const icon = (k, x, y, s) => { const im = ICON[k]; if (im.complete && im.naturalWidth) hx.drawImage(im, x, y, s, s); };
+// small pictograms drawn as vectors on a 24-unit grid
+function icon(k, x, y, s) {
+  hx.save(); hx.translate(x, y); hx.scale(s / 24, s / 24); hx.lineJoin = hx.lineCap = 'round'; hx.lineWidth = 2; hx.strokeStyle = '#fff';
+  if (k === 'batt') {
+    rr(6.5, 5.5, 11, 15.5, 2.5); hx.stroke(); hx.fillStyle = '#fff'; rr(9.5, 2.5, 5, 3, 1); hx.fill();
+    hx.fillStyle = '#b7e23a'; hx.beginPath(); hx.moveTo(13, 8.5); hx.lineTo(9.2, 14); hx.lineTo(11.6, 14); hx.lineTo(10.8, 18.5); hx.lineTo(14.8, 12.6); hx.lineTo(12.3, 12.6); hx.closePath(); hx.fill();
+  } else if (k === 'coffee') {
+    hx.beginPath(); hx.moveTo(7, 9.5); hx.lineTo(8.6, 21); hx.lineTo(15.4, 21); hx.lineTo(17, 9.5); hx.closePath(); hx.fillStyle = 'rgba(120,72,40,.9)'; hx.fill(); hx.stroke();
+    hx.beginPath(); hx.moveTo(5.5, 9.5); hx.lineTo(18.5, 9.5); hx.moveTo(7, 9.5); hx.quadraticCurveTo(12, 3.5, 17, 9.5); hx.stroke();
+    hx.strokeStyle = '#ffd23f'; hx.beginPath(); hx.moveTo(12.5, 12.5); hx.lineTo(15.8, 1.8); hx.stroke();
+  } else {
+    hx.beginPath(); hx.moveTo(3.5, 15.5); hx.bezierCurveTo(3.5, 2.5, 20.5, 2.5, 20.5, 15.5); hx.closePath(); hx.fillStyle = '#b7e23a'; hx.fill(); hx.stroke();
+    hx.beginPath(); hx.moveTo(2.5, 15.5); hx.lineTo(22.5, 15.5); hx.moveTo(7.5, 15.5); hx.lineTo(9.5, 20.5); hx.lineTo(14, 20.5); hx.stroke();
+    hx.strokeStyle = 'rgba(22,33,10,.7)'; hx.lineWidth = 1.5; hx.beginPath(); hx.moveTo(9, 8.5); hx.lineTo(9, 11.5); hx.moveTo(12, 7.5); hx.lineTo(12, 11.5); hx.moveTo(15, 8.5); hx.lineTo(15, 11.5); hx.stroke();
+  }
+  hx.restore();
+}
 function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif') { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y); }
 let HW = 800, HH = 450;
 function drawHud(look) {
@@ -1110,16 +1136,20 @@ function drawHud(look) {
   hx.fillStyle = boost > 0 ? '#ff9f1a' : gauge >= 1 ? (Math.sin(T * 10) > 0 ? '#ffd23f' : '#fff2a8') : '#ffd23f'; rr(gx, gy, gw * (boost > 0 ? boost / 4.5 : gauge), 10, 5); hx.fill();
   txt(boost > 0 ? '부스트!' : gauge >= 1 ? (MOB ? '부스트 준비 · 부스트 버튼' : '부스트 준비 · Shift') : '부스트 게이지', HW / 2, gy - 6, 12, '#fff', 'center', 700);
   hx.restore();
-  // zone banner
-  if (banner > 0 && zi >= 0) {
-    const z = ZONES[zi]; hx.globalAlpha = clamp(Math.min(banner * 2, (3.2 - banner) * 3), 0, 1);
-    hx.font = '700 12px "Noto Sans KR",sans-serif'; let w = hx.measureText(L(z.sub)).width + 40; hx.font = '400 26px "Black Han Sans",sans-serif'; w = Math.min(HW - 24, Math.max(340, w, hx.measureText(L(z.name)).width + 48)); const zim = ZIMG[zi], ih = zim.complete && zim.naturalWidth ? Math.round(Math.min(w * .3, HH * .17)) : 0; bannerH = ih;
-    if (ih) { hx.save(); rr(HW / 2 - w / 2, 70, w, ih + 62, 14); hx.clip(); const sw = zim.naturalWidth, sh = Math.min(zim.naturalHeight, sw * ih / w); hx.drawImage(zim, 0, (zim.naturalHeight - sh) / 2, sw, sh, HW / 2 - w / 2, 70, w, ih); hx.restore(); }
-    hx.fillStyle = 'rgba(200,16,63,.92)'; if (ih) { hx.save(); rr(HW / 2 - w / 2, 70, w, ih + 62, 14); hx.clip(); hx.fillRect(HW / 2 - w / 2, 70 + ih, w, 62); hx.restore(); } else { rr(HW / 2 - w / 2, 70, w, 62, 14); hx.fill(); }
-    txt(z.name, HW / 2, 102 + ih, 26, '#fff', 'center', 400, '"Black Han Sans",sans-serif'); txt(z.sub, HW / 2, 122 + ih, 12, '#ffe3ea', 'center', 700); hx.globalAlpha = 1;
+  // zone banner: a road-name plate (navy, white keyline, pointed in the direction of travel)
+  if (banner > 0 && zi >= 0 && mode !== 'over') {
+    const z = ZONES[zi], al = clamp(Math.min((3.2 - banner) * 4, banner * 2.5), 0, 1), fs = sm ? 20 : 24;
+    hx.font = `400 ${fs}px "Black Han Sans",sans-serif`; const wn = hx.measureText(L(z.name)).width; hx.font = '700 11px "Noto Sans KR",sans-serif';
+    const w = Math.min(HW - 20, Math.max(wn, hx.measureText(L(z.sub)).width) + 58), h = sm ? 50 : 56, x = HW / 2 - w / 2, y = (sm ? 92 : 66) - (1 - al) * 12, tip = 15;
+    const shape = i => { hx.beginPath(); hx.moveTo(x + 9 + i, y + i); hx.lineTo(x + w - tip - i * .6, y + i); hx.lineTo(x + w - i * 1.4, y + h / 2); hx.lineTo(x + w - tip - i * .6, y + h - i); hx.lineTo(x + 9 + i, y + h - i);
+      hx.quadraticCurveTo(x + i, y + h - i, x + i, y + h - 9 - i); hx.lineTo(x + i, y + 9 + i); hx.quadraticCurveTo(x + i, y + i, x + 9 + i, y + i); hx.closePath(); };
+    hx.globalAlpha = al; hx.save(); hx.shadowColor = 'rgba(0,0,0,.4)'; hx.shadowBlur = 10; hx.shadowOffsetY = 3; shape(0); hx.fillStyle = '#17357e'; hx.fill(); hx.restore();
+    shape(3.5); hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.5; hx.stroke();
+    txt(z.name, x + 17, y + (sm ? 25 : 28), fs, '#fff', 'left', 400, '"Black Han Sans",sans-serif'); txt(z.sub, x + 17, y + h - 11, 11, '#cdd9ff', 'left', 700); hx.globalAlpha = 1;
+    bannerH = y + h;
   }
   { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play') {
-    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? 142 + bannerH : 74;
+    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? bannerH + 10 : sm ? 92 : 74;
     hx.fillStyle = 'rgba(166,214,8,.92)'; rr(HW / 2 - w / 2, y, w, 30, 15); hx.fill(); txt(t, HW / 2, y + 21, 15, '#16210a', 'center', 900); } }
   if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, HH * .36, sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif'); hx.restore(); }
   pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900); hx.restore(); hx.globalAlpha = 1; });
@@ -1163,11 +1193,11 @@ function loop(now) {
   updatePlayerVisual(mode === 'play' ? dt : rdt, look);
   updateCamera(dt, rdt);
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(rdt);
-  FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 24) / 26, 0, 1) * .5 + (boost > 0 ? .6 : 0) : 0;
-  FX.uniforms.ca.value = boost > 0 ? 1 : clamp((speed - 32) / 12, 0, .4);
+  FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 24) / 26, 0, 1) * .32 + (boost > 0 ? .5 : 0) : 0;
+  FX.uniforms.ca.value = boost > 0 ? .6 : 0;
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
   hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
-  FX.uniforms.vig.value = .32 + (boost > 0 ? .15 : 0);
+  FX.uniforms.vig.value = .24 + (boost > 0 ? .14 : 0);
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0; }
   { const ds = dayState(dist); FX.uniforms.warm.value = clamp(1 - Math.abs(ds.el - 6) / 16, 0, 1); FX.uniforms.night.value = look.nightK; }
@@ -1180,7 +1210,7 @@ function loop(now) {
 
 /* ================= boot ================= */
 CITY.initCity(R.capabilities.getMaxAnisotropy());
-HERO.initHero({ brick, planks });
+HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
 buildGround();
 CO.initCourse({ pavers });

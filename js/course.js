@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as TX from './tex.js';
 import { C, mesh, labelMesh, night, furniture, MODELS, scanned } from './city.js';
+import * as HERO from './hero.js';
 
 export const LOOP = 7000;
 export const WR = 7.7, WL = -16.8, MX = -34, MALL_FRONT = -23, MALL_BACK = -50;
@@ -148,7 +149,6 @@ export function initCourse(tex) {
   M.white = new THREE.MeshStandardMaterial({ color: 0xc9c4bb, roughness: .35 });
   M.glassDoor = new THREE.MeshPhysicalMaterial({ color: 0xcfe6ee, roughness: .05, transparent: true, opacity: .28, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: .4, metalness: .7 });
-  M.shops = SHOPS.map((s, i) => { const t = shopTex(s, i); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .45, roughness: .25 }); });
   M.lantern = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffe2a8, emissiveIntensity: .2, roughness: .4 }); night.mats.push(M.lantern); M.lantern.userData.lamp = 0;
   M.mlight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1d8, emissiveIntensity: .5, roughness: .5 });
   M.post = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .5, metalness: .6 });
@@ -160,24 +160,6 @@ export function initCourse(tex) {
   M.pot = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: .35, metalness: .5 });
 }
 export const lanternMat = () => M.lantern;
-
-const SHOPS = [['FASHION', '#1b1b1f', '#f3e9d8'], ['코스메틱', '#f2c9d2', '#7a1f3a'], ['CAFE', '#2d4a3a', '#f0e6c8'], ['서점', '#f1ede4', '#3a2a1a'], ['SPORTS', '#101820', '#ff5a1f'], ['리빙', '#e8e2d6', '#4b5a48'], ['BAKERY', '#7b4a2c', '#fff1d6'], ['키즈', '#ffd84a', '#1d5fbf']];
-function shopTex([name, bg, fg], seed) {
-  return TX.canvasTex(512, 256, (g, w, h) => {
-    const r = TX.rng(seed * 31 + 5);
-    // lit interior
-    const gr = g.createLinearGradient(0, 40, 0, h); gr.addColorStop(0, '#fff6e6'); gr.addColorStop(1, '#d9c7ae'); g.fillStyle = gr; g.fillRect(0, 40, w, h - 40);
-    // shelves / racks / mannequins
-    for (let i = 0; i < 9; i++) { const x = 20 + i * 54 + r() * 10; g.fillStyle = `hsl(${Math.floor(r() * 360)},${30 + r() * 40}%,${35 + r() * 30}%)`; if (r() < .5) { g.fillRect(x, 120 + r() * 30, 30, 90); } else { g.beginPath(); g.arc(x + 12, 118, 9, 0, 7); g.fill(); g.fillRect(x + 4, 128, 16, 70); } }
-    g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 4; i++) g.fillRect(0, 70 + i * 45, w, 2);
-    // glazing: mullions + reflections
-    g.fillStyle = '#2a2d31'; for (let i = 0; i <= 4; i++) g.fillRect(i * 128 - 3, 40, 6, h - 40);
-    g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 5; i++) { g.beginPath(); const x = r() * w; g.moveTo(x, h); g.lineTo(x + 50, h); g.lineTo(x + 130, 40); g.lineTo(x + 80, 40); g.fill(); }
-    // sign band
-    g.fillStyle = bg; g.fillRect(0, 0, w, 42); g.fillStyle = fg; g.font = '900 30px "Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, w / 2, 22);
-    g.fillStyle = '#1a1c1f'; g.fillRect(0, h - 6, w, 6);
-  });
-}
 
 /* ---------------- geometry helpers ---------------- */
 // a strip following the path between lateral offsets a..b (+ = right of travel), heights relative to the path
@@ -287,18 +269,23 @@ export function mallPiece() {
     }
     const sg = labelMesh('PANGYO 백화점', 9, 1.6, '#f7f3ea', '#1d3c34', null, true); sg.position.set(X0 + .5, 8.9, z(c)); sg.rotation.y = Math.PI / 2; g.add(sg);
   }
-  g.userData.keep = doors.map(o => o.p);
   g.userData.tick = dist => {
     for (const o of doors) { const e = smooth(clamp(1 - (Math.abs(((dist - o.d) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2) - 6) / 34, 0, 1)); o.p.position.z = o.z0 - o.s * e * 7.6; }
   };
-  // shopfronts (two floors on both sides of the atrium)
-  let si = Math.floor(Math.random() * 8);
+  // shop units on two floors along both sides of the atrium: the frames and bare rooms merge into the store,
+  // the fittings of each unit are only drawn close by. The road side is backed by window posters.
+  const fit = [], kinds = HERO.BAY_TYPES; let si = Math.floor(Math.random() * kinds.length), pi = Math.floor(Math.random() * 8);
   for (let d = b0 + 1; d + 12 <= b1; d += 12.5) {
     const c = d + 6, nearDoor = ops.some(([a, b]) => c > a - 7 && c < b + 7);
-    for (const [x, ry] of [[-43.4, Math.PI / 2], [-25.2, -Math.PI / 2]]) {
-      for (const y of [3.1, 9.7]) {
-        if (x > -30 && y < 6 && nearDoor) continue;
-        const m = mesh(G2('shop', () => new THREE.PlaneGeometry(12, 5.6)), (si++ % 3 === 2 ? M.shops[si % 8] : C.shopImg[si % 6]), x, y, z(c), false, true); m.rotation.y = ry; g.add(m);
+    for (const [x, ry, deep] of [[-43.4, Math.PI / 2, true], [-25.2, -Math.PI / 2, false]]) {
+      for (const y of [.17, 6.86]) {
+        if (!deep && y < 6 && nearDoor) continue;
+        const kind = kinds[si++ % kinds.length], t = HERO.mallBay(kind, deep), S = t.spec, name = S.names[(si >> 1) % S.names.length];
+        for (const k of ['flat', 'inner']) { const m = mesh(t.shell[k], k === 'flat' ? HERO.mats.flat : HERO.mats.innerMall, x, y, z(c), false, k === 'flat'); m.rotation.y = ry; g.add(m); }
+        const lod = new THREE.LOD(), dm = new THREE.Mesh(t.detail.inner, HERO.mats.innerMall); lod.addLevel(dm, 0); lod.addLevel(new THREE.Object3D(), 62);
+        lod.position.set(x, y, z(c)); lod.rotation.y = ry; g.add(lod); fit.push(lod);
+        const sg = labelMesh(name, 5.2, .72, S.sign[0], S.sign[1], null, true); sg.position.set(x + (deep ? .1 : -.1), y + (HERO.BAY.H + HERO.BAY.head) / 2, z(c)); sg.rotation.y = ry; g.add(sg);
+        if (!deep) for (const o of [-2.9, 2.9]) { const m = mesh(G2('wpost', () => new THREE.PlaneGeometry(2.7, 4.05)), C.posters[pi++ % C.posters.length], X0 - .14, y + 2.45, z(c + o), false, false); m.rotation.y = Math.PI / 2; g.add(m); }
       }
     }
   }
@@ -312,6 +299,7 @@ export function mallPiece() {
     g.add(mesh(new THREE.BoxGeometry(.1, .08, L), M.rail, e, 7.95, zc, false));
   }
   for (let d = b0 + 8; d < b1; d += 16) for (const x of [-40.6, -27.6]) if (![-8, -4, 0, 4, 8].some(o => Math.abs(px(d + o) - x) < 3.6)) g.add(mesh(G2('mcol', () => new THREE.CylinderGeometry(.42, .42, H, 20).translate(0, H / 2, 0)), M.white, x, 0, z(d)));
+  g.userData.keep = [...doors.map(o => o.p), ...fit];
   // hanging banners over the atrium
   for (let d = b0 + 30; d < b1 - 20; d += 38) for (const x of [-37.4, -30.6]) { const m = mesh(G2('ban', () => new THREE.PlaneGeometry(2.3, 4.6)), pick(C.posters), x, 9.6, z(d), false, false); m.rotation.y = x < -34 ? Math.PI / 2 : -Math.PI / 2; g.add(m); }
   return { g, d0: A };

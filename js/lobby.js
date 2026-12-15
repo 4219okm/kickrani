@@ -52,7 +52,6 @@ export function init(env, tex, audio) {
   M.metalArt = new THREE.MeshStandardMaterial({ color: 0xd8b46a, roughness: .12, metalness: 1 });
   const lc = document.createElement('canvas'); lc.width = 512; lc.height = 232; led = { c: lc, g: lc.getContext('2d'), t: new THREE.CanvasTexture(lc) }; led.t.colorSpace = THREE.SRGBColorSpace;
   M.led = new THREE.MeshBasicMaterial({ map: led.t, toneMapped: false });
-  led.img = new Image(); led.img.src = 'assets/img/ledwall.jpg';
   M.menu = new THREE.MeshStandardMaterial({ map: menuTex(), emissiveMap: menuTex(), emissive: 0xffffff, emissiveIntensity: .8 });
 }
 
@@ -100,10 +99,9 @@ function menuTex() {
 }
 function drawLed(t) {
   const g = led.g, w = led.c.width, h = led.c.height;
-  const gr = g.createLinearGradient(0, 0, w, h); const a = (t * 20) % 360;
-  gr.addColorStop(0, `hsl(${a},70%,22%)`); gr.addColorStop(.5, `hsl(${(a + 60) % 360},80%,40%)`); gr.addColorStop(1, `hsl(${(a + 140) % 360},70%,24%)`);
-  g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  if (led.img && led.img.complete && led.img.naturalWidth) { const iw = h * led.img.naturalWidth / led.img.naturalHeight, x = -((t * 26) % iw); for (let k = x; k < w; k += iw) g.drawImage(led.img, k, 0, iw, h); g.fillStyle = 'rgba(6,10,24,.28)'; g.fillRect(0, 0, w, h); }
+  // media wall: deep navy with slow bands of light sweeping across
+  g.fillStyle = '#0c1a3a'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 3; k++) { const x = ((t * (38 + k * 17) + k * 300) % (w + 500)) - 250, gr = g.createLinearGradient(x - 220, 0, x + 220, 0); gr.addColorStop(0, 'rgba(60,110,220,0)'); gr.addColorStop(.5, ['rgba(70,130,240,.5)', 'rgba(183,226,58,.28)', 'rgba(255,255,255,.2)'][k]); gr.addColorStop(1, 'rgba(60,110,220,0)'); g.fillStyle = gr; g.fillRect(x - 220, 0, 440, h); }
   g.globalAlpha = .35; g.strokeStyle = '#fff'; g.lineWidth = 2;
   for (let k = 0; k < 6; k++) { g.beginPath(); for (let x = 0; x <= w; x += 16) { const y = h * .5 + Math.sin(x * .012 + t * 1.3 + k * .9) * (30 + k * 9) + Math.sin(x * .03 - t * 2 + k) * 8; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
   g.globalAlpha = 1; g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '400 46px "Black Han Sans",sans-serif'; g.fillText(name, w / 2, h * .46);
