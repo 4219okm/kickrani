@@ -2,7 +2,7 @@
 // plus the set pieces built along it (나드리육교, 백화점 1층 관통, 화랑공원 산책로).
 import * as THREE from 'three';
 import * as TX from './tex.js';
-import { C, mesh, labelMesh, night, furniture } from './city.js';
+import { C, mesh, labelMesh, night, furniture, MODELS, scanned } from './city.js';
 
 export const LOOP = 7000;
 export const WR = 7.7, WL = -16.8, MX = -34, MALL_FRONT = -23, MALL_BACK = -50;
@@ -357,6 +357,7 @@ export function kiosk() {
 }
 export function mallPlanter() {
   const g = new THREE.Group();
+  if (MODELS.potted) { const p = scanned('potted'); p.scale.setScalar(3.1); p.rotation.y = Math.random() * 6.28; g.add(p); g.userData.baked = 1; return g; }
   g.add(mesh(new THREE.CylinderGeometry(.75, .62, .8, 24), M.pot, 0, .56, 0));
   g.add(mesh(new THREE.CylinderGeometry(.7, .7, .04, 24), C.soil, 0, .95, 0, false));
   const h = new THREE.Mesh(new THREE.IcosahedronGeometry(.75, 1), C.hedge); h.position.y = 1.45; h.scale.set(1, 1.2, 1); h.castShadow = true; g.add(h);

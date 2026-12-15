@@ -117,7 +117,35 @@ function crownGeo(seed, size) {
 }
 const crowns = [];
 function crown(i) { return crowns[i] || (crowns[i] = crownGeo(1000 + i * 77, 2.3)); }
-export function tree(x, s = 1, type) {
+/* ---------- photoscanned props (Poly Haven, CC0), prepared for realtime: see README ---------- */
+export const MODELS = {};
+export function setModels(src) {
+  for (const k in src) {
+    const parts = []; src[k].scene.updateMatrixWorld(true);
+    src[k].scene.traverse(o => {
+      if (!o.isMesh) return; const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.userData.shared = 1;
+      const m = o.material; m.envMapIntensity = .7;
+      if (m.alphaTest > 0 || m.transparent) { m.transparent = false; m.alphaTest = .4; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; }
+      if (m.alphaTest > 0 && k === 'tree') m.color.setRGB(.62, .8, .5);
+      parts.push({ geo, mat: m, leaf: m.alphaTest > 0 });
+    });
+    MODELS[k] = parts;
+  }
+}
+export function scanned(k, cast = true) {
+  const g = new THREE.Group(); g.userData.baked = 1;
+  for (const p of MODELS[k]) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = cast; m.receiveShadow = !p.leaf; g.add(m); }
+  return g;
+}
+// street / park tree: the scanned jacaranda up close, the light procedural tree beyond ~70 m (LOD)
+export function tree(x, s = 1, type, lite) {
+  const far = procTree(s, type);
+  if (!MODELS.tree || lite) { far.position.x = x; return far; }
+  const near = scanned('tree'); near.scale.setScalar(s * rnd(.3, .36)); near.scale.y *= rnd(1.3, 1.5); near.rotation.y = Math.random() * 6.28;
+  near.add(mesh(G('grate', () => new THREE.BoxGeometry(1.4, .06, 1.4)), C.darkMetal, 0, .17 / near.scale.y, 0, false)); near.children[near.children.length - 1].scale.set(1 / near.scale.x, 1 / near.scale.y, 1 / near.scale.x);
+  const lod = new THREE.LOD(); lod.addLevel(near, 0); lod.addLevel(far, 48); lod.position.x = x; return lod;
+}
+function procTree(s = 1, type) {
   const g = new THREE.Group();
   const h = 3.2 * s;
   const trunk = mesh(G('trunk', () => new THREE.CylinderGeometry(.11, .19, 1, 8).translate(0, .5, 0)), C.bark, 0, 0, 0); trunk.scale.set(s, h, s); g.add(trunk);
@@ -133,11 +161,15 @@ export function tree(x, s = 1, type) {
   }
   // tree grate
   g.add(mesh(G('grate', () => new THREE.BoxGeometry(1.4, .06, 1.4)), C.darkMetal, 0, .17, 0, false));
-  g.position.x = x; return g;
+  return g;
 }
 export function hedge(x, len) {
   const g = new THREE.Group();
-  g.add(mesh(G('planter' + len, () => new THREE.BoxGeometry(1.3, .5, len)), C.concrete, 0, .4, 0));
+  if (MODELS.planterBox) { // scanned timber planter boxes in a row under the hedge
+    const n = Math.max(1, Math.round(len / 2.4)), l = len / n;
+    for (let i = 0; i < n; i++) { const b = scanned('planterBox'); b.rotation.y = Math.PI / 2; b.scale.set(l / .92, .52 / .42, 1.3 / .42); b.position.set(0, .15, -len / 2 + l * (i + .5)); g.add(b); }
+    g.userData.baked = 0;
+  } else g.add(mesh(G('planter' + len, () => new THREE.BoxGeometry(1.3, .5, len)), C.concrete, 0, .4, 0));
   for (let z = -len / 2 + .6; z < len / 2; z += 1.1) {
     const c = new THREE.Mesh(crown(7), C.hedge); c.scale.set(.42, .32, .42); c.position.set(rnd(-.1, .1), 1.05, z); c.castShadow = true; g.add(c);
   }
@@ -400,7 +432,9 @@ export function farTower(side) {
 /* ---------- street furniture ---------- */
 export function furniture(type, x, face = 1) {
   const g = new THREE.Group(); g.position.x = x; const y = .16;
-  if (type === 'bench') {
+  if (type === 'bench' && MODELS.bench) {
+    const b = scanned('bench'); b.scale.setScalar(1.55); b.rotation.y = -face * Math.PI / 2; b.position.y = y; g.add(b);
+  } else if (type === 'bench') {
     g.add(mesh(G('bseat', () => new THREE.BoxGeometry(.5, .06, 1.8)), C.wood, 0, y + .45, 0));
     g.add(mesh(G('bback', () => new THREE.BoxGeometry(.06, .4, 1.8)), C.wood, face * .24, y + .7, 0));
     for (const z of [-.75, .75]) g.add(mesh(G('bleg', () => new THREE.BoxGeometry(.5, .45, .06)), C.darkMetal, 0, y + .22, z));

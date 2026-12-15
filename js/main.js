@@ -152,7 +152,7 @@ const gltfL = new GLTFLoader(manager), texL = new THREE.TextureLoader(manager), 
 const TL = n => { const t = texL.load('assets/tex/' + n, tt => { for (const c of tt.userData.clones) c.needsUpdate = true; }); t.userData.clones = []; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = R.capabilities.getMaxAnisotropy(); return t; };
 const AS = {};
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
-let binDone = 0; const BIN_N = 4;
+let binDone = 0; const BIN_N = 8;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = `에셋 불러오는 중 ${Math.round(f * 100)}%`; };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -165,6 +165,7 @@ const loads = [
   gltfBin('michelle.glb').then(g => AS.michelle = g),
   gltfBin('xbot.glb').then(g => AS.xbot = g),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
+  ...['tree_jacaranda', 'bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
     const d = hdrL.parse(b), t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
     t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = true; t.needsUpdate = true; AS.hdr = t;
@@ -243,7 +244,7 @@ function bake(o, ex) {
   o.userData.baked = 1; if (!ex) o.userData.own = 1;
   return o;
 }
-function place(o, z, cols) { bake(o); o.position.z = z; if (cols) o.userData.cols = cols; scene.add(o); scenery.push(o); return o; }
+function place(o, z, cols) { if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); o.position.z = z; if (cols) o.userData.cols = cols; scene.add(o); scenery.push(o); return o; }
 // static colliders (local to the object): hx/hz half extents, h = height (jumpable if low), why = crash reason
 const COL = {
   tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .2, hz: .2, h: 99, why: 'pole' }],
@@ -261,7 +262,7 @@ function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
   if (!CO.lotFree(s, d, d + 24)) return 12;
   if (k === 'station' || k === 'tech') {
-    if (k === 'station' && s > 0 && Math.random() < .45) { for (let i = 0; i < 5; i++) place(CITY.tree(rnd(13, 30), rnd(1.1, 1.5)), z - i * 3); return 16; }
+    if (k === 'station' && s > 0 && Math.random() < .45) { for (let i = 0; i < 5; i++) { const x = rnd(13, 30); place(CITY.tree(x, rnd(1.1, 1.5), undefined, x > 17), z - i * 3); } return 16; }
     const w = rnd(14, 24), dd = rnd(14, 24), h = k === 'tech' ? rnd(30, 95) : rnd(22, 60);
     const lbl = Math.random() < .55 ? pick(COMPANIES) : null;
     const b = place(CITY.building({ side: s, w, h, d: dd, label: lbl }), z - dd / 2);
@@ -278,7 +279,7 @@ function sceneryAt(s, z) {
         while ((Math.abs(x - c) < 4.6 || CO.segAt(td).park && x < c && x < 13) && n++ < 8) x = rnd(12, 62);
         if (Math.abs(x - c) < 4.6) continue;
       }
-      place(CITY.tree(x, rnd(1.1, 1.7)), tz);
+      place(CITY.tree(x, rnd(1.1, 1.7), undefined, s < 0 || Math.abs(x - CO.px(td)) > 11), tz);
     }
     if (Math.random() < .3) place(CITY.hill(s), z - 15); return rnd(7, 11);
   }
@@ -362,7 +363,7 @@ function seedWorld() {
   if (CO.wrap(dist) < 60) { // the start: Pangyo station exit, forest strip, louvre tower, crossing
     for (const o of scenery.slice()) if (Math.abs(o.position.x) > 11 && o.position.z > -150 && o.position.z < 30 && !o.userData.span) { dispose(o); scenery.splice(scenery.indexOf(o), 1); }
     place(CITY.station(), -34);
-    for (let i = 0; i < 30; i++) place(CITY.tree(rnd(13, 34), rnd(1.1, 1.6)), 25 - i * 5.5);
+    for (let i = 0; i < 30; i++) { const x = rnd(13, 34); place(CITY.tree(x, rnd(1.1, 1.6), undefined, x > 17), 25 - i * 5.5); }
     place(CITY.curveTower(), -70);
     place(CITY.mall(), -150);
     place(CITY.building({ side: -1, w: 20, h: 18, d: 18, mat: CITY.FAC[1] }), -12).position.x = -32;
@@ -1066,6 +1067,7 @@ Promise.all(loads).then(() => {
   const pm = new THREE.PMREMGenerator(R); envTex = pm.fromEquirectangular(AS.hdr).texture; scene.environment = envTex; AS.hdr.dispose(); pm.dispose();
   LB.init(envTex, { pavers }, A);
   AS.mclips = {}; for (const c of ['walk', 'idle', 'sad_pose', 'run']) { try { AS.mclips[c] = ACT.retarget(AS.michelle, AS.xbot, c); } catch (e) { console.warn('retarget', c, e); } }
+  CITY.setModels({ tree: AS.scan.tree_jacaranda, bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
   rider = new ACT.Rider(AS.michelle); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();

@@ -41,6 +41,7 @@ python3 -m http.server 8000   # http://localhost:8000
 
 ## 에셋 출처
 - HDRI, 아스팔트·보도블록·잔디 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
+- 스캔 모델(Poly Haven, CC0): 가로수 `jacaranda_tree`, 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다(나무는 삼각형 380만 → 1.3만 개, 잎은 카드로 재구성, 텍스처 512px).
 - 인물 모델·동작(Michelle, Xbot): three.js 예제에 포함된 Mixamo 캐릭터
 
 실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지!
