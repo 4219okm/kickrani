@@ -196,7 +196,7 @@ export class Rider {
 }
 
 /* ---------- pedestrians: Xbot in office colours, walking with a phone ---------- */
-const OUTFITS = [0x2d3748, 0xf2f2ee, 0x8aa1b8, 0x3b3f46, 0xd8cfc0, 0x56708c, 0x6b4f3a, 0x1f2a3a];
+const OUTFITS = [0x2d3748, 0xb04a3a, 0x8aa1b8, 0x3b3f46, 0xd8cfc0, 0x56708c, 0x6b4f3a, 0x1f2a3a];
 const phoneMat = new THREE.MeshBasicMaterial({ color: 0x9fe6ff, toneMapped: false });
 // world-space retarget of a Mixamo clip between rigs whose bones differ in local axes / rest pose
 export function retarget(dstG, srcG, clipName, restName = 'TPose') {
@@ -261,7 +261,7 @@ const bodyGeo = {};
 function profAt(pr, u) { let i = 0; while (i < pr.length - 2 && pr[i + 1][0] <= u) i++; const a = pr[i], b = pr[i + 1], t = Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))); const k = t * t * (3 - 2 * t); return a[1] + (b[1] - a[1]) * (t * .5 + k * .5); }
 function carGeo(t) {
   if (bodyGeo[t]) return bodyGeo[t];
-  const B = BODY[t], N = 110, Mr = 72, pos = [], col = [], uv = [], idx = [];
+  const B = BODY[t], N = 76, Mr = 52, pos = [], col = [], uv = [], idx = [];
   const sp = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
   const wz = B.wheels.map(u => -B.L / 2 + u * B.L);
   const cabU = B.prof.filter(p => p[1] > B.belt + .25).map(p => p[0]), bU = (cabU[0] + cabU[cabU.length - 1]) / 2;

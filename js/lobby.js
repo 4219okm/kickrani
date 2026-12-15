@@ -26,17 +26,17 @@ const camP = new THREE.Vector3(), camL = new THREE.Vector3(), _v = new THREE.Vec
 
 export function init(env, tex, audio) {
   scene.environment = env; scene.environmentIntensity = .55; sfx = audio;
-  scene.fog = new THREE.Fog(0xe9e4dc, 45, 140);
+  scene.fog = new THREE.Fog(0x8d857b, 70, 320);
   const cl = (t, rx, ry) => { const c = t.clone(); if (t.image) c.needsUpdate = true; else t.userData.clones.push(c); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; };
   M = {};
   M.pave = new THREE.MeshStandardMaterial({ map: cl(tex.pavers.map, 27, 8), normalMap: cl(tex.pavers.normalMap, 27, 8), color: 0xd8d4cc, roughness: .9 });
-  M.stoneFloor = new THREE.MeshStandardMaterial({ map: tiles('#d9d3c7', '#c9c1b3', 4, 7), roughness: .16, envMapIntensity: 1.5 });
+  M.stoneFloor = new THREE.MeshStandardMaterial({ map: tiles('#d9d3c7', '#c9c1b3', 4, 7), color: 0xb3aba0, roughness: .2, envMapIntensity: .8 });
   M.woodFloor = new THREE.MeshStandardMaterial({ map: planks(), roughness: .45, envMapIntensity: .9 });
   M.slats = new THREE.MeshStandardMaterial({ map: slats(), roughness: .6 });
   M.brick = new THREE.MeshStandardMaterial({ map: brick(), roughness: .85 });
-  M.plaster = new THREE.MeshStandardMaterial({ color: 0xeee6da, roughness: .9 });
+  M.plaster = new THREE.MeshStandardMaterial({ color: 0xc4baab, roughness: .9 });
   M.stone = new THREE.MeshStandardMaterial({ color: 0xcfc8bc, roughness: .55 });
-  const ct = ceilTex(); M.ceil = new THREE.MeshStandardMaterial({ map: ct[0], emissiveMap: ct[1], emissive: 0xffffff, emissiveIntensity: .9, roughness: .8, side: THREE.DoubleSide });
+  const ct = ceilTex(); M.ceil = new THREE.MeshStandardMaterial({ map: ct[0], emissiveMap: ct[1], color: 0x9a968f, emissive: 0xffffff, emissiveIntensity: .6, roughness: .8, side: THREE.DoubleSide });
   M.white = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: .18, metalness: .05 });
   M.wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: .5 });
   M.steel = new THREE.MeshStandardMaterial({ color: 0xbfc3c9, roughness: .22, metalness: .95 });
@@ -47,7 +47,7 @@ export function init(env, tex, audio) {
   M.green = new THREE.MeshStandardMaterial({ color: 0x0a2a14, emissive: 0x38ff7a, emissiveIntensity: 1.6 });
   M.red = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, emissive: 0xff3040, emissiveIntensity: 1.4 });
   M.cab = new THREE.MeshStandardMaterial({ color: 0xd9c9a8, emissive: 0x6a5a40, emissiveIntensity: .6, roughness: .3, metalness: .6, side: THREE.BackSide });
-  M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd6ecf2, roughness: .04, transparent: true, opacity: .22, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
+  M.glass = new THREE.MeshPhysicalMaterial({ color: 0xd6ecf2, roughness: .04, transparent: true, opacity: .1, envMapIntensity: .45, side: THREE.DoubleSide, depthWrite: false });
   M.street = new THREE.MeshBasicMaterial({ map: streetTex(), fog: false });
   M.metalArt = new THREE.MeshStandardMaterial({ color: 0xd8b46a, roughness: .12, metalness: 1 });
   const lc = document.createElement('canvas'); lc.width = 512; lc.height = 232; led = { c: lc, g: lc.getContext('2d'), t: new THREE.CanvasTexture(lc) }; led.t.colorSpace = THREE.SRGBColorSpace;

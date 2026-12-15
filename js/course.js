@@ -121,7 +121,7 @@ export function initCourse(tex) {
     g.fillStyle = '#b8b0a4'; for (let i = 0; i <= 4; i++) { g.fillRect(i * 128 - 1, 0, 2, h); g.fillRect(0, i * 128 - 1, w, 2); }
   }, { repeat: 1 });
   ft.repeat.set(27 / 4.8, (MALL.b1 - MALL.b0) / 4.8);
-  M.floor = new THREE.MeshStandardMaterial({ map: ft, roughness: .12, metalness: .05, envMapIntensity: 1.6 });
+  M.floor = new THREE.MeshStandardMaterial({ map: ft, color: 0xa39c92, roughness: .2, metalness: .05, envMapIntensity: .7 });
   const ct = TX.canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff8e8'; for (const [x, y] of [[64, 64], [192, 64], [64, 192], [192, 192]]) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }
@@ -133,9 +133,18 @@ export function initCourse(tex) {
     g.fillStyle = '#ddd'; g.fillRect(0, 124, w, 8);
   }, { repeat: 1, linear: false });
   for (const t of [ct, cte]) t.repeat.set(3, (MALL.b1 - MALL.b0) / 6);
-  M.ceil = new THREE.MeshStandardMaterial({ map: ct, emissiveMap: cte, emissive: 0xffffff, emissiveIntensity: .45, roughness: .8, side: THREE.DoubleSide });
-  M.wall = new THREE.MeshStandardMaterial({ color: 0xd9d3c8, roughness: .7, side: THREE.DoubleSide });
-  M.white = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: .35 });
+  M.ceil = new THREE.MeshStandardMaterial({ map: ct, color: 0x8f8b86, emissiveMap: cte, emissive: 0xffffff, emissiveIntensity: .45, roughness: .8, side: THREE.DoubleSide });
+  M.wall = new THREE.MeshStandardMaterial({ color: 0xa79d90, roughness: .7, side: THREE.DoubleSide });
+  // cladding for the store's blank end / back walls: stone panels, a dark plinth and a clerestory strip
+  const et = TX.canvasTex(512, 512, (g, w, h) => {
+    const r = TX.rng(21); g.fillStyle = '#b9ad9c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) { const v = 168 + Math.floor(r() * 26); g.fillStyle = `rgb(${v + 12},${v + 2},${v - 14})`; g.fillRect(x * 128 + 2, 60 + y * 66 + 2, 124, 62); }
+    g.fillStyle = '#2b3138'; g.fillRect(0, 0, w, 60); g.fillStyle = '#8fb4c8'; for (let x = 0; x < 8; x++) g.fillRect(x * 64 + 4, 10, 56, 40);
+    g.fillStyle = '#3a3f46'; g.fillRect(0, 456, w, 56);
+  }, { repeat: 1 });
+  M.ext = new THREE.MeshStandardMaterial({ map: et, color: 0xb4b0aa, roughness: .75, side: THREE.DoubleSide });
+  M.extL = M.ext.clone(); M.extL.map = et.clone(); M.extL.map.needsUpdate = true; M.extL.map.repeat.set(Math.round((MALL.b1 - MALL.b0) / 9), 1); et.repeat.set(3, 1);
+  M.white = new THREE.MeshStandardMaterial({ color: 0xc9c4bb, roughness: .35 });
   M.glassDoor = new THREE.MeshPhysicalMaterial({ color: 0xcfe6ee, roughness: .05, transparent: true, opacity: .28, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: .4, metalness: .7 });
   M.shops = SHOPS.map((s, i) => { const t = shopTex(s, i); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .45, roughness: .25 }); });
@@ -249,8 +258,8 @@ export function mallPiece() {
   for (let d = b0; d <= b1; d += 4) g.add(mesh(new THREE.BoxGeometry(8, .18, .14), M.dark, -34, H + .1, z(d), false));
   g.add(mesh(new THREE.BoxGeometry(.2, .3, L), M.dark, -38, H + .1, zc, false)); g.add(mesh(new THREE.BoxGeometry(.2, .3, L), M.dark, -30, H + .1, zc, false));
   // back + end walls
-  g.add(mesh(new THREE.PlaneGeometry(L, H + .4).rotateY(Math.PI / 2), M.wall, X1, H / 2, zc));
-  for (const d of [b0, b1]) g.add(mesh(new THREE.PlaneGeometry(W, H + .4), M.wall, (X0 + X1) / 2, H / 2, z(d)));
+  g.add(mesh(new THREE.PlaneGeometry(L, H + .4).rotateY(Math.PI / 2), M.extL, X1, H / 2, zc));
+  for (const d of [b0, b1]) g.add(mesh(new THREE.PlaneGeometry(W, H + .4), M.ext, (X0 + X1) / 2, H / 2, z(d)));
   // front glass wall with openings at the doors
   const ops = [MALL.in, MALL.out].map(d => [d - 8, d + 8]);
   const runs = [[b0, ops[0][0]], [ops[0][1], ops[1][0]], [ops[1][1], b1]];

@@ -579,6 +579,8 @@ const keys = {};
 addEventListener('keydown', e => {
   if (e.code === 'KeyM') { toggleMusic(); return; }
   if (mode === 'lobby') { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'Escape') exitLobby(); keys[e.code] = 1; return; }
+  if (e.code === 'KeyP' && !e.repeat && (mode === 'play' || userPause)) { setPause(!userPause); return; }
+  if (userPause) { if (e.code === 'Escape') setPause(false); return; }
   if (e.code === 'KeyE' && mode === 'play') { enterLobby(); return; }
   keys[e.code] = 1;
   if (mode === 'play') {
@@ -605,7 +607,14 @@ $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopP
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
 $('go').onclick = start; $('again').onclick = start;
-document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(1); if (mode === 'play') mode = 'pause'; } else { A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } } });
+let userPause = false;
+function setPause(on) {
+  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus(); }
+  else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } }
+}
+$('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setPause(!userPause); });
+$('resume').addEventListener('click', () => setPause(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(1); if (mode === 'play') setPause(true); } else if (!userPause) A.suspend(0); });
 
 function jump() {
   if (mode !== 'play') return;
@@ -672,11 +681,14 @@ const _v = new THREE.Vector3();
 function step(dt) {
   T += dt;
   const base = Math.min(42, 24 + dist * .003);
-  const target = P.walk ? 1.7 : Math.min(base, CO.vmaxAhead(dist, 60)) + (boost > 0 ? 14 : 0);
-  speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : 3));
+  // off-road sections ease the pace instead of braking hard: the cap grows with the base speed,
+  // is read far enough ahead to start slowing early, and is approached gently
+  const cap = CO.vmaxAhead(dist, Math.max(60, speed * 3.5)), capK = cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
+  const target = P.walk ? 1.7 : capK + (boost > 0 ? 14 : 0);
+  speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
   const dz = speed * dt; dist += dz; score += dz * (1 + combo * .1);
-  const pb = batt; if (!P.walk) batt -= dt * (1.25 + speed / 40 + (boost > 0 ? 1 : 0));
+  const pb = batt; if (!P.walk) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
   if (batt <= 0) { batt = 0; crash('batt'); return; }
   // zone & weather
@@ -870,10 +882,11 @@ function updateLook(dt, rdt) {
   const ld = nightK > .6 ? _v.set(.35, .8, -.3) : _v.copy(sunDir).setY(Math.max(.22, sunDir.y));
   sun.position.set(P.x + ld.x * 120, P.gy + ld.y * 120, -14 + ld.z * 120); sun.target.position.set(P.x, P.gy, -14);
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
+  if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
   for (const [i, l] of inLights.entries()) { l.visible = indoorK > .02; l.intensity = indoorK * 45; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * lerp(1, .55, cl) * (1 - indoorK * .35); hemi.intensity *= 1 - indoorK * .3;
-  R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .28);
+  R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4);
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
   for (const m of CITY.night.mats) {
@@ -1067,15 +1080,18 @@ new ResizeObserver(resize).observe(box);
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
-  const rdt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; quality(rdt);
+  const rdt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; quality(rdt);
   slow = Math.max(0, slow - rdt); const dt = rdt * (slow > 0 ? .45 : 1);
-  if (mode === 'play') step(Math.min(dt, .033)); else T += rdt;
+  // fixed sub-steps keep the game at real-time speed when the frame rate dips (no slow motion in heavy spots)
+  if (mode === 'play') { const t0 = performance.now(); for (let rem = dt; rem > 1e-4 && mode === 'play'; rem -= .034) step(Math.min(rem, .034));
+    if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
+  else T += rdt;
   if (mode === 'lobby') {
     if (LB.update(rdt, keys, cam, T) === 'exit') exitLobby();
     $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = '나가기'; $('lobbyBtn').classList.add('in');
     FX.uniforms.amt.value = 0; FX.uniforms.ca.value = 0; FX.uniforms.lens.value = 0; FX.uniforms.sunI.value = 0; FX.uniforms.wet.value = 0; FX.uniforms.vig.value = .3;
     flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash; FX.uniforms.time.value = T; FX.uniforms.warm.value = .2; FX.uniforms.night.value = 0;
-    R.toneMappingExposure = .95; bloom.strength = .3; bloom.threshold = .9;
+    R.toneMappingExposure = .78; bloom.strength = .22; bloom.threshold = .95;
     A.drive(0, 0, false, 0, false); A.musicTick(0, 0, false);
     R.info.reset(); composer.render(rdt); drawHud({ nightK: 0 }); return;
   }
@@ -1085,7 +1101,7 @@ function loop(now) {
   updatePlayerVisual(mode === 'play' ? dt : rdt, look);
   updateCamera(dt, rdt);
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(rdt);
-  FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 22) / 22, 0, 1) * .9 + (boost > 0 ? .9 : 0) : 0;
+  FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 24) / 26, 0, 1) * .5 + (boost > 0 ? .6 : 0) : 0;
   FX.uniforms.ca.value = boost > 0 ? 1 : clamp((speed - 32) / 12, 0, .4);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
   hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
@@ -1120,4 +1136,4 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('go').focus();
 }).catch(err => { $('ltxt').textContent = '에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'; console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };

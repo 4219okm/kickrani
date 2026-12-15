@@ -119,10 +119,17 @@ const crowns = [];
 function crown(i) { return crowns[i] || (crowns[i] = crownGeo(1000 + i * 77, 2.3)); }
 /* ---------- photoscanned props (Poly Haven, CC0), prepared for realtime: see README ---------- */
 // leaves close to the camera (between it and the rider) dissolve with a dither, so trees never hide the action
+// foliage never hides the road: fragments dissolve (ordered dither) when they are close to the camera,
+// and also inside a window around the screen centre where the rider and the path ahead are
 export function seeThrough(m, d0 = 5, d1 = 13) {
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-    { float vd = vViewPosition.z; if (vd < ${d1.toFixed(1)}) { float f = smoothstep(${d0.toFixed(1)}, ${d1.toFixed(1)}, vd); if (f < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) + .02) discard; } }`); };
-  m.customProgramCacheKey = () => 'seeThrough' + d0 + d1; return m;
+    { float vd = vViewPosition.z; if (vd < 46.) {
+      float f = smoothstep(${d0.toFixed(1)}, ${d1.toFixed(1)}, vd);
+      vec2 q = (-vViewPosition.xy / max(vd, .01) - vec2(0., -.1)) / vec2(.36, .46);
+      float w = smoothstep(.55, 1., length(q)); w = mix(w, 1., smoothstep(30., 46., vd));
+      f = min(f, .12 + .88 * w);
+      if (f < fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) + .02) discard; } }`); };
+  m.customProgramCacheKey = () => 'seeThrough2' + d0 + d1; return m;
 }
 export const MODELS = {};
 export function setModels(src) {

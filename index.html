@@ -69,7 +69,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <button id="boostBtn" aria-label="부스트">부스트</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
 <div id="fade"></div>
-<div class="ctl"><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn">전체화면</button></div>
+<div class="ctl"><button id="pauseBtn">일시정지</button><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn">전체화면</button></div>
 <div class="ov" id="start"><div class="pn">
 <h2>킥라니</h2>
 <div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
@@ -78,6 +78,11 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p>휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
 <button id="go">판교역에서 출발</button>
 </div>
+</div></div>
+<div class="ov" id="pauseOv" hidden><div class="pn">
+<h2>일시정지</h2>
+<p>P 또는 아래 버튼으로 계속합니다</p>
+<button id="resume">계속 달리기</button>
 </div></div>
 <div class="ov" id="over" hidden><div class="pn">
 <h2 id="why">사고 발생!</h2>
