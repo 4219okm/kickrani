@@ -386,6 +386,33 @@ function seedWorld() {
 
 /* ================= dynamic actors ================= */
 // type: car | bus | taxi | bike | gorani | ped | cone | fence | jersey | ramp | item | walker | oncoming | waiting
+// ---- TEMP(dev): auto-drive. Toggle with T or the 자동 button. Remove this block, autoSteer() calls and #autoBtn before release.
+let auto = false, autoOverT = 0;
+function setAuto(v) { auto = v; const b = $('autoBtn'); if (b) { b.setAttribute('aria-pressed', v); b.textContent = v ? '자동 켬' : '자동 끔'; } }
+function autoSteer(cx, hw) {
+  const m = Math.min(.5, hw * .4), lo = cx - hw + m, hi = cx + hw - m, N = 15, H = 3.2; let best = P.x, bc = 1e9, jumpNow = false;
+  for (let i = 0; i < N; i++) {
+    const x = lo + (hi - lo) * i / (N - 1); let c = Math.abs(x - P.x) * .3 + Math.abs(x - cx) * .04, hop = false;
+    for (const o of dyn) {
+      if (o.dead || o.t === 'decor' || o.t === 'ramp') continue;
+      const z = o.g.position.z, len = (o.g.userData.len || 1) / 2 + .6; if (z > len + 1) continue;
+      const t = Math.max(0, -z - len) / Math.max(1, speed - (o.v || 0)); if (t > H) continue;
+      let ox = o.g.position.x, hx = (DIM[o.t] ? DIM[o.t][0] : .5);
+      if (o.t === 'item') { if (Math.abs(x - ox) < .7) c -= 1.5 / (t + .5); continue; }
+      if (o.t === 'ped' || o.t === 'gorani') { const sv = o.t === 'ped' ? (o.walk || 1.5) : 7.5, sw = (o.dir || 0) * sv * (t + .4); ox += sw / 2; hx += Math.abs(sw) / 2; }
+      if (o.lc === 1) { hx += Math.abs(o.tx - ox) / 2; ox = (ox + o.tx) / 2; }
+      const gap = Math.abs(x - ox) - hx - .5;
+      if (gap < 0) { c += 100 + (H - t) * 20; if (t < .22 && DIM[o.t] && DIM[o.t][2] < 1.3) hop = true; } else if (gap < 1.2) c += (1.2 - gap) * 6 / (t + .3);
+    }
+    for (const o of scenery) {
+      const cs = o.userData.cols; if (!cs || o.position.z > 2 || o.position.z < -Math.max(12, speed * H)) continue;
+      for (const k of cs) { const gap = Math.abs(x - o.position.x - (k.x || 0)) - k.hx - .5; if (gap < 0) c += 120; else if (gap < .8) c += (.8 - gap) * 4; }
+    }
+    if (c < bc) { bc = c; best = x; jumpNow = hop; }
+  }
+  if (jumpNow && !P.air && !P.walk) jump();
+  return best;
+}
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
 const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.6, .35, 1.35], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.8, .15, 1.15], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
 function bakeVehicle(g) {
@@ -582,6 +609,7 @@ const camPos = new THREE.Vector3(0, 2, 5), camLook = new THREE.Vector3();
 const keys = {};
 addEventListener('keydown', e => {
   if (e.code === 'KeyM') { toggleMusic(); return; }
+  if (e.code === 'KeyT' && !e.repeat) { setAuto(!auto); return; } // TEMP(dev)
   if (mode === 'lobby') { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'Escape') exitLobby(); keys[e.code] = 1; return; }
   if (e.code === 'KeyP' && !e.repeat && (mode === 'play' || userPause)) { setPause(!userPause); return; }
   if (userPause) { if (e.code === 'Escape') setPause(false); return; }
@@ -616,6 +644,7 @@ function setPause(on) {
   if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus(); }
   else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } }
 }
+$('autoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setAuto(!auto); }); if (/[?&]auto\b/.test(location.search)) setAuto(true); // TEMP(dev)
 $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setPause(!userPause); });
 $('resume').addEventListener('click', () => setPause(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(1); if (mode === 'play') setPause(true); } else if (!userPause) A.suspend(0); });
@@ -716,6 +745,7 @@ function step(dt) {
   const vLat = P.walk ? 2.6 : clamp(2.2 + hw * .9, 3.6, 5.8);
   let targetVx = input * vLat * ramp;
   if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
+  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = clamp((autoSteer(cx, hw) - P.x) * 7, -vLat, vLat); } // TEMP(dev)
   P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
@@ -1120,6 +1150,7 @@ function loop(now) {
     A.drive(0, 0, false, 0, false); A.musicTick(0, 0, false);
     R.info.reset(); composer.render(rdt); drawHud({ nightK: 0 }); return;
   }
+  if (auto && mode === 'over') { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
   if (mode === 'over') { for (const o of dyn) { if (o.dead) { o.g.position.y += o.dvy * rdt; o.dvy -= 22 * rdt; } } }
   const look = updateLook(dt, rdt);
   updateParticles(mode === 'play' ? dt : rdt * .2);
