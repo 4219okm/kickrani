@@ -596,7 +596,7 @@ hud.addEventListener('pointermove', e => {
   if (!touch || mode !== 'play') return;
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
   if (Math.abs(dx) > 8) touch.moved = 1;
-  touch.steerX = clamp(touch.px + dx / box.clientWidth * 16, -4.5, 4.5);
+  touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
   if (dy > 60 && !touch.boosted) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
@@ -692,11 +692,12 @@ function step(dt) {
   let input = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   // eased steering: input ramps in (a tap is a small nudge, holding builds up), releases quickly,
   // and the top lateral speed is scaled to the width of the path so narrow sections stay controllable
-  P.steer += (input - P.steer) * Math.min(1, dt * (input === 0 || input * P.steer < 0 ? 9 : 4.2));
-  const vLat = P.walk ? 3 : clamp(2.6 + hw * 1.25, 4.4, 7.6);
-  let targetVx = P.steer * vLat;
-  if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 5, -vLat, vLat);
-  P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? 4.5 : 7));
+  P.hold = input !== 0 && input === P.steer ? (P.hold || 0) + dt : 0; P.steer = input;
+  const hk = Math.min(1, P.hold / .5), ramp = .34 + .66 * hk * hk * (3 - 2 * hk);
+  const vLat = P.walk ? 2.6 : clamp(2.2 + hw * .9, 3.6, 5.8);
+  let targetVx = input * vLat * ramp;
+  if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
+  P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
   P.x += P.vx * dt;
   const wall = sg.bridge || sg.indoor;
   let lo = cx - hw, hi = cx + hw;
@@ -705,7 +706,7 @@ function step(dt) {
   if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   if (P.walk) { /* bounds handled above */ } else if (P.x - cx > hw) { if (P.vx > 3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x + .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.min(P.vx, 0); P.x = Math.max(cx + hw, P.x - 9 * dt); }
   if (!P.walk && P.x - cx < -hw) { if (P.vx < -3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x - .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.max(P.vx, 0); P.x = Math.min(cx - hw, P.x + 9 * dt); }
-  P.lean += ((P.walk ? 0 : -P.vx * .05) - (P.walk ? 0 : CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 6);
+  P.lean += ((P.walk ? 0 : -P.vx * .04) - (P.walk ? 0 : CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 6);
   // vertical (P.y is the height above the course surface)
   P.vy -= 20 * dt; P.y += P.vy * dt;
   if (P.y <= 0) { if (P.air) { A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
@@ -943,7 +944,7 @@ function updatePlayerVisual(dt, look) {
   if (!rider) return;
   const r = rider.root;
   r.position.set(P.x, P.gy + P.y, 0); r.rotation.order = 'YXZ';
-  const yawT = -Math.atan(CO.slopeX(dist + 2)) - P.vx * .016; P.yaw += (yawT - P.yaw) * Math.min(1, dt * 8);
+  const yawT = -Math.atan(CO.slopeX(dist + 2)) - P.vx * .01; P.yaw += (yawT - P.yaw) * Math.min(1, dt * 8);
   const pitch = Math.atan(CO.slopeY(dist));
   r.rotation.set((P.air ? -.06 - P.vy * .008 : -Math.min(.04, (speed - 16) * .002)) + pitch, P.yaw, P.lean);
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= (mode === 'play' ? speed : 0) * dt / .13;
@@ -969,7 +970,7 @@ function updateCamera(dt, rdt) {
   const bx = CO.px(dist - 6), ax = CO.px(dist + 22 + sp * 4), by = CO.py(dist - 5), ay = CO.py(dist + 20);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   const want = _v.set(bx + camLagX * .8 - P.lean * 1.4, camGY + 4.1 + P.y * .35 - sp * .25 - bo * .35 + (P.air ? .4 : 0) - (P.indoor ? .3 : 0), 6.2 + sp * .6 + bo * 1.2 - camPunch * 1.2);
-  const look = camLook.set(ax + u * .8 + P.vx * .18, camGY * .3 + ay * .7 + .4 + P.y * .55, -22 - sp * 4);
+  const look = camLook.set(ax + u * .8 + P.vx * .1, camGY * .3 + ay * .7 + .4 + P.y * .55, -22 - sp * 4);
   if (mode === 'play' && camIntro < 2.2) { // swoop from a low front-side angle into the chase position
     const t = smooth(clamp(camIntro / 2.2, 0, 1)), a = (1 - t) * 2.4;
     want.set(lerp(P.x + Math.sin(a) * 5, want.x, t), lerp(P.gy + 1.0, want.y, t), lerp(-Math.cos(a) * 5 + 1, want.z, t));
@@ -990,7 +991,7 @@ function updateCamera(dt, rdt) {
   cam.position.set(camPos.x + dx + rnd(-1, 1) * (vib + sh), camPos.y + dy + rnd(-1, 1) * (vib + sh), camPos.z);
   cam.lookAt(look);
   // yaw into the turn and roll with the lean (banking like a bike cam)
-  camYaw += (-P.vx * .012 - camYaw) * k(4); camRoll += ((play ? P.lean * .5 - P.vx * .004 : 0) - camRoll) * k(5);
+  camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .4 - P.vx * .0025 : 0) - camRoll) * k(5);
   cam.rotateY(camYaw); cam.rotateZ(camRoll);
   shake = Math.max(0, shake - rdt * 1.6);
 }
