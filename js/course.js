@@ -86,7 +86,8 @@ export const onRoad = d => { const k = segAt(d).kind; return k === 'road'; };
 export function blocked(side, d) { const s = segAt(d); return side > 0 ? !!s.bR : !!s.bL; }
 export function riding(side, d) { const s = segAt(d); return side > 0 ? !!(s.onR || s.bR) : !!(s.onL || s.bL); }
 // building lots reserved by set pieces (the department store occupies the left lots)
-const LOTS = [{ side: -1, d0: 860, d1: 1165 }];
+export const CAFE_AT = 366; // landmark cafe on the right walk
+const LOTS = [{ side: -1, d0: 860, d1: 1165 }, { side: 1, d0: CAFE_AT - 10, d1: CAFE_AT + 10 }];
 export function lotFree(side, d0, d1) {
   for (const l of LOTS) { if (l.side !== side) continue; const a = wrap(d0), b = a + (d1 - d0); if (b > l.d0 && a < l.d1) return false; }
   return true;

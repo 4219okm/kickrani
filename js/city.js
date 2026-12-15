@@ -70,13 +70,10 @@ export function initCity(aniso) {
   C.glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd9e6, roughness: .04, metalness: 0, transmission: 0, transparent: true, opacity: .32, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
   C.redSign = std(0xc8103f, { roughness: .4 });
   C.bark = new THREE.MeshStandardMaterial({ map: TX.bark(), roughness: .95 });
-  C.leaves = [[11, 102], [23, 96], [37, 88], [51, 110]].map(([s, h]) => {
-    const t = TX.leaves(s, h);
-    const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: .42, side: THREE.DoubleSide, roughness: .85, metalness: 0 });
-    m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: .42, side: THREE.DoubleSide });
-    seeThrough(m); return m;
-  });
-  C.hedge = new THREE.MeshStandardMaterial({ map: TX.leaves(99, 100), alphaTest: .35, side: THREE.DoubleSide, roughness: .9 });
+  C.wind = { value: 0 };
+  // tree crowns: [seed, hue, lightness, saturation] - two zelkova greens, a yellower ginkgo, a deeper green
+  C.leaves = [[11, 100, 0, 0], [23, 108, -2, -4], [37, 84, 2, 0], [51, 93, 1, -2]].map(([sd, h, l, sa]) => leafy(TX.foliage(sd, h, l, sa), true));
+  C.hedge = leafy(TX.foliage(99, 106, -2, 0));
   C.lampHead = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, emissive: 0xfff0d0, emissiveIntensity: 0, roughness: .3, metalness: .5 });
   night.mats.push(C.lampHead); C.lampHead.userData.lamp = 1;
   C.glowTex = TX.flare();
@@ -101,10 +98,33 @@ export function initCity(aniso) {
   C.cloudMats = [1, 2, 3, 4].map(s => new THREE.SpriteMaterial({ map: TX.cloud(s * 31), transparent: true, depthWrite: false, fog: false, opacity: .9 }));
   C.water = new THREE.MeshStandardMaterial({ color: 0x34586a, roughness: .05, metalness: .2, envMapIntensity: 1.2 });
   C.reed = std(0x8b9558, { roughness: .9 });
-  C.grassTuft = new THREE.MeshStandardMaterial({ map: TX.leaves(321, 85), alphaTest: .4, side: THREE.DoubleSide, roughness: 1 });
+  C.grassTuft = leafy(TX.foliage(321, 84, 5, -6));
 }
 
-/* ---------- trees: alpha-card crowns with spherical normals ---------- */
+/* ---------- foliage material ---------- */
+// Leaf cards carry rounded "volume" normals, so the usual back-face normal flip is removed (it would light half of
+// them inside out). Edges are smoothed with alpha-to-coverage, the crown sways a little, and leaves glow when the
+// sun is behind them. Vertex colours darken the inside and underside of a crown.
+function leafy(tex, sway) {
+  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: .5, side: THREE.DoubleSide, roughness: .82, metalness: 0, envMapIntensity: .35, vertexColors: !!sway });
+  m.alphaToCoverage = true;
+  m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5, side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uWind = C.wind;
+    if (sway) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float ph = modelMatrix[3].x * 1.7 + position.y * .45 + position.x * .3 + position.z * .3, k = smoothstep(4., 9., position.y) * .07;
+        transformed.x += sin(uWind * 1.6 + ph) * k; transformed.z += cos(uWind * 1.25 + ph * 1.3) * k; transformed.y += sin(uWind * 2.1 + ph * .7) * k * .4; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      { float back = pow(max(dot(normalize(vViewPosition), -directionalLights[0].direction), 0.), 4.);
+        reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * back * .3; }
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'leafy' + (sway ? 1 : 0);
+  return m;
+}
+/* ---------- hedge / bush crown: alpha cards with spherical normals ---------- */
 function crownGeo(seed, size) {
   const r = TX.rng(seed), parts = [];
   const n = 26;
@@ -114,7 +134,6 @@ function crownGeo(seed, size) {
     const c = new THREE.Vector3(Math.sin(ph) * Math.cos(th) * rad * 1.2, Math.cos(ph) * rad * .85, Math.sin(ph) * Math.sin(th) * rad * 1.2);
     p.rotateX(r() * Math.PI); p.rotateY(r() * Math.PI); p.rotateZ(r() * Math.PI);
     p.translate(c.x, c.y, c.z);
-    // spherical normals so the crown shades like a volume
     const pos = p.attributes.position, nor = p.attributes.normal, v = new THREE.Vector3();
     for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).multiply(new THREE.Vector3(1, 1.3, 1)).normalize(); nor.setXYZ(k, v.x, v.y, v.z); }
     parts.push(p);
@@ -122,21 +141,101 @@ function crownGeo(seed, size) {
   return mergeGeometries(parts);
 }
 const crowns = [];
-function crown(i) { return crowns[i] || (crowns[i] = crownGeo(1000 + i * 77, 2.3)); }
-/* ---------- photoscanned props (Poly Haven, CC0), prepared for realtime: see README ---------- */
-// leaves close to the camera (between it and the rider) dissolve with a dither, so trees never hide the action
-// foliage never hides the road: fragments dissolve (ordered dither) when they are close to the camera,
-// and also inside a window around the screen centre where the rider and the path ahead are
-export function seeThrough(m, d0 = 5, d1 = 13) {
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-    { float vd = vViewPosition.z; if (vd < 46.) {
-      float f = smoothstep(${d0.toFixed(1)}, ${d1.toFixed(1)}, vd);
-      vec2 q = (-vViewPosition.xy / max(vd, .01) - vec2(0., -.1)) / vec2(.36, .46);
-      float w = smoothstep(.55, 1., length(q)); w = mix(w, 1., smoothstep(30., 46., vd));
-      f = min(f, .12 + .88 * w);
-      if (f < fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) + .02) discard; } }`); };
-  m.customProgramCacheKey = () => 'seeThrough2' + d0 + d1; return m;
+export function crown(i) { return crowns[i] || (crowns[i] = crownGeo(1000 + i * 77, 2.3)); }
+
+/* ---------- street and park trees ---------- */
+// Built once as a few templates (bark mesh + one leaf mesh: a dark leafy core wrapped in leaf cards) and instanced.
+// The bare trunk reaches above the chase camera's eye height, so foliage can never cover the road or path ahead;
+// only the trunk can stand in the way, as on a real pavement. A zelkova spreads like a vase, a ginkgo stands narrow.
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function limb(out, a, b, r0, r1, seg) {
+  const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+  const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, true); g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), d.normalize())); g.translate(a.x, a.y, a.z);
+  const uv = g.attributes.uv, tu = Math.max(1, Math.round(r0 * 7));
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * tu, uv.getY(i) * len / 2.2);
+  out.push(g);
 }
+function buildTree(kind, seed, far, bg) {
+  const r = TX.rng(seed), bark = [], leaf = [], zel = kind === 'zelkova';
+  // leaves start at `clear`: above the camera for trees along the way, lower (a natural shape) for background trees
+  const clear = bg ? (zel ? 2.7 : 2.3) : (zel ? 5.4 : 5.3);
+  const R = zel ? (bg ? V3(3.7, 3.1, 3.7) : V3(3.4, 2.55, 3.4)) : (bg ? V3(2.2, 4.3, 2.2) : V3(2.1, 3.7, 2.1));
+  const cc = V3((r() - .5) * .7, clear + R.y * .96, (r() - .5) * .7);
+  const fork = V3(cc.x * .75, clear - (zel ? (bg ? .6 : 1.6) : .2), cc.z * .75), bow = V3((r() - .5) * .34, 0, (r() - .5) * .34);
+  const m1 = V3(fork.x * .25 + bow.x, fork.y * .36, fork.z * .25 + bow.z), m2 = V3(fork.x * .7 + bow.x * .6, fork.y * .72, fork.z * .7 + bow.z * .6);
+  // cluster centres (same for the near and the far model, so the outline does not change with distance)
+  const cl = [], a0 = r() * 6.28, at = (a, rr, hy) => V3(cc.x + Math.cos(a) * R.x * rr, cc.y + R.y * hy, cc.z + Math.sin(a) * R.z * rr);
+  if (zel) {
+    for (let i = 0; i < 6; i++) cl.push({ c: at(a0 + i * 1.047 + (r() - .5) * .5, .6 + r() * .14, -.3 + (r() - .5) * .16), low: 1 });
+    for (let i = 0; i < 4; i++) cl.push({ c: at(a0 + .6 + i * 1.571 + (r() - .5) * .6, .32 + r() * .12, .26 + (r() - .5) * .14) });
+    cl.push({ c: at(0, 0, .56) });
+    for (let i = 0; i < 2; i++) cl.push({ c: at(r() * 6.28, .86, -.12 + r() * .3), out: 1 });
+  } else {
+    [[-.64, .6], [-.28, .7], [.1, .58], [.46, .38]].forEach(([hy, rr], j) => { for (let i = 0; i < 3; i++) cl.push({ c: at(a0 + j * 1.05 + i * 2.094 + (r() - .5) * .5, rr, hy + (r() - .5) * .1), low: j === 0 }); });
+    cl.push({ c: at(0, 0, .8) });
+  }
+  // wood
+  const rs = far ? 5 : 9, th = bg ? .85 : 1;
+  limb(bark, V3(0, -.1, 0), V3(bow.x * .2, .5, bow.z * .2), .46 * th, .31 * th, rs); limb(bark, V3(bow.x * .2, .45, bow.z * .2), m1, .31 * th, .26 * th, rs);
+  limb(bark, m1, m2, .26 * th, .22 * th, rs); limb(bark, m2, fork, .22 * th, .19 * th, rs);
+  if (zel) {
+    limb(bark, fork, V3(cc.x, cc.y + R.y * .2, cc.z), .15, .05, far ? 4 : 6);
+    for (const k of cl) if (k.low && (!far || r() < .5)) { const e = k.c.clone().lerp(fork, .1), h = fork.clone().lerp(e, .45).add(V3(0, .5, 0)); limb(bark, fork, h, .14 * th, .09, far ? 4 : 6); limb(bark, h, e, .09, .035, far ? 4 : 5); }
+  } else {
+    limb(bark, fork, V3(cc.x, cc.y + R.y * .72, cc.z), .18 * th, .04, far ? 4 : 7);
+    if (!far) for (const k of cl) if (k.low) limb(bark, V3(cc.x, k.c.y - .8, cc.z), k.c, .07, .03, 5);
+  }
+  // leaves
+  const yMin = clear - .1, v = new THREE.Vector3(), nA = new THREE.Vector3(), nB = new THREE.Vector3();
+  const shade = p => { const t = Math.min(1, Math.hypot((p.x - cc.x) / R.x, (p.y - cc.y) / R.y, (p.z - cc.z) / R.z)), hy = THREE.MathUtils.clamp((p.y - (cc.y - R.y)) / (2 * R.y), 0, 1); return .38 + .62 * Math.min(1, t * .5 + hy * .64); };
+  const card = (c, size, spread) => {
+    const s = size * (.8 + r() * .4), p = new THREE.PlaneGeometry(s, s);
+    p.rotateX(r() * Math.PI); p.rotateY(r() * Math.PI); p.rotateZ(r() * Math.PI);
+    const t = r() * 6.283, ph = Math.acos(2 * r() - 1), rad = spread * Math.cbrt(r());
+    p.translate(c.x + Math.sin(ph) * Math.cos(t) * rad, c.y + Math.cos(ph) * rad * .8, c.z + Math.sin(ph) * Math.sin(t) * rad);
+    const pos = p.attributes.position, nor = p.attributes.normal, col = new Float32Array(pos.count * 3), tint = .88 + r() * .24;
+    for (let k = 0; k < pos.count; k++) {
+      v.fromBufferAttribute(pos, k); if (v.y < yMin) { v.y = yMin + (v.y - yMin) * .12; pos.setY(k, v.y); }
+      nA.copy(v).sub(c).normalize(); nB.copy(v).sub(cc); nB.y *= 1.2; nB.normalize(); nA.multiplyScalar(.55).addScaledVector(nB, .45).normalize(); nor.setXYZ(k, nA.x, nA.y, nA.z);
+      col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = shade(v) * tint;
+    }
+    p.setAttribute('color', new THREE.BufferAttribute(col, 3)); leaf.push(p);
+  };
+  { // core: a solid leafy mass that keeps the sky from showing through
+    const k = far ? .74 : .6, g = new THREE.SphereGeometry(1, far ? 8 : 10, far ? 5 : 7), pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i); nA.set(v.x / R.x, v.y / R.y, v.z / R.z).normalize(); nor.setXYZ(i, nA.x, nA.y, nA.z);
+      v.set(cc.x + v.x * R.x * k, Math.max(yMin + .15, cc.y + R.y * .06 + v.y * R.y * k), cc.z + v.z * R.z * k); pos.setXYZ(i, v.x, v.y, v.z);
+      uv.setXY(i, .5 + ((uv.getX(i) * 5 % 1) - .5) * .3, .5 + ((uv.getY(i) * 3 % 1) - .5) * .3);
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = far ? shade(v) * .78 : .3 + .22 * shade(v);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); leaf.push(g);
+  }
+  const big = zel ? 2.45 : 2.0;
+  if (far) for (const k of cl) { card(k.c, big * 1.35, .3); card(k.c, big * 1.2, .8); }
+  else for (const k of cl) for (let i = 0; i < (k.out ? 6 : zel ? 10 : 9); i++) card(k.c, big * (k.out ? .85 : 1), k.out ? .7 : zel ? 1.15 : .9);
+  const out = { bark: mergeGeometries(bark), leaf: mergeGeometries(leaf) };
+  out.bark.userData.shared = out.leaf.userData.shared = 1; return out;
+}
+// kinds of tree: [species, seed, leaf materials]; each is built for the wayside (high crown) and the background (low crown)
+const TREE_KINDS = [['zelkova', 11, [0, 1, 3]], ['zelkova', 23, [0, 1, 3]], ['zelkova', 37, [0, 1]], ['ginkgo', 51, [2, 3]], ['ginkgo', 67, [2]]], TREES = {};
+// bg: a background tree, away from where anyone rides or walks
+export function tree(x, s = 1, type, bg) {
+  const i = type != null ? type % TREE_KINDS.length : Math.floor(Math.random() * TREE_KINDS.length), key = i + (bg ? 'b' : 'w'), [kind, seed, mats] = TREE_KINDS[i];
+  const t = TREES[key] || (TREES[key] = { near: buildTree(kind, seed, false, bg), far: buildTree(kind, seed, true, bg) }), lm = C.leaves[pick(mats)];
+  const sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05), sy = sc * rnd(.98, 1.07), ry = Math.random() * 6.28;
+  const level = tp => {
+    const g = new THREE.Group(); g.userData.baked = 1;
+    const b = new THREE.Mesh(tp.bark, C.bark); b.castShadow = b.receiveShadow = true;
+    const l = new THREE.Mesh(tp.leaf, lm); l.castShadow = true; l.customDepthMaterial = lm.userData.depth;
+    b.scale.set(sc, sy, sc); l.scale.set(sc, sy, sc); b.rotation.y = l.rotation.y = ry; g.add(b, l);
+    if (!bg) g.add(mesh(G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; }), C.darkMetal, 0, .17, 0, false));
+    return g;
+  };
+  const lod = new THREE.LOD(); lod.addLevel(level(t.near), 0); lod.addLevel(level(t.far), bg ? 45 : 65); lod.position.x = x; return lod;
+}
+/* ---------- photoscanned props (Poly Haven, CC0), prepared for realtime: see README ---------- */
 export const MODELS = {};
 export function setModels(src) {
   for (const k in src) {
@@ -145,8 +244,6 @@ export function setModels(src) {
       if (!o.isMesh) return; const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.userData.shared = 1;
       const m = o.material; m.envMapIntensity = .7;
       if (m.alphaTest > 0 || m.transparent) { m.transparent = false; m.alphaTest = .4; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; }
-      if (m.alphaTest > 0 && k === 'tree') m.color.setRGB(.62, .8, .5);
-      if (k === 'tree') seeThrough(m, m.alphaTest > 0 ? 5 : 3, m.alphaTest > 0 ? 13 : 7);
       parts.push({ geo, mat: m, leaf: m.alphaTest > 0 });
     });
     MODELS[k] = parts;
@@ -155,32 +252,6 @@ export function setModels(src) {
 export function scanned(k, cast = true) {
   const g = new THREE.Group(); g.userData.baked = 1;
   for (const p of MODELS[k]) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = cast; m.receiveShadow = !p.leaf; g.add(m); }
-  return g;
-}
-// street / park tree: the scanned jacaranda up close, the light procedural tree beyond ~70 m (LOD)
-export function tree(x, s = 1, type, lite) {
-  const far = procTree(s, type);
-  if (!MODELS.tree || lite) { far.position.x = x; return far; }
-  const near = scanned('tree'); near.scale.setScalar(s * rnd(.3, .36)); near.scale.y *= rnd(1.3, 1.5); near.rotation.y = Math.random() * 6.28;
-  near.add(mesh(G('grate', () => new THREE.BoxGeometry(1.4, .06, 1.4)), C.darkMetal, 0, .17 / near.scale.y, 0, false)); near.children[near.children.length - 1].scale.set(1 / near.scale.x, 1 / near.scale.y, 1 / near.scale.x);
-  const lod = new THREE.LOD(); lod.addLevel(near, 0); lod.addLevel(far, 48); lod.position.x = x; return lod;
-}
-function procTree(s = 1, type) {
-  const g = new THREE.Group();
-  const h = 3.2 * s;
-  const trunk = mesh(G('trunk', () => new THREE.CylinderGeometry(.11, .19, 1, 8).translate(0, .5, 0)), C.bark, 0, 0, 0); trunk.scale.set(s, h, s); g.add(trunk);
-  const b1 = mesh(G('branch', () => new THREE.CylinderGeometry(.04, .08, 1.6, 6).translate(0, .8, 0)), C.bark, 0, h * .8, 0); b1.rotation.z = .6; b1.scale.setScalar(s); g.add(b1);
-  const b2 = b1.clone(); b2.rotation.set(0, 2, -.55); g.add(b2);
-  const leafMat = C.leaves[type ?? Math.floor(Math.random() * C.leaves.length)];
-  const nC = 2 + Math.floor(Math.random() * 2);
-  for (let i = 0; i < nC; i++) {
-    const c = new THREE.Mesh(crown(Math.floor(Math.random() * 5)), leafMat);
-    c.customDepthMaterial = leafMat.userData.depth; c.castShadow = true; c.receiveShadow = true;
-    c.position.set(rnd(-.5, .5) * s, h + (1.2 + i * .55) * s, rnd(-.5, .5) * s); c.scale.setScalar(s * rnd(.85, 1.15)); c.rotation.y = Math.random() * 6;
-    g.add(c);
-  }
-  // tree grate
-  g.add(mesh(G('grate', () => new THREE.BoxGeometry(1.4, .06, 1.4)), C.darkMetal, 0, .17, 0, false));
   return g;
 }
 export function hedge(x, len) {

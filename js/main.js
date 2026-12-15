@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as A from './audio.js';
 import * as TX from './tex.js';
 import * as CITY from './city.js';
+import * as HERO from './hero.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
 import * as LB from './lobby.js';
@@ -51,7 +52,7 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 function dayState(d) {
-  const t = (((d % LOOP) + LOOP) % LOOP) / LOOP;
+  const t = window.__tod ?? (((d % LOOP) + LOOP) % LOOP) / LOOP; // __tod: dev override of the time of day
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
   const a = DAY[i], b = DAY[i + 1], f = smooth((t - a[0]) / (b[0] - a[0]));
   const col = (x, y) => tmpC1.set(x).lerp(tmpC2.set(y), f).getHex();
@@ -168,7 +169,7 @@ const loads = [
   gltfBin('michelle.glb').then(g => AS.michelle = g),
   gltfBin('xbot.glb').then(g => AS.xbot = g),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
-  ...['tree_jacaranda', 'bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
+  ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
     const d = hdrL.parse(b), t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
     t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = true; t.needsUpdate = true; AS.hdr = t;
@@ -177,7 +178,9 @@ const loads = [
 const asphalt = { map: TL('asphalt_02_diff.jpg'), normalMap: TL('asphalt_02_nor.jpg'), roughnessMap: TL('asphalt_02_rough.jpg') };
 const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL('interlocking_concrete_pavers_nor.jpg'), roughnessMap: TL('interlocking_concrete_pavers_rough.jpg') };
 const grass = { map: TL('leafy_grass_diff.jpg'), normalMap: TL('leafy_grass_nor.jpg'), roughnessMap: TL('leafy_grass_rough.jpg') };
-for (const s of [asphalt, pavers, grass]) s.map.colorSpace = THREE.SRGBColorSpace;
+const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
+const planks = { map: TL('brown_planks_03_diff.jpg'), normalMap: TL('brown_planks_03_nor.jpg'), roughnessMap: TL('brown_planks_03_rough.jpg') };
+for (const s of [asphalt, pavers, grass, brick, planks]) s.map.colorSpace = THREE.SRGBColorSpace;
 
 /* ================= static ground with scrolling textures ================= */
 const PLANE_L = 900, PLANE_Z = -PLANE_L / 2 + 40;
@@ -261,11 +264,12 @@ function sideFree(s, z) { return !CO.blocked(s, dist - z); }
 function dispose(o) { scene.remove(o); if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
 const side = { '-1': 0, '1': 0 }; let propNext = 0, lampFlip = 0, decoNext = 0, farNext = 0, treeNext = 0;
 const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '판교 타워', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
+const heroAt = { '-1': -1e9, '1': -1e9 }; // last landmark cafe on each side, so they stay well apart
 function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
   if (!CO.lotFree(s, d, d + 24)) return 12;
   if (k === 'station' || k === 'tech') {
-    if (k === 'station' && s > 0 && Math.random() < .45) { for (let i = 0; i < 5; i++) { const x = rnd(13, 30); place(CITY.tree(x, rnd(1.1, 1.5), undefined, x > 17), z - i * 3); } return 16; }
+    if (k === 'station' && s > 0 && Math.random() < .45) { for (let i = 0; i < 5; i++) { const x = rnd(13, 30); place(CITY.tree(x, rnd(1.1, 1.5), undefined, x > 20), z - i * 3); } return 16; }
     const w = rnd(14, 24), dd = rnd(14, 24), h = k === 'tech' ? rnd(30, 95) : rnd(22, 60);
     const lbl = Math.random() < .55 ? pick(COMPANIES) : null;
     const b = place(CITY.building({ side: s, w, h, d: dd, label: lbl }), z - dd / 2);
@@ -282,7 +286,7 @@ function sceneryAt(s, z) {
         while ((Math.abs(x - c) < 4.6 || CO.segAt(td).park && x < c && x < 13) && n++ < 8) x = rnd(12, 62);
         if (Math.abs(x - c) < 4.6) continue;
       }
-      place(CITY.tree(x, rnd(1.1, 1.7), undefined, s < 0 || Math.abs(x - CO.px(td)) > 11), tz);
+      place(CITY.tree(x, rnd(1.1, 1.7), undefined, s < 0 || Math.abs(x - CO.px(td)) > 20), tz);
     }
     if (Math.random() < .3) place(CITY.hill(s), z - 15); return rnd(7, 11);
   }
@@ -290,7 +294,7 @@ function sceneryAt(s, z) {
     if (s < 0) { place(CITY.water(-30, 26), z - 13); place(CITY.reeds(-22.5), z - 6); place(CITY.reeds(-37.5), z - 18); if (Math.random() < .35) place(CITY.hill(-1), z - 13); return 26; }
     place(CITY.tree(rnd(13, 20), 1.3), z); if (Math.random() < .5) { const w = rnd(10, 14), dd = rnd(10, 14); place(CITY.building({ side: s, w, h: rnd(12, 22), d: dd, mat: CITY.FAC[6] }), z - 4 - dd / 2); return dd + 5; } return rnd(6, 10);
   }
-  if (k === 'cafe') { const { g, d: dd } = CITY.shop(s); place(g, z - dd / 2); g.userData.lobby = { side: s, d: dd, name: pick(['카페 판교', '백현 로스터리', '카페 운중', '브루잉랩', '모닝 카페']), kind: 'cafe' }; return dd + rnd(.5, 2); }
+  if (k === 'cafe') { const name = pick(['카페 판교', '백현 로스터리', '카페 운중', '브루잉랩', '모닝 카페']), hero = !window.__nohero && d - heroAt[s] > 70 && Math.random() < .3, { g, d: dd } = hero ? HERO.cafeHouse(s, name) : CITY.shop(s); if (hero) heroAt[s] = d; place(g, z - dd / 2); g.userData.lobby = { side: s, d: dd, name, kind: 'cafe' }; return dd + rnd(.5, 2); }
   return 12;
 }
 function streetProps(z) {
@@ -309,7 +313,7 @@ function streetProps(z) {
   { const gr = CITY.decal(CITY.C.grate, 4.15, .5, .9); gr.position.y = .02; place(gr, z - 6); }
   lampFlip ^= 1;
   if (lampFlip) { if (sideFree(1, z)) place(CITY.streetLight(5.05, -1), z, COL.lamp); if (sideFree(-1, z - 15)) place(CITY.streetLight(-14.05, 1), z - 15, COL.lamp); }
-  if (k !== 'stream' || Math.random() < .4) { if (sideFree(1, z - 4)) place(CITY.tree(9.3, rnd(.9, 1.1)), z - 4, COL.tree); if (sideFree(-1, z - 10)) place(CITY.tree(-18.2, rnd(.9, 1.1)), z - 10, COL.tree); }
+  if (k !== 'stream' || Math.random() < .4) { if (sideFree(1, z - 4) && CO.lotFree(1, dist - z + 4 - 7, dist - z + 4 + 7)) place(CITY.tree(9.3, rnd(.9, 1.1)), z - 4, COL.tree); if (sideFree(-1, z - 10)) place(CITY.tree(-18.2, rnd(.9, 1.1)), z - 10, COL.tree); }
 }
 const XCOL = [{ x: 5.6, z: -4, hx: .16, hz: .16, h: 99, why: 'pole' }, { x: 5.4, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }, { x: -14.4, z: -4, hx: .16, hz: .16, h: 99, why: 'pole' }, { x: -14.2, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }];
 function roadDeco(z) {
@@ -334,6 +338,7 @@ const PIECES = [];
   for (let d = a0; d < a1; d += 150) { const a = d, b = Math.min(d + 150, a1); PIECES.push({ d: a, make: () => CO.parkChunk(a, b) }); }
   PIECES.push({ d: a0 + 420, make: () => CO.pondPiece(a0 + 450) });
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
+  PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.sort((a, b) => a.d - b.d);
 }
 let pieceK = 0, pieceLoop = 0;
@@ -360,7 +365,7 @@ function fillScenery(dz) {
   if (sg.indoor && Math.random() < dz * .12) spawnShopper(SP + rnd(0, 10));
 }
 function seedWorld() {
-  for (const o of scenery) dispose(o); for (const o of dyn) scene.remove(o.g); scenery = []; dyn = [];
+  for (const o of scenery) dispose(o); for (const o of dyn) scene.remove(o.g); scenery = []; dyn = []; heroAt[-1] = heroAt[1] = -1e9;
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
   pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
@@ -369,7 +374,7 @@ function seedWorld() {
   if (CO.wrap(dist) < 60) { // the start: Pangyo station exit, forest strip, louvre tower, crossing
     for (const o of scenery.slice()) if (Math.abs(o.position.x) > 11 && o.position.z > -150 && o.position.z < 30 && !o.userData.span) { dispose(o); scenery.splice(scenery.indexOf(o), 1); }
     place(CITY.station(), -34);
-    for (let i = 0; i < 30; i++) { const x = rnd(13, 34); place(CITY.tree(x, rnd(1.1, 1.6), undefined, x > 17), 25 - i * 5.5); }
+    for (let i = 0; i < 30; i++) { const x = rnd(13, 34); place(CITY.tree(x, rnd(1.1, 1.6), undefined, x > 20), 25 - i * 5.5); }
     place(CITY.curveTower(), -70);
     place(CITY.mall(), -150);
     place(CITY.building({ side: -1, w: 20, h: 18, d: 18, mat: CITY.FAC[1] }), -12).position.x = -32;
@@ -1124,7 +1129,7 @@ function drawHud(look) {
 let QL = 0, qT = 0, qN = 0;
 const QUAL = [[BASEPR, 1, 1], [Math.min(BASEPR, 1.35), 1, 1], [1, 1, 1], [1, 0, 1], [.8, 0, 1], [.7, 0, 0]];
 function setQ(l) { QL = l; const [pr, sh, bl] = QUAL[l]; R.setPixelRatio(pr); sun.castShadow = !!sh; bloom.enabled = !!bl; resize(); }
-function quality(rdt) { if (mode !== 'play') return; qT += rdt; qN++; if (qT >= 2) { const fps = qN / qT; qT = qN = 0; if (fps < 45 && QL < QUAL.length - 1) setQ(QL + 1); else if (fps > 58 && QL > 0 && Math.random() < .1) setQ(QL - 1); } }
+function quality(rdt) { if (window.__ql != null) { if (QL !== window.__ql) setQ(window.__ql); return; } if (mode !== 'play') return; qT += rdt; qN++; if (qT >= 2) { const fps = qN / qT; qT = qN = 0; if (fps < 45 && QL < QUAL.length - 1) setQ(QL + 1); else if (fps > 58 && QL > 0 && Math.random() < .1) setQ(QL - 1); } }
 function resize() {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
   R.setSize(w, h, false); composer.setPixelRatio(R.getPixelRatio()); composer.setSize(w, h);
@@ -1141,6 +1146,7 @@ function loop(now) {
   if (mode === 'play') { const t0 = performance.now(); for (let rem = dt; rem > 1e-4 && mode === 'play'; rem -= .034) step(Math.min(rem, .034));
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
+  CITY.C.wind.value = T;
   if (mode === 'lobby') {
     if (LB.update(rdt, keys, cam, T) === 'exit') exitLobby();
     $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = L('나가기'); $('lobbyBtn').classList.add('in');
@@ -1174,6 +1180,7 @@ function loop(now) {
 
 /* ================= boot ================= */
 CITY.initCity(R.capabilities.getMaxAnisotropy());
+HERO.initHero({ brick, planks });
 ACT.initActors(AS);
 buildGround();
 CO.initCourse({ pavers });
@@ -1185,11 +1192,11 @@ Promise.all(loads).then(() => {
   const pm = new THREE.PMREMGenerator(R); envTex = pm.fromEquirectangular(AS.hdr).texture; scene.environment = envTex; AS.hdr.dispose(); pm.dispose();
   LB.init(envTex, { pavers }, A);
   AS.mclips = {}; for (const c of ['walk', 'idle', 'sad_pose', 'run']) { try { AS.mclips[c] = ACT.retarget(AS.michelle, AS.xbot, c); } catch (e) { console.warn('retarget', c, e); } }
-  CITY.setModels({ tree: AS.scan.tree_jacaranda, bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
+  CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
   rider = new ACT.Rider(AS.michelle); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, crash, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };

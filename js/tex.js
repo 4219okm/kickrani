@@ -199,12 +199,40 @@ export function leaves(seed, hue) {
   }, { mip: true });
 }
 
+// leaf spray for tree crowns: dark leaves underneath, lighter ones on top, leaves pointing outwards at the edge
+export function foliage(seed, hue, light = 0, sat = 0) {
+  const r = rng(seed);
+  return canvasTex(512, 512, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (const [n, l0, l1, reach] of [[1500, 10, 17, .47], [1400, 17, 27, .455], [900, 27, 40, .42]]) {
+      for (let i = 0; i < n; i++) {
+        const a = r() * Math.PI * 2, d = Math.pow(r(), .62) * w * reach, L = l0 + r() * (l1 - l0) + light;
+        const len = 17 + r() * 11, wd = 4.5 + r() * 3;
+        g.save(); g.translate(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d); g.rotate(a + (r() - .5) * 1.7);
+        g.fillStyle = `hsl(${hue + r() * 18 - 9},${40 + sat + r() * 20}%,${L}%)`;
+        g.beginPath(); g.moveTo(-len / 2, 0); g.quadraticCurveTo(0, -wd, len / 2, 0); g.quadraticCurveTo(0, wd, -len / 2, 0); g.fill();
+        if (r() < .5) { g.strokeStyle = `hsla(${hue},38%,${L + 9}%,.55)`; g.lineWidth = 1; g.beginPath(); g.moveTo(-len / 2, 0); g.lineTo(len / 2, 0); g.stroke(); }
+        g.restore();
+      }
+    }
+  });
+}
+
+// smooth grey bark that flakes in patches (zelkova), with fine vertical cracks and short lenticels
 export function bark() {
-  return canvasTex(128, 256, (g, w, h) => {
-    g.fillStyle = '#5b4a3d'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '30,22,16' : '150,135,120'},${Math.random() * .35})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 8 + Math.random() * 30); }
+  const r = rng(77);
+  return canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = '#6a6259'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = pickC(r, ['rgba(139,128,114,.55)', 'rgba(150,112,78,.5)', 'rgba(84,78,72,.6)', 'rgba(120,116,108,.5)']);
+      const x = r() * w, y = r() * h, rx = 10 + r() * 26, ry = 16 + r() * 46;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, (r() - .5) * .3, 0, 7); g.fill(); }
+    }
+    for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(${r() < .6 ? '34,28,24' : '176,166,152'},${.1 + r() * .3})`; g.fillRect(r() * w, r() * h, 1 + r() * 1.6, 10 + r() * 60); }
+    for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(40,32,26,${.25 + r() * .3})`; g.fillRect(r() * w, r() * h, 5 + r() * 12, 1.5); }
   }, { repeat: 1 });
 }
+const pickC = (r, a) => a[Math.floor(r() * a.length)];
 
 export function label(txt, wPx, hPx, bg, fg, sub, font = '"Black Han Sans",sans-serif', border) {
   return canvasTex(wPx, hPx, (g, w, h) => {
