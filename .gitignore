@@ -1,0 +1,7 @@
+# original binaries (shipped as base64 text in assets/bin/)
+assets/char/
+assets/env/
+assets/ph/
+node_modules/
+.DS_Store
+*.log

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>킥라니</title>
+<meta name="claude:search" content="킥라니는 판교역로 160 판교역 앞에서 출발해 공유 킥보드로 판교 거리를 질주하는 3D 레이싱 러너 게임입니다. 반사되는 유리 빌딩, 광역버스와 승용차, 걷는 직장인, 비와 낮밤이 바뀌는 날씨 속에서 차 사이를 비집고 추월하며 고라니와 공사 구간을 피하고 커피로 부스트를 모읍니다. 3인칭 추격 카메라, 모션 블러와 블룸이 들어간 오토바이 레이싱 같은 엔드리스 러너.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2efe8,#0f1116);--ink:light-dark(#16171b,#eceae4);--mut:light-dark(#5b5d66,#a3a6b0);--red:#c8103f;--lime:#a6d608;--card:light-dark(#fff,#1a1d26);--line:light-dark(#e2ddd2,#2b2f3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:20px 16px 72px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:400 clamp(40px,7vw,52px)/1.05 "Black Han Sans",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 10px;border-radius:8px;margin-left:8px;transform:rotate(-3deg);font-size:.6em;vertical-align:middle}
+header p{margin:6px 0 0;opacity:.92}
+main{padding:0 16px 40px;margin-top:-56px}
+.box{position:relative;border-radius:18px;overflow:hidden;background:#0c0e13;border:5px solid #1b1e26;box-shadow:0 22px 50px rgba(0,0,0,.35);aspect-ratio:16/9;max-height:82vh;width:100%;margin:0 auto}
+.box:fullscreen{border:0;border-radius:0;max-height:none;aspect-ratio:auto}
+.box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{touch-action:none;cursor:pointer}
+@media(max-width:600px){.box{aspect-ratio:3/4;border-width:3px;border-radius:14px}}
+.ov{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:16px;z-index:3;background:linear-gradient(rgba(8,10,16,.2),rgba(8,10,16,.72))}
+[hidden]{display:none!important}
+.pn{max-width:480px}
+.pn h2{font:400 clamp(34px,7vw,60px)/1.05 "Black Han Sans",sans-serif;margin:0 0 10px;text-shadow:0 4px 20px rgba(0,0,0,.5)}
+.pn p{margin:0 0 6px;font-size:15px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.pn .big{font:900 clamp(26px,5vw,38px)/1.1 "Noto Sans KR",sans-serif;margin:10px 0 2px}
+.bar{height:8px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin:14px auto 8px;width:min(320px,70vw)}
+.bar i{display:block;height:100%;width:0;background:var(--lime);transition:width .2s}
+button{font:700 17px "Noto Sans KR",sans-serif;min-height:48px;padding:0 28px;border-radius:999px;border:0;background:var(--lime);color:#16171b;cursor:pointer;margin-top:12px}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ctl{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:4}
+.ctl button{min-height:40px;margin:0;padding:0 12px;font-size:12px;background:rgba(10,12,18,.6);color:#fff;backdrop-filter:blur(6px)}
+.ctl button[aria-pressed=false]{color:#a3a6b0;text-decoration:line-through}
+#boostBtn{position:absolute;right:12px;bottom:64px;z-index:4;width:76px;height:76px;border-radius:50%;padding:0;margin:0;font:400 18px "Black Han Sans",sans-serif;background:rgba(255,210,63,.88);display:none}
+@media(pointer:coarse){#boostBtn{display:block}}
+#lobbyBtn{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:4;min-height:42px;padding:0 18px;margin:0;border-radius:21px;font:900 14px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
+#lobbyBtn[hidden]{display:none}
+#lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:#c8f25a}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
+@media(max-width:600px){.ctl{right:6px;bottom:6px}.ctl button{padding:0 9px;font-size:11px}}
+.route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
+.route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
+.route li b{display:block;color:var(--ink);font-size:15px}
+.route li.on{background:var(--red);border-color:var(--red);color:#ffe3ea}
+.route li.on b{color:#fff}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:16px}
+.help div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.help h3{margin:0 0 4px;font-size:16px}
+.help p{margin:0;font-size:14px;color:var(--mut)}
+kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin-top:16px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>킥라니<span>판교</span></h1>
+<p>판교역로 160, 판교역 앞에서 출발. 차 사이를 비집고, 고라니를 피해, 테크노밸리까지 질주하라.</p>
+</div></header>
+<main><div class="wrap">
+<div class="box" id="box">
+<canvas id="gl"></canvas>
+<canvas id="hud" aria-label="킥라니 3D 게임 화면"></canvas>
+<button id="boostBtn" aria-label="부스트">부스트</button>
+<button id="lobbyBtn" hidden>로비 들어가기</button>
+<div id="fade"></div>
+<div class="ctl"><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn">전체화면</button></div>
+<div class="ov" id="start"><div class="pn">
+<h2>킥라니</h2>
+<div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
+<div id="startPanel" hidden>
+<p>← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
+<p>휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
+<button id="go">판교역에서 출발</button>
+</div>
+</div></div>
+<div class="ov" id="over" hidden><div class="pn">
+<h2 id="why">사고 발생!</h2>
+<p id="why2"></p>
+<div class="big" id="res">0km</div>
+<p id="best"></p>
+<button id="again">다시 달리기</button>
+</div></div>
+</div>
+<ol class="route" id="route"></ol>
+<div class="help">
+<div><h3>주행</h3><p><kbd>←</kbd> <kbd>→</kbd> 조향, <kbd>↓</kbd> 킥보드에서 내려 손으로 끌고 걷기(다시 누르면 탑승 · 걷는 동안 배터리 절약). 걸어서 인도 쪽 건물 앞에 서면 <kbd>E</kbd>로 문을 열고 로비·카페 안을 구경할 수 있어요, <kbd>Space</kbd> 점프(공중에서 한 번 더). 차와 차 사이를 비집고 추월하세요.</p></div>
+<div><h3>아슬아슬 콤보</h3><p>차나 장애물을 바짝 스치면 슬로모션과 함께 콤보 점수와 부스트 게이지가 올라요.</p></div>
+<div><h3>부스트</h3><p>커피와 아슬아슬 추월로 게이지를 채우고 <kbd>Shift</kbd>. 부스트 중엔 부딪혀도 날려버립니다.</p></div>
+<div><h3>배터리와 날씨</h3><p>배터리가 0%면 끝. 비가 오면 노면이 젖고, 밤에는 헤드라이트에 의지해야 해요. 음악은 <kbd>M</kbd>.</p></div>
+</div>
+<p class="note">실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 하늘 조명(HDRI), 아스팔트·보도블록·잔디 텍스처, 콘크리트 방호벽 모델은 Poly Haven의 CC0 에셋이고, 인물 모델과 동작은 three.js 예제에 포함된 Mixamo 캐릭터입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지.</p>
+</div></main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

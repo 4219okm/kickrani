@@ -1,0 +1,142 @@
+// Web Audio: synthwave soundtrack, motor whine, wind, rain, and event effects. No sound files.
+let ac = null, master, mg, sg, rev, nb;
+export let musicOn = true, sfxOn = true;
+try { const v = JSON.parse(localStorage.getItem('kickrani-sound') || '{}'); musicOn = v.m !== false; sfxOn = v.s !== false; } catch (e) { }
+
+function impulse(sec, decay) {
+  const len = ac.sampleRate * sec, b = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+  return b;
+}
+export function ainit() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = .9; master.connect(comp);
+    rev = ac.createConvolver(); rev.buffer = impulse(2.2, 3); const rg = ac.createGain(); rg.gain.value = .22; rev.connect(rg); rg.connect(master);
+    mg = ac.createGain(); mg.gain.value = musicOn ? .5 : 0; mg.connect(master);
+    sg = ac.createGain(); sg.gain.value = sfxOn ? 1 : 0; sg.connect(master);
+    nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    loops();
+  } catch (e) { ac = null; }
+}
+const now = () => ac.currentTime;
+export function tone(f, d, type = 'square', v = .05, slide = 0, at = 0, out, send = 0) {
+  if (!ac) return; const t = at > 10 ? Math.max(now(), at) : now() + at;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(out || sg); if (send) { const s = ac.createGain(); s.gain.value = send; g.connect(s); s.connect(rev); }
+  o.start(t); o.stop(t + d + .05);
+}
+export function noise(d, v = .1, fq = 1000, ft = 'bandpass', at = 0, out, q = 1, sweep = 0, send = 0) {
+  if (!ac) return; const t = at > 10 ? Math.max(now(), at) : now() + at;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = nb; f.type = ft; f.frequency.setValueAtTime(fq, t); f.Q.value = q; if (sweep) f.frequency.exponentialRampToValueAtTime(Math.max(40, fq + sweep), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  src.connect(f); f.connect(g); g.connect(out || sg); if (send) { const s = ac.createGain(); s.gain.value = send; g.connect(s); s.connect(rev); }
+  src.start(t, Math.random() * 1.5); src.stop(t + d + .05);
+}
+const seq = (fs, d, type, v, gap) => fs.forEach((f, i) => tone(f, d, type, v, 0, i * gap, undefined, .3));
+
+// continuous loops: motor, wind, tyre rumble, rain
+let motor, motor2, motorG, motorF, windG, windF, rumbleG, rainG;
+function loopNoise(type, fq, q) { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = fq; f.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(sg); s.start(); return [g, f]; }
+function loops() {
+  motor = ac.createOscillator(); motor.type = 'sawtooth'; motor2 = ac.createOscillator(); motor2.type = 'sine';
+  motorF = ac.createBiquadFilter(); motorF.type = 'bandpass'; motorF.Q.value = 3; motorG = ac.createGain(); motorG.gain.value = 0;
+  motor.connect(motorF); motor2.connect(motorF); motorF.connect(motorG); motorG.connect(sg); motor.start(); motor2.start();
+  [windG, windF] = loopNoise('bandpass', 600, .7);
+  [rumbleG] = loopNoise('lowpass', 140, .8);
+  [rainG] = loopNoise('highpass', 2500, .5);
+}
+export function drive(speed, boost, air, rain, on) {
+  if (!ac || !motor) return; const t = now(), k = on ? 1 : 0;
+  const f = 70 + speed * 7 + boost * 120;
+  motor.frequency.setTargetAtTime(f, t, .08); motor2.frequency.setTargetAtTime(f * 2.01, t, .08); motorF.frequency.setTargetAtTime(f * 3, t, .1);
+  motorG.gain.setTargetAtTime(k * (.035 + boost * .03), t, .1);
+  const w = Math.min(1, speed / 35);
+  windG.gain.setTargetAtTime(k * (.05 + w * w * .32 + boost * .12), t, .15); windF.frequency.setTargetAtTime(400 + w * 1400 + boost * 600, t, .2);
+  rumbleG.gain.setTargetAtTime(k * (air ? 0 : .12 + w * .18), t, .05);
+  rainG.gain.setTargetAtTime(rain * .09, t, .8);
+}
+
+export const SFX = {
+  start() { seq([440, 554, 659, 880], .14, 'sawtooth', .04, .08); noise(.6, .12, 600, 'bandpass', .25, undefined, 1, 3000); },
+  jump() { noise(.18, .12, 900, 'bandpass', 0, undefined, 1, 2000); tone(180, .15, 'sine', .1, 120); },
+  jump2() { noise(.22, .12, 1500, 'bandpass', 0, undefined, 1, 3000); tone(260, .18, 'sine', .08, 200); },
+  land() { noise(.12, .3, 180, 'lowpass'); tone(70, .12, 'sine', .25, -30); noise(.05, .08, 3000); },
+  coffee() { tone(1175, .08, 'triangle', .06, 0, 0, undefined, .3); tone(1568, .16, 'triangle', .06, 0, .06, undefined, .3); },
+  batt() { seq([523, 659, 784, 1047, 1319], .1, 'triangle', .06, .04); noise(.3, .05, 5000, 'highpass'); },
+  helmet() { tone(330, .3, 'triangle', .08, 330, 0, undefined, .3); tone(660, .35, 'sine', .05, 0, .12, undefined, .3); },
+  block() { noise(.3, .3, 1800); tone(900, .3, 'triangle', .08, -500); },
+  crash() { noise(.9, .6, 400, 'lowpass', 0, undefined, 1, -300, .4); noise(.4, .3, 3000, 'bandpass', 0, undefined, 1, -2000); tone(160, .6, 'sawtooth', .12, -120); for (let i = 0; i < 6; i++) noise(.08, .15, 4000 + Math.random() * 3000, 'bandpass', .05 + i * .07); },
+  zone() { seq([659, 880, 1109, 1319], .25, 'triangle', .05, .09); },
+  warn() { for (let i = 0; i < 3; i++) { tone(1250, .07, 'square', .03, 0, i * .16); tone(940, .07, 'square', .03, 0, i * .16 + .08); } },
+  gorani() { tone(760, .25, 'sawtooth', .04, -320, .4); tone(700, .22, 'sawtooth', .035, -300, .7); },
+  horn(at = 0) { tone(370, .35, 'square', .04, 0, at); tone(466, .35, 'square', .03, 0, at); },
+  pass(v = 1) { noise(.5, .18 * v, 300, 'bandpass', 0, undefined, 1.2, 2200); noise(.45, .12 * v, 2500, 'bandpass', .1, undefined, 1, -2000); },
+  near() { noise(.35, .25, 500, 'bandpass', 0, undefined, 1.5, 3500); tone(1760, .12, 'triangle', .05, 0, .05, undefined, .4); tone(2349, .16, 'triangle', .05, 0, .12, undefined, .4); },
+  boost() { noise(1.2, .25, 200, 'bandpass', 0, undefined, 1, 4000, .3); tone(110, 1, 'sawtooth', .06, 330); tone(220, 1, 'sawtooth', .04, 660); },
+  ramp() { noise(.3, .2, 300, 'lowpass'); tone(90, .3, 'square', .06, 200); },
+  low() { tone(880, .08, 'square', .03); tone(660, .12, 'square', .03, 0, .1); },
+  thunder() { noise(3, .5, 120, 'lowpass', 0, undefined, .7, -60, .6); noise(1.2, .3, 400, 'lowpass', .1, undefined, 1, -300); },
+  over() { seq([523, 440, 349, 262], .3, 'triangle', .07, .2); },
+  best() { seq([523, 659, 784, 1047, 1319, 1568], .14, 'triangle', .05, .07); }
+};
+
+// Soundtrack: synthwave in A minor, 8 bars per section, tempo follows speed
+let mPlay = false, mNext = 0, mStep = 0;
+const PROG = [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2]]; // Am F C G (semitones from C)
+const ROOTS = [-3, -7, 0, -5];
+const ARP = [0, 1, 2, 1, 2, 0, 1, 2];
+const LEAD = [ // 32 eighths per pass, -99 = rest
+  12, -99, 12, 14, 16, -99, 14, 12, 9, -99, 9, -99, 12, 11, 9, 7,
+  7, -99, 7, 9, 12, -99, 11, 12, 14, -99, 12, 11, 7, -99, -99, -99];
+const hz = n => 440 * 2 ** ((n - 9) / 12);
+export function musicStart() { if (!ac) return; mPlay = true; mStep = 0; mNext = now() + .1; mg.gain.cancelScheduledValues(now()); mg.gain.setValueAtTime(musicOn ? .5 : 0, now()); }
+export function musicStop() {
+  if (!ac || !mPlay) return; mPlay = false; mg.gain.cancelScheduledValues(now()); mg.gain.setValueAtTime(mg.gain.value, now()); mg.gain.linearRampToValueAtTime(0, now() + .4);
+  setTimeout(() => { if (!mPlay && ac) mg.gain.setValueAtTime(musicOn ? .5 : 0, now()); }, 500);
+}
+export function musicTick(speed, intensity, night) {
+  if (!mPlay || !ac) return;
+  const bpm = 118 + Math.max(0, Math.min(1, (speed - 16) / 16)) * 22, st = 60 / bpm / 2;
+  if (mNext < now() - .2) mNext = now() + .05;
+  while (mNext < now() + .2) {
+    const i = mStep % 64, bar = Math.floor(i / 8) % 4, b = i % 8, t = mNext, sec = Math.floor(mStep / 64) % 4;
+    const ch = PROG[bar];
+    // kick / snare / hats
+    if (b % 4 === 0) tone(140, .22, 'sine', .55, -100, t, mg);
+    if (sec > 0 && b % 4 === 2 && intensity > .5) tone(140, .14, 'sine', .25, -90, t, mg);
+    if (b === 2 || b === 6) { noise(.2, .28, 1800, 'bandpass', t, mg, .8, -600, .35); tone(190, .1, 'triangle', .12, -60, t, mg); }
+    noise(.04, b % 2 ? .05 : .09, 8000, 'highpass', t, mg);
+    if (b % 2 === 1 && intensity > .3) noise(.12, .035, 9000, 'highpass', t, mg);
+    // bass: pulsing saw eighths
+    const bn = ROOTS[bar] - 24;
+    tone(hz(bn + (b % 2 ? 12 : 0)), st * .9, 'sawtooth', .085, 0, t, mg);
+    tone(hz(bn), st * .9, 'square', .05, 0, t, mg);
+    // pad on bar start
+    if (b === 0) for (const n of ch) { tone(hz(n), st * 8, 'sawtooth', .022, 0, t, mg, .5); tone(hz(n) * 1.005, st * 8, 'sawtooth', .02, 0, t, mg, .5); }
+    // arpeggio
+    if (sec !== 0 || intensity > .6) tone(hz(ch[ARP[b]] + 12 + (night ? 0 : 12)), st * .7, 'square', .022, 0, t, mg, .45);
+    // lead melody in later sections
+    if (sec >= 2) { const n = LEAD[i % 32]; if (n > -50) tone(hz(n + (sec === 3 ? 12 : 0)), st * 1.6, 'sawtooth', .03, 0, t, mg, .6); }
+    mNext += st; mStep++;
+  }
+}
+
+export function bindSoundButtons($) {
+  const upd = () => {
+    try { localStorage.setItem('kickrani-sound', JSON.stringify({ m: musicOn, s: sfxOn })); } catch (e) { }
+    $('bm').setAttribute('aria-pressed', musicOn); $('bm').textContent = musicOn ? '음악 켬' : '음악 끔';
+    $('bs').setAttribute('aria-pressed', sfxOn); $('bs').textContent = sfxOn ? '효과음 켬' : '효과음 끔';
+    if (ac) { mg.gain.cancelScheduledValues(now()); mg.gain.setValueAtTime(musicOn ? .5 : 0, now()); sg.gain.setValueAtTime(sfxOn ? 1 : 0, now()); }
+  };
+  $('bm').onclick = e => { ainit(); musicOn = !musicOn; upd(); e.currentTarget.blur(); };
+  $('bs').onclick = e => { ainit(); sfxOn = !sfxOn; upd(); e.currentTarget.blur(); };
+  upd();
+  return () => { ainit(); musicOn = !musicOn; upd(); };
+}
+export function suspend(s) { if (!ac) return; s ? ac.suspend() : ac.resume(); }
