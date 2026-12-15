@@ -270,7 +270,7 @@ function sceneryAt(s, z) {
     const lbl = Math.random() < .55 ? pick(COMPANIES) : null;
     const b = place(CITY.building({ side: s, w, h, d: dd, label: lbl }), z - dd / 2);
     b.userData.lobby = { side: s, d: dd, name: lbl || pick(COMPANIES), kind: 'office' };
-    if (Math.random() < .3 && sideFree(s, z - dd / 2)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - dd / 2);
+    if (Math.random() < .3 && sideFree(s, z - dd / 2)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - dd / 2, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
     return dd + rnd(3, 8);
   }
   if (k === 'park') {
@@ -386,6 +386,7 @@ function seedWorld() {
 
 /* ================= dynamic actors ================= */
 // type: car | bus | taxi | bike | gorani | ped | cone | fence | jersey | ramp | item | walker | oncoming | waiting
+const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
 const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.6, .35, 1.35], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.8, .15, 1.15], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
 function bakeVehicle(g) {
   const u = g.userData, ex = new Set();
@@ -689,7 +690,8 @@ function step(dt) {
   // off-road sections ease the pace instead of braking hard: the cap grows with the base speed,
   // is read far enough ahead to start slowing early, and is approached gently
   const cap = CO.vmaxAhead(dist, Math.max(60, speed * 3.5)), capK = cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
-  const target = P.walk ? 1.7 : capK + (boost > 0 ? 14 : 0);
+  P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
+  const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
   speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
   const dz = speed * dt; dist += dz; score += dz * (1 + combo * .1);
@@ -736,6 +738,13 @@ function step(dt) {
   for (const f of far) { f.position.z += dz * .3; if (f.position.z > 80) f.position.z -= 980; }
   fillScenery(dz);
   for (const o of scenery) if (o.userData.tick) o.userData.tick(dist);
+  // on foot, street furniture and standing obstacles are solid: slide around the side, stop at the front
+  if (P.walk) {
+    const solid = (ox, oz, hx, hz) => { const dx = P.x - ox, pX = hx + .36 - Math.abs(dx), pZ = hz + .4 - Math.abs(oz); if (pX <= 0 || pZ <= 0) return;
+      if (pX < pZ || oz > 0) { P.x += Math.sign(dx || 1) * Math.min(pX, 6 * dt + .02); P.vx = 0; } else P.block = .12; };
+    for (const o of scenery) { const cs = o.userData.cols; if (!cs || o.position.z < -9 || o.position.z > 9) continue; for (const c of cs) solid(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz); }
+    for (const o of dyn) if (!o.dead && WSOLID[o.t] && Math.abs(o.g.position.z) < 9) solid(o.g.position.x, o.g.position.z, DIM[o.t][0], DIM[o.t][1]);
+  }
   // static colliders: trees, lamp posts, signal poles, benches, bollards
   if (P.inv <= 0 && Math.abs(P.gy - .16) < .5 || P.inv <= 0 && P.gy < .1) {
     for (const o of scenery) {
@@ -889,10 +898,10 @@ function updateLook(dt, rdt) {
   sun.position.set(P.x + ld.x * 120, P.gy + ld.y * 120, -14 + ld.z * 120); sun.target.position.set(P.x, P.gy, -14);
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
-  for (const [i, l] of inLights.entries()) { l.visible = indoorK > .02; l.intensity = indoorK * 45; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
+  for (const [i, l] of inLights.entries()) { l.visible = indoorK > .02; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * lerp(1, .55, cl) * (1 - indoorK * .35); hemi.intensity *= 1 - indoorK * .3;
-  R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4);
+  R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
   for (const m of CITY.night.mats) {
@@ -903,10 +912,11 @@ function updateLook(dt, rdt) {
   }
   for (const m of CITY.night.glows) m.opacity = lampOn * .9;
   for (const m of CITY.night.pools) m.opacity = lampOn * .55;
-  for (const m of CITY.night.signs) m.emissiveIntensity = .25 + lampOn * 1.6;
+  for (const m of CITY.night.signs) m.emissiveIntensity = (.25 + lampOn * 1.6) * (1 - indoorK * .6);
   headLight.intensity = (lampOn * 60 + rainAmt * 10) * (1 - wet * .55);
   bloom.strength = lerp(.28, .85, lampOn) + rainAmt * .1 + (boost > 0 ? .15 : 0);
   bloom.threshold = lerp(.95, .7, lampOn);
+  bloom.strength *= 1 - indoorK * .75; bloom.threshold = lerp(bloom.threshold, 1, indoorK);
   // wet road
   roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(.6, .36, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
   walkMat.roughness = lerp(1, .55, wet); bikeMat.roughness = lerp(1, .5, wet);
@@ -1106,7 +1116,7 @@ function loop(now) {
     $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = L('나가기'); $('lobbyBtn').classList.add('in');
     FX.uniforms.amt.value = 0; FX.uniforms.ca.value = 0; FX.uniforms.lens.value = 0; FX.uniforms.sunI.value = 0; FX.uniforms.wet.value = 0; FX.uniforms.vig.value = .3;
     flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash; FX.uniforms.time.value = T; FX.uniforms.warm.value = .2; FX.uniforms.night.value = 0;
-    R.toneMappingExposure = .78; bloom.strength = .22; bloom.threshold = .95;
+    R.toneMappingExposure = .58; bloom.strength = .1; bloom.threshold = 1;
     A.drive(0, 0, false, 0, false); A.musicTick(0, 0, false);
     R.info.reset(); composer.render(rdt); drawHud({ nightK: 0 }); return;
   }
@@ -1151,4 +1161,4 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, crash, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, crash, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };

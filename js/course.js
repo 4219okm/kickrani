@@ -121,7 +121,7 @@ export function initCourse(tex) {
     g.fillStyle = '#b8b0a4'; for (let i = 0; i <= 4; i++) { g.fillRect(i * 128 - 1, 0, 2, h); g.fillRect(0, i * 128 - 1, w, 2); }
   }, { repeat: 1 });
   ft.repeat.set(27 / 4.8, (MALL.b1 - MALL.b0) / 4.8);
-  M.floor = new THREE.MeshStandardMaterial({ map: ft, color: 0xa39c92, roughness: .2, metalness: .05, envMapIntensity: .7 });
+  M.floor = new THREE.MeshStandardMaterial({ map: ft, color: 0x8d8579, roughness: .25, metalness: .05, envMapIntensity: .7 });
   const ct = TX.canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff8e8'; for (const [x, y] of [[64, 64], [192, 64], [64, 192], [192, 192]]) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }
@@ -133,7 +133,7 @@ export function initCourse(tex) {
     g.fillStyle = '#ddd'; g.fillRect(0, 124, w, 8);
   }, { repeat: 1, linear: false });
   for (const t of [ct, cte]) t.repeat.set(3, (MALL.b1 - MALL.b0) / 6);
-  M.ceil = new THREE.MeshStandardMaterial({ map: ct, color: 0x8f8b86, emissiveMap: cte, emissive: 0xffffff, emissiveIntensity: .45, roughness: .8, side: THREE.DoubleSide });
+  M.ceil = new THREE.MeshStandardMaterial({ map: ct, color: 0x7d7973, emissiveMap: cte, emissive: 0xffffff, emissiveIntensity: .3, roughness: .8, side: THREE.DoubleSide });
   M.wall = new THREE.MeshStandardMaterial({ color: 0xa79d90, roughness: .7, side: THREE.DoubleSide });
   // cladding for the store's blank end / back walls: stone panels, a dark plinth and a clerestory strip
   const et = TX.canvasTex(512, 512, (g, w, h) => {
@@ -149,7 +149,7 @@ export function initCourse(tex) {
   M.dark = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: .4, metalness: .7 });
   M.shops = SHOPS.map((s, i) => { const t = shopTex(s, i); return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .45, roughness: .25 }); });
   M.lantern = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffe2a8, emissiveIntensity: .2, roughness: .4 }); night.mats.push(M.lantern); M.lantern.userData.lamp = 0;
-  M.mlight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1d8, emissiveIntensity: .8, roughness: .5 });
+  M.mlight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1d8, emissiveIntensity: .5, roughness: .5 });
   M.post = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .5, metalness: .6 });
   M.timber = new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: .7 });
   M.dancheong = new THREE.MeshStandardMaterial({ color: 0x2f6b55, roughness: .6 });

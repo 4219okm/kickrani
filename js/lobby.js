@@ -12,11 +12,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => t * t * (3 - 2 * t);
 
 export const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xfff4e6, 0x6b5f52, .75));
-const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(7, 16, 14); key.castShadow = true;
+scene.add(new THREE.HemisphereLight(0xfff4e6, 0x6b5f52, .5));
+const key = new THREE.DirectionalLight(0xfff0dc, 1.7); key.position.set(7, 16, 14); key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -22, right: 22, top: 24, bottom: -24, near: 1, far: 70 });
 key.shadow.bias = -.0005; key.shadow.normalBias = .03; scene.add(key); scene.add(key.target); key.target.position.set(0, 0, -12);
-const pts = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffe6c4, 20, 24, 1.6); scene.add(l); return l; });
+const pts = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffe6c4, 13, 24, 1.6); scene.add(l); return l; });
 
 export const joy = { x: 0, y: 0 };
 let M = null, room = null, W = 26, DP = 32, H = 9, kind = 'office', name = '';
@@ -25,25 +25,25 @@ const S = { x: 0, z: 4.5, yaw: 0, v: 0, phase: 'in', t: 0 };
 const camP = new THREE.Vector3(), camL = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export function init(env, tex, audio) {
-  scene.environment = env; scene.environmentIntensity = .55; sfx = audio;
+  scene.environment = env; scene.environmentIntensity = .38; sfx = audio;
   scene.fog = new THREE.Fog(0x8d857b, 70, 320);
   const cl = (t, rx, ry) => { const c = t.clone(); if (t.image) c.needsUpdate = true; else t.userData.clones.push(c); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; };
   M = {};
   M.pave = new THREE.MeshStandardMaterial({ map: cl(tex.pavers.map, 27, 8), normalMap: cl(tex.pavers.normalMap, 27, 8), color: 0xd8d4cc, roughness: .9 });
-  M.stoneFloor = new THREE.MeshStandardMaterial({ map: tiles('#d9d3c7', '#c9c1b3', 4, 7), color: 0xb3aba0, roughness: .2, envMapIntensity: .8 });
+  M.stoneFloor = new THREE.MeshStandardMaterial({ map: tiles('#d9d3c7', '#c9c1b3', 4, 7), color: 0x99917f, roughness: .25, envMapIntensity: .6 });
   M.woodFloor = new THREE.MeshStandardMaterial({ map: planks(), roughness: .45, envMapIntensity: .9 });
   M.slats = new THREE.MeshStandardMaterial({ map: slats(), roughness: .6 });
   M.brick = new THREE.MeshStandardMaterial({ map: brick(), roughness: .85 });
   M.plaster = new THREE.MeshStandardMaterial({ color: 0xc4baab, roughness: .9 });
   M.stone = new THREE.MeshStandardMaterial({ color: 0xcfc8bc, roughness: .55 });
-  const ct = ceilTex(); M.ceil = new THREE.MeshStandardMaterial({ map: ct[0], emissiveMap: ct[1], color: 0x9a968f, emissive: 0xffffff, emissiveIntensity: .6, roughness: .8, side: THREE.DoubleSide });
-  M.white = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: .18, metalness: .05 });
+  const ct = ceilTex(); M.ceil = new THREE.MeshStandardMaterial({ map: ct[0], emissiveMap: ct[1], color: 0x85817a, emissive: 0xffffff, emissiveIntensity: .4, roughness: .8, side: THREE.DoubleSide });
+  M.white = new THREE.MeshStandardMaterial({ color: 0xb9b3a8, roughness: .18, metalness: .05 });
   M.wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: .5 });
   M.steel = new THREE.MeshStandardMaterial({ color: 0xbfc3c9, roughness: .22, metalness: .95 });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x24282e, roughness: .4, metalness: .7 });
   M.fabric = new THREE.MeshStandardMaterial({ color: 0x3d4b5c, roughness: .95 });
   M.fabric2 = new THREE.MeshStandardMaterial({ color: 0xb98d5f, roughness: .95 });
-  M.glow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d6, emissiveIntensity: 2.2 });
+  M.glow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d6, emissiveIntensity: 1.3 });
   M.green = new THREE.MeshStandardMaterial({ color: 0x0a2a14, emissive: 0x38ff7a, emissiveIntensity: 1.6 });
   M.red = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, emissive: 0xff3040, emissiveIntensity: 1.4 });
   M.cab = new THREE.MeshStandardMaterial({ color: 0xd9c9a8, emissive: 0x6a5a40, emissiveIntensity: .6, roughness: .3, metalness: .6, side: THREE.BackSide });
