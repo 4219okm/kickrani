@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>킥라니</title>
+<link rel="icon" type="image/png" href="assets/img/icon-48.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<meta property="og:title" content="킥라니 — Kickrani">
+<meta property="og:description" content="판교를 공유 킥보드로 질주하는 3D 러너 게임 · Race a shared kick scooter through Pangyo">
+<meta property="og:image" content="https://4219okm.github.io/kickrani/assets/img/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Kickrani — ride a shared kick scooter through Pangyo, Korea: weave through traffic, cross the footbridge, cut through a department store and a park. 판교를 킥보드로 질주하는 3D 러너 게임.">
 <meta name="claude:search" content="킥라니는 판교역로 160 판교역 앞에서 출발해 공유 킥보드로 판교 거리를 질주하는 3D 레이싱 러너 게임입니다. 반사되는 유리 빌딩, 광역버스와 승용차, 걷는 직장인, 비와 낮밤이 바뀌는 날씨 속에서 차 사이를 비집고 추월하며 고라니와 공사 구간을 피하고 커피로 부스트를 모읍니다. 3인칭 추격 카메라, 모션 블러와 블룸이 들어간 오토바이 레이싱 같은 엔드리스 러너.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -50,6 +57,12 @@ body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;a
 @media(max-width:700px),(max-height:480px){.ctl{right:auto;left:8px;bottom:auto;top:42%;transform:translateY(-50%);flex-direction:column;gap:5px}
 .ctl button{width:36px;min-height:36px;padding:0;font-size:0;border-radius:50%}.ctl button::before{content:attr(data-ic);font-size:15px}.ctl button[aria-pressed=false]{opacity:.45}}
 button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
+#start{background:linear-gradient(rgba(8,10,16,.25),rgba(8,10,16,.8)),url(assets/img/loading.jpg) center/cover}
+#start.ready{background:linear-gradient(90deg,rgba(8,10,16,.82),rgba(8,10,16,.35) 55%,rgba(8,10,16,.05)),url(assets/img/title.jpg) 70% center/cover;place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
+#start.ready .pn{max-width:400px}
+@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,.2),rgba(8,10,16,.88) 62%),url(assets/img/title.jpg) 68% top/auto 62% no-repeat #0c0e13;place-items:end center;text-align:center;padding:16px 16px 84px}}
+#who{width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.5);margin-bottom:8px}
+#over{background:linear-gradient(rgba(8,10,16,.55),rgba(8,10,16,.8)),url(assets/img/gameover.jpg) center/cover}
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 .route li b{display:block;color:var(--ink);font-size:15px}
@@ -93,6 +106,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <button id="resume" data-en="Resume">계속 달리기</button>
 </div></div>
 <div class="ov" id="over" hidden><div class="pn">
+<img id="who" alt="" hidden>
 <h2 id="why">사고 발생!</h2>
 <p id="why2"></p>
 <div class="big" id="res">0km</div>

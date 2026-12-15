@@ -610,7 +610,7 @@ $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopP
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
 $('go').onclick = start; $('again').onclick = start;
-let userPause = false;
+let userPause = false, bannerH = 0;
 function setPause(on) {
   if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus(); }
   else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } }
@@ -666,6 +666,7 @@ const REASON = {
   shopper: ['쇼핑객과 충돌', '백화점 1층을 킥보드로 질주한 대가.'], jogger: ['조깅하는 시민과 충돌', '화랑공원 산책로는 보행자 우선.'], pbike: ['인도 위 배달 오토바이', '인도에서 마주친 배달 오토바이.'],
   kiosk: ['매장 키오스크 충돌', '쇼핑 대신 키오스크를 들이받았다.'], planter: ['대형 화분 충돌', '백화점 조경을 박살냈다.'], oncoming: ['맞은편 차량과 정면충돌', '횡단보도는 신호를 지켜서.']
 };
+const WHO = { bike: 'rider', pbike: 'rider', ped: 'worker', pwalk: 'worker', walker: 'worker', waiting: 'worker', jogger: 'worker', shopper: 'guard', kiosk: 'guard', planter: 'guard', batt: 'vendor', furn: 'vendor', tree: 'vendor' };
 function crash(r, o) {
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
@@ -673,7 +674,8 @@ function crash(r, o) {
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
   const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
   if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
-  const RR = REASON[r] || REASON.car; $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
+  const RR = REASON[r] || REASON.car; { const w = WHO[r]; $('who').hidden = !w; if (w) $('who').src = `assets/img/who_${w}.jpg`; }
+  $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
   $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
   $('best').textContent = L(nb ? '최고 기록 갱신!' : `최고 기록 ${best.toLocaleString()}점`);
   setTimeout(() => { $('over').hidden = false; $('again').focus(); }, 1100);
@@ -1017,6 +1019,9 @@ function updateCamera(dt, rdt) {
 
 /* ================= HUD ================= */
 function rr(x, y, w, h, r) { hx.beginPath(); hx.roundRect ? hx.roundRect(x, y, w, h, r) : hx.rect(x, y, w, h); }
+const pic = n => Object.assign(new Image(), { src: 'assets/img/' + n });
+const ZIMG = ZONES.map((_, i) => pic(`zone_${String(i + 1).padStart(2, '0')}.jpg`)), ICON = { coffee: pic('item_coffee.png'), batt: pic('item_battery.png'), helmet: pic('item_helmet.png') };
+const icon = (k, x, y, s) => { const im = ICON[k]; if (im.complete && im.naturalWidth) hx.drawImage(im, x, y, s, s); };
 function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif') { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y); }
 let HW = 800, HH = 450;
 function drawHud(look) {
@@ -1039,10 +1044,11 @@ function drawHud(look) {
   txt(`${ZONES[Math.max(0, zi)].name} · ${clockText(ds.t)} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`, 18, sm ? 78 : 86, 12, '#cfd5df', 'left', 700);
   // top-right: battery
   const bw = sm ? 100 : 150, bx = HW - bw - 18;
+  icon('batt', bx - 30, 14, 30);
   txt('배터리 ' + Math.ceil(batt) + '%', bx, 30, 12, batt < 20 && Math.sin(T * 12) > 0 ? '#ff5a6e' : '#fff', 'left', 700);
   hx.fillStyle = 'rgba(0,0,0,.45)'; rr(bx, 37, bw, 9, 5); hx.fill();
   hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
-  if (P.shield) txt('헬멧 ON', bx, 64, 12, '#ffd23f', 'left', 700);
+  if (P.shield) { icon('helmet', bx - 30, 46, 30); txt('헬멧 ON', bx, 66, 12, '#ffd23f', 'left', 700); }
   // bottom-left: speedometer
   const kmh = Math.round(speed * 3.6), cx = sm ? 62 : 92, cy = HH - (sm ? 46 : 62), R0 = sm ? 40 : 56;
   hx.lineCap = 'round';
@@ -1054,6 +1060,7 @@ function drawHud(look) {
   txt('km/h', cx, cy + (sm ? 24 : 32), 11, '#cfd5df', 'center', 700);
   // bottom-center: boost gauge
   const gw = Math.min(260, HW * .36), gx = HW / 2 - gw / 2, gy = HH - 34;
+  icon('coffee', gx - 32, gy - 13, 30);
   hx.fillStyle = 'rgba(0,0,0,.45)'; rr(gx, gy, gw, 10, 5); hx.fill();
   hx.fillStyle = boost > 0 ? '#ff9f1a' : gauge >= 1 ? (Math.sin(T * 10) > 0 ? '#ffd23f' : '#fff2a8') : '#ffd23f'; rr(gx, gy, gw * (boost > 0 ? boost / 4.5 : gauge), 10, 5); hx.fill();
   txt(boost > 0 ? '부스트!' : gauge >= 1 ? (MOB ? '부스트 준비 · 부스트 버튼' : '부스트 준비 · Shift') : '부스트 게이지', HW / 2, gy - 6, 12, '#fff', 'center', 700);
@@ -1061,11 +1068,13 @@ function drawHud(look) {
   // zone banner
   if (banner > 0 && zi >= 0) {
     const z = ZONES[zi]; hx.globalAlpha = clamp(Math.min(banner * 2, (3.2 - banner) * 3), 0, 1);
-    hx.font = '700 12px "Noto Sans KR",sans-serif'; let w = hx.measureText(L(z.sub)).width + 40; hx.font = '400 26px "Black Han Sans",sans-serif'; w = Math.min(HW - 24, Math.max(340, w, hx.measureText(L(z.name)).width + 48)); hx.fillStyle = 'rgba(200,16,63,.9)'; rr(HW / 2 - w / 2, 70, w, 62, 14); hx.fill();
-    txt(z.name, HW / 2, 102, 26, '#fff', 'center', 400, '"Black Han Sans",sans-serif'); txt(z.sub, HW / 2, 122, 12, '#ffe3ea', 'center', 700); hx.globalAlpha = 1;
+    hx.font = '700 12px "Noto Sans KR",sans-serif'; let w = hx.measureText(L(z.sub)).width + 40; hx.font = '400 26px "Black Han Sans",sans-serif'; w = Math.min(HW - 24, Math.max(340, w, hx.measureText(L(z.name)).width + 48)); const zim = ZIMG[zi], ih = zim.complete && zim.naturalWidth ? Math.round(Math.min(w * .3, HH * .17)) : 0; bannerH = ih;
+    if (ih) { hx.save(); rr(HW / 2 - w / 2, 70, w, ih + 62, 14); hx.clip(); const sw = zim.naturalWidth, sh = Math.min(zim.naturalHeight, sw * ih / w); hx.drawImage(zim, 0, (zim.naturalHeight - sh) / 2, sw, sh, HW / 2 - w / 2, 70, w, ih); hx.restore(); }
+    hx.fillStyle = 'rgba(200,16,63,.92)'; if (ih) { hx.save(); rr(HW / 2 - w / 2, 70, w, ih + 62, 14); hx.clip(); hx.fillRect(HW / 2 - w / 2, 70 + ih, w, 62); hx.restore(); } else { rr(HW / 2 - w / 2, 70, w, 62, 14); hx.fill(); }
+    txt(z.name, HW / 2, 102 + ih, 26, '#fff', 'center', 400, '"Black Han Sans",sans-serif'); txt(z.sub, HW / 2, 122 + ih, 12, '#ffe3ea', 'center', 700); hx.globalAlpha = 1;
   }
   { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play') {
-    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? 142 : 74;
+    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? 142 + bannerH : 74;
     hx.fillStyle = 'rgba(166,214,8,.92)'; rr(HW / 2 - w / 2, y, w, 30, 15); hx.fill(); txt(t, HW / 2, y + 21, 15, '#16210a', 'center', 900); } }
   if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, HH * .36, sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif'); hx.restore(); }
   pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900); hx.restore(); hx.globalAlpha = 1; });
@@ -1139,7 +1148,7 @@ Promise.all(loads).then(() => {
   rider = new ACT.Rider(AS.michelle); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();
-  mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('go').focus();
+  mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, crash, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };

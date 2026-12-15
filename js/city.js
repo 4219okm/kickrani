@@ -91,6 +91,12 @@ export function initCity(aniso) {
   C.sigG = new THREE.MeshBasicMaterial({ color: 0x24ff9a, toneMapped: false });
   C.sigR = new THREE.MeshBasicMaterial({ color: 0xff2a3a, toneMapped: false });
   C.sigOff = std(0x15171a, { roughness: .3 });
+  // illustrated posters and shopfronts (assets/img)
+  const IMG = n => { const t = new THREE.TextureLoader().load('assets/img/' + n); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+  const lit = (t, e) => { const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: e, roughness: .35 }); night.signs.push(m); return m; };
+  C.posters = [1, 2, 3, 4].map(i => lit(IMG(`ad_${i}.jpg`), .35));
+  C.bigAd = lit(IMG('busad.jpg'), .45);
+  C.shopImg = [1, 2, 3, 4, 5, 6].map(i => lit(IMG(`shop_${i}.jpg`), .3));
   C.ads = [1, 2, 3, 4, 5].map(s => { const t = TX.adPanel(s * 97); const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .35, roughness: .2 }); night.signs.push(m); return m; });
   C.cloudMats = [1, 2, 3, 4].map(s => new THREE.SpriteMaterial({ map: TX.cloud(s * 31), transparent: true, depthWrite: false, fog: false, opacity: .9 }));
   C.water = new THREE.MeshStandardMaterial({ color: 0x34586a, roughness: .05, metalness: .2, envMapIntensity: 1.2 });
@@ -304,9 +310,11 @@ export function shop(side) {
   g.position.x = side > 0 ? 11.8 + w / 2 : -(20.8 + w / 2);
   const face = -side * (w / 2 + .9);
   const col = pick(['#2f7d6b', '#b2403a', '#2d5a9b', '#c98a1b', '#3a3a3a', '#7a4fa0']);
-  const aw = mesh(new THREE.BoxGeometry(1.8, .08, d * .9), std(new THREE.Color(col), { roughness: .8 }), face, 3.6, 0); aw.rotation.z = side * .32; g.add(aw);
-  const l = labelMesh(pick(['카페', '브런치', '베이커리', '젤라또', '와인바', '파스타', '꽃집', '북카페', '라멘', '버거']), Math.min(d * .7, 4.5), 1, col, '#fff', null, true);
-  l.position.set(-side * (w / 2 + .65), 4.4, 0); l.rotation.y = -side * Math.PI / 2; g.add(l);
+  // illustrated shopfront across the ground floor, name sign above it
+  const fw = d * .94, fh = fw / 2.45, [kind, img] = pick([['카페', 0], ['브런치', 0], ['베이커리', 1], ['편의점', 2], ['치킨', 3], ['꽃집', 4], ['북카페', 5], ['서점', 5], ['와인바', 0], ['라멘', 3]]);
+  const sf = mesh(new THREE.PlaneGeometry(fw, fh), C.shopImg[img], -side * (w / 2 + .66), fh / 2 + .16, 0, false, true); sf.rotation.y = -side * Math.PI / 2; g.add(sf);
+  const l = labelMesh(kind, Math.min(d * .6, 4), .9, col, '#fff', null, true);
+  l.position.set(-side * (w / 2 + .7), fh + .75, 0); l.rotation.y = -side * Math.PI / 2; g.add(l);
   return { g, d };
 }
 
@@ -348,7 +356,7 @@ export function mall() {
   const w = 40, h = 30, d = 70;
   g.add(mesh(boxUV(w, h, d), FAC[1], 0, h / 2, 0));
   for (let y = 6; y < h; y += 6) g.add(mesh(new THREE.BoxGeometry(w + .6, .5, d + .6), C.white, 0, y, 0, false));
-  const scr = mesh(new THREE.PlaneGeometry(18, 9), C.ads[2], -w / 2 - .4, 18, -8, false); scr.rotation.y = -Math.PI / 2; g.add(scr);
+  const scr = mesh(new THREE.PlaneGeometry(18, 9), C.bigAd, -w / 2 - .4, 18, -8, false); scr.rotation.y = -Math.PI / 2; g.add(scr);
   const lb = labelMesh('판교 쇼핑몰', 14, 2.2, null, '#ffffff', null, true); lb.position.set(-w / 2 - .4, 26.5, 10); lb.rotation.y = -Math.PI / 2; g.add(lb);
   g.add(mesh(new THREE.BoxGeometry(w + 4, 7, d + 4), C.lobby, 0, 3.5, 0));
   g.position.x = -(22 + w / 2); return g;
@@ -383,7 +391,7 @@ export function busStop() {
   g.add(mesh(new THREE.BoxGeometry(1.9, .14, 6), C.darkMetal, 0, 2.8, 0));
   for (const z of [-2.8, 2.8]) for (const x of [-.8, .8]) g.add(mesh(new THREE.BoxGeometry(.1, 2.8, .1), C.darkMetal, x, 1.4, z));
   const back = mesh(new THREE.PlaneGeometry(5.6, 2.4), C.glass, .85, 1.45, 0, false); back.rotation.y = Math.PI / 2; g.add(back);
-  const ad = mesh(new THREE.PlaneGeometry(1.2, 2.2), pick(C.ads), .8, 1.35, 2.2, false); ad.rotation.y = -Math.PI / 2; g.add(ad);
+  const ad = mesh(new THREE.PlaneGeometry(1.2, 2.2), pick(C.posters), .8, 1.35, 2.2, false); ad.rotation.y = -Math.PI / 2; g.add(ad);
   g.add(mesh(new THREE.BoxGeometry(.5, .08, 3), C.metal, .45, .55, -.6));
   const board = labelMesh('9007 · 2분 후 도착', 1.5, .3, '#050505', '#ffb020', null, true); board.position.set(-.97, 2.45, 0); board.rotation.y = -Math.PI / 2; g.add(board);
   const sign = labelMesh('판교역 정류장', 1.8, .45, '#1e5aa8', '#fff', null, true); sign.position.set(-.97, 2.95, 0); sign.rotation.y = -Math.PI / 2; g.add(sign);

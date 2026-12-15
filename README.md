@@ -47,3 +47,7 @@ python3 -m http.server 8000   # http://localhost:8000
 - 인물 모델·동작(Michelle, Xbot): three.js 예제에 포함된 Mixamo 캐릭터
 
 실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지!
+
+### 일러스트
+
+`assets/img/`의 타이틀·로딩·게임오버 화면, 구역 카드, 가게·광고·미디어월 그림, 아이템 아이콘, 인물 초상은 제작자가 이미지 생성 AI로 만든 그림입니다. 요청 프롬프트는 `docs/nanobanana-prompts.md`에 있습니다.

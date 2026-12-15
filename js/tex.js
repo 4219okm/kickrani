@@ -254,8 +254,9 @@ export function cloud(seed) {
 }
 
 // Gyeonggi red express bus livery (one side, 12 m)
+const busAd = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/img/busad.jpg' }) : null;
 export function busSide(route) {
-  return canvasTex(1024, 256, (g, w, h) => {
+  const t = canvasTex(1024, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, '#e2283a'); gr.addColorStop(1, '#b8121f');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -268,6 +269,10 @@ export function busSide(route) {
     g.fillText('경기 광역급행', w * .32, h * .73);
     g.font = '400 48px "Black Han Sans",sans-serif'; g.fillText(route, w * .6, h * .73);
   });
+  // wrap advertisement on the lower body panel, painted once the picture has loaded
+  const paint = () => { const g = t.image.getContext('2d'), w = 1024, h = 256, iw = busAd.naturalWidth, ih = busAd.naturalHeight, sh = iw / 6.2; g.drawImage(busAd, 0, ih * .5 - sh / 2, iw, sh, w * .29, h * .3, w * .44, w * .44 / 6.2); t.needsUpdate = true; };
+  if (busAd) { if (busAd.complete && busAd.naturalWidth) paint(); else busAd.addEventListener('load', paint); }
+  return t;
 }
 
 export function busWindows() { // emissive interior strip for night

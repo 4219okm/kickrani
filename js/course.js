@@ -297,7 +297,7 @@ export function mallPiece() {
     for (const [x, ry] of [[-43.4, Math.PI / 2], [-25.2, -Math.PI / 2]]) {
       for (const y of [3.1, 9.7]) {
         if (x > -30 && y < 6 && nearDoor) continue;
-        const m = mesh(G2('shop', () => new THREE.PlaneGeometry(12, 5.6)), M.shops[si++ % 8], x, y, z(c), false, true); m.rotation.y = ry; g.add(m);
+        const m = mesh(G2('shop', () => new THREE.PlaneGeometry(12, 5.6)), (si++ % 3 === 2 ? M.shops[si % 8] : C.shopImg[si % 6]), x, y, z(c), false, true); m.rotation.y = ry; g.add(m);
       }
     }
   }
@@ -312,7 +312,7 @@ export function mallPiece() {
   }
   for (let d = b0 + 8; d < b1; d += 16) for (const x of [-40.6, -27.6]) if (![-8, -4, 0, 4, 8].some(o => Math.abs(px(d + o) - x) < 3.6)) g.add(mesh(G2('mcol', () => new THREE.CylinderGeometry(.42, .42, H, 20).translate(0, H / 2, 0)), M.white, x, 0, z(d)));
   // hanging banners over the atrium
-  for (let d = b0 + 30; d < b1 - 20; d += 38) for (const x of [-37.4, -30.6]) { const m = mesh(G2('ban', () => new THREE.PlaneGeometry(1.6, 4.4)), pick(C.ads), x, 9.6, z(d), false, false); m.rotation.y = x < -34 ? Math.PI / 2 : -Math.PI / 2; g.add(m); }
+  for (let d = b0 + 30; d < b1 - 20; d += 38) for (const x of [-37.4, -30.6]) { const m = mesh(G2('ban', () => new THREE.PlaneGeometry(2.3, 4.6)), pick(C.posters), x, 9.6, z(d), false, false); m.rotation.y = x < -34 ? Math.PI / 2 : -Math.PI / 2; g.add(m); }
   return { g, d0: A };
 }
 const GC = {}; const G2 = (k2, f) => GC[k2] || (GC[k2] = (() => { const x = f(); x.userData.shared = 1; return x; })());
@@ -360,7 +360,7 @@ export function kiosk() {
   g.add(mesh(new THREE.BoxGeometry(1.4, 1.0, .9), M.kiosk, 0, .66, 0));
   g.add(mesh(new THREE.BoxGeometry(1.5, .08, 1.0), M.dark, 0, 1.2, 0));
   const s = mesh(new THREE.BoxGeometry(.9, 1.2, .08), M.dark, 0, 1.85, 0); g.add(s);
-  const ad = mesh(new THREE.PlaneGeometry(.8, 1.1), pick(C.ads), 0, 1.85, .05, false, false); g.add(ad);
+  const ad = mesh(new THREE.PlaneGeometry(.8, 1.1), pick(C.posters), 0, 1.85, .05, false, false); g.add(ad);
   const ad2 = ad.clone(); ad2.rotation.y = Math.PI; ad2.position.z = -.05; g.add(ad2);
   return g;
 }
