@@ -18,6 +18,9 @@ export function initPeople(rig) {
   SRC = rig; const r = cloneRig(); r.root.updateMatrixWorld(true);
   for (const n of KEEP) { J[n] = r.b[n].getWorldPosition(new THREE.Vector3()); INV.push(r.b[n].matrixWorld.clone().invert()); }
   MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0, envMapIntensity: .5 });
+  // every design is drawn up now, while the game is still loading: nobody's first appearance costs a frame later,
+  // and the same people live in Pangyo every time
+  for (const k in KIND) KIND[k].forEach((_, i) => { for (let v = 0; v < (k === 'rider' ? 1 : VARIANTS); v++) design(k, i, v); });
 }
 // the skeleton alone: no meshes, no finger bones
 function cloneRig() {
@@ -43,14 +46,14 @@ class Geo {
     for (let i = 0; i < 4; i++) { const e = w[i]; this.SI.push(e ? BI[e[0]] : 0); this.SW.push(e ? e[1] / s : 0); }
     return this.n++;
   }
-  // skin a stack of rings: { c: centre, a / b: the two radius vectors, col (or col(cos, sin)), w }. pow > 2 squares the section
+  // skin a stack of rings: { c: centre, a / b: the two radius vectors, col (or col(cos, sin)), w, pow }. pow > 2 squares the section
   loft(rings, seg = 10, o = {}) {
-    const st = this.n, e = 2 / (o.pow || 2), N = rings.length;
-    for (const r of rings) for (let j = 0; j < seg; j++) {
+    const st = this.n, N = rings.length;
+    for (const r of rings) { const e = 2 / (r.pow || o.pow || 2); for (let j = 0; j < seg; j++) {
       const th = j / seg * Math.PI * 2; let cs = Math.cos(th), sn = Math.sin(th);
       if (e !== 1) { cs = Math.sign(cs) * Math.abs(cs) ** e; sn = Math.sign(sn) * Math.abs(sn) ** e; }
       this.vert(r.c[0] + r.a[0] * cs + r.b[0] * sn, r.c[1] + r.a[1] * cs + r.b[1] * sn, r.c[2] + r.a[2] * cs + r.b[2] * sn, typeof r.col === 'function' ? r.col(cs, sn) : r.col, typeof r.w === 'function' ? r.w(cs, sn) : r.w);
-    }
+    } }
     const r0 = rings[0], r1 = rings[N - 1];
     const flip = _u.set(...r0.a).cross(_v.set(...r0.b)).dot(_w.set(r1.c[0] - r0.c[0], r1.c[1] - r0.c[1], r1.c[2] - r0.c[2])) < 0;
     for (let i = 0; i < N - 1; i++) for (let j = 0; j < seg; j++) {
@@ -62,11 +65,11 @@ class Geo {
       for (let j = 0; j < seg; j++) { const a = base + j, b = base + (j + 1) % seg; out ? this.I.push(m, a, b) : this.I.push(m, b, a); }
     }
   }
-  // a limb: at(u) gives { c, a, b (unit radius vectors), r, w } along it; bands [[until u, colour, extra radius]] change with a crisp edge
+  // a limb: at(u) gives { c, a, b (radius vectors, unit for a round section), r, w, pow } along it; bands [[until u, colour, extra radius]] change with a crisp edge
   limb(us, at, bands, seg = 8) {
     const cut = bands.slice(0, -1).map(b => b[0]).filter(u => u > us[0] + 1e-4 && u < us[us.length - 1] - 1e-4);
     const st = [...new Set([...us, ...cut])].sort((a, b) => a - b), rs = [], band = u => bands.find(b => u < b[0]) || bands[bands.length - 1];
-    const ring = (u, [, col, ex]) => { const q = at(u), r = q.r + (typeof ex === 'function' ? ex(u) : ex); return { c: q.c, a: q.a.map(v => v * r), b: q.b.map(v => v * r), col, w: q.w }; };
+    const ring = (u, [, col, ex]) => { const q = at(u), r = q.r + (typeof ex === 'function' ? ex(u) : ex); return { c: q.c, a: q.a.map(v => v * r), b: q.b.map(v => v * r), col, w: q.w, pow: q.pow }; };
     for (const u of st) cut.includes(u) ? rs.push(ring(u, band(u - 1e-5)), ring(u, band(u + 1e-5))) : rs.push(ring(u, band(u)));
     this.loft(rs, seg, { capA: 1, capB: 1 });
   }
@@ -120,8 +123,8 @@ class Geo {
 }
 
 /* ---------- body ---------- */
-// trunk section by height: [y, half width, half depth, centre z]
-const TRUNK = [[.9, .09, .082, 0], [.965, .15, .106, 0], [1.04, .156, .11, .004], [1.142, .142, .1, .008], [1.243, .152, .106, .004], [1.334, .166, .112, -.002], [1.405, .172, .106, -.012], [1.455, .15, .092, -.02], [1.5, .088, .07, -.026]];
+// trunk section by height, from the hips up: [y, half width, half depth, centre z]
+const TRUNK = [[.965, .16, .1, 0], [1.04, .156, .11, .004], [1.142, .142, .1, .008], [1.243, .152, .106, .004], [1.334, .166, .112, -.002], [1.405, .172, .106, -.012], [1.455, .15, .092, -.02], [1.5, .088, .07, -.026]];
 function trunk(y) { let i = 0; while (i < TRUNK.length - 2 && TRUNK[i + 1][0] <= y) i++; const a = TRUNK[i], b = TRUNK[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1); return [lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)]; }
 const SPINE = [['Hips', .99], ['Spine', 1.19], ['Spine1', 1.29], ['Spine2', 1.4]];
 function spineW(y) {
@@ -139,26 +142,30 @@ function build(d) {
   const patch = (rows, col, lift = .003) => { const st = G.n;
     for (const [y, x0, x1] of rows) for (const x of [x0, x1]) { const [rx, rz, zc] = tr(y), f = loose * (y > 1.42 ? .45 : 1); G.vert(x, y, zc + (rz + f) * Math.sqrt(Math.max(0, 1 - (x / (rx + f)) ** 2)) + lift, col, spineW(y)); }
     for (let i = 0; i < rows.length - 1; i++) { const a = st + i * 2; G.I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } };
-  /* pelvis and the top of the trousers */
-  { const rs = []; for (const y of [.9, .965, 1.04, 1.08]) { const [rx, rz, zc] = tr(y); rs.push({ c: [0, y, zc], a: [rx, 0, 0], b: [0, 0, -rz], col: d.legs, w: spineW(y) }); } G.loft(rs, 12, { capA: 1 }); }
+  /* the seat of the trousers by height: [outer half width, half depth, centre z]. Level with the hip joints it is the outline
+     of the two thighs side by side with the seat behind; higher up it slims to sit inside the hem of the top */
+  const LG = d.legStyle || 'straight', lf = k * (1 - .05 * fem), HJ = J.LeftUpLeg;
+  const rT = (.09 + ({ wide: .006, slim: .003, shorts: .014, crop: .005, bare: 0 }[LG] ?? .004)) * lf, HX = HJ.x + rT, HZ = rT + .008;
+  const seat = y => { const q = sst(HJ.y - .01, 1.03, y), [rx, rz, zc] = tr(Math.max(y, 1.03)), tk = lerp(.007, .016, sst(1.03, 1.05, y)); return [lerp(HX, rx - tk, q), lerp(HZ, rz - tk, q), lerp(HJ.z - .008, zc, q)]; };
   /* the top: shirt, hoodie, jacket */
-  { const ys = [hem, hem + .04, 1.142, 1.243, 1.334, 1.405, 1.455, 1.5].filter((y, i) => i < 2 || y > hem + .06), rs = [];
+  { const ys = [hem, hem + .04, 1.04, 1.142, 1.243, 1.334, 1.405, 1.455, 1.5].filter((y, i) => i < 2 || y > hem + .1), rs = [];
     ys.forEach((y, i) => { const [rx, rz, zc] = tr(Math.max(y, .975)), f = loose * (y > 1.42 ? .45 : 1) + (i === 0 && d.band ? -.006 : 0) + (i === 1 && d.band ? .008 : 0);
-      rs.push({ c: [0, y, zc], a: [rx + f, 0, 0], b: [0, 0, -(rz + f)], col: i === 0 && d.band ? shade(TOP, .84) : TOP, w: spineW(y) }); });
+      const low = y < 1 ? 1 : 0;   // a top that reaches below the hips stays wider than they are
+      rs.push({ c: [0, y, zc], a: [Math.max(rx + f, low * (HX + .006)), 0, 0], b: [0, 0, -Math.max(rz + f, low * (HZ + .008))], col: i === 0 && d.band ? shade(TOP, .84) : TOP, w: spineW(y), pow: lerp(3.4, 2, sst(1.03, 1.12, y)) }); });
     G.loft(rs, 12, { capA: 1, capB: 1 }); }
   /* skirt or the tail of a coat: follows the thighs so the legs stay inside */
   if (d.skirt) { const [y0, y1, flare, col] = d.skirt, rs = [];
     for (let i = 0; i <= 4; i++) { const t = i / 4, y = lerp(y0, y1, t), [rx, rz, zc] = tr(Math.max(y, .975)), f = loose + flare * t;
       rs.push({ c: [0, y, zc], a: [rx + f + .022, 0, 0], b: [0, 0, -(rz + f + .03)], col: col || TOP, w: cs => { const s = y < .98 ? .9 * ((.98 - y) / (.98 - y1)) ** .8 : 0; return [['Hips', 1 - s], ['LeftUpLeg', s * sst(-.32, .32, cs)], ['RightUpLeg', s * (1 - sst(-.32, .32, cs))]]; } }); }
-    G.loft(rs, 12); }
+    G.loft(rs, 12, { pow: 2.6 }); }
   /* neck, head, face */
-  G.loft([{ c: [0, 1.47, -.026], a: [.06, 0, 0], b: [0, 0, -.058], col: SK, w: [['Neck', .7], ['Spine2', .3]] }, { c: [0, 1.545, -.02], a: [.055, 0, 0], b: [0, 0, -.054], col: SK, w: [['Neck', .7], ['Head', .3]] }, { c: [0, 1.61, -.006], a: [.054, 0, 0], b: [0, 0, -.054], col: SK, w: [['Head', 1]] }], 8);
+  G.loft([{ c: [0, 1.47, -.026], a: [.066, 0, 0], b: [0, 0, -.062], col: SK, w: [['Neck', .7], ['Spine2', .3]] }, { c: [0, 1.545, -.02], a: [.061, 0, 0], b: [0, 0, -.059], col: SK, w: [['Neck', .7], ['Head', .3]] }, { c: [0, 1.61, -.006], a: [.058, 0, 0], b: [0, 0, -.058], col: SK, w: [['Head', 1]] }], 8);
   const HC = [0, 1.684, .012], HR = [.105, .126, .115], HW = [['Head', 1]];
   const jaw = (x, y, z) => y < 0 ? [x * (1 + .2 * y), y, z * (1 + .1 * y) - .05 * y * (1 + y)] : [x, y, z];
   const face = (u, v, lift = 0) => { const [x, y, z] = jaw(u, v, Math.sqrt(Math.max(0, 1 - u * u - v * v))); return [HC[0] + x * HR[0], HC[1] + y * HR[1], HC[2] + z * HR[2] + lift]; };
   G.ball(HC, HR, SK, HW, { seg: 12, lat: 8, def: jaw });
   for (const s of [-1, 1]) {
-    G.ball([s * HR[0] * .99, HC[1] - .006, HC[2] - .008], [.014, .029, .019], shade(SK, .93), HW, { seg: 6, lat: 4 });   // ear
+    if (!['bob', 'long', 'perm'].includes(d.hair)) G.ball([s * HR[0] * .99, HC[1] - .006, HC[2] - .008], [.014, .029, .019], shade(SK, .93), HW, { seg: 6, lat: 4 });   // ear, unless the hair covers it
     G.ball(face(s * .37, .08, -.003), [.0125, .0165, .007], 0x1b1614, HW, { seg: 6, lat: 4 });                           // eye
     G.strip(face(s * .2, .335, .002), face(s * .55, .3, .001), .0072, .004, d.hairCol, HW);                              // brow
   }
@@ -166,12 +173,12 @@ function build(d) {
   for (const s of [-1, 1]) G.strip(face(0, -.5, .001), face(s * .2, -.452, 0), .0075, .004, fem ? 0xb0605c : shade(SK, .6), HW);                // mouth, corners up
   /* hair */
   const under = d.cap || d.helmet, hair = (cut, grow = 1.07, lat = 7, def) => G.ball([HC[0], HC[1] + .004, HC[2] - .004], [HR[0] * (grow = under ? Math.min(grow, 1.045) : grow), HR[1] * grow, HR[2] * grow], d.hairCol, HW, { seg: 12, lat, cut, def });
-  const H = d.hair;
-  if (H === 'short') hair((sx, sz) => lerp(2.0, .92, sst(-.25, .9, sz)) + .12 * Math.abs(sx) * (sz > 0 ? 1 : 0));
-  else if (H === 'fringe') hair((sx, sz) => lerp(2.0, 1.17, sst(-.25, .9, sz)) - .1 * Math.abs(sx) * (sz > 0 ? 1 : 0), 1.09);
-  else if (H === 'crop') hair((sx, sz) => lerp(1.78, .82, sst(-.2, .9, sz)), 1.04);
+  const H = d.hair, nape = sz => .26 * sst(-.2, -.8, sz);   // the hairline dips at the back of the neck
+  if (H === 'short') hair((sx, sz) => lerp(2.0, .92, sst(-.25, .9, sz)) + .12 * Math.abs(sx) * (sz > 0 ? 1 : 0) + nape(sz));
+  else if (H === 'fringe') hair((sx, sz) => lerp(2.0, 1.17, sst(-.25, .9, sz)) - .1 * Math.abs(sx) * (sz > 0 ? 1 : 0) + nape(sz), 1.09);
+  else if (H === 'crop') hair((sx, sz) => lerp(1.78, .82, sst(-.2, .9, sz)) + nape(sz), 1.04);
   else if (H === 'bob' || H === 'long') hair((sx, sz) => lerp(2.5, 1.13, sst(.34, .8, sz)), 1.1, 8);
-  else if (H === 'pony' || H === 'bun') hair((sx, sz) => lerp(2.05, .9, sst(-.2, .9, sz)), 1.06);
+  else if (H === 'pony' || H === 'bun') hair((sx, sz) => lerp(2.05, .9, sst(-.2, .9, sz)) + nape(sz) * .8, 1.06);
   else if (H === 'perm') hair((sx, sz) => lerp(2.15, .95, sst(-.1, .85, sz)), 1.15, 8, (x, y, z) => { const n = 1 + .06 * Math.sin(x * 8) * Math.sin(y * 8 + 1) * Math.sin(z * 8 + 2); return [x * n, y * n, z * n]; });
   if (H === 'long') G.loft([[1.66, .104, .052, -.08], [1.56, .106, .052, -.1], [1.46, .098, .044, -.124], [1.37, .074, .03, -.134]].map(([y, rx, rz, z]) => ({ c: [0, y, z], a: [rx, 0, 0], b: [0, 0, -rz], col: d.hairCol, w: y > 1.5 ? HW : [['Head', .45], ['Spine2', .55]] })), 8, { capB: 1 });
   if (H === 'pony') { G.ball([0, 1.745, -.12], [.032, .032, .032], d.hairCol, HW, { seg: 6, lat: 4 }); G.loft([[1.74, .032, -.134], [1.66, .036, -.16], [1.56, .023, -.164]].map(([y, r, z]) => ({ c: [0, y, z], a: [r, 0, 0], b: [0, 0, -r], col: d.hairCol, w: HW })), 6, { capB: 1 }); }
@@ -189,28 +196,36 @@ function build(d) {
   for (const [side, s] of [['Left', 1], ['Right', -1]]) {
     const S = J[side + 'Arm'], E = J[side + 'ForeArm'], Wr = J[side + 'Hand'], ua = Math.abs(E.x - S.x), fa = Math.abs(Wr.x - E.x), all = ua + fa, af = k * (1 - .1 * fem);
     const sl = d.sleeve === 'short' ? .16 : d.sleeve === 'none' ? -1 : all - .02, SC = d.sleeveCol ?? TOP, ex = loose * .55 + .004;
-    const at = u => ({ c: [S.x + s * u, S.y, S.z], a: [0, 1, 0], b: [0, 0, 1], r: (u < 0 ? lerp(.032, .048, (u + .04) / .04) : u < ua ? lerp(.05, .043, u / ua) : lerp(.043, .033, (u - ua) / fa)) * af, w: [[side + 'Arm', 1 - sst(ua - .06, ua + .06, u)], [side + 'ForeArm', sst(ua - .06, ua + .06, u)]] });
-    G.limb([-.04, 0, .05, .12, ua - .06, ua, ua + .06, all - .1, all - .02, all + .014], at, sl < 0 ? [[9, SK, 0]] : [[sl - .022, SC, ex], [sl, shade(SC, .84), ex + .004], [9, SK, -.002]]);
-    G.ball([S.x - s * .016, S.y - .024, S.z], [.054 * af + ex, .054 * af + ex, .056 * af + ex], sl < 0 ? SK : SC, [[side + 'Arm', .5], ['Spine2', .5]], { seg: 8, lat: 5 });   // shoulder
+    // the sleeve grows out of the trunk: its first rings turn with the shoulder girdle and blend into the arm, so the
+    // shoulder stays round whichever way the arm swings. The root is slimmer and sits lower, under the line of the shoulders
+    const at = u => { const tp = lerp(.6, 1, sst(-.045, .012, u)), r = (u < ua ? lerp(.05, .043, Math.max(u, 0) / ua) : lerp(.043, .033, (u - ua) / fa)) * af * tp, sh = sst(-.035, .07, u), e = sst(ua - .06, ua + .06, u);
+      return { c: [S.x + s * u, S.y - .05 * af * (1 - tp), S.z], a: [0, 1, 0], b: [0, 0, 1], r, w: u < .08 ? [[side + 'Shoulder', 1 - sh], [side + 'Arm', sh]] : [[side + 'Arm', 1 - e], [side + 'ForeArm', e]] }; };
+    G.limb([-.045, -.02, .005, .03, .06, .12, ua - .06, ua, ua + .06, all - .1, all - .02, all + .014], at, sl < 0 ? [[9, SK, 0]] : [[sl - .022, SC, ex], [sl, shade(SC, .84), ex + .004], [9, SK, -.002]]);
     const HWd = [[side + 'Hand', 1]];
     G.ball([Wr.x + s * .08, Wr.y - .004, Wr.z + .004], [.082, .026, .045], SK, HWd, { seg: 8, lat: 5 });
     G.ball([Wr.x + s * .05, Wr.y - .012, Wr.z + .05], [.035, .018, .022], SK, HWd, { seg: 6, lat: 4 });
     if (d.phone && s < 0) { G.flat([Wr.x + s * .095, Wr.y - .036, Wr.z + .005], .075, .005, .037, DARK, HWd); G.flat([Wr.x + s * .095, Wr.y - .0415, Wr.z + .005], .068, .0015, .032, 0x9fdcf5, HWd); }
     if (d.carry && s > 0) { const x0 = Wr.x + .1, c = d.carry; // paper bag hanging from the hand
-      G.box([x0 + .2, Wr.y - .03, Wr.z + .01], [.15, 0, 0], [0, .055, 0], [0, 0, .12], c, HWd); G.box([x0 + .052, Wr.y - .03, Wr.z + .01], [.004, 0, 0], [0, .057, 0], [0, 0, .122], shade(c, .8), HWd);
-      for (const z of [-.05, .07]) G.strip([x0 - .03, Wr.y - .028, Wr.z + z - .01], [x0 + .05, Wr.y - .03, Wr.z + z], .006, .006, shade(c, .6), HWd, [0, 0, 1]); }
+      G.box([x0 + .2, Wr.y + .012, Wr.z + .01], [.15, 0, 0], [0, .045, 0], [0, 0, .12], c, HWd); G.box([x0 + .052, Wr.y + .012, Wr.z + .01], [.004, 0, 0], [0, .047, 0], [0, 0, .122], shade(c, .8), HWd);
+      for (const z of [-.05, .07]) G.strip([x0 - .03, Wr.y - .014, Wr.z + z - .01], [x0 + .05, Wr.y + .012, Wr.z + z], .006, .006, shade(c, .6), HWd, [0, 0, 1]); }
   }
-  /* legs and shoes */
+  /* legs and shoes. Each leg is one tube from the waist to the ankle: up at the waist the two are squared off and overlap, so
+     together they are the seat of the trousers with a seam down the middle; by the top of the thigh each has turned round,
+     and the hip bends inside that stretch */
   for (const [side, s] of [['Left', 1], ['Right', -1]]) {
-    const Hp = J[side + 'UpLeg'], K = J[side + 'Leg'], A = J[side + 'Foot'], LG = d.legStyle || 'straight', top = Hp.y + .04, U = y => top - y, lf = k * (1 - .05 * fem);
+    const Hp = J[side + 'UpLeg'], K = J[side + 'Leg'], A = J[side + 'Foot'], top = 1.05, U = y => top - y, OV = .04;
     const end = LG === 'shorts' ? U(K.y + .11) : LG === 'bare' ? -1 : LG === 'crop' ? U(A.y + .2) : U(A.y + .05), LS = d.legSkin ?? SK;
     const base = y => y > K.y ? lerp(.062, .09, sst(K.y, Hp.y - .08, y)) : lerp(.04, .062, sst(A.y, K.y - .02, y) ** .8);
     const fit = { straight: y => y < K.y ? lerp(.018, .004, sst(A.y, K.y, y)) : .004, wide: y => y < K.y ? .03 : lerp(.026, .006, sst(K.y, Hp.y, y)), slim: () => .003, shorts: () => .014, crop: y => y < K.y ? .016 : .005, bare: () => 0 }[LG];
-    const at = u => { const y = top - u, t = y > K.y ? (Hp.y - y) / (Hp.y - K.y) : 1 + (K.y - y) / (K.y - A.y), z = t < 1 ? lerp(Hp.z, K.z, t) : lerp(K.z, A.z, t - 1);
-      return { c: [Hp.x, y, z], a: [1, 0, 0], b: [0, 0, 1], r: base(y) * lf, w: [[side + 'UpLeg', sst(K.y - .07, K.y + .07, y)], [side + 'Leg', 1 - sst(K.y - .07, K.y + .07, y)]] }; };
+    const at = u => { const y = top - u, t = y > K.y ? Math.max(0, (Hp.y - y) / (Hp.y - K.y)) : 1 + (K.y - y) / (K.y - A.y), z = t < 1 ? lerp(Hp.z, K.z, t) : lerp(K.z, A.z, t - 1);
+      const h = sst(Hp.y - .07, Hp.y + .05, y), wH = sst(Hp.y - .06, Hp.y + .03, y), e = sst(K.y - .07, K.y + .07, y);
+      let cx = Hp.x, cz = z, sx = 1, sz = 1;
+      if (h > 0) { const [W, D, zc] = seat(y); cx = s * lerp(HJ.x, (W - OV) / 2, h); sx = lerp(1, (W + OV) / 2 / rT, h); sz = lerp(1, D / rT, h); cz = lerp(z, zc, h); }
+      return { c: [cx, y, cz], a: [sx, 0, 0], b: [0, 0, sz], r: base(y) * lf, pow: lerp(2, 3.4, h) - .8 * sst(1.03, 1.05, y),
+        w: y >= Hp.y + .03 ? spineW(y) : y > K.y + .07 ? [['Hips', wH], [side + 'UpLeg', 1 - wH]] : [[side + 'UpLeg', e], [side + 'Leg', 1 - e]] }; };
     const fu = u => fit(top - u) * lf, bands = end < 0 ? [] : d.cuff ? [[end - .034, d.legs, fu], [end, d.cuff, u => fu(u) + .004]] : [[end, d.legs, fu]];
     if (d.sock) bands.push([U(A.y + .14), LS, 0], [9, d.sock, .003]); else bands.push([9, LS, 0]);
-    G.limb([Hp.y + .04, Hp.y - .09, (Hp.y + K.y) / 2, K.y + .11, K.y + .07, K.y, K.y - .07, (K.y + A.y) / 2 + .04, A.y + .2, A.y + .09, A.y + .02].map(U), at, bands);
+    G.limb([1.05, 1.03, Hp.y + .03, Hp.y - .01, Hp.y - .045, Hp.y - .09, (Hp.y + K.y) / 2, K.y + .11, K.y + .07, K.y, K.y - .07, (K.y + A.y) / 2 + .04, A.y + .2, A.y + .09, A.y + .02].map(U), at, bands, 10);
     // shoe: [z from the ankle, half width, bottom, top]
     const sole = d.sole ?? 0xe9e9e4, sh = [[-.084, .032, .014, .072], [-.05, .045, 0, .1], [0, .049, 0, .114], [.055, .051, 0, .096], [.107, .053, 0, .072], [.167, .047, .003, .054], [.204, .03, .012, .038]];
     G.loft(sh.map(([z, hw, yb, yt]) => ({ c: [A.x, (yb + yt) / 2 - .003, A.z + z], a: [hw, 0, 0], b: [0, (yt - yb) / 2, 0], col: (cs, sn) => sn < -.5 ? sole : d.shoe, w: [[side + 'Foot', 1 - sst(.06, .11, z)], [side + 'ToeBase', sst(.06, .11, z)]] })), 8, { capA: 1, capB: 1, pow: 2.6 });
@@ -225,14 +240,14 @@ function build(d) {
   if (d.lanyard) { const cy = 1.215, cz = front(cy) + .012, cw = [['Spine1', 1]];
     for (const s of [-1, 1]) G.strip([s * .056, 1.48, .034], [s * .006, cy + .05, cz], .009, .003, d.lanyard, [['Spine2', .6], ['Spine1', .4]]);
     G.flat([0, cy, cz], .03, .045, .003, 0xf6f6f2, cw); G.flat([0, cy + .031, cz + .001], .03, .012, .003, d.lanyard, cw); G.flat([0, cy - .008, cz + .0035], .015, .017, .0005, 0x9aa3ad, cw); }
-  if (d.vest) { const rs = []; for (const y of [1.06, 1.142, 1.243, 1.334, 1.405, 1.452]) { const [rx, rz, zc] = tr(y), f = loose + .014; rs.push({ c: [0, y, zc], a: [rx + f - (y > 1.4 ? .016 : 0), 0, 0], b: [0, 0, -(rz + f)], col: d.vest, w: spineW(y) }); } G.loft(rs, 12, { capA: 1 }); }
+  if (d.vest) { const rs = []; for (const y of [1.06, 1.142, 1.243, 1.334, 1.405, 1.452]) { const [rx, rz, zc] = tr(y), f = loose + .014; rs.push({ c: [0, y, zc], a: [rx + f - (y > 1.4 ? .016 : 0), 0, 0], b: [0, 0, -(rz + f)], col: d.vest, w: spineW(y), pow: lerp(3.4, 2, sst(1.03, 1.12, y)) }); } G.loft(rs, 12, { capA: 1 }); }
   /* carried things */
   if (d.pack) { const PW = [['Spine2', .7], ['Spine1', .3]], z0 = back(1.3) - .07, pk = (rows, dz, col) => G.loft(rows.map(([y, hw, hd]) => ({ c: [0, y, z0 - dz], a: [hw, 0, 0], b: [0, 0, -hd], col, w: PW })), 12, { capA: 1, capB: 1, pow: 4 });
     pk([[1.07, .095, .04], [1.1, .13, .072], [1.3, .136, .078], [1.43, .124, .072], [1.468, .08, .04]], 0, d.pack);
     pk([[1.1, .085, .03], [1.13, .105, .045], [1.27, .105, .045], [1.3, .08, .03]], .064, shade(d.pack, 1.4));
     G.flat([0, 1.36, z0 - .08], .08, .009, .002, d.packTrim ?? 0xdfe3e6, PW);
     for (const s of [-1, 1]) { const sx = s * (.092 + loose * .3); G.strip([sx, 1.452, back(1.44) - .01], [sx, 1.474 + loose * .4, front(1.45) - .03], .036, .012, shade(d.pack, 1.25), PW, [0, 1, 0]); G.strip([sx, 1.474 + loose * .4, front(1.45) - .03], [s * (.118 + loose * .3), 1.2, front(1.2) + .004], .036, .01, shade(d.pack, 1.25), PW); } }
-  if (d.bag) { const BW = [['Spine', .6], ['Hips', .4]], s = d.bagSide || 1, x = s * (tr(1.0)[0] + loose + .06);
+  if (d.bag) { const BW = [['Spine', .6], ['Hips', .4]], s = d.bagSide || 1, x = s * (Math.max(tr(1.0)[0] + loose, HX) + (d.skirt ? .084 : .064));
     G.box([x, .99, -.05], [.042, 0, 0], [0, .105, 0], [0, 0, .135], d.bag, BW); G.strip([x, 1.09, -.05], [s * .125, 1.468, -.02], .028, .008, shade(d.bag, .8), [['Spine2', 1]], [s, .3, 0]); }
   return G.done();
 }
@@ -241,7 +256,7 @@ function build(d) {
 const SKIN = [0xf0c9a6, 0xe8b990, 0xdcab82, 0xf4d4b7], BLACK = [0x15110e, 0x1c1714, 0x241b15], BROWN = [0x3a2a1e, 0x4a3324], GREY = [0x8b8b8e, 0xa9a9aa];
 const DES = {}, RNG = TX.rng(20240);
 const rp = a => a[Math.floor(RNG() * a.length)], maybe = (p, v) => RNG() < p ? v : 0;
-// each kind lists recipes; a recipe is drawn up once per colourway, the first time it is needed
+// each kind lists recipes; a recipe is drawn up once per colourway
 const KIND = {
   rider: [() => ({ skin: SKIN[0], hair: 'short', hairCol: BLACK[0], helmet: 0xa6e22e, glasses: 1, top: 0x9bc93a, loose: .024, hood: 1, band: 1, hem: .99, legs: 0x27334b, cuff: 0x3a4a68, shoe: 0xf3f3ef, sole: 0xc9ccd0, pack: 0x23272e, packTrim: 0xe8f29a, lanyard: 0x2f6fb5, build: 1 })],
   office: [

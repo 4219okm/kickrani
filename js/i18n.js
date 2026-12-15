@@ -28,7 +28,7 @@ const EN = {
   '화면을 끌어 걷기': 'Drag to walk', '입구로 나가면 다시 거리로': 'walk out the door to leave',
   '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',
   // pops and warnings
-  '내려서 걷기': 'On foot', '인도 쪽 건물 앞에서 E로 입장': 'press E in front of a building to enter', '다시 탑승!': 'Back on the scooter!',
+  '내려서 걷기': 'On foot', '인도 쪽 건물 앞에서 E로 입장': 'press E in front of a building to enter', '인도 쪽 건물 앞에서 버튼으로 입장': 'tap the button in front of a building to enter', '다시 탑승!': 'Back on the scooter!',
   '다시 거리로': 'Back on the street', '↓ 킥보드 타기': '↓ to ride', '카페인 부스트!': 'Caffeine boost!', '배터리 부족': 'Battery low',
   '비가 내리기 시작해요': 'It is starting to rain', '부스트 돌파!': 'Boost smash!', '헬멧 방어!': 'Helmet save!', '헬멧 착용': 'Helmet on',
   '점프대!': 'Ramp!', '배달 오토바이 역주행!': 'Wrong-way delivery bike!', '고라니 출몰!': 'Water deer!', '무단횡단 주의!': 'Jaywalker!',
@@ -62,10 +62,10 @@ const EN = {
   '카페 판교': 'Cafe Pangyo', '백현 로스터리': 'Baekhyeon Roastery', '카페 운중': 'Cafe Unjung', '브루잉랩': 'Brewing Lab', '모닝 카페': 'Morning Cafe',
   '빵굽는 판교': 'Pangyo Bakehouse', '베이커리 운중': 'Unjung Bakery', '밀밭 제과': 'Wheatfield Bakery',
   // buttons
-  '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost'
+  '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost', '자동 켬': 'Auto on', '자동 끔': 'Auto off'
 };
 const RULES = [
-  [/^(.+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^(.+) 입장$/, (m, a) => `Entered ${L(a)}`],
+  [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
   [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
   [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],
   [/^(\d+)m 앞$/, (m, a) => `in ${a} m`], [/^아슬아슬! \+(\d+)$/, (m, a) => `Close call! +${a}`], [/^배터리 \+(\d+)%$/, (m, a) => `Battery +${a}%`],

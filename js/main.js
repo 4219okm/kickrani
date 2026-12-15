@@ -400,7 +400,7 @@ function seedWorld() {
 // type: car | bus | taxi | bike | gorani | ped | cone | fence | jersey | ramp | item | walker | oncoming | waiting
 // ---- TEMP(dev): auto-drive. Toggle with T or the 자동 button. Remove this block, autoSteer() calls and #autoBtn before release.
 let auto = false, autoOverT = 0;
-function setAuto(v) { auto = v; const b = $('autoBtn'); if (b) { b.setAttribute('aria-pressed', v); b.textContent = v ? '자동 켬' : '자동 끔'; } }
+function setAuto(v) { auto = v; const b = $('autoBtn'); if (b) { b.setAttribute('aria-pressed', v); b.textContent = L(v ? '자동 켬' : '자동 끔'); } }
 function autoSteer(cx, hw) {
   const m = Math.min(.5, hw * .4), lo = cx - hw + m, hi = cx + hw - m, N = 15, H = 3.2; let best = P.x, bc = 1e9, jumpNow = false;
   for (let i = 0; i < N; i++) {
@@ -674,7 +674,7 @@ function setWalk(on) {
   if (mode !== 'play' || on === P.walk || on && P.air) return;
   if (!on) P.inv = Math.max(P.inv, 1.4);
   P.walk = on; A.SFX.land(); shake = Math.max(shake, .12);
-  if (on) { boost = 0; pop('내려서 걷기 · 인도 쪽 건물 앞에서 E로 입장', '#c8f25a', .9); }
+  if (on) { boost = 0; pop(MOB ? '내려서 걷기 · 인도 쪽 건물 앞에서 버튼으로 입장' : '내려서 걷기 · 인도 쪽 건물 앞에서 E로 입장', '#c8f25a', .9); }
   else { P.vy = 3.2; P.air = true; P.jumps = 1; pop('다시 탑승!', '#ffd23f', .9); }
 }
 // walk in through the doors of the building next to you (and back out to the street)
@@ -1095,26 +1095,35 @@ function icon(k, x, y, s) {
   }
   hx.restore();
 }
-function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif') { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y); }
+function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif', mw) { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y, mw); }
 let HW = 800, HH = 450;
+// where the buttons sit, so the HUD can keep clear of them: a row along the bottom on wide screens (l = its left edge),
+// a column at the left on small ones (r, t, b = its right, top and bottom edges; the column is centred on its top offset).
+// x = where the text block in the top-left corner starts: beside the column when that reaches up into it
+const ctlEl = document.querySelector('.ctl'); let ctlBox = { l: 1e9, r: 0, t: 1e9, b: 0, x: 18 }, ctlN = 0;
+function ctlAt() { if (ctlN-- <= 0) { ctlN = 20; const w = ctlEl.offsetWidth, h = ctlEl.offsetHeight, t = ctlEl.offsetTop - h / 2;
+  ctlBox = w > h ? { l: ctlEl.offsetLeft - 14, r: 0, t: 1e9, b: 0, x: 18 } : { l: 1e9, r: ctlEl.offsetLeft + w, t, b: t + h, x: t < 96 ? ctlEl.offsetLeft + w + 10 : 18 }; } return ctlBox; }
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH);
   if (mode === 'title' || mode === 'load') return;
   if (mode === 'lobby') {
-    const I = LB.info(); hx.save(); hx.shadowColor = 'rgba(0,0,0,.5)'; hx.shadowBlur = 8;
-    txt(I.name, 18, 40, HW < 560 ? 22 : 28, '#fff', 'left', 400, '"Black Han Sans",sans-serif');
-    txt(I.kind === 'cafe' ? '카페 구경 중 · 킥보드는 손으로 끌고' : '로비 구경 중 · 킥보드는 손으로 끌고', 18, 62, 13, '#e6e9ef', 'left', 700);
-    txt(MOB ? '화면을 끌어 걷기 · 입구로 나가면 다시 거리로' : '↑↓ 걷기 · ←→ 방향 · 입구로 나가면 거리로 · E 바로 나가기', HW / 2, HH - 22, 13, '#fff', 'center', 700);
-    hx.restore(); pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); txt(p.t, HW / 2, HH * .3 - i * 22, 20, p.c, 'center', 900); hx.globalAlpha = 1; });
+    const I = LB.info(), tx = ctlAt().x; hx.save(); hx.shadowColor = 'rgba(0,0,0,.5)'; hx.shadowBlur = 8;
+    txt(I.name, tx, 40, HW < 560 ? 22 : 28, '#fff', 'left', 400, '"Black Han Sans",sans-serif');
+    txt(I.kind === 'cafe' ? '카페 구경 중 · 킥보드는 손으로 끌고' : '로비 구경 중 · 킥보드는 손으로 끌고', tx, 62, 13, '#e6e9ef', 'left', 700);
+    { const t = L(MOB ? '화면을 끌어 걷기 · 입구로 나가면 다시 거리로' : '↑↓ 걷기 · ←→ 방향 · 입구로 나가면 거리로 · E 바로 나가기'); hx.font = '700 13px "Noto Sans KR",sans-serif';
+      const row = ctlAt().l, w = hx.measureText(t).width, r = Math.min(row, HW - 18), up = row < 1e9 && w > r - 18, e = up ? HW - 18 : r;   // beside the button row, or above it when there is no room
+      hx.fillStyle = '#fff'; hx.textAlign = 'center'; hx.fillText(t, w > e - 18 ? (18 + e) / 2 : clamp(HW / 2, 18 + w / 2, e - w / 2), HH - (up ? 64 : 22), e - 18); }
+    hx.restore(); pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); txt(p.t, HW / 2, HH * .3 - i * 22, 20, p.c, 'center', 900, undefined, HW - 24 - 2 * ctlAt().r); hx.globalAlpha = 1; });
     for (const p of pops) p.l -= 1 / 60; pops = pops.filter(p => p.l > 0); return;
   }
-  const sm = HW < 560;
+  const sm = HW < 560, cb = ctlAt(), tx = cb.x;
   hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
   // top-left: distance, score, clock
-  txt((dist / 1000).toFixed(2) + 'km', 18, 40, sm ? 24 : 32, '#fff');
-  txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), 18, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
+  txt((dist / 1000).toFixed(2) + 'km', tx, 40, sm ? 24 : 32, '#fff');
+  txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), tx, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
   const ds = dayState(dist);
-  txt(`${ZONES[Math.max(0, zi)].name} · ${clockText(ds.t)} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`, 18, sm ? 78 : 86, 12, '#cfd5df', 'left', 700);
+  const zl = `${ZONES[Math.max(0, zi)].name} · ${clockText(ds.t)} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`;
+  txt(zl, tx, sm ? 78 : 86, 12, '#cfd5df', 'left', 700); const tlR = tx + hx.measureText(L(zl)).width + 14, lowY = sm ? 92 : 98;   // right edge of the corner text, and the first clear line under it
   // top-right: battery
   const bw = sm ? 100 : 150, bx = HW - bw - 18;
   icon('batt', bx - 30, 14, 30);
@@ -1123,7 +1132,7 @@ function drawHud(look) {
   hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
   if (P.shield) { icon('helmet', bx - 30, 46, 30); txt('헬멧 ON', bx, 66, 12, '#ffd23f', 'left', 700); }
   // bottom-left: speedometer
-  const kmh = Math.round(speed * 3.6), cx = sm ? 62 : 92, cy = HH - (sm ? 46 : 62), R0 = sm ? 40 : 56;
+  const kmh = Math.round(speed * 3.6), cy = HH - (sm ? 46 : 62), R0 = sm ? 40 : 56, cx = Math.max(sm ? 62 : 92, cb.b > cy - R0 - 6 ? cb.r + R0 + 12 : 0);
   hx.lineCap = 'round';
   hx.lineWidth = sm ? 6 : 8; hx.strokeStyle = 'rgba(255,255,255,.18)'; hx.beginPath(); hx.arc(cx, cy, R0, Math.PI * .8, Math.PI * 2.2); hx.stroke();
   const f = clamp(kmh / 200, 0, 1);
@@ -1132,29 +1141,31 @@ function drawHud(look) {
   txt(String(kmh), cx, cy + (sm ? 8 : 12), sm ? 26 : 38, '#fff', 'center', 900);
   txt('km/h', cx, cy + (sm ? 24 : 32), 11, '#cfd5df', 'center', 700);
   // bottom-center: boost gauge
-  const gw = Math.min(260, HW * .36), gx = HW / 2 - gw / 2, gy = HH - 34;
+  const gl = cx + R0 + 44, gr = Math.min(cb.l, HW - 8), gw = clamp(Math.min(260, HW * .36), 60, Math.max(60, gr - gl)), gx = clamp(HW / 2 - gw / 2, Math.min(gl, gr - gw), gr - gw), gy = HH - 34;
   icon('coffee', gx - 32, gy - 13, 30);
   hx.fillStyle = 'rgba(0,0,0,.45)'; rr(gx, gy, gw, 10, 5); hx.fill();
   hx.fillStyle = boost > 0 ? '#ff9f1a' : gauge >= 1 ? (Math.sin(T * 10) > 0 ? '#ffd23f' : '#fff2a8') : '#ffd23f'; rr(gx, gy, gw * (boost > 0 ? boost / 4.5 : gauge), 10, 5); hx.fill();
-  txt(boost > 0 ? '부스트!' : gauge >= 1 ? (MOB ? '부스트 준비 · 부스트 버튼' : '부스트 준비 · Shift') : '부스트 게이지', HW / 2, gy - 6, 12, '#fff', 'center', 700);
+  txt(boost > 0 ? '부스트!' : gauge >= 1 ? (MOB ? '부스트 준비 · 부스트 버튼' : '부스트 준비 · Shift') : '부스트 게이지', gx + gw / 2, gy - 6, 12, '#fff', 'center', 700);
   hx.restore();
   // zone banner: a road-name plate (navy, white keyline, pointed in the direction of travel)
+  let topB = 0;   // bottom of whatever is stacked under the top edge this frame
   if (banner > 0 && zi >= 0 && mode !== 'over') {
     const z = ZONES[zi], al = clamp(Math.min((3.2 - banner) * 4, banner * 2.5), 0, 1), fs = sm ? 20 : 24;
     hx.font = `400 ${fs}px "Black Han Sans",sans-serif`; const wn = hx.measureText(L(z.name)).width; hx.font = '700 11px "Noto Sans KR",sans-serif';
-    const w = Math.min(HW - 20, Math.max(wn, hx.measureText(L(z.sub)).width) + 58), h = sm ? 50 : 56, x = HW / 2 - w / 2, y = (sm ? 92 : 66) - (1 - al) * 12, tip = 15;
+    const w0 = Math.min(HW - 20, Math.max(wn, hx.measureText(L(z.sub)).width) + 58), h = sm ? 50 : 56, yb = sm || HW / 2 - w0 / 2 < tlR ? lowY : 66, y = yb - (1 - al) * 12, tip = 15;
+    const xl = cb.t < yb + h + 4 ? cb.r + 8 : 10, w = Math.min(w0, HW - 10 - xl), x = Math.max(HW / 2 - w / 2, xl), tw = w - 17 - tip - 4;   // beside the button column where the two meet
     const shape = i => { hx.beginPath(); hx.moveTo(x + 9 + i, y + i); hx.lineTo(x + w - tip - i * .6, y + i); hx.lineTo(x + w - i * 1.4, y + h / 2); hx.lineTo(x + w - tip - i * .6, y + h - i); hx.lineTo(x + 9 + i, y + h - i);
       hx.quadraticCurveTo(x + i, y + h - i, x + i, y + h - 9 - i); hx.lineTo(x + i, y + 9 + i); hx.quadraticCurveTo(x + i, y + i, x + 9 + i, y + i); hx.closePath(); };
     hx.globalAlpha = al; hx.save(); hx.shadowColor = 'rgba(0,0,0,.4)'; hx.shadowBlur = 10; hx.shadowOffsetY = 3; shape(0); hx.fillStyle = '#17357e'; hx.fill(); hx.restore();
     shape(3.5); hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.5; hx.stroke();
-    txt(z.name, x + 17, y + (sm ? 25 : 28), fs, '#fff', 'left', 400, '"Black Han Sans",sans-serif'); txt(z.sub, x + 17, y + h - 11, 11, '#cdd9ff', 'left', 700); hx.globalAlpha = 1;
-    bannerH = y + h;
+    txt(z.name, x + 17, y + (sm ? 25 : 28), fs, '#fff', 'left', 400, '"Black Han Sans",sans-serif', tw); txt(z.sub, x + 17, y + h - 11, 11, '#cdd9ff', 'left', 700, undefined, tw); hx.globalAlpha = 1;
+    bannerH = topB = y + h;
   }
   { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play') {
-    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? bannerH + 10 : sm ? 92 : 74;
-    hx.fillStyle = 'rgba(166,214,8,.92)'; rr(HW / 2 - w / 2, y, w, 30, 15); hx.fill(); txt(t, HW / 2, y + 21, 15, '#16210a', 'center', 900); } }
-  if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, HH * .36, sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif'); hx.restore(); }
-  pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900); hx.restore(); hx.globalAlpha = 1; });
+    const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? bannerH + 10 : sm || HW / 2 - w / 2 < tlR ? lowY : 74;
+    hx.fillStyle = 'rgba(166,214,8,.92)'; rr(HW / 2 - w / 2, y, w, 30, 15); hx.fill(); txt(t, HW / 2, y + 21, 15, '#16210a', 'center', 900); topB = y + 30; } }
+  if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, Math.max(HH * .36, topB + (sm ? 26 : 36)), sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif', HW - 24 - 2 * cb.r); hx.restore(); }
+  pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900, undefined, HW - 24 - 2 * cb.r); hx.restore(); hx.globalAlpha = 1; });
 }
 
 /* ================= quality / resize / loop ================= */
@@ -1166,12 +1177,14 @@ function resize() {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
   R.setSize(w, h, false); composer.setPixelRatio(R.getPixelRatio()); composer.setSize(w, h);
   cam.aspect = w / h; cam.updateProjectionMatrix();
-  const dpr = Math.min(2, devicePixelRatio || 1); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr); hx.setTransform(dpr, 0, 0, dpr, 0, 0); HW = w; HH = h;
+  const dpr = Math.min(2, devicePixelRatio || 1); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr); hx.setTransform(dpr, 0, 0, dpr, 0, 0); HW = w; HH = h; ctlN = 0;
 }
 new ResizeObserver(resize).observe(box);
 let last = performance.now();
+const boostEl = $('boostBtn');
 function loop(now) {
   requestAnimationFrame(loop);
+  { const off = mode !== 'play' || P.walk; if (boostEl.hidden !== off) boostEl.hidden = off; }   // the touch Boost button only while riding
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; quality(rdt);
   slow = Math.max(0, slow - rdt); const dt = rdt * (slow > 0 ? .45 : 1);
   // fixed sub-steps keep the game at real-time speed when the frame rate dips (no slow motion in heavy spots)
@@ -1231,4 +1244,4 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld };
