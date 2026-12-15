@@ -26,6 +26,8 @@ python3 -m http.server 8000   # http://localhost:8000
 ```
 `index.html#dev`로 열면 디버그 훅 `window.__K`가 활성화됩니다 (예: `__K.set({dist: 900})`로 백화점 앞 이동).
 
+문서: [나노바나나 이미지 프롬프트](docs/nanobanana-prompts.md)
+
 ## 구조
 | 파일 | 역할 |
 |---|---|
