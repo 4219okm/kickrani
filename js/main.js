@@ -745,7 +745,7 @@ function step(dt) {
   const vLat = P.walk ? 2.6 : clamp(2.2 + hw * .9, 3.6, 5.8);
   let targetVx = input * vLat * ramp;
   if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
-  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = clamp((autoSteer(cx, hw) - P.x) * 7, -vLat, vLat); } // TEMP(dev)
+  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); if (gauge >= 1 && boost <= 0) useBoost(); targetVx = clamp((autoSteer(cx, hw) - P.x) * 7, -vLat, vLat); } // TEMP(dev)
   P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
