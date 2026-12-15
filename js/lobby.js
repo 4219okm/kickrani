@@ -20,7 +20,7 @@ const pts = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffe6c4, 13
 
 export const joy = { x: 0, y: 0 };
 let M = null, room = null, W = 26, DP = 32, H = 9, kind = 'office', name = '';
-let cols = [], doors = [], gates = [], lifts = [], people = [], led = null, ledT = 0, rider = null, clipWalk = null, doorK = 0, doorWas = 0, sfx = null;
+let cols = [], doors = [], gates = [], lifts = [], people = [], led = null, ledT = 0, rider = null, doorK = 0, doorWas = 0, sfx = null;
 const S = { x: 0, z: 4.5, yaw: 0, v: 0, phase: 'in', t: 0 };
 const camP = new THREE.Vector3(), camL = new THREE.Vector3(), _v = new THREE.Vector3();
 
@@ -114,8 +114,8 @@ function add(o) { room.add(o); return o; }
 function box(w, h, d, m, x, y, z, col = true) { const o = add(mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z)); if (col) cols.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); return o; }
 function cyl(r, h, m, x, y, z, col = true, seg = 24) { const o = add(mesh(new THREE.CylinderGeometry(r, r, h, seg), m, x, y, z)); if (col) cols.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r }); return o; }
 function plane(w, h, m, x, y, z, ry = 0, rx = 0) { const g = new THREE.PlaneGeometry(w, h); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); return add(mesh(g, m, x, y, z, false, true)); }
-function person(clip, x, z, ry, walk) {
-  const g = ACT.human(clip); g.position.set(x, 0, z); g.rotation.y = ry; add(g);
+function person(clip, x, z, ry, walk, who) {
+  const g = ACT.person(who || (kind === 'cafe' ? 'casual' : 'office'), clip); g.position.set(x, 0, z); g.rotation.y = ry; add(g);
   people.push({ g, walk, dir: 1, ry }); return g;
 }
 function sofa(x, z, ry, m) {
@@ -167,7 +167,7 @@ function office() {
   // reception desk + logo wall
   box(1.2, 1.1, 5.4, M.white, 7.6, .55, -9); box(1.5, .07, 5.6, M.wood, 7.6, 1.14, -9, false); box(.02, .06, 5.2, M.glow, 6.98, .9, -9, false);
   const lg = labelMesh(name, 6, 1.4, '#efe9df', '#2a2f36', 'RECEPTION', false); lg.position.set(W / 2 - .05, 3.6, -9); lg.rotation.y = -Math.PI / 2; add(lg);
-  person('idle', 8.9, -9, -Math.PI / 2);
+  person('idle', 8.9, -9, -Math.PI / 2, null, 'staff');
   // lounge facing the media wall
   sofa(-7, -7.6, Math.PI / 2, M.fabric); sofa(-7, -11.8, Math.PI / 2, M.fabric);
   cyl(.7, .42, M.white, -9.2, .21, -9.7); box(1.8, .02, 1.2, M.wood, -9.2, .43, -9.7, false);
@@ -202,7 +202,7 @@ function office() {
     for (const s of [-1, 1]) { const d = add(mesh(new THREE.BoxGeometry(1, 2.7, .06), M.steel, x + s * .5, 1.35, -DP + .06, false)); pp.push({ d, s, x0: x + s * .5 }); }
     lifts.push({ x, pp, k: 0 });
   }
-  person('idle', -2.5, -29.5, Math.PI); person('sad_pose', 6.2, -27.8, Math.PI * .8);
+  person('idle', -2.5, -29.5, Math.PI); person('idle', 6.2, -27.8, Math.PI * .8);
   // people crossing the hall
   person('walk', -8, -12.8, Math.PI / 2, { a: -9, b: 9, axis: 'x', v: 1.2 });
   person('walk', 8, -23.5, -Math.PI / 2, { a: -9, b: 9, axis: 'x', v: 1.1 });
@@ -220,8 +220,8 @@ function cafe() {
   for (let i = 0; i < 6; i++) add(mesh(new THREE.SphereGeometry(.12, 12, 8), M.fabric2, -5.1 + i * .36, 1.2, -16.4, false));
   box(1.2, .7, .6, M.steel, 1.6, 1.45, -16.8, false); box(1.25, .1, .62, M.red, 1.6, 1.82, -16.8, false);
   const mb = plane(5, 2.5, M.menu, -1, 3.2, -DP + .05); mb.receiveShadow = false;
-  person('idle', -1, -17.9, 0); person('idle', 1.6, -17.9, .3);
-  person('idle', -3, -14.4, Math.PI); person('sad_pose', -1.6, -13.4, Math.PI * .9);
+  person('idle', -1, -17.9, 0, null, 'staff'); person('idle', 1.6, -17.9, .3, null, 'staff');
+  person('idle', -3, -14.4, Math.PI); person('idle', -1.6, -13.4, Math.PI * .9);
   // tables with chairs and pendant bulbs
   for (const x of [-5.5, 0, 5.5]) for (const z of [-5, -10]) {
     if (x === 0 && z === -5) continue;
@@ -236,10 +236,11 @@ function cafe() {
 }
 
 /* ---------------- enter / update / leave ---------------- */
-export function enter(o, rd, clip) {
+export function enter(o, rd) {
   if (room) { scene.remove(room); room.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
+  for (const p of people) p.g.userData.free?.();
   room = new THREE.Group(); scene.add(room); cols = []; people = []; gates = []; lifts = [];
-  kind = o.kind; name = o.name; rider = rd; clipWalk = clip;
+  kind = o.kind; name = o.name; rider = rd;
   kind === 'cafe' ? cafe() : office();
   scene.add(rider.root); rider.root.position.set(0, 0, 4.6); rider.root.rotation.set(0, 0, 0);
   Object.assign(S, { x: .3, z: 4.6, yaw: 0, v: 0, phase: 'in', t: 0 });
@@ -307,7 +308,7 @@ export function update(dt, keys, cam, T) {
   ledT += dt; if (kind === 'office' && ledT > 1 / 12) { ledT = 0; drawLed(T); }
   // the rider (pushing the scooter)
   rider.root.position.set(S.x, 0, S.z); rider.root.rotation.set(0, S.yaw, 0);
-  rider.walkPose(dt, clipWalk, Math.abs(S.v));
+  rider.walkPose(dt, Math.abs(S.v));
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= S.v * dt / .13;
   // third-person camera, kept inside the room once you are in
   const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);

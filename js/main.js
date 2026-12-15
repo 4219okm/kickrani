@@ -159,7 +159,7 @@ const gltfL = new GLTFLoader(manager), texL = new THREE.TextureLoader(manager), 
 const TL = n => { const t = texL.load('assets/tex/' + n, tt => { for (const c of tt.userData.clones) c.needsUpdate = true; }); t.userData.clones = []; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = R.capabilities.getMaxAnisotropy(); return t; };
 const AS = {};
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
-let binDone = 0; const BIN_N = 8;
+let binDone = 0; const BIN_N = 7;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -169,8 +169,7 @@ async function bin(name) {
 }
 const gltfBin = name => bin(name).then(b => gltfL.parseAsync(b, ''));
 const loads = [
-  gltfBin('michelle.glb').then(g => AS.michelle = g),
-  gltfBin('xbot.glb').then(g => AS.xbot = g),
+  gltfBin('rig.glb').then(g => AS.rig = g),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
@@ -373,7 +372,7 @@ function fillScenery(dz) {
   if (sg.indoor && Math.random() < dz * .12) spawnShopper(SP + rnd(0, 10));
 }
 function seedWorld() {
-  for (const o of scenery) dispose(o); for (const o of dyn) scene.remove(o.g); scenery = []; dyn = [];
+  for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = [];
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
   pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
@@ -435,6 +434,9 @@ function bakeVehicle(g) {
   if (u.beam) ex.add(u.beam); if (u.rider) ex.add(u.rider);
   return bake(g, ex);
 }
+// who is out and about, by neighbourhood
+const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park', cafe: 'casual' })[kindAt(d)] || 'any';
+const dropDyn = o => { scene.remove(o.g); o.g.userData.free?.(); };
 function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); return o; }
 const LANES = [-3, 0, 3];
 function spawnTraffic(ours, z = SP, lane) {
@@ -454,18 +456,18 @@ function spawnTraffic(ours, z = SP, lane) {
   return addDyn({ g, t: 'oncoming', v: -rnd(12, 19), x: l });
 }
 function spawnWalker(z) {
-  if (!AS.xbot) return;
+  if (!AS.rig) return;
   const s = Math.random() < .5 ? 1 : -1, d = dist - z;
   if (CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25)) return;
   if (CO.riding(s, d) && Math.random() < .45) return;
-  const g = ACT.human('walk');
+  const g = ACT.person(folk(d), 'walk');
   const x = walkBand(s); const dir = Math.random() < .5 ? 1 : -1;
   g.position.set(x, .16, z); g.rotation.y = dir > 0 ? 0 : Math.PI;
   addDyn({ g, t: 'walker', v: -dir * rnd(1.2, 1.6), x });
 }
 function spawnShopper(z) {
-  if (!AS.xbot) return;
-  const g = ACT.human(pick(['idle', 'idle', 'walk'])); const x = pick([-42.2, -26.4]) + rnd(-.5, .5);
+  if (!AS.rig) return;
+  const g = ACT.person('casual', pick(['idle', 'idle', 'walk'])); const x = pick([-42.2, -26.4]) + rnd(-.5, .5);
   g.position.set(x, .16, z); g.rotation.y = (x < -34 ? -1 : 1) * Math.PI / 2 + rnd(-.6, .6);
   addDyn({ g, t: 'decor', v: 0, x });
 }
@@ -476,30 +478,30 @@ function spawnPathObstacle(dd) {
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   const pool = s.indoor ? ['shopper', 'shopper', 'kiosk', 'planter', 'shopper', 'kiosk'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
   const t = pick(pool);
-  if ((t === 'pwalk' || t === 'shopper' || t === 'jogger') && AS.xbot) {
+  if ((t === 'pwalk' || t === 'shopper' || t === 'jogger') && AS.rig) {
     const jog = t === 'jogger', o = off(), toward = Math.random() < .6;
-    const g = ACT.human(jog ? 'run' : 'walk'); g.position.set(cx + o, y, SP);
+    const g = ACT.person(jog ? 'jog' : s.indoor ? 'casual' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, SP);
     const face = toward ? 0 : Math.PI; g.rotation.y = face;
     addDyn({ g, t: 'pwalk', why: s.indoor ? 'shopper' : jog ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
     return;
   }
-  if (t === 'pbike') { const o = off(); const g = ACT.deliveryBike(AS.xbot); g.rotation.y = Math.PI; g.position.set(cx + o, y, SP); addDyn({ g, t: 'bike', why: 'pbike', v: -rnd(4, 6), x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
+  if (t === 'pbike') { const o = off(); const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(cx + o, y, SP); addDyn({ g, t: 'bike', why: 'pbike', v: -rnd(4, 6), x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
   if ((t === 'kiosk' || t === 'planter' || t === 'cone') && !spotFree(cx, SP - 10, SP + 6, hw)) return;
   if (t === 'kiosk' || t === 'planter') { const o = off(); const g = t === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(cx + o, y, SP); g.rotation.y = rnd(-.3, .3); addDyn({ g, t, v: 0, x: cx + o }); return; }
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.px(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), SP - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
   if (t === 'gorani') { const g = ACT.gorani(); const sd = Math.random() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, SP); g.rotation.y = sd > 0 ? Math.PI : 0; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
 }
 function spawnWaiting(z) {
-  if (!AS.xbot) return;
+  if (!AS.rig) return;
   for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i++) {
-    const g = ACT.human(pick(['idle', 'idle', 'sad_pose']));
+    const g = ACT.person(folk(dist - z), 'idle');
     g.position.set(rnd(7.6, 8.6), .16, z + rnd(-2.5, 2.5)); g.rotation.y = -Math.PI / 2 + rnd(-.5, .5);
     addDyn({ g, t: 'waiting', v: 0, x: g.position.x });
   }
 }
 function spawnCrosser(z) {
-  if (!AS.xbot) return;
-  const g = ACT.human('walk'); const s = Math.random() < .5 ? 1 : -1;
+  if (!AS.rig) return;
+  const g = ACT.person(folk(dist - z), 'idle'); const s = Math.random() < .5 ? 1 : -1;
   g.position.set(s > 0 ? 7 : -15, .16, z + rnd(-2, 2)); g.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
   addDyn({ g, t: 'ped', v: 0, x: g.position.x, dir: -s, walk: 1.5, go: 0 });
 }
@@ -531,7 +533,7 @@ function spawnObstacle() {
   let l = pick(LANES);
   if (!spotFree(l, SP - 8, SP + 8, 1.2)) { l = LANES.find(x => spotFree(x, SP - 8, SP + 8, 1.2)); if (l === undefined) return; }
   if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, SP, l); if (o && t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
-  if (t === 'bike') { const g = ACT.deliveryBike(AS.xbot); g.rotation.y = Math.PI; g.position.set(l, 0, SP); addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); return; }
+  if (t === 'bike') { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(l, 0, SP); addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); return; }
   if (t === 'gorani') { const g = ACT.gorani(); const s = Math.random() < .5 ? 1 : -1; g.position.set(s > 0 ? 12 : -16, 0, SP); g.rotation.y = s > 0 ? Math.PI : 0; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); return; }
   if (t === 'ped') { spawnCrosser(SP); dyn[dyn.length - 1].jay = 1; return; }
   if (t === 'cone') {
@@ -680,7 +682,7 @@ const fade = (on, ms = 380) => new Promise(r => { const f = $('fade'); f.style.t
 async function enterLobby() {
   if (mode !== 'play' || !lobbyNear || lobbyBusy || !rider) return;
   const L = lobbyNear; lobbyBusy = true; mode = 'pause'; $('lobbyBtn').hidden = true; await fade(1);
-  LB.enter(L, rider, AS.mclips && AS.mclips.walk); renderPass.scene = LB.scene; mode = 'lobby'; lobbyBusy = false;
+  LB.enter(L, rider); renderPass.scene = LB.scene; mode = 'lobby'; lobbyBusy = false;
   pop(L.kind === 'cafe' ? `${L.name} 입장` : `${L.name} 로비 입장`, '#c8f25a'); await fade(0, 500);
 }
 async function exitLobby() {
@@ -834,7 +836,7 @@ function step(dt) {
     }
     if (o.t === 'ped') {
       if (!o.go && g.position.z > -speed * (Math.abs(g.position.x) / 1.6 * .55 + .2) - 6) o.go = 1;
-      if (o.go) { g.position.x += o.dir * o.walk * dt; if (g.userData.mixer) g.userData.mixer.timeScale = 1; } else if (g.userData.mixer) g.userData.mixer.timeScale = 0;
+      if (o.go) g.position.x += o.dir * o.walk * dt; g.userData.play?.(o.go ? 'walk' : 'idle');
       o.x = g.position.x;
       if (o.go && !o.honk && Math.abs(o.x) < 5 && g.position.z > -45 && g.position.z < -10) { o.honk = 1; warnT = 1.2; warnTxt = '무단횡단 주의!'; }
     }
@@ -882,7 +884,7 @@ function step(dt) {
     }
     if (o.dead) { g.position.y += o.dvy * dt; o.dvy -= 22 * dt; g.position.x += o.dvx * dt; g.rotation.x += dt * 5; g.rotation.z += dt * 3; }
     if (o.t === 'oncoming' && prevZ < -2 && g.position.z >= -2 && Math.abs(o.x - P.x) < 12) A.SFX.pass(.5);
-    if (g.position.z > 40 || g.position.z < SP - 200 || g.position.y < -20) { scene.remove(g); dyn.splice(i, 1); }
+    if (g.position.z > 40 || g.position.z < SP - 200 || g.position.y < -20) { dropDyn(o); dyn.splice(i, 1); }
   }
   // spawn same-direction traffic from far ahead to keep the road busy
   nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90); }
@@ -1024,7 +1026,7 @@ function updatePlayerVisual(dt, look) {
   const pitch = Math.atan(CO.slopeY(dist));
   r.rotation.set((P.air ? -.06 - P.vy * .008 : -Math.min(.04, (speed - 16) * .002)) + pitch, P.yaw, P.lean);
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= (mode === 'play' ? speed : 0) * dt / .13;
-  if (P.walk && !P.air) rider.walkPose(dt, AS.mclips && AS.mclips.walk, speed);
+  if (P.walk && !P.air) rider.walkPose(dt, speed);
   else rider.pose(dt, { lean: P.lean, airborne: P.air, boost: boost > 0, crouch: clamp((speed - 16) / 40, 0, .25) });
   headLight.position.set(P.x, P.gy + 1.1 + P.y, -.6); headLight.target.position.set(CO.px(dist + 22) + (P.x - P.cx) + P.vx * .3, CO.py(dist + 22), -22);
   rider.scooter.userData.screen.visible = true;
@@ -1221,12 +1223,12 @@ Promise.all(loads).then(() => {
   AS.hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(R); envTex = pm.fromEquirectangular(AS.hdr).texture; scene.environment = envTex; AS.hdr.dispose(); pm.dispose();
   LB.init(envTex, { pavers }, A);
-  AS.mclips = {}; for (const c of ['walk', 'idle', 'sad_pose', 'run']) { try { AS.mclips[c] = ACT.retarget(AS.michelle, AS.xbot, c); } catch (e) { console.warn('retarget', c, e); } }
+  ACT.initPeople();
   CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
-  rider = new ACT.Rider(AS.michelle); scene.add(rider.root);
+  rider = new ACT.Rider(); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; }, seedWorld };

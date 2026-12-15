@@ -35,7 +35,8 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/lobby.js` | 걸어서 들어가는 실내(오피스 로비, 카페): 자동문, 게이트, 엘리베이터 |
 | `js/city.js` | 건물·가로등·나무·정류장 등 도시 소품과 재질 |
 | `js/hero.js` | 그림 없이 3D로 지은 가게들(카페·빵집·서점·꽃집·편의점·라멘집, 백화점 매장): 종류마다 한 번 만들어 재질별로 합쳐 두고 복제, 멀리서는 껍데기만 그림 |
-| `js/actors.js` | 라이더(IK 포즈·걷기), 차량, 보행자, 애니메이션 리타깃 |
+| `js/actors.js` | 라이더(IK 포즈·걷기), 차량, 배달 오토바이, 고라니, 장애물·아이템 |
+| `js/people.js` | 코드로 만든 사람들: 라이더(판교 개발자)와 행인. 한 사람이 스킨드 메시 하나(드로콜 1회)이고, 옷·머리·소품 조합으로 디자인을 만듦 |
 | `js/tex.js` | 캔버스로 그리는 절차적 텍스처, 광고 포스터 |
 | `js/audio.js` | Web Audio 신스 음악과 효과음 |
 | `assets/` | 텍스처(jpg), 모델·HDRI(base64 `.txt`: 호스팅이 바이너리를 막아서 메모리에서 디코딩) |
@@ -44,7 +45,7 @@ python3 -m http.server 8000   # http://localhost:8000
 - HDRI, 아스팔트·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
 - 스캔 모델(Poly Haven, CC0): 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.
 - 가로수(느티나무·은행나무)는 코드로 만든 모델입니다. 잎이 카메라 눈높이보다 위에서 시작해 길을 가리지 않습니다.
-- 인물 모델·동작(Michelle, Xbot): three.js 예제에 포함된 Mixamo 캐릭터
+- 사람(라이더·행인)은 코드로 만든 모델입니다. 뼈대와 걷기·달리기·서 있기 동작만 three.js 예제에 포함된 Mixamo 샘플(Xbot)에서 가져와 `assets/bin/rig.glb.txt`에 담았습니다.
 
 실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지!
 
