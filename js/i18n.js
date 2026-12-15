@@ -60,6 +60,7 @@ const EN = {
   'R&D센터': 'R&D Center', '게임 스튜디오': 'Game Studio', 'IT 캠퍼스': 'IT Campus', 'AI 연구소': 'AI Lab', '스타트업 허브': 'Startup Hub',
   '판교 타워': 'Pangyo Tower', '클라우드센터': 'Cloud Center', '모빌리티랩': 'Mobility Lab', '핀테크센터': 'Fintech Center', '반도체연구소': 'Chip Lab',
   '카페 판교': 'Cafe Pangyo', '백현 로스터리': 'Baekhyeon Roastery', '카페 운중': 'Cafe Unjung', '브루잉랩': 'Brewing Lab', '모닝 카페': 'Morning Cafe',
+  '빵굽는 판교': 'Pangyo Bakehouse', '베이커리 운중': 'Unjung Bakery', '밀밭 제과': 'Wheatfield Bakery',
   // buttons
   '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost'
 };
