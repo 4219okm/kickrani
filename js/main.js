@@ -549,21 +549,21 @@ function spawnItems() {
   const dd = dist - SP;
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
     const s = CO.segAt(dd), hw = CO.phw(dd); let o = pick([-hw * .5, 0, hw * .5]);
-    if (s.kind === 'curb' || s.kind === 'door') return;
+    if (s.kind === 'curb' || s.kind === 'door') return need;
     if (s.onR) o = pick([6.3, 8.4]) - CO.px(dd); if (s.onL) o = pick([-17.2, -15.4]) - CO.px(dd);
-    if (!spotFree(CO.px(dd) + o, SP - 18, SP + 3, .8, 'static')) return;
-    if (batt < 45 && Math.random() < .5) { addItem('batt', CO.px(dd) + o, CO.py(dd) + 1, SP); return; }
+    if (!spotFree(CO.px(dd) + o, SP - 18, SP + 3, .8, 'static')) return need;
+    if (need || batt < 45 && Math.random() < .5) { addItem('batt', CO.px(dd) + o, CO.py(dd) + 1, SP); return; }
     for (let i = 0; i < 6; i++) { const d = dd + i * 3; addItem('coffee', CO.px(d) + o, CO.py(d) + .9, SP - i * 3); }
     return;
   }
   const r = Math.random(); let l = pick(LANES);
-  if (r < .12 && dist > 200 && spotFree(l, SP - 30, SP + 6, 1.4)) { // ramp with an arc of coffee in the air
+  if (!need && r < .12 && dist > 200 && spotFree(l, SP - 30, SP + 6, 1.4)) { // ramp with an arc of coffee in the air
     const g = ACT.ramp(); g.position.set(l, 0, SP); addDyn({ g, t: 'ramp', v: 0, x: l });
     for (let i = 0; i < 7; i++) addItem('coffee', l, 1.6 + Math.sin(i / 6 * Math.PI) * 2.6, SP - 6 - i * 3.2);
     return;
   }
-  l = pick([-1.5, 1.5]); if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) { l = -l; if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) return; }
-  const t = batt < 45 && r < .5 ? 'batt' : r < .2 && !P.shield ? 'helmet' : r < .32 ? 'batt' : 'coffee';
+  l = pick([-1.5, 1.5]); if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) { l = -l; if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) return need; }
+  const t = need || batt < 45 && r < .5 ? 'batt' : r < .2 && !P.shield ? 'helmet' : r < .32 ? 'batt' : 'coffee';
   if (t === 'coffee') { const arc = Math.random() < .3; for (let i = 0; i < 6; i++) addItem('coffee', l, arc ? .9 + Math.sin(i / 5 * Math.PI) * 1.6 : .9, SP - i * 3); return; }
   addItem(t, l, 1, SP);
 }
@@ -644,8 +644,12 @@ hud.addEventListener('pointermove', e => {
   if (touch && mode === 'lobby') { LB.joy.x = clamp((e.clientX - touch.x) / 70, -1, 1); LB.joy.y = clamp(-(e.clientY - touch.y) / 70, -1, 1); return; }
   if (!touch || mode !== 'play') return;
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+// returns true when a battery was due but there was no room for it here, so the caller tries again a little further on
   if (Math.abs(dx) > 8) touch.moved = 1;
   touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
+  // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
+  // (40%: a pick-up appears about 16% of battery ahead, which leaves time for a second one if the first is missed)
+  const need = batt < 40 && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
   if (dy > 60 && !touch.boosted) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
@@ -805,7 +809,7 @@ hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = n
   }
   // spawning
   nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25); }
-  nextItem -= dz; if (nextItem <= 0) { spawnItems(); nextItem = rnd(55, 95); }
+  nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(.6, 2.2); }
   // dynamic actors
   { const cars = dyn.filter(o => (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead);
