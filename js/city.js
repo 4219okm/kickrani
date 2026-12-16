@@ -141,7 +141,13 @@ function leafy(tex, sway) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = C.wind;
     if (sway) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float ph = modelMatrix[3].x * 1.7 + position.y * .45 + position.x * .3 + position.z * .3, k = smoothstep(4., 9., position.y) * .07;
+      {
+      #ifdef USE_INSTANCING
+        float wx = ( modelMatrix * vec4( instanceMatrix[3].xyz, 1. ) ).x;   // a tree drawn in a batch: where this one stands
+      #else
+        float wx = modelMatrix[3].x;
+      #endif
+        float ph = wx * 1.7 + position.y * .45 + position.x * .3 + position.z * .3, k = smoothstep(4., 9., position.y) * .07;
         transformed.x += sin(uWind * 1.6 + ph) * k; transformed.z += cos(uWind * 1.25 + ph * 1.3) * k; transformed.y += sin(uWind * 2.1 + ph * .7) * k * .4; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -249,20 +255,65 @@ function buildTree(kind, seed, far, bg) {
 }
 // kinds of tree: [species, seed, leaf materials]; each is built for the wayside (high crown) and the background (low crown)
 const TREE_KINDS = [['zelkova', 11, [0, 1, 3]], ['zelkova', 23, [0, 1, 3]], ['zelkova', 37, [0, 1]], ['ginkgo', 51, [2, 3]], ['ginkgo', 67, [2]]], TREES = {};
-// bg: a background tree, away from where anyone rides or walks
+// a kind of tree, near and far, with the sphere that holds both (centre on the trunk's axis, for any turn) and the distance
+// from which it is drawn far
+function treeKind(kind, seed, bg) {
+  const near = buildTree(kind, seed, false, bg), far = buildTree(kind, seed, true, bg), box = new THREE.Box3(), b = new THREE.Box3();
+  for (const g of [near.bark, near.leaf, far.bark, far.leaf]) { g.computeBoundingBox(); box.union(b.copy(g.boundingBox)); }
+  const c = box.getCenter(new THREE.Vector3()), h = box.getSize(new THREE.Vector3()).multiplyScalar(.5);
+  return { near, far, cy: c.y, r: h.length() + Math.hypot(c.x, c.z), d: bg ? 45 : 65 };
+}
+// bg: a background tree, away from where anyone rides or walks. What it returns is only a marker: where the tree stands, its
+// size and its turn. drawTrees puts every tree in sight into the batches each frame
 export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron grating of a tree set in pavement
   const i = type != null ? type % TREE_KINDS.length : Math.floor(Math.random() * TREE_KINDS.length), key = i + (bg ? 'b' : 'w'), [kind, seed, mats] = TREE_KINDS[i];
-  const t = TREES[key] || (TREES[key] = { near: buildTree(kind, seed, false, bg), far: buildTree(kind, seed, true, bg) }), lm = C.leaves[pick(mats)];
-  const sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05), sy = sc * rnd(.98, 1.07), ry = Math.random() * 6.28;
-  const level = tp => {
-    const g = new THREE.Group(); g.userData.baked = 1;
-    const b = new THREE.Mesh(tp.bark, C.bark); b.castShadow = b.receiveShadow = true;
-    const l = new THREE.Mesh(tp.leaf, lm); l.castShadow = true; l.customDepthMaterial = lm.userData.depth;
-    b.scale.set(sc, sy, sc); l.scale.set(sc, sy, sc); b.rotation.y = l.rotation.y = ry; g.add(b, l);
-    if (grate) g.add(mesh(G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; }), C.darkMetal, 0, .17, 0, false));
-    return g;
-  };
-  const lod = new THREE.LOD(); lod.addLevel(level(t.near), 0); lod.addLevel(level(t.far), bg ? 45 : 65); lod.position.x = x; return lod;
+  if (!TREES[key]) TREES[key] = treeKind(kind, seed, bg);
+  const lm = pick(mats), sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05), sy = sc * rnd(.98, 1.07), ry = Math.random() * 6.28;
+  const o = new THREE.Object3D(); o.position.x = x; o.userData.tree = { key, lm, sc, sy, ry, grate }; return o;
+}
+/* ---------- trees in batches ----------
+   One instanced mesh for each kind of tree, near or far, and leaf colour (the trunks: one per kind and distance; the iron
+   gratings: one), filled every frame with the trees that stand in the camera's view or in the sun's shadow box. A park full
+   of trees then costs a few dozen draws, where every tree used to cost two or three and two more for its shadow */
+export const treeLayer = new THREE.Group();   // goes into the street scene
+const TB = {}, _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tc = new THREE.Vector3(), _ty = new THREE.Vector3(0, 1, 0);
+const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4();
+function batch(k, geo, mat, cast, recv, depth) {
+  let b = TB[k];
+  if (!b) { b = TB[k] = { geo, mat, cast, recv, depth, m: null, n: 0 }; grow(b, 32); }
+  return b;
+}
+function grow(b, cap) {   // a bigger batch: a new mesh with room for twice as many, the old one handed back to the GPU
+  const m = new THREE.InstancedMesh(b.geo, b.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.frustumCulled = false; m.castShadow = b.cast; m.receiveShadow = b.recv; if (b.depth) m.customDepthMaterial = b.depth;
+  if (b.m) { m.instanceMatrix.array.set(b.m.instanceMatrix.array); treeLayer.remove(b.m); b.m.dispose(); }
+  b.m = m; treeLayer.add(m);
+}
+function add(b, mx) { if (b.n === b.m.instanceMatrix.count) grow(b, b.n * 2); mx.toArray(b.m.instanceMatrix.array, b.n++ * 16); }
+// list: what stands in the street; sun: the light whose shadow map is drawn this frame, or nothing when shadows are off
+export function drawTrees(list, cam, sun) {
+  for (const k in TB) TB[k].n = 0;
+  cam.updateMatrixWorld(); _vf.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _tc.setFromMatrixPosition(cam.matrixWorld);
+  if (sun) {   // the shadow camera as the shadow pass will place it (the sun and its target stand in the scene's root)
+    const sc = sun.shadow.camera; sc.position.copy(sun.position); sc.lookAt(sun.target.position); sc.updateMatrixWorld();
+    _sf.setFromProjectionMatrix(_pm.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
+  }
+  const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; });
+  for (const o of list) {
+    const t = o.userData.tree; if (!t) continue;
+    const K = TREES[t.key], p = o.position;
+    _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy);
+    if (!_vf.intersectsSphere(_tsp) && !(sun && _sf.intersectsSphere(_tsp))) continue;
+    const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
+    _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
+    add(batch(t.key + lv, L.bark, C.bark, true, true), _tm);
+    add(batch(t.key + lv + t.lm, L.leaf, lm, true, false, lm.userData.depth), _tm);
+    if (t.grate) add(batch('grate', grate, C.darkMetal, false, true), _tm.makeTranslation(p.x, p.y + .17, p.z));
+  }
+  for (const k in TB) {
+    const b = TB[k], a = b.m.instanceMatrix; b.m.count = b.n; b.m.visible = b.n > 0;
+    if (b.n) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 16); a.needsUpdate = true; }
+  }
 }
 /* ---------- photoscanned props (Poly Haven, CC0), prepared for realtime: see README ---------- */
 export const MODELS = {};

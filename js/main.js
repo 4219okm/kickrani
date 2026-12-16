@@ -1538,6 +1538,7 @@ function loop(now) {
   if (rider) rider.scooter.userData.screen.material.map && 0;
   A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play');
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
+  CITY.drawTrees(scenery, cam, sun.shadow.autoUpdate ? sun : null);
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
 }
@@ -1549,6 +1550,7 @@ ACT.initActors(AS);
 buildGround();
 CO.initCourse({ pavers });
 cloudSprites = CITY.clouds(scene);
+scene.add(CITY.treeLayer);   // every tree in the street, drawn in batches (CITY.drawTrees)
 setQ(0);
 requestAnimationFrame(loop);
 Promise.all(loads).then(() => {
