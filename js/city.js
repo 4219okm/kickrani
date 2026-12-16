@@ -107,7 +107,12 @@ export function initCity(aniso) {
   // the lamp's light in the air: a cone that is brightest at the lamp and seen through its middle, so it reads as a soft
   // volume instead of a shell; `k` is its strength (0 by day, more in rain when the air is full of drops)
   C.coneMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, col: { value: new THREE.Color(1, .8, .52) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, visible: false,
-    vertexShader: 'varying float vH; varying vec3 vN, vV; void main(){ vH = uv.y; vec4 mv = modelViewMatrix * vec4( position, 1. ); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    vertexShader: `varying float vH; varying vec3 vN, vV;
+      void main(){ vH = uv.y; vec4 p = vec4( position, 1. );
+      #ifdef USE_INSTANCING
+        p = instanceMatrix * p;   // a batch of cones (they are only moved, never turned)
+      #endif
+        vec4 mv = modelViewMatrix * p; vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float k; uniform vec3 col; varying float vH; varying vec3 vN, vV;
       void main(){ float d = length( vV ), f = abs( dot( normalize( vN ), vV / d ) ); f *= f;
         gl_FragColor = vec4( col * ( vH * vH * ( .35 + .65 * vH ) * f * k * ( 1. - smoothstep( 90., 260., d ) ) ), 1. ); }` });
@@ -264,51 +269,71 @@ function treeKind(kind, seed, bg) {
   return { near, far, cy: c.y, r: h.length() + Math.hypot(c.x, c.z), d: bg ? 45 : 65 };
 }
 // bg: a background tree, away from where anyone rides or walks. What it returns is only a marker: where the tree stands, its
-// size and its turn. drawTrees puts every tree in sight into the batches each frame
+// size and its turn (drawBatched draws it)
 export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron grating of a tree set in pavement
   const i = type != null ? type % TREE_KINDS.length : Math.floor(Math.random() * TREE_KINDS.length), key = i + (bg ? 'b' : 'w'), [kind, seed, mats] = TREE_KINDS[i];
   if (!TREES[key]) TREES[key] = treeKind(kind, seed, bg);
   const lm = pick(mats), sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05), sy = sc * rnd(.98, 1.07), ry = Math.random() * 6.28;
   const o = new THREE.Object3D(); o.position.x = x; o.userData.tree = { key, lm, sc, sy, ry, grate }; return o;
 }
-/* ---------- trees in batches ----------
-   One instanced mesh for each kind of tree, near or far, and leaf colour (the trunks: one per kind and distance; the iron
-   gratings: one), filled every frame with the trees that stand in the camera's view or in the sun's shadow box. A park full
-   of trees then costs a few dozen draws, where every tree used to cost two or three and two more for its shadow */
-export const treeLayer = new THREE.Group();   // goes into the street scene
+/* ---------- trees and street lights, drawn in batches ----------
+   A tree or a street light placed in the street is only a marker. Every frame the markers that stand in the camera's view or
+   in the sun's shadow box go into one instanced mesh for each part that looks alike: a kind of tree near or far, and its leaf
+   colour; the iron gratings; the light poles (one for each side they reach out to), their lenses, their glows, the pools and
+   cones of light at night, and each banner design. A park or a road full of them costs a few dozen draws, where each tree
+   used to cost two or three and two more for its shadow, and each light three to six */
+export const batchLayer = new THREE.Group();   // goes into the street scene
 const TB = {}, _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tc = new THREE.Vector3(), _ty = new THREE.Vector3(0, 1, 0);
 const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4();
-function batch(k, geo, mat, cast, recv, depth) {
+// o: cast, recv (shadows), depth (the shadow's own material), order (renderOrder)
+function batch(k, geo, mat, o = {}) {
   let b = TB[k];
-  if (!b) { b = TB[k] = { geo, mat, cast, recv, depth, m: null, n: 0 }; grow(b, 32); }
+  if (!b) { b = TB[k] = { geo, mat, o, m: null, n: 0 }; grow(b, 32); }
   return b;
 }
 function grow(b, cap) {   // a bigger batch: a new mesh with room for twice as many, the old one handed back to the GPU
-  const m = new THREE.InstancedMesh(b.geo, b.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  m.frustumCulled = false; m.castShadow = b.cast; m.receiveShadow = b.recv; if (b.depth) m.customDepthMaterial = b.depth;
-  if (b.m) { m.instanceMatrix.array.set(b.m.instanceMatrix.array); treeLayer.remove(b.m); b.m.dispose(); }
-  b.m = m; treeLayer.add(m);
+  const m = new THREE.InstancedMesh(b.geo, b.mat, cap), o = b.o; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.frustumCulled = false; m.castShadow = !!o.cast; m.receiveShadow = !!o.recv; if (o.depth) m.customDepthMaterial = o.depth; if (o.order) m.renderOrder = o.order;
+  if (b.m) { m.instanceMatrix.array.set(b.m.instanceMatrix.array); batchLayer.remove(b.m); b.m.dispose(); }
+  b.m = m; batchLayer.add(m);
 }
 function add(b, mx) { if (b.n === b.m.instanceMatrix.count) grow(b, b.n * 2); mx.toArray(b.m.instanceMatrix.array, b.n++ * 16); }
+const at = (mx, p, x, y, z) => mx.makeTranslation(p.x + x, p.y + y, p.z + z);
 // list: what stands in the street; sun: the light whose shadow map is drawn this frame, or nothing when shadows are off
-export function drawTrees(list, cam, sun) {
+export function drawBatched(list, cam, sun) {
   for (const k in TB) TB[k].n = 0;
   cam.updateMatrixWorld(); _vf.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _tc.setFromMatrixPosition(cam.matrixWorld);
   if (sun) {   // the shadow camera as the shadow pass will place it (the sun and its target stand in the scene's root)
     const sc = sun.shadow.camera; sc.position.copy(sun.position); sc.lookAt(sun.target.position); sc.updateMatrixWorld();
     _sf.setFromProjectionMatrix(_pm.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
   }
+  const seen = () => _vf.intersectsSphere(_tsp) || sun && _sf.intersectsSphere(_tsp);
   const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; });
+  const lit = C.poolMat.visible;   // after dark: the lights' glows, pools and cones
   for (const o of list) {
-    const t = o.userData.tree; if (!t) continue;
-    const K = TREES[t.key], p = o.position;
-    _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy);
-    if (!_vf.intersectsSphere(_tsp) && !(sun && _sf.intersectsSphere(_tsp))) continue;
-    const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
-    _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
-    add(batch(t.key + lv, L.bark, C.bark, true, true), _tm);
-    add(batch(t.key + lv + t.lm, L.leaf, lm, true, false, lm.userData.depth), _tm);
-    if (t.grate) add(batch('grate', grate, C.darkMetal, false, true), _tm.makeTranslation(p.x, p.y + .17, p.z));
+    const u = o.userData, p = o.position;
+    if (u.tree) {
+      const t = u.tree, K = TREES[t.key];
+      _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy);
+      if (!seen()) continue;
+      const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
+      _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
+      add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1 }), _tm);
+      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, depth: lm.userData.depth }), _tm);
+      if (t.grate) add(batch('grate', grate, C.darkMetal, { recv: 1 }), at(_tm, p, 0, .17, 0));
+    } else if (u.lamp) {
+      const l = u.lamp, d = l.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d));
+      _tsp.center.set(p.x + K.c.x, p.y + K.c.y, p.z + K.c.z); _tsp.radius = K.r;
+      if (!seen()) continue;
+      add(batch('lamp' + d, K.body, C.pole, { cast: 1, recv: 1 }), at(_tm, p, 0, 0, 0));
+      add(batch('lens', K.lens, C.lampHead, { recv: 1 }), at(_tm, p, d * 3, 9.31, 0));
+      if (lit) {
+        add(batch('glow', K.glow, lampGlow()), at(_tm, p, d * 3, 9.1, 0).scale(_ts.set(5, 5, 1)));
+        add(batch('pool', K.pool, C.poolMat, { order: 2 }), at(_tm, p, d * 3, .05, 0));
+        add(batch('cone', K.cone, C.coneMat, { order: 3 }), at(_tm, p, d * 3, 0, 0));
+      }
+      if (l.ban) for (const m of K.ban) { _tm.copy(m); _tm.elements[12] += p.x; _tm.elements[13] += p.y; _tm.elements[14] += p.z; add(batch('ban' + l.ban.uuid, K.banGeo, l.ban), _tm); }
+    }
   }
   for (const k in TB) {
     const b = TB[k], a = b.m.instanceMatrix; b.m.count = b.n; b.m.visible = b.n > 0;
@@ -348,29 +373,45 @@ export function hedge(x, len) {
 }
 
 /* ---------- street light (Korean LED road light) ---------- */
+// dir: the side its arm reaches out to along x. What it returns is only a marker (drawBatched draws it): where the light
+// stands, its side, and the banner on its pole if it has one (the same draws of chance as when it was built here, so a seed
+// still makes the same street)
 export function streetLight(x, dir) {
-  const g = new THREE.Group();
-  g.add(mesh(G('lpole', () => new THREE.CylinderGeometry(.09, .15, 9, 12).translate(0, 4.5, 0)), C.pole));
-  g.add(mesh(G('lbase', () => new THREE.CylinderGeometry(.22, .26, .7, 12).translate(0, .35, 0)), C.pole));
-  const arm = mesh(G('larm', () => {
-    const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 8.6, 0), new THREE.Vector3(0, 9.6, 0), new THREE.Vector3(2.6, 9.45, 0));
-    return new THREE.TubeGeometry(c, 16, .065, 8);
-  }), C.pole);
-  arm.scale.x = dir; g.add(arm);
-  const head = mesh(G('lhead', () => new THREE.BoxGeometry(1.1, .16, .42)), C.pole, dir * 3.0, 9.4, 0); g.add(head);
-  const lens = mesh(G('llens', () => new THREE.PlaneGeometry(.9, .32).rotateX(Math.PI / 2)), C.lampHead, dir * 3.0, 9.31, 0, false); g.add(lens);
-  const glow = new THREE.Sprite(C.glowMat); glow.scale.set(5, 5, 1); glow.position.set(dir * 3.0, 9.1, 0); g.add(glow);
-  const pool = new THREE.Mesh(G('lpool', () => new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2)), C.poolMat); pool.position.set(dir * 3.4 - x * 0, .05 - 0, 0); pool.renderOrder = 2;
-  pool.position.x = dir * 3.0; g.add(pool);
-  const cone = new THREE.Mesh(G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)), C.coneMat); cone.position.x = dir * 3.0; cone.renderOrder = 3; g.add(cone);
-  // banner flags on poles (Pangyo street banners)
-  if (Math.random() < .5) {
-    const b = labelMesh(pick(['판교', 'PANGYO', '테크노밸리', '스마트시티']), .6, 1.6, pick(['#1b5fae', '#d31145', '#0f8a6a']), '#fff');
-    b.position.set(-dir * .35, 5.2, 0); b.rotation.y = Math.PI / 2; g.add(b);
-    const b2 = b.clone(); b2.rotation.y = -Math.PI / 2; b2.position.x = -dir * .37; g.add(b2);
-  }
-  g.position.x = x; return g;
+  let ban = null;
+  if (Math.random() < .5) ban = labelMesh(pick(['판교', 'PANGYO', '테크노밸리', '스마트시티']), .6, 1.6, pick(['#1b5fae', '#d31145', '#0f8a6a']), '#fff').material;
+  const o = new THREE.Object3D(); o.position.x = x; o.userData.lamp = { dir, ban }; return o;
 }
+const LAMPS = {};
+// the light's parts, for one side: the pole with its base, arm and head in one geometry, the lens, the glow (a quad the
+// shader turns to the camera), the pool of light on the ground, the cone of light in the air, the banners' places; and the
+// sphere that holds it all
+function lampKind(dir) {
+  const arm = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(0, 8.6, 0), V3(0, 9.6, 0), V3(2.6, 9.45, 0)), 16, .065, 8).scale(dir, 1, 1);
+  if (dir < 0) { const ix = arm.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } }   // mirrored: its faces turned back to face out
+  const parts = [new THREE.CylinderGeometry(.09, .15, 9, 12).translate(0, 4.5, 0), new THREE.CylinderGeometry(.22, .26, .7, 12).translate(0, .35, 0), arm,
+    new THREE.BoxGeometry(1.1, .16, .42).translate(dir * 3, 9.4, 0)];
+  const body = mergeGeometries(parts); for (const g of parts) g.dispose(); body.userData.shared = 1;
+  const k = {
+    body, lens: G('llens', () => new THREE.PlaneGeometry(.9, .32).rotateX(Math.PI / 2)), glow: G('lglow', () => new THREE.PlaneGeometry(1, 1)),
+    pool: G('lpool', () => new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2)), cone: G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)),
+    banGeo: G('lbl0.6x1.6', () => { const q = new THREE.PlaneGeometry(.6, 1.6); q.userData.shared = 1; return q; }),   // labelMesh's own plane for a banner
+    ban: [new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(-dir * .35, 5.2, 0), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-dir * .37, 5.2, 0)]
+  };
+  body.computeBoundingBox();
+  const box = body.boundingBox.clone().union(new THREE.Box3(V3(dir * 3 - 5.5, 0, -5.5), V3(dir * 3 + 5.5, 11.6, 5.5)));   // the pool and the glow
+  k.c = box.getCenter(new THREE.Vector3()); k.r = box.getSize(new THREE.Vector3()).length() / 2;
+  return k;
+}
+// the lights' glow, drawn for many lights at once: a quad set where the light is, turned to the camera as a sprite is
+const lampGlow = () => MAT('lampGlow', () => {
+  const m = new THREE.MeshBasicMaterial({ map: C.glowTex, color: 0xffe2b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
+    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4( 0., 0., 0., 1. );
+    mvPosition.xy += position.xy * vec2( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ) );
+    gl_Position = projectionMatrix * mvPosition;`); };
+  m.customProgramCacheKey = () => 'lampGlow';
+  m.visible = C.glowMat.visible; m.opacity = C.glowMat.opacity; night.glows.push(m); return m;
+});
 
 /* ---------- buildings ---------- */
 function boxUV(w, h, d) {
