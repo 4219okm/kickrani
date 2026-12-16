@@ -1,4 +1,5 @@
-// Turns a prop that an outside tool modelled (one textured mesh) into a game asset: the scooter, the taxi, the bus.
+// Turns a prop that an outside tool modelled (one textured mesh) into a game asset: the scooter, the taxi, the bus, the cars,
+// the delivery bike (make.sh runs it for the cars and the bike, with the settings in cars/<name>.env).
 //
 //   node build.mjs <model .glb> <out dir> [name] [triangles]
 //
@@ -27,6 +28,10 @@
 //   KIND=scooter|car|bus   what to measure (see below)
 //   WHEELS="z,y,r;z,y,r"   rough axle positions after turning and scaling (metres): one entry per axle. A scooter's wheels
 //                    are in the middle; a car's and a bus's are found on both sides
+//   WARC=50          fit each tyre's outline only within 50 degrees either side of straight down (a car's low front bumper
+//                    reaches into the lower half round its front wheels and made them come out too big)
+//   WFIX=1           take WHEELS as the true axles and radii, without the fit (a tyre modelled as a coarse polygon throws it off;
+//                    read them off a close picture of the model first)
 //   CUT=1            cars and buses: cut each wheel out as a mesh of its own around a pivot at its axle, so the game can turn
 //                    it (their tyres stand clear of the body in the wheel arches; the cut edge is on the inner side, out of view)
 //   WHEELTRIS=2000   with CUT: each wheel keeps this many of the triangles and the body the rest (by default each piece keeps
@@ -34,6 +39,11 @@
 //   SIGN=1 ROOF=1.5  a car with a sign box on its roof (a taxi): measure what stands above ROOF
 //   HEAD TAIL BLINK PLATE FPLATE LED RLED SLED GLOW   where the lamps, the plates and the signs are (see KIND=car|bus below)
 //   PAINT="x,y,z,r;x,y,z,rx,ry,rz@x,y,z"   marks to paint over (see PAINT below)
+//   FLAT="x,y,z,rx,ry,rz[:z];..."   badges modelled in relief, to press flat into the panel round them (paint them over too);
+//                    ":z" presses along that axis (a badge on a grille, whose slats face every way)
+//   TINT=1           a car in plain light paint: mark where the paint is (red channel of _orm.jpg) so the game can colour it;
+//                    KEEP="x,y,z,r;..." leaves more out of it (balls or eggs as in PAINT, mirrored across the middle)
+//                    LAMPR=.16: the ball round each lamp left out of it
 //   OPT="base=1024,normal=1024,rough=512,q=82"
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -48,8 +58,10 @@ const [SRC, OUT, NAME = 'prop', TRIS = '10000'] = process.argv.slice(2);
 if (!SRC || !OUT) { console.log('usage: node build.mjs <model.glb> <out dir> [name] [triangles]'); process.exit(1); }
 const OPT = Object.fromEntries((process.env.OPT || '').split(',').filter(Boolean).map(s => { const [k, v = '1'] = s.split('='); return [k, isNaN(+v) ? v : +v]; }));
 const TURN = +(process.env.TURN || 0) * Math.PI / 180, HEIGHT = +(process.env.HEIGHT || 1), LENGTH = +(process.env.LENGTH || 0), KIND = process.env.KIND || '';
-const MIRROR = process.env.MIRROR === '1', CUT = process.env.CUT === '1', SIGN = process.env.SIGN === '1', VEH = KIND === 'car' || KIND === 'bus';
+const MIRROR = process.env.MIRROR === '1', CUT = process.env.CUT === '1', SIGN = process.env.SIGN === '1', VEH = KIND === 'car' || KIND === 'bus', TINT = process.env.TINT === '1';
 const WHEELS = (process.env.WHEELS || '').split(';').filter(Boolean).map(s => s.split(',').map(Number));
+const WARC = +(process.env.WARC || 0) * Math.PI / 180;   // fit each tyre to the arc this many degrees either side of straight down (0: the whole lower half)
+const WFIX = process.env.WFIX === '1';   // take WHEELS as they are (a coarse tyre, a many-sided polygon, throws the fit off)
 const WT = +(process.env.WHEELTRIS || 0);   // with CUT: the triangles each wheel keeps (the body keeps the rest); by default each piece keeps its share
 const STRETCH = (process.env.STRETCH || '').split(';').filter(Boolean).map(s => s.split(',').map(Number)), TOLEN = +(process.env.TOLEN || 0), XS = +(process.env.XS || 1);
 const LOG = (...a) => console.log(...a), f3 = a => a.map(x => (+x).toFixed(3)).join(' '), r4 = x => +x.toFixed(4);
@@ -90,6 +102,27 @@ const bodyBand = i => Y(i) > box.max.y * .2 && Y(i) < box.max.y * .5 && Math.abs
 if (VEH) { let a = 1e9, b = -1e9; for (let i = 0; i < NV; i++) if (bodyBand(i)) { a = Math.min(a, X(i)); b = Math.max(b, X(i)); }
   const cx = (a + b) / 2; for (let i = 0; i < NV; i++) pos[i * 3] -= cx; box.setFromArray(pos); LOG(`centred across on the body (${(b - a).toFixed(3)} m wide): moved ${(-cx).toFixed(3)} in x`); }
 
+/* ---------- FLAT="x,y,z,rx,ry,rz;...": a badge modelled in relief is pressed flat into the panel round it ---------- */
+// Letters and emblems often stand out of the panel as shapes of their own: painting them over leaves the shape, which still
+// reads in the light. Each egg (metres, where the model now stands) takes a plane fitted to the panel just round it (the
+// vertices out to 1.6 times as far that face the way the panel does); every vertex inside that faces outwards is moved onto it
+const FLAT = (process.env.FLAT || '').split(';').filter(Boolean).map(s => { const [a, ax] = s.split(':'), n = a.split(',').map(Number); return { c: n.slice(0, 3), r: n.length >= 6 ? n.slice(3, 6) : [n[3], n[3], n[3]], ax: ax ? 'xyz'.indexOf(ax) : -1 }; });
+for (const e of FLAT) {
+  const reach = i => Math.hypot((X(i) - e.c[0]) / e.r[0], (Y(i) - e.c[1]) / e.r[1], (Z(i) - e.c[2]) / e.r[2]);
+  const ring = [], inside = [], mn = [0, 0, 0];
+  for (let i = 0; i < NV; i++) { const d = reach(i); if (d < 1) inside.push(i); else if (d < 1.6) { ring.push(i); for (let a = 0; a < 3; a++) mn[a] += nor[i * 3 + a]; } }
+  // the way the panel faces: the mean of the normals round it, or (":z" after the entry) straight along that axis, as the panel
+  // round a badge on a grille of slats faces every way
+  const l = Math.hypot(...mn) || 1, N = e.ax >= 0 ? [0, 1, 2].map(a => a === e.ax ? Math.sign(mn[a]) || 1 : 0) : mn.map(v => v / l), dot = i => nor[i * 3] * N[0] + nor[i * 3 + 1] * N[1] + nor[i * 3 + 2] * N[2];
+  const ax = [0, 1, 2].reduce((b, a) => Math.abs(N[a]) > Math.abs(N[b]) ? a : b, 0), [u, v] = [0, 1, 2].filter(a => a !== ax);
+  const S = new Array(9).fill(0), T = [0, 0, 0]; let used = 0;
+  for (const i of ring) { if (dot(i) < .5) continue; used++; const r = [pos[i * 3 + u], pos[i * 3 + v], 1], q = pos[i * 3 + ax]; for (let a = 0; a < 3; a++) { T[a] += r[a] * q; for (let b = 0; b < 3; b++) S[a * 3 + b] += r[a] * r[b]; } }
+  if (used < 6) throw new Error(`FLAT ${e.c.join(',')}: no panel round it`);
+  const sol = new THREE.Vector3(...T).applyMatrix3(new THREE.Matrix3().set(...S).invert()); let moved = 0, most = 0;
+  for (const i of inside) { if (dot(i) < -.3) continue; const t = sol.x * pos[i * 3 + u] + sol.y * pos[i * 3 + v] + sol.z; most = Math.max(most, Math.abs(pos[i * 3 + ax] - t)); pos[i * 3 + ax] = t; nor.set(N, i * 3); moved++; }
+  LOG(`flattened ${moved} vertices at ${f3(e.c)} onto the panel round it (along ${'xyz'[ax]}, from ${used} vertices round it): moved up to ${(most * 1000).toFixed(1)} mm`);
+}
+
 /* ---------- wheels: the axle and radius, from the tyre's outline in the side view ---------- */
 // a scooter's wheel sits in the middle; a car has one at each end of an axle, found by what touches the ground on each side
 const wheels = [];
@@ -101,10 +134,11 @@ for (const [z0, y0, r0] of WHEELS) for (const side of VEH ? [-1, 1] : [0]) {
   const inSlab = side ? (x => x > xa + (xb - xa) * .2 && x < xb - (xb - xa) * .2) : (x => Math.abs(x) <= hw * .8);
   // the outline: for each direction round the lower part of the wheel, the farthest point of the tyre (inside a slab as wide as it)
   let zc = z0, yc = y0, R = r0;
-  for (let it = 0; it < 3; it++) {
+  for (let it = 0; it < (WFIX ? 0 : 3); it++) {
     const far = new Array(48).fill(null);
     for (let i = 0; i < NV; i++) { if (!inSlab(X(i))) continue; const dz = Z(i) - zc, dy = Y(i) - yc, d = Math.hypot(dz, dy); if (d > R * 1.2) continue;
       const a = Math.atan2(dy, dz); if (a > -.15 || a < -Math.PI + .15) continue;   // below the axle: fenders and forks sit above it
+      if (WARC && Math.abs(a + Math.PI / 2) > WARC) continue;   // WARC: only the arc straight under the axle (a low bumper reaches in at the sides)
       const b = Math.floor((a + Math.PI) / Math.PI * 48); if (!far[b] || d > far[b][2]) far[b] = [Z(i), Y(i), d]; }
     const pts = far.filter(Boolean);
     // least-squares circle: z^2 + y^2 + D z + E y + F = 0
@@ -166,7 +200,7 @@ for (let k = 0; k <= (CUT ? wheels.length : 0); k++) {
 
 /* ---------- KIND=scooter: where the rider's hands and feet go, where the lights and the display are ---------- */
 const meta = { height: HEIGHT, box: [f3(box.min.toArray()), f3(box.max.toArray())].join(' .. '), wheels: wheels.map(w => w.side ? [r4((w.x0 + w.x1) / 2), r4(w.z), r4(w.y), r4(w.r)] : [r4(w.z), r4(w.y), r4(w.r)]) };
-if (VEH) { meta.height = r4(box.max.y); meta.length = r4(box.max.z - box.min.z); meta.width = r4(box.max.x - box.min.x); meta.cut = CUT ? 1 : 0; }
+if (VEH) { meta.height = r4(box.max.y); meta.length = r4(box.max.z - box.min.z); meta.width = r4(box.max.x - box.min.x); meta.cut = CUT ? 1 : 0; if (TINT) meta.tint = 1; }
 // rays at the model as it is before simplifying, and the colour where they land
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
 const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial()), rc = new THREE.Raycaster(), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -226,18 +260,6 @@ if (VEH) {
 
 /* ---------- write: one .glb, textures as plain image files ---------- */
 fs.mkdirSync(OUT, { recursive: true });
-const out = new Document(), buf = out.createBuffer(), scene = out.createScene('Scene'), acc = (a, type) => out.createAccessor().setArray(a).setType(type).setBuffer(buf);
-const omat = out.createMaterial(NAME).setRoughnessFactor(1).setMetallicFactor(0);
-const root = out.createNode(NAME).setExtras({ prop: meta }); scene.addChild(root);
-for (const p of pieces) {
-  const pr = out.createPrimitive().setMaterial(omat).setIndices(acc(p.I, 'SCALAR')).setAttribute('POSITION', acc(p.P, 'VEC3')).setAttribute('NORMAL', acc(p.N, 'VEC3')).setAttribute('TEXCOORD_0', acc(p.UV, 'VEC2'));
-  const m = out.createNode(p.name === 'body' ? 'body' : p.name + '_mesh').setMesh(out.createMesh(p.name).addPrimitive(pr));   // quantizing puts its scale on this node
-  if (p.name === 'body') root.addChild(m);
-  else { const pivot = out.createNode(p.name).setTranslation(p.o); pivot.addChild(m); root.addChild(pivot); }   // the game turns the pivot about x
-}
-await out.transform(reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }), prune({ keepAttributes: true }));   // keep the UVs: the material here has no textures (the game brings them)
-const glb = await io.writeBinary(out); fs.writeFileSync(path.join(OUT, NAME + '.glb'), glb); fs.writeFileSync(path.join(OUT, NAME + '.glb.txt'), Buffer.from(glb).toString('base64'));
-LOG(`${NAME}.glb ${(glb.length / 1024).toFixed(0)} kB (${(glb.length * 4 / 3 / 1024).toFixed(0)} kB as text), ${pieces.reduce((n, p) => n + p.I.length / 3, 0)} triangles`);
 const BASE = OPT.base ?? 1024, NORM = OPT.normal ?? 1024, ROUGH = OPT.rough ?? 512;
 const img = { base: mat.getBaseColorTexture()?.getImage(), nor: mat.getNormalTexture()?.getImage(), orm: mat.getMetallicRoughnessTexture()?.getImage() };
 /* ---------- PAINT="x,y,z,r;...": marks the model drew in (a badge, an emblem) are painted over ---------- */
@@ -281,12 +303,71 @@ if (PAINT.length) {
     img[k] = await sharp(r.data, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer(); }
   LOG(`painted over ${PAINT.length} marks: ${tris} triangles, ${n} texels in all maps`);
 }
+/* ---------- TINT=1: where the car's paint is, so the game can give it any colour ---------- */
+// The model comes in plain light paint (white). Every texel that shows that paint (light, with hardly any colour) and lies on no
+// wheel or lamp gets 255 in the red channel of _orm.jpg, the rest 0; the game multiplies the colour there by the paint it
+// picks for the car. The red channel was empty (the game reads roughness from green and metal from blue)
+let tintMask = null;
+if (TINT && VEH && img.base && img.orm) {
+  const base = await sharp(img.base).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width: W, height: H } = base.info;
+  // a ball round each lamp (LAMPR metres; its lens can be as light as the paint). The plates' places need none: the game lays a
+  // plate over each, and the recess round it is the body's colour
+  const keep = new Uint8Array(W * H), near = [], LAMPR = +(process.env.LAMPR || .16);
+  for (const k of ['head', 'tail', 'blink']) if (meta[k]) for (const s of [-1, 1]) near.push([s * meta[k][0], meta[k][1], meta[k][2], LAMPR]);
+  // KEEP="x,y,z,r;x,y,z,rx,ry,rz": more of the model to leave as it is (a light bar across the nose), each a ball or an egg as in
+  // PAINT, and its mirror image across the middle
+  const KEEP = (process.env.KEEP || '').split(';').filter(Boolean).map(s => { const n = s.split(',').map(Number); return { c: n.slice(0, 3), r: n.length >= 6 ? n.slice(3, 6) : [n[3], n[3], n[3]] }; });
+  const inKeep = m => KEEP.some(e => [1, -1].some(s => Math.hypot((m[0] - s * e.c[0]) / e.r[0], (m[1] - e.c[1]) / e.r[1], (m[2] - e.c[2]) / e.r[2]) < 1));
+  let kept = 0;
+  for (let t = 0; t < NT; t++) {
+    const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2], m = [0, 1, 2].map(j => (pos[a * 3 + j] + pos[b * 3 + j] + pos[c * 3 + j]) / 3);
+    if (!part[t] && !near.some(([x, y, z, r]) => Math.hypot(m[0] - x, m[1] - y, m[2] - z) < r) && !inKeep(m)) continue;
+    kept++;
+    const U = [a, b, c].map(i => [uv[i * 2] * W, uv[i * 2 + 1] * H]);
+    const x0 = Math.max(0, Math.floor(Math.min(...U.map(p => p[0])) - 1)), x1 = Math.min(W - 1, Math.ceil(Math.max(...U.map(p => p[0])) + 1));
+    const y0 = Math.max(0, Math.floor(Math.min(...U.map(p => p[1])) - 1)), y1 = Math.min(H - 1, Math.ceil(Math.max(...U.map(p => p[1])) + 1));
+    const den = (U[1][1] - U[2][1]) * (U[0][0] - U[2][0]) + (U[2][0] - U[1][0]) * (U[0][1] - U[2][1]); if (Math.abs(den) < 1e-9) continue;
+    const e = 1.5 / Math.max(1, Math.sqrt(Math.abs(den)));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + .5, py = y + .5, l0 = ((U[1][1] - U[2][1]) * (px - U[2][0]) + (U[2][0] - U[1][0]) * (py - U[2][1])) / den, l1 = ((U[2][1] - U[0][1]) * (px - U[2][0]) + (U[0][0] - U[2][0]) * (py - U[2][1])) / den;
+      if (l0 >= -e && l1 >= -e && 1 - l0 - l1 >= -e) keep[y * W + x] = 1; } }
+  const raw = new Uint8Array(W * H);
+  for (let q = 0; q < W * H; q++) { const r = base.data[q * 3], g = base.data[q * 3 + 1], b = base.data[q * 3 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    raw[q] = !keep[q] && mx > 120 && mx - mn < 30 ? 1 : 0; }
+  // no lone specks either way: each texel goes with most of the 5 x 5 round it
+  tintMask = new Uint8Array(W * H); let n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, c = 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; s += raw[yy * W + xx]; c++; }
+    if (s * 2 > c) { tintMask[y * W + x] = 255; n++; } }
+  tintMask = { data: tintMask, W, H };
+  LOG(`paint for tinting: ${(n / (W * H) * 100).toFixed(1)}% of the texture; kept as it is: ${kept} triangles on wheels and lamps`);
+  await sharp(Buffer.from(tintMask.data), { raw: { width: W, height: H, channels: 1 } }).resize(512, 512).png().toFile(path.join(OUT, NAME + '_tint.png'));   // to look at
+  // the paint as the texture has it, on average (linear): the game divides the colour it wants by this, so every model comes out the same shade
+  { const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, sum = [0, 0, 0]; let c = 0;
+    for (let q = 0; q < W * H; q++) if (tintMask.data[q]) { for (let j = 0; j < 3; j++) sum[j] += lin(base.data[q * 3 + j]); c++; }
+    meta.white = sum.map(v => r4(v / Math.max(1, c))); LOG(`  the paint on average: ${meta.white.join(' ')} (linear)`); }
+}
+/* ---------- the model, now that meta is complete ---------- */
+const out = new Document(), buf = out.createBuffer(), scene = out.createScene('Scene'), acc = (a, type) => out.createAccessor().setArray(a).setType(type).setBuffer(buf);
+const omat = out.createMaterial(NAME).setRoughnessFactor(1).setMetallicFactor(0);
+const root = out.createNode(NAME).setExtras({ prop: meta }); scene.addChild(root);
+for (const p of pieces) {
+  const pr = out.createPrimitive().setMaterial(omat).setIndices(acc(p.I, 'SCALAR')).setAttribute('POSITION', acc(p.P, 'VEC3')).setAttribute('NORMAL', acc(p.N, 'VEC3')).setAttribute('TEXCOORD_0', acc(p.UV, 'VEC2'));
+  const m = out.createNode(p.name === 'body' ? 'body' : p.name + '_mesh').setMesh(out.createMesh(p.name).addPrimitive(pr));   // quantizing puts its scale on this node
+  if (p.name === 'body') root.addChild(m);
+  else { const pivot = out.createNode(p.name).setTranslation(p.o); pivot.addChild(m); root.addChild(pivot); }   // the game turns the pivot about x
+}
+await out.transform(reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }), prune({ keepAttributes: true }));   // keep the UVs: the material here has no textures (the game brings them)
+const glb = await io.writeBinary(out); fs.writeFileSync(path.join(OUT, NAME + '.glb'), glb); fs.writeFileSync(path.join(OUT, NAME + '.glb.txt'), Buffer.from(glb).toString('base64'));
+LOG(`${NAME}.glb ${(glb.length / 1024).toFixed(0)} kB (${(glb.length * 4 / 3 / 1024).toFixed(0)} kB as text), ${pieces.reduce((n, p) => n + p.I.length / 3, 0)} triangles`);
 const jpg = async (im, px, name, q, chan) => { let s = sharp(im); if (chan != null) s = s.extractChannel(chan); const b = await s.resize(px, px, { kernel: 'lanczos3' }).jpeg({ quality: q, mozjpeg: true, ...(chan == null ? { chromaSubsampling: '4:4:4' } : {}) }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + name), b); LOG(`${NAME}${name} ${px}px ${(b.length / 1024).toFixed(0)} kB`); };
 if (img.base) await jpg(img.base, BASE, '_diff.jpg', OPT.q ?? 82);
 if (img.nor && NORM) await jpg(img.nor, NORM, '_nor.jpg', 84);
 if (img.orm && ROUGH) { const st = await sharp(img.orm).stats(); LOG(`  metal channel: max ${st.channels[2].max}, mean ${st.channels[2].mean.toFixed(1)} (of 255)`);
   if (VEH) {   // a vehicle keeps its metal (the wheel rims, the trim): green roughness and blue metal, as the game's material reads them
-    const { data, info } = await sharp(img.orm).removeAlpha().raw().toBuffer({ resolveWithObject: true }); for (let q = 0; q < data.length; q += 3) data[q] = 255;
+    const { data, info } = await sharp(img.orm).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let tm = null; if (tintMask) tm = tintMask.W === info.width && tintMask.H === info.height ? tintMask.data : await sharp(Buffer.from(tintMask.data), { raw: { width: tintMask.W, height: tintMask.H, channels: 1 } }).resize(info.width, info.height).raw().toBuffer();
+    for (let q = 0, i = 0; q < data.length; q += 3, i++) data[q] = tm ? tm[i] : 255;
     await jpg(await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).png().toBuffer(), ROUGH, '_orm.jpg', 86); }
   // a scooter: roughness is the green channel of the packed map; the game reads green too, so a grey image does. The metal channel
   // is left out (the game draws the prop with no metal): the log says how much it held

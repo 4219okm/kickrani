@@ -350,15 +350,16 @@ function taxiSign(x, y, z) {
 // userData.prop in the file says where the lamps, the plates and the signs are (metres; the vehicle faces -z, the ground at y 0),
 // and each wheel is a mesh of its own on a pivot at its axle. What is added here is what the code car and bus carry, under the
 // same names, so the game treats both alike: wheels, head (flares), tailF, blink, beam, len, w
-function modelVehicle(a, kind, route) {
+function modelVehicle(a, kind, route, coat) {
   const src = a.gltf.scene.getObjectByName(kind), p = src.userData.prop, isBus = kind === 'bus';
-  const mat = MAT1('model' + kind, () => new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 }));
+  const mat = coat ? paintMat(a, kind, coat, p.white) : MAT1('model' + kind, () => new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 }));
   const g = new THREE.Group(); g.userData.kind = isBus ? 'bus' : 'car';
   g.userData.baked = 1;   // one mesh already, and its positions are quantized: merging would rewrite them
-  const copy = (s, to) => { s.geometry.userData.shared = 1; const m = new THREE.Mesh(s.geometry, mat); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = m.receiveShadow = true; to.add(m); };
+  const copy = (s, to, shadow = true) => { s.geometry.userData.shared = 1; const m = new THREE.Mesh(s.geometry, mat); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = shadow; m.receiveShadow = true; to.add(m); };
   copy(src.getObjectByName('body'), g);
+  // on a phone the wheels cast no shadow (the body's covers theirs nearly all day): fewer draws in the shadow pass
   const wheels = [];
-  for (let k = 0; ; k++) { const pv = src.getObjectByName('wheel' + k); if (!pv) break; const w = new THREE.Group(); w.position.copy(pv.position); copy(pv.children[0], w); g.add(w); wheels.push(w); }
+  for (let k = 0; ; k++) { const pv = src.getObjectByName('wheel' + k); if (!pv) break; const w = new THREE.Group(); w.position.copy(pv.position); copy(pv.children[0], w, !!a.hd); g.add(w); wheels.push(w); }
   g.userData.wheels = wheels;
   // the lamps: the glow at night over the model's own; a tail lamp given a size is drawn too (the bus's came out the colour of its body)
   const [hx, hy, hz] = p.head, [tx, ty, tz, tw, th] = p.tail, hf = [], tf = [];
@@ -374,8 +375,9 @@ function modelVehicle(a, kind, route) {
   const beam = new THREE.Mesh(G('beam', () => new THREE.PlaneGeometry(4, 12).rotateX(-Math.PI / 2)), M.beam); beam.position.set(0, .06, -p.length / 2 - 6); g.add(beam); g.userData.beam = beam;
   // a flat thing laid on the surface: q = [x, y, z, w, h, ny, nz], (0, ny, nz) the way the surface faces there
   const lay = (m, q, out = .006) => { const [x, y, z, , , ny, nz] = q; m.position.set(x, y + ny * out, z + nz * out); m.lookAt(m.position.x, m.position.y + ny, m.position.z + nz); g.add(m); };
-  const num = pick(WORK_PLATES);
-  for (const q of [p.plate, p.fplate]) if (q) lay(labelMesh(num, q[3], q[4], '#f2c230', '#111', null), q);
+  // a taxi's and a bus's plates are yellow (for hire); a private car's white
+  const num = pick(coat ? PLATES : WORK_PLATES);
+  for (const q of [p.plate, p.fplate]) if (q) lay(labelMesh(num, q[3], q[4], coat ? '#f4f4f2' : '#f2c230', '#111', null), q);
   if (p.sign) g.add(taxiSign(p.sign[0], p.sign[1], p.sign[2]));
   if (isBus) {
     const led = busLed(route);
@@ -387,13 +389,64 @@ function modelVehicle(a, kind, route) {
   }
   g.add(blob(p.body + (isBus ? 1.4 : 1.1), p.length + (isBus ? 1.6 : 1.4)));
   g.userData.len = p.length; g.userData.w = p.body;
+  if (coat) g.userData.h = p.height - .05;   // what can be jumped: a private car as tall as its model (the roof's curve gives a little)
   return g;
+}
+
+/* ---------- private cars: the models come in plain white paint; the game paints each car ---------- */
+// The red channel of a car's _orm.jpg marks its paint (tools/props, TINT=1): there the colour is multiplied by the paint's over
+// the model's own white (p.white: its average there, so every model comes out the same shade), and the paint's metal and
+// roughness replace the map's. On a computer the paint has a clear coat (where the mask is: three.js reads a clear coat map's red)
+// paints: [sRGB, metal, roughness]
+const PAINTS = {
+  white: [0xe6e7e4, .05, .34], pearl: [0xe2ded3, .3, .3], black: [0x0d0e10, .35, .28], grey: [0x3c4045, .65, .3], silver: [0xa5a9ae, .85, .3],
+  navy: [0x1d2f52, .55, .3], red: [0x7c111a, .45, .3], beige: [0xb3a78f, .55, .32], green: [0x2f4844, .5, .32],
+  blue: [0x2a5aa0, .4, .3], mint: [0x96cbbb, .2, .34], yellow: [0xdfbd45, .2, .34]
+};
+// how often each model is seen on the road, and the paints each comes in (out of 100)
+const MODELS = { evsuv: 34, evsedan: 18, bigsuv: 14, citycar: 13, truck: 11, van: 10 };
+export const CARS = Object.keys(MODELS);
+const COATS = {
+  evsuv: { white: 32, pearl: 8, black: 18, grey: 16, silver: 8, navy: 10, red: 8 },
+  evsedan: { white: 30, black: 22, grey: 18, silver: 12, navy: 10, red: 8 },
+  bigsuv: { white: 30, black: 26, grey: 14, silver: 12, navy: 8, beige: 6, green: 4 },
+  citycar: { white: 26, silver: 12, black: 8, mint: 14, yellow: 10, blue: 12, red: 10, beige: 8 },
+  truck: { white: 52, blue: 32, silver: 16 },
+  van: { white: 40, silver: 18, black: 18, grey: 12, navy: 8, beige: 4 }
+};
+const wpick = w => { let s = 0; for (const k in w) s += w[k]; let r = Math.random() * s; for (const k in w) if ((r -= w[k]) < 0) return k; return Object.keys(w)[0]; };
+function paintMat(a, kind, coat, white = [1, 1, 1]) {
+  return MAT1('model' + kind + '_' + coat, () => {
+    const [hex, metal, rough] = PAINTS[coat], c = new THREE.Color(hex);
+    const P = { map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 };
+    const m = a.hd ? new THREE.MeshPhysicalMaterial({ ...P, clearcoat: 1, clearcoatRoughness: .06, clearcoatMap: a.ormMap }) : new THREE.MeshStandardMaterial(P);
+    m.userData.paint = { c: new THREE.Color(c.r / white[0], c.g / white[1], c.b / white[2]), metal, rough };
+    m.onBeforeCompile = coatHook; m.customProgramCacheKey = () => 'carpaint';
+    return m;
+  });
+}
+function coatHook(sh) {   // called on the material (this)
+  const u = this.userData.paint;
+  sh.uniforms.uPaint = { value: u.c }; sh.uniforms.uPMetal = { value: u.metal }; sh.uniforms.uPRough = { value: u.rough };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPaint;\nuniform float uPMetal, uPRough;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\n\tfloat paintK = texture2D( roughnessMap, vRoughnessMapUv ).r;\n\tdiffuseColor.rgb *= mix( vec3( 1. ), uPaint, paintK );')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, uPRough, paintK );')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( metalnessFactor, uPMetal, paintK );');
+}
+// a private car from the models that came in (null if none did): o.model and o.coat choose, else they are picked
+function modelCar(o) {
+  const cars = M.assets && M.assets.cars; if (!cars) return null;
+  const w = {}; for (const k in MODELS) if (cars[k]) w[k] = MODELS[k];
+  if (!Object.keys(w).length) return null;
+  const k = o.model && cars[o.model] ? o.model : wpick(w);
+  return modelVehicle(cars[k], k, null, o.coat && PAINTS[o.coat] ? o.coat : wpick(COATS[k]));
 }
 const busLed = route => MAT1('bled' + route, () => { const t = TX.ledSign(route + ' 판교역'); return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.1 }); });
 const busGlow = () => MAT1('bwin', () => { const m = new THREE.MeshBasicMaterial({ map: TX.busWindows(), transparent: true, blending: THREE.AdditiveBlending, opacity: 0, depthWrite: false }); night.pools.push(m); return m; });
 
 export function car(o = {}) {
   if (o.taxi && M.assets && M.assets.taxi && M.assets.taxi.gltf) return modelVehicle(M.assets.taxi, 'taxi');
+  if (!o.taxi && !o.type) { const m = modelCar(o); if (m) return m; }
   const type = o.type || pick(['sedan', 'sedan', 'suv', 'hatch']);
   const { body, cabin, B } = carGeo(type);
   const g = new THREE.Group(); g.userData.kind = 'car';
@@ -466,7 +519,53 @@ export function bus(route = pick(ROUTES)) {
   return g;
 }
 
+// the delivery bike: the model if it came in (tools/props: its wheels cut out to turn), else drawn up in code; then its rider
 export function deliveryBike() {
+  const a = M.assets && M.assets.dbike, g = a && a.gltf ? modelBike(a) : codeBike(), S = g.userData.seat;
+  // rider posed sitting: hips over the seat, feet on the footboard, hands on the grips (S: where they are on this bike)
+  { const f = PPL.figure('delivery'), m = f.root, b = f.b, sc = .95; m.scale.setScalar(sc); g.add(m); g.userData.rider = m;
+    const rest = {}; for (const k in b) rest[k] = b[k].quaternion.clone();
+    g.userData.free = () => f.mesh.skeleton.dispose();
+    g.userData.poseRider = () => {
+      for (const k in rest) b[k].quaternion.copy(rest[k]);
+      m.position.set(0, S.hip[0] - PPL.HIP * sc, S.hip[1]); m.rotation.y = Math.PI; g.updateMatrixWorld(true);
+      const Wp = p => g.localToWorld(p), [fx, fy, fz] = S.foot, [tx, ty, tz] = S.toe, [hx, hy, hz] = S.hand, [nx, ny, nz] = S.fing;
+      const right = V().set(1, 0, 0).applyQuaternion(g.getWorldQuaternion(Q()));
+      for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, S.lean);
+      rotWorld(b.Neck, right, .3);
+      twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, Wp(V(-fx, fy, fz)), Wp(V(-.5, 1.4, -1.6)));
+      twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, Wp(V(fx, fy, fz)), Wp(V(.5, 1.4, -1.6)));
+      aim(b.LeftFoot, b.LeftToeBase, Wp(V(-tx, ty, tz))); aim(b.RightFoot, b.RightToeBase, Wp(V(tx, ty, tz)));
+      twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, Wp(V(-hx, hy, hz)), Wp(V(-.9, .7, .2)));
+      twoBone(b.RightArm, b.RightForeArm, b.RightHand, Wp(V(hx, hy, hz)), Wp(V(.9, .7, .2)));
+      aim(b.LeftHand, b.LeftHandMiddle1, Wp(V(-nx, ny, nz))); aim(b.RightHand, b.RightHandMiddle1, Wp(V(nx, ny, nz)));
+    };
+  }
+  g.userData.len = 1.9; g.userData.w = .7; g.userData.blink = [];
+  return g;
+}
+// the modelled bike (it faces -z, the ground at y 0): a white scooter with a black box on its rack, a '배달' sticker added on
+// three sides of the box. The places for the rider were read off pictures of the model
+function modelBike(a) {
+  const src = a.gltf.scene.getObjectByName('delivbike');
+  const mat = MAT1('model_dbike', () => new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.roughnessMap, roughness: 1, metalness: .1 }));
+  const g = new THREE.Group(); g.userData.kind = 'bike';
+  g.userData.baked = 1;   // one mesh already, its positions quantized
+  const copy = (s, to, shadow = true) => { s.geometry.userData.shared = 1; const m = new THREE.Mesh(s.geometry, mat); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = shadow; m.receiveShadow = true; to.add(m); };
+  copy(src.getObjectByName('body'), g);
+  // on a phone the wheels cast no shadow (the body's covers theirs nearly all day): fewer draws in the shadow pass
+  const wheels = [];
+  for (let k = 0; ; k++) { const pv = src.getObjectByName('wheel' + k); if (!pv) break; const w = new THREE.Group(); w.position.copy(pv.position); copy(pv.children[0], w, !!a.hd); g.add(w); wheels.push(w); }
+  for (const s of [-1, 1]) { const l = labelMesh('배달', .3, .15, '#e0322e', '#ffffff'); l.position.set(s * .247, .86, .71); l.rotation.y = s * Math.PI / 2; g.add(l); }
+  const lb = labelMesh('배달', .32, .15, '#e0322e', '#ffffff'); lb.position.set(0, .86, .907); g.add(lb);
+  const hf = new THREE.Sprite(M.flare); hf.scale.set(1.6, 1.6, 1); hf.position.set(0, .8, -.72); g.add(hf);
+  const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.8, .8, 1); tf.position.set(0, .58, .68); g.add(tf);
+  g.userData.head = [hf]; g.userData.tailF = [tf]; g.userData.wheels = wheels;
+  g.userData.seat = { hip: [.84, .2], foot: [.13, .36, -.17], toe: [.13, .33, -.36], hand: [.31, .98, -.34], fing: [.37, .97, -.38], lean: -.24 };
+  g.add(blob(.9, 2.3));
+  return g;
+}
+function codeBike() {
   const g = new THREE.Group(); g.userData.kind = 'bike';
   const fw = wheel(.3, .12); fw.position.set(0, .3, -.7); g.add(fw);
   const rw = wheel(.3, .14); rw.position.set(0, .3, .65); g.add(rw);
@@ -481,27 +580,8 @@ export function deliveryBike() {
   g.add(mesh(new THREE.CircleGeometry(.07, 16), M.head, 0, .95, -.86, false));
   const hf = new THREE.Sprite(M.flare); hf.scale.set(1.8, 1.8, 1); hf.position.set(0, .95, -.95); g.add(hf);
   g.userData.head = [hf]; g.userData.tailF = []; g.userData.wheels = [fw, rw];
-  // rider posed sitting
-  { const f = PPL.figure('delivery'), m = f.root, b = f.b, sc = .95; m.scale.setScalar(sc); g.add(m); g.userData.rider = m;
-    const rest = {}; for (const k in b) rest[k] = b[k].quaternion.clone();
-    g.userData.free = () => f.mesh.skeleton.dispose();
-    g.userData.poseRider = () => {
-      for (const k in rest) b[k].quaternion.copy(rest[k]);
-      m.position.set(0, 1.0 - PPL.HIP * sc, .12); m.rotation.y = Math.PI; g.updateMatrixWorld(true);
-      const Wp = p => g.localToWorld(p);
-      const right = V().set(1, 0, 0).applyQuaternion(g.getWorldQuaternion(Q()));
-      for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -.2);
-      rotWorld(b.Neck, right, .3);
-      twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, Wp(V(-.24, .36, -.3)), Wp(V(-.5, 1.4, -1.6)));
-      twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, Wp(V(.24, .36, -.3)), Wp(V(.5, 1.4, -1.6)));
-      aim(b.LeftFoot, b.LeftToeBase, Wp(V(-.25, .3, -.52))); aim(b.RightFoot, b.RightToeBase, Wp(V(.25, .3, -.52)));
-      twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, Wp(V(-.27, 1.16, -.52)), Wp(V(-.9, .7, .2)));
-      twoBone(b.RightArm, b.RightForeArm, b.RightHand, Wp(V(.27, 1.16, -.52)), Wp(V(.9, .7, .2)));
-      aim(b.LeftHand, b.LeftHandMiddle1, Wp(V(-.36, 1.14, -.56))); aim(b.RightHand, b.RightHandMiddle1, Wp(V(.36, 1.14, -.56)));
-    };
-  }
+  g.userData.seat = { hip: [1, .12], foot: [.24, .36, -.3], toe: [.25, .3, -.52], hand: [.27, 1.16, -.52], fing: [.36, 1.14, -.56], lean: -.2 };
   g.add(blob(1.1, 2.6));
-  g.userData.len = 1.9; g.userData.w = .7; g.userData.blink = [];
   return g;
 }
 

@@ -108,11 +108,11 @@ const modelTex = n => { const t = { map: TL(n + '_diff.jpg'), roughnessMap: TL(n
 const heroTex = modelTex('hero'), scooterTex = modelTex('scooter');
 // a vehicle's: its roughness (green) and its metal (blue) in one map
 const vehTex = n => { const t = { map: TL(n + '_diff.jpg'), ormMap: TL(n + '_orm.jpg'), normalMap: TL(n + '_nor.jpg') }; for (const k in t) t[k].flipY = false; t.map.colorSpace = THREE.SRGBColorSpace; return t; };
-// on a computer the taxi and the bus come in their detailed versions (three times the triangles, textures twice as wide);
+// on a computer the vehicles come in their detailed versions (three times the triangles, textures twice as wide);
 // a phone keeps the light ones
 const VEH = n => MOB ? n : n + '_hd';
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
-let binDone = 0; const BIN_N = 11;
+let binDone = 0; const BIN_N = 12 + ACT.CARS.length;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -128,8 +128,12 @@ const loads = [
   // the scooter's model; without it the scooter is drawn up in code
   gltfBin('scooter.glb').then(g => AS.scooter = { gltf: g, ...scooterTex }, e => console.warn('scooter', e)),
   // the taxi's and the bus's models; without them both are drawn up in code
-  gltfBin(VEH('taxi') + '.glb').then(g => AS.taxi = { gltf: g, ...vehTex(VEH('taxi')) }, e => console.warn('taxi', e)),
-  gltfBin(VEH('bus') + '.glb').then(g => AS.bus = { gltf: g, ...vehTex(VEH('bus')) }, e => console.warn('bus', e)),
+  gltfBin(VEH('taxi') + '.glb').then(g => AS.taxi = { gltf: g, ...vehTex(VEH('taxi')), hd: !MOB }, e => console.warn('taxi', e)),
+  gltfBin(VEH('bus') + '.glb').then(g => AS.bus = { gltf: g, ...vehTex(VEH('bus')), hd: !MOB }, e => console.warn('bus', e)),
+  // the private cars, in plain white paint: the game paints each one (actors.js); without them they are drawn up in code
+  ...ACT.CARS.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.cars = AS.cars || {})[n] = { gltf: g, ...vehTex(VEH(n)), hd: !MOB }, e => console.warn(n, e))),
+  // the delivery bike's model (one version for both); without it the bike is drawn up in code
+  gltfBin('delivbike.glb').then(g => AS.dbike = { gltf: g, ...modelTex('delivbike'), hd: !MOB }, e => console.warn('delivbike', e)),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
@@ -604,7 +608,7 @@ function autoDrive(cx, hw, vLat, dt) {
       const wait = Math.max(0, .9 - o.blinkT), sg = Math.sign(o.tx - x0), far = Math.abs(o.tx - x0);
       xAt = t => x0 + sg * Math.min(far, 2.6 * Math.max(0, t - wait)); slack = .15;
     }
-    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, o.path ? o.off : null, g.position.y, o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : D[2], !!o.path, false);
+    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, o.path ? o.off : null, g.position.y, o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : g.userData.h || D[2], !!o.path, false);
   }
   for (const o of scenery) {
     const cs = o.userData.cols; if (!cs || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
@@ -1094,7 +1098,7 @@ function step(dt) {
       const veh = g.userData.len && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus' || o.t === 'oncoming');
       const hz = veh ? g.userData.len / 2 : D[1];
       const hxw = veh ? g.userData.w / 2 : D[0];
-      const y0 = g.position.y, y1 = y0 + (o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : D[2]);
+      const y0 = g.position.y, y1 = y0 + (o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : g.userData.h || D[2]);
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
       if (Math.abs(oz) < hz + .55 && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
         if (P.inv > 0) { }
