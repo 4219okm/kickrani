@@ -741,6 +741,7 @@ function step(dt) {
   const pb = batt; if (!P.walk) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
   if (batt <= 0) { batt = 0; crash('batt'); return; }
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
   // zone & weather
   const z = zoneIdx(dist);
   if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(CITY.gantry(ZONES[z].name, ZONES[z].sub), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
@@ -753,6 +754,7 @@ function step(dt) {
   const sg = CO.segAt(dist); P.indoor = !!sg.indoor || (!!sg.mall && P.x < CO.MALL_FRONT - .3);
   let input = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   // eased steering: input ramps in (a tap is a small nudge, holding builds up), releases quickly,
+hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = null; });   // the browser took the touch over: let go of the steering, no tap action
   // and the top lateral speed is scaled to the width of the path so narrow sections stay controllable
   P.hold = input !== 0 && input === P.steer ? (P.hold || 0) + dt : 0; P.steer = input;
   const hk = Math.min(1, P.hold / .5), ramp = .34 + .66 * hk * hk * (3 - 2 * hk);
