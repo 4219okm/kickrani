@@ -1,0 +1,14 @@
+{
+  "name": "kickrani-character-tools",
+  "private": true,
+  "type": "module",
+  "description": "Turns a rigged character model into the figure format the game loads",
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "three": "^0.170.0"
+  }
+}

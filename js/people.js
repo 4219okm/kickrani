@@ -8,14 +8,15 @@ const KEEP = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'HeadTop_End'
   'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle1', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddle1',
   'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 const BI = Object.fromEntries(KEEP.map((n, i) => [n, i])), PRE = 'mixamorig';
-let SRC = null, MAT = null; const J = {}, INV = [], CLIPS = {};
+let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {};
 // a figure at scale 1: overall height, hip joint and ankle joint above the ground
 export const HEIGHT = 1.81, HIP = 1.04, ANKLE = .084;
+const DIM = { height: HEIGHT, hip: HIP, ankle: ANKLE, leg: .885 };   // leg: knee and shin together
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const bump = (v, c, w) => Math.max(0, 1 - ((v - c) / w) ** 2);
 
-export function initPeople(rig) {
-  SRC = rig; const r = cloneRig(); r.root.updateMatrixWorld(true);
+export function initPeople(rig, hero) {
+  SRC = rig; setHero(hero); const r = cloneRig(); r.root.updateMatrixWorld(true);
   for (const n of KEEP) { J[n] = r.b[n].getWorldPosition(new THREE.Vector3()); INV.push(r.b[n].matrixWorld.clone().invert()); }
   MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0, envMapIntensity: .5 });
   // every design is drawn up now, while the game is still loading: nobody's first appearance costs a frame later,
@@ -27,6 +28,21 @@ function cloneRig() {
   const keep = new Set(KEEP.map(n => PRE + n)), b = {};
   const rec = o => { if (o.isMesh || o.isBone && !keep.has(o.name)) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name.slice(PRE.length)] = c; return c; };
   return { root: rec(SRC.scene), b };
+}
+/* The rider is modelled and textured outside the game (tools/character turns the model into this form): a skinned mesh on a
+   skeleton with the rig's bone names and rest frames but the model's own proportions, so the same clips and poses drive it.
+   hero: { gltf, map, roughnessMap, normalMap }. Without it the rider is drawn up in code like everyone else. */
+function setHero(h) {
+  if (!h || !h.gltf) return; let src = null; h.gltf.scene.traverse(o => { if (o.isSkinnedMesh) src = o; });
+  const arm = h.gltf.scene.getObjectByName('Armature'), dim = arm && arm.userData.figure; if (!src || !dim) return;
+  src.geometry.userData.shared = 1;
+  HERO = { scene: h.gltf.scene, src, dim, mat: new THREE.MeshStandardMaterial({ map: h.map, roughnessMap: h.roughnessMap || null, normalMap: h.normalMap || null, roughness: 1, metalness: 0 }) };
+}
+function heroFigure() {
+  const b = {}, rec = o => { if (o.isMesh) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name.slice(PRE.length)] = c; return c; };
+  const root = rec(HERO.scene), s = HERO.src, m = new THREE.SkinnedMesh(s.geometry, HERO.mat); m.castShadow = true; m.receiveShadow = true; root.add(m);
+  m.bind(new THREE.Skeleton(s.skeleton.bones.map(x => b[x.name.slice(PRE.length)]), s.skeleton.boneInverses), new THREE.Matrix4());
+  return { root, b, mesh: m, tall: 1, carry: false, dim: HERO.dim };
 }
 export function clip(name) {
   if (CLIPS[name]) return CLIPS[name];
@@ -300,13 +316,14 @@ function design(kind, r, v) {
 }
 const MIX = { office: ['office', 'office', 'office', 'casual'], casual: ['casual', 'casual', 'office', 'park'], park: ['park', 'park', 'casual', 'jog'], any: ['office', 'casual'] };
 
-// a posable figure: root (faces +z), bones by short name, the skinned mesh, and how tall the design stands (scale)
+// a posable figure: root (faces +z), bones by short name, the skinned mesh, how tall the design stands (scale) and its measurements at scale 1
 export function figure(kind = 'any', r, v) {
+  if (kind === 'rider' && HERO) return heroFigure();
   const D = design(r === undefined && MIX[kind] ? MIX[kind][Math.floor(Math.random() * MIX[kind].length)] : kind, r, v), { root, b } = cloneRig();
   const m = new THREE.SkinnedMesh(D.geo, MAT); m.castShadow = true; m.receiveShadow = true; root.add(m);
   m.bind(new THREE.Skeleton(KEEP.map(n => b[n]), INV), new THREE.Matrix4());
   m.boundingSphere = D.geo.boundingSphere.clone(); m.boundingBox = new THREE.Box3().setFromCenterAndSize(m.boundingSphere.center, new THREE.Vector3(1, 1, 1).multiplyScalar(m.boundingSphere.radius * 2));
-  return { root, b, mesh: m, tall: D.tall, carry: D.carry };
+  return { root, b, mesh: m, tall: D.tall, carry: D.carry, dim: DIM };
 }
 // the arm as it hangs when standing still: [[bone, quaternion]] (a hand with a bag in it swings less)
 let HANG = null;

@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
+import * as GFX from './gfx.js';
 
 export const C = {}; // shared materials
-export const night = { mats: [], glows: [], pools: [], signs: [], inner: [] };
+export const night = { mats: [], glows: [], pools: [], signs: [], inner: [], cones: [] };
 const geo = {};
 const G = (k, f) => geo[k] || (geo[k] = f());
 const MC = {}, MAT = (k, f) => MC[k] || (MC[k] = f());
@@ -38,6 +39,7 @@ export function initCity(aniso) {
     const t = TX.facade(k, s, tint);
     const glassy = k !== 'punched';
     const m = new THREE.MeshStandardMaterial({ ...t, color: 0xffffff, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: glassy ? 1.25 : .7 });
+    GFX.grime(m, glassy ? .55 : 1);
     m.userData.kind = k; FAC.push(m); night.mats.push(m);
   }
   C.manhole = new THREE.MeshStandardMaterial({ map: TX.manhole(), transparent: true, roughness: .5, metalness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
@@ -76,6 +78,25 @@ export function initCity(aniso) {
   // tree crowns: [seed, hue, lightness, saturation] - two zelkova greens, a yellower ginkgo, a deeper green
   C.leaves = [[11, 100, 0, 0], [23, 108, -2, -4], [37, 84, 2, 0], [51, 93, 1, -2]].map(([sd, h, l, sa]) => leafy(TX.foliage(sd, h, l, sa), true));
   C.hedge = leafy(TX.foliage(99, 106, -2, 0));
+  // verge plants: lit like the ground they stand on (their cards point every way, their normals all point up); they bend
+  // in the wind from the root and grow in from nothing at the far end of their range, so none pops up
+  C.tuft = new THREE.MeshStandardMaterial({ map: TX.tufts(), alphaTest: .4, side: THREE.DoubleSide, roughness: .95, metalness: 0, vertexColors: true });
+  C.tuft.alphaToCoverage = true;
+  C.tuft.onBeforeCompile = sh => {
+    sh.uniforms.uWind = C.wind;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float top = max( position.y - .2, 0. ), ph = position.x * 1.3 + position.z * .9;
+        transformed.x += sin( uWind * 2.1 + ph ) * top * .07; transformed.z += cos( uWind * 1.7 + ph * 1.4 ) * top * .05;
+        transformed.y *= 1. - smoothstep( 125., 160., length( ( modelViewMatrix * vec4( position, 1. ) ).xyz ) ); }`);
+    // a card is seen from either side: its normal stays up on both (the stock shader turns it over on the back, which
+    // would light half the plants from below), and thin blades keep their cover as they shrink with distance
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = nonPerturbedNormal = normalize( vNormal );')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 tq = vMapUv * vec2( 512., 256. ), qx = dFdx( tq ), qy = dFdy( tq );
+        diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .3; }`);
+  };
+  C.tuft.customProgramCacheKey = () => 'tuft';
+  C.litter = new THREE.MeshStandardMaterial({ map: TX.litter(), transparent: true, roughness: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   C.lampHead = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, emissive: 0xfff0d0, emissiveIntensity: 0, roughness: .3, metalness: .5 });
   night.mats.push(C.lampHead); C.lampHead.userData.lamp = 1;
   C.glowTex = TX.flare();
@@ -83,6 +104,14 @@ export function initCity(aniso) {
   C.glowMat = new THREE.SpriteMaterial({ map: C.glowTex, color: 0xffe2b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   C.poolMat = new THREE.MeshBasicMaterial({ map: C.poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 });
   night.glows.push(C.glowMat); night.pools.push(C.poolMat);
+  // the lamp's light in the air: a cone that is brightest at the lamp and seen through its middle, so it reads as a soft
+  // volume instead of a shell; `k` is its strength (0 by day, more in rain when the air is full of drops)
+  C.coneMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, col: { value: new THREE.Color(1, .8, .52) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, visible: false,
+    vertexShader: 'varying float vH; varying vec3 vN, vV; void main(){ vH = uv.y; vec4 mv = modelViewMatrix * vec4( position, 1. ); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `uniform float k; uniform vec3 col; varying float vH; varying vec3 vN, vV;
+      void main(){ float d = length( vV ), f = abs( dot( normalize( vN ), vV / d ) ); f *= f;
+        gl_FragColor = vec4( col * ( vH * vH * ( .35 + .65 * vH ) * f * k * ( 1. - smoothstep( 90., 260., d ) ) ), 1. ); }` });
+  night.cones.push(C.coneMat);
   C.zebra = new THREE.MeshStandardMaterial({ map: TX.zebra(), transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   C.diamond = new THREE.MeshStandardMaterial({ map: TX.diamond(), transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   C.arrow = new THREE.MeshStandardMaterial({ map: TX.arrow(), transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
@@ -221,7 +250,7 @@ function buildTree(kind, seed, far, bg) {
 // kinds of tree: [species, seed, leaf materials]; each is built for the wayside (high crown) and the background (low crown)
 const TREE_KINDS = [['zelkova', 11, [0, 1, 3]], ['zelkova', 23, [0, 1, 3]], ['zelkova', 37, [0, 1]], ['ginkgo', 51, [2, 3]], ['ginkgo', 67, [2]]], TREES = {};
 // bg: a background tree, away from where anyone rides or walks
-export function tree(x, s = 1, type, bg) {
+export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron grating of a tree set in pavement
   const i = type != null ? type % TREE_KINDS.length : Math.floor(Math.random() * TREE_KINDS.length), key = i + (bg ? 'b' : 'w'), [kind, seed, mats] = TREE_KINDS[i];
   const t = TREES[key] || (TREES[key] = { near: buildTree(kind, seed, false, bg), far: buildTree(kind, seed, true, bg) }), lm = C.leaves[pick(mats)];
   const sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05), sy = sc * rnd(.98, 1.07), ry = Math.random() * 6.28;
@@ -230,7 +259,7 @@ export function tree(x, s = 1, type, bg) {
     const b = new THREE.Mesh(tp.bark, C.bark); b.castShadow = b.receiveShadow = true;
     const l = new THREE.Mesh(tp.leaf, lm); l.castShadow = true; l.customDepthMaterial = lm.userData.depth;
     b.scale.set(sc, sy, sc); l.scale.set(sc, sy, sc); b.rotation.y = l.rotation.y = ry; g.add(b, l);
-    if (!bg) g.add(mesh(G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; }), C.darkMetal, 0, .17, 0, false));
+    if (grate) g.add(mesh(G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; }), C.darkMetal, 0, .17, 0, false));
     return g;
   };
   const lod = new THREE.LOD(); lod.addLevel(level(t.near), 0); lod.addLevel(level(t.far), bg ? 45 : 65); lod.position.x = x; return lod;
@@ -282,6 +311,7 @@ export function streetLight(x, dir) {
   const glow = new THREE.Sprite(C.glowMat); glow.scale.set(5, 5, 1); glow.position.set(dir * 3.0, 9.1, 0); g.add(glow);
   const pool = new THREE.Mesh(G('lpool', () => new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2)), C.poolMat); pool.position.set(dir * 3.4 - x * 0, .05 - 0, 0); pool.renderOrder = 2;
   pool.position.x = dir * 3.0; g.add(pool);
+  const cone = new THREE.Mesh(G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)), C.coneMat); cone.position.x = dir * 3.0; cone.renderOrder = 3; g.add(cone);
   // banner flags on poles (Pangyo street banners)
   if (Math.random() < .5) {
     const b = labelMesh(pick(['판교', 'PANGYO', '테크노밸리', '스마트시티']), .6, 1.6, pick(['#1b5fae', '#d31145', '#0f8a6a']), '#fff');
@@ -507,13 +537,64 @@ export function crossing() {
   }
   return g;
 }
+/* ---------- verge plants: long grass, weeds, flowers, shrubs, drifts of leaves. Looks only: nothing here can be hit. ---------- */
+// A builder for one stretch of verge: add plants, then done() gives one object (all the clumps are a single mesh).
+export function flora() {
+  const P = [], U = [], K = [], I = [], g = new THREE.Group(); let nv = 0;
+  return {
+    // a clump: two crossed upright cards. cell: which plant on the sheet; sh: its tone (r, g, b); lean: how far the top is pushed over
+    tuft(x, y, z, w, h, cell, sh, rot, lean) {
+      const u0 = (cell % 4) / 4 + .006, u1 = (cell % 4 + 1) / 4 - .006, v0 = 1 - (Math.floor(cell / 4) + 1) / 2 + .012, v1 = 1 - Math.floor(cell / 4) / 2 - .012;
+      const lx = Math.cos(rot + 1) * lean, lz = Math.sin(rot + 1) * lean;
+      for (let k = 0; k < 2; k++) {
+        const a = rot + k * 1.5708, dx = Math.cos(a) * w / 2, dz = Math.sin(a) * w / 2;
+        P.push(x - dx, y, z - dz, x + dx, y, z + dz, x + dx + lx, y + h, z + dz + lz, x - dx + lx, y + h, z - dz + lz);
+        U.push(u0, v0, u1, v0, u1, v1, u0, v1); for (let i = 0; i < 4; i++) K.push(sh[0], sh[1], sh[2]);
+        I.push(nv, nv + 1, nv + 2, nv, nv + 2, nv + 3); nv += 4;
+      }
+    },
+    shrub(x, z, sc, k = 0, y = 0) {
+      const cg = crown(3 + k); cg.userData.shared = 1;
+      const c = new THREE.Mesh(cg, C.hedge); c.scale.set(sc, sc * .8, sc); c.position.set(x, y + sc * 1.45, z); c.rotation.y = x * 7 + z;
+      c.castShadow = c.receiveShadow = true; c.customDepthMaterial = C.hedge.userData.depth; g.add(c);
+    },
+    litter(x, y, z, size, rot) { const d = decal(C.litter, x, size, size); d.geometry.userData.shared = 1; d.position.y = y; d.position.z = z; d.rotation.y = rot; g.add(d); },
+    done() {
+      if (nv) {
+        const geo = new THREE.BufferGeometry(), n = new Float32Array(nv * 3); for (let i = 1; i < n.length; i += 3) n[i] = 1;
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); geo.setIndex(I);
+        const m = new THREE.Mesh(geo, C.tuft); m.receiveShadow = true; m.castShadow = false; g.add(m);
+      }
+      g.userData.own = 1; return g.children.length ? g : null;
+    }
+  };
+}
 export function decal(mat, x, w, l) {
   const d = new THREE.Mesh(G('dec' + w + 'x' + l, () => new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2)), mat);
   d.position.set(x, .031, 0); d.receiveShadow = true; d.renderOrder = 1; return d;
 }
-export function hill(side) {
-  const h = mesh(G('hill', () => new THREE.IcosahedronGeometry(1, 3)), MAT('hill', () => std(0x4c6f45, { roughness: 1, flatShading: false })), side * rnd(55, 80), -2, 0, false);
-  h.scale.set(rnd(25, 40), rnd(10, 22), rnd(20, 30)); return h;
+/* A knoll: a low grassed rise in the park. Its outline is uneven and its foot runs out flat into the lawn, so it
+   reads as ground that swells, not as an object set down on the grass. It wears the lawn's own material (C.mound).
+   k: { rx, rz: half its width across and half its length along the way, h: height, p: four phases that shape it } */
+const knollF = (k, a) => 1 - .07 * (1 + Math.sin(2 * a + k.p[0])) - .03 * (1 + Math.sin(3 * a + k.p[1]));   // outline: .8 … 1 of the ellipse
+export function knollH(k, x, z) {   // height of the ground at (x, z) from the knoll's middle
+  const u = x / k.rx, v = z / k.rz, q = Math.hypot(u, v) / knollF(k, Math.atan2(v, u));
+  return q >= 1 ? 0 : Math.max(0, k.h * .5 * (1 + Math.cos(Math.PI * q)) * (1 + .14 * Math.sin(x * .19 + k.p[2]) * Math.sin(z * .23 + k.p[3])) - .07);
+}
+export function knoll(k, x) {
+  const NR = 9, NS = 32, P = [0, knollH(k, 0, 0), 0], U = [0, 0], I = [];
+  for (let i = 1; i <= NR; i++) for (let j = 0; j < NS; j++) {
+    const a = j / NS * Math.PI * 2, q = i / NR * knollF(k, a), lx = k.rx * q * Math.cos(a), lz = k.rz * q * Math.sin(a);
+    P.push(lx, i === NR ? -.07 : knollH(k, lx, lz), lz); U.push(lx / 6, lz / 6);   // the rim lies just under the lawn
+  }
+  for (let j = 0; j < NS; j++) I.push(0, 1 + (j + 1) % NS, 1 + j);
+  for (let i = 1; i < NR; i++) for (let j = 0; j < NS; j++) { const a = 1 + (i - 1) * NS + j, b = 1 + (i - 1) * NS + (j + 1) % NS; I.push(a, b, b + NS, a, b + NS, a + NS); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, C.mound); m.position.x = x; m.receiveShadow = true; m.castShadow = true;
+  m.userData.own = 1; m.userData.knoll = k; m.userData.span = k.rz;
+  return m;
 }
 export function water(x, len) {
   const w = mesh(G('water' + len, () => new THREE.PlaneGeometry(14, len).rotateX(-Math.PI / 2)), C.water, x, .02, 0, false); return w;

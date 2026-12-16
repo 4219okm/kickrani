@@ -341,9 +341,10 @@ export function parkChunk(d0, d1) {
   return { g, d0: A };
 }
 // pond + 정자 (pavilion) beside the park path
+export const pondX = dc => Math.max(px(dc - 30), px(dc), px(dc + 30)) + 22;   // the pond's middle, out from the road
 export function pondPiece(dc) {
   const A = dc, g = new THREE.Group(); g.userData.own = 1; g.userData.span = 40;
-  const cx = Math.max(px(dc - 30), px(dc), px(dc + 30)) + 22;
+  const cx = pondX(dc); g.userData.pond = { x: cx, rx: 12.3, rz: 30.3 };
   const w = mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), C.water, cx, .05, 0, false); w.scale.set(12, 1, 30); g.add(w);
   const rim = mesh(new THREE.TorusGeometry(1, .04, 6, 64).rotateX(Math.PI / 2), M.rim, cx, .06, 0, false); rim.scale.set(12.2, 1, 30.2); rim.scale.y = 1; g.add(rim);
   for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28; const r = mesh(G2('rock', () => new THREE.IcosahedronGeometry(.6, 0)), M.rim, cx + Math.cos(a) * 12.3, .2, Math.sin(a) * 30.3); r.scale.set(rnd(.6, 1.4), rnd(.4, .8), rnd(.6, 1.4)); g.add(r); }

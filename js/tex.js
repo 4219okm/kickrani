@@ -53,6 +53,7 @@ export function facade(kind, seed, tint) {
   const draw = (mode) => (g) => {
     // mode: color | rough | metal | emit
     const bg = { color: frame, rough: '#8a8a8a', metal: '#707070', emit: '#000' }[mode];
+    const rw = rng(seed * 7 + 3);   // weathering: its own sequence, the same in every mode
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     if (mode === 'color') noise(g, W, H, 2500, .05, '0,0,0');
     for (let fy = 0; fy < FLOORS; fy++) for (let fx = 0; fx < BAYS; fx++) {
@@ -82,9 +83,17 @@ export function facade(kind, seed, tint) {
         for (let k = 1; k < mull; k++) g.fillRect(gx + gw * k / mull - 1.5, gy, 3, gh);
         g.fillRect(gx, gy + gh * .78, gw, 2);
         if (kind === 'fins') { g.fillStyle = '#f6f7f7'; g.fillRect(x0, y0, side, fh); g.fillRect(x0 + bw - side, y0, side, fh); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0 + side, y0, 3, fh); }
+        // years of weather: no two panels quite the same tone, dust settled along the bottom of the glass
+        g.fillStyle = rw() < .5 ? `rgba(0,0,0,${(rw() * .07).toFixed(3)})` : `rgba(255,255,255,${(rw() * .04).toFixed(3)})`; g.fillRect(x0, y0, bw, fh);
+        const du = g.createLinearGradient(0, gy + gh * .72, 0, gy + gh); du.addColorStop(0, 'rgba(176,170,152,0)'); du.addColorStop(1, `rgba(176,170,152,${(.06 + rw() * .1).toFixed(3)})`);
+        g.fillStyle = du; g.fillRect(gx, gy + gh * .72, gw, gh * .28);
       } else if (mode === 'rough') {
-        g.fillStyle = '#121212'; g.fillRect(gx, gy, gw, gh);   // glass: very smooth
+        // glass: very smooth, but not every pane equally clean
+        const mull = kind === 'fins' ? 2 : 3;
+        for (let k = 0; k < mull; k++) { const v = Math.round(12 + rw() * rw() * 46); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(gx + gw * k / mull, gy, gw / mull + 1, gh); }
         g.fillStyle = 'rgba(80,80,80,.25)'; g.fillRect(gx, gy, gw, gh * .05);
+        const du = g.createLinearGradient(0, gy + gh * .72, 0, gy + gh); du.addColorStop(0, 'rgba(120,120,120,0)'); du.addColorStop(1, 'rgba(120,120,120,.3)');
+        g.fillStyle = du; g.fillRect(gx, gy + gh * .72, gw, gh * .28);
       } else if (mode === 'metal') {
         g.fillStyle = '#e8e8e8'; g.fillRect(gx, gy, gw, gh);   // glass: reflective
         g.fillStyle = bg; for (let k = 1; k < 3; k++) g.fillRect(gx + gw * k / 3 - 1.5, gy, 3, gh);
@@ -104,9 +113,50 @@ export function facade(kind, seed, tint) {
         }
       }
     }
+    // rain leaves runs below every ledge: dark on the pale bands, pale and dusty down the glass
+    if (mode === 'color' || mode === 'rough') {
+      const slab = kind === 'band' ? fh * .32 : kind === 'punched' ? fh * .38 : fh * .12, heavy = kind === 'band' || kind === 'punched';
+      for (let i = 0; i < (heavy ? 150 : 90); i++) {
+        const fy = Math.floor(rw() * FLOORS), x = rw() * W, onBand = heavy && rw() < .5, len = (onBand ? slab * (.4 + rw() * .6) : 10 + rw() * rw() * 70), wd = 1 + rw() * 2.2, a = .05 + rw() * .13;
+        const y = onBand ? fy * fh + fh - slab * .5 : fy * fh + slab * .5;
+        const gr = g.createLinearGradient(0, y, 0, y + len), c = mode === 'rough' ? '150,150,150' : onBand ? '58,50,40' : '188,182,164';
+        gr.addColorStop(0, `rgba(${c},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = gr; g.fillRect(x, y, wd, len); if (y + len > H) g.fillRect(x, y - H, wd, len);
+      }
+    }
   };
   const mk = (m, lin) => { const t = canvasTex(W, H, draw(m), { repeat: 1, linear: lin }); return t; };
-  return { map: mk('color'), roughnessMap: mk('rough', 1), metalnessMap: mk('metal', 1), emissiveMap: mk('emit') };
+  return { map: mk('color'), roughnessMap: mk('rough', 1), metalnessMap: mk('metal', 1), emissiveMap: mk('emit'), normalMap: facadeNormal(kind) };
+}
+// The glass of a real wall is never one flat sheet: each pane sits at its own slight tilt and bows a little, so the sky
+// in it breaks into pieces that do not line up. Frames stand proud of the glass. One map per kind of wall.
+const FNORMAL = {};
+function facadeNormal(kind) {
+  if (FNORMAL[kind]) return FNORMAL[kind];
+  const W = 512, H = 512, bw = W / BAYS, fh = H / FLOORS, r = rng(9001 + kind.length * 131 + kind.charCodeAt(0));
+  return FNORMAL[kind] = canvasTex(W, H, g => {
+    const im = g.createImageData(W, H), d = im.data;
+    for (let i = 0; i < W * H; i++) { d[i * 4] = 128; d[i * 4 + 1] = 128; d[i * 4 + 2] = 255; d[i * 4 + 3] = 255; }
+    const put = (x, y, nx, ny) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; d[i] = 128 + 127 * nx; d[i + 1] = 128 + 127 * ny; d[i + 2] = 255 * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)); };
+    const rect = (x0, y0, x1, y1, f) => { for (let y = Math.round(y0); y < Math.round(y1); y++) for (let x = Math.round(x0); x < Math.round(x1); x++) f(x, y); };
+    for (let fy = 0; fy < FLOORS; fy++) for (let fx = 0; fx < BAYS; fx++) {
+      const x0 = fx * bw, y0 = fy * fh;
+      const slab = kind === 'band' ? fh * .32 : kind === 'punched' ? fh * .38 : fh * .12;
+      const side = kind === 'punched' ? bw * .2 : kind === 'fins' ? bw * .12 : bw * .035;
+      const gx = x0 + side, gy = y0 + slab * .5, gw = bw - side * 2, gh = fh - slab, mull = kind === 'fins' ? 2 : 3, sp = gy + gh * .78;
+      for (let k = 0; k < mull; k++) for (const [ya, yb] of [[gy, sp], [sp, gy + gh]]) {
+        const xa = gx + gw * k / mull, xb = gx + gw * (k + 1) / mull, tx = (r() - .5) * .07, ty = (r() - .5) * .07, bow = .02 + r() * .035;
+        rect(xa, ya, xb, yb, (x, y) => put(x, y, tx + bow * (2 * (x - xa) / (xb - xa) - 1), ty + bow * (1 - 2 * (y - ya) / (yb - ya))));
+      }
+      // edges of the frame around the glass, the bars between panes and the rail across: light catches them
+      const E = .42;
+      rect(gx, gy, gx + 2, gy + gh, (x, y) => put(x, y, E, 0)); rect(gx + gw - 2, gy, gx + gw, gy + gh, (x, y) => put(x, y, -E, 0));
+      rect(gx, gy, gx + gw, gy + 2, (x, y) => put(x, y, 0, -E)); rect(gx, gy + gh - 2, gx + gw, gy + gh, (x, y) => put(x, y, 0, E));
+      for (let k = 1; k < mull; k++) { const mx = gx + gw * k / mull; rect(mx - 2, gy, mx - 1, gy + gh, (x, y) => put(x, y, -E, 0)); rect(mx + 1, gy, mx + 2, gy + gh, (x, y) => put(x, y, E, 0)); rect(mx - 1, gy, mx + 1, gy + gh, (x, y) => put(x, y, 0, 0)); }
+      rect(gx, sp - 1, gx + gw, sp, (x, y) => put(x, y, 0, E)); rect(gx, sp, gx + gw, sp + 1, (x, y) => put(x, y, 0, 0)); rect(gx, sp + 1, gx + gw, sp + 2, (x, y) => put(x, y, 0, -E));
+    }
+    g.putImageData(im, 0, 0);
+  }, { repeat: 1, linear: 1 });
 }
 
 // Road markings for the full carriageway (-13.5 .. 4.5 = 18 m wide), tile 12 m long
@@ -199,6 +249,104 @@ export function leaves(seed, hue) {
   }, { mip: true });
 }
 
+/* A cut-out picture (plants, fallen leaves) drawn on clear canvas. A canvas keeps black under its clear pixels, and the
+   smaller copies of a picture that are used at a distance blend every shape with that black: plants would turn dark as
+   they recede. So the colour at the rim of each shape is spread out under the clear part first. */
+export function cutout(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); draw(g, w, h);
+  const d = g.getImageData(0, 0, w, h).data, n = w * h, known = new Uint8Array(n);
+  let todo = [], sr = 0, sg = 0, sb = 0, sn = 0;
+  for (let i = 0; i < n; i++) { if (d[i * 4 + 3] > 12) { known[i] = 1; sr += d[i * 4]; sg += d[i * 4 + 1]; sb += d[i * 4 + 2]; sn++; } else todo.push(i); }
+  for (let pass = 0; pass < 24 && todo.length; pass++) {
+    const rest = [], got = [];
+    for (const i of todo) {
+      const x = i % w; let r = 0, gg = 0, b = 0, k = 0, j;
+      if (x > 0 && known[j = i - 1]) { r += d[j * 4]; gg += d[j * 4 + 1]; b += d[j * 4 + 2]; k++; }
+      if (x < w - 1 && known[j = i + 1]) { r += d[j * 4]; gg += d[j * 4 + 1]; b += d[j * 4 + 2]; k++; }
+      if (i >= w && known[j = i - w]) { r += d[j * 4]; gg += d[j * 4 + 1]; b += d[j * 4 + 2]; k++; }
+      if (i < n - w && known[j = i + w]) { r += d[j * 4]; gg += d[j * 4 + 1]; b += d[j * 4 + 2]; k++; }
+      if (k) got.push(i, r / k, gg / k, b / k); else rest.push(i);
+    }
+    for (let q = 0; q < got.length; q += 4) { const i = got[q]; d[i * 4] = got[q + 1]; d[i * 4 + 1] = got[q + 2]; d[i * 4 + 2] = got[q + 3]; known[i] = 1; }
+    todo = rest;
+  }
+  sn = sn || 1; for (const i of todo) { d[i * 4] = sr / sn; d[i * 4 + 1] = sg / sn; d[i * 4 + 2] = sb / sn; }
+  const out = new Uint8Array(n * 4);   // rows turned over, so the picture's top is the top of the texture as with a canvas
+  for (let y = 0; y < h; y++) out.set(d.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = maxAniso; t.needsUpdate = true;
+  return t;
+}
+/* Verge plants, one sheet of 4 x 2: four clumps of long grass, a weed in white flower, one in yellow, tall dry grass
+   in seed, a low broad-leaved weed. Drawn blade by blade; each blade is dark at the root and catches light at the tip.
+   The tones sit around the lawn's own (a yellowish olive), a little greener, so a clump reads as grass gone long. */
+export function tufts() {
+  const r = rng(4242), C = 128;
+  return cutout(512, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const blade = (x0, y0, x1, y1, wd, c0, c1) => {   // tapering and slightly bent
+      const mx = (x0 + x1) / 2 + (x1 - x0) * .15, my = (y0 + y1) / 2 - (y0 - y1) * .12, gr = g.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, c0); gr.addColorStop(.35, c0); gr.addColorStop(1, c1);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - wd, y0); g.quadraticCurveTo(mx - wd * .6, my, x1, y1); g.quadraticCurveTo(mx + wd * .6, my, x0 + wd, y0); g.fill();
+    };
+    const green = (hue, lift = 0) => { const hh = hue + r() * 18 - 9, s = 32 + r() * 20, l = 21 + r() * 9 + lift; return [`hsl(${hh},${s}%,${l}%)`, `hsl(${hh - 6},${s + 4}%,${l + 18 + r() * 10}%)`]; };
+    const straw = () => { const hh = 46 + r() * 10, s = 34 + r() * 14, l = 38 + r() * 12; return [`hsl(${hh},${s}%,${l}%)`, `hsl(${hh},${s}%,${l + 14}%)`]; };
+    for (let cell = 0; cell < 8; cell++) {
+      const ox = (cell % 4) * C, oy = Math.floor(cell / 4) * C, cx = ox + C / 2, by = oy + C - 2;
+      g.save(); g.beginPath(); g.rect(ox + 2, oy + 2, C - 4, C - 4); g.clip();
+      if (cell < 4) {
+        const n = 40 + cell * 4, hue = [78, 70, 86, 64][cell];
+        for (let i = 0; i < n; i++) {
+          const x0 = cx + (r() - .5) * 46, ht = (46 + r() * 70) * (cell === 3 ? .75 : 1), x1 = x0 + (r() - .5) * 76 * (ht / 110), c = r() < .12 ? straw() : green(hue);
+          blade(x0, by, x1, by - ht, 2.6 + r() * 2.2, c[0], c[1]);
+        }
+      } else if (cell < 6) {
+        for (let i = 0; i < 22; i++) { const x0 = cx + (r() - .5) * 42, ht = 34 + r() * 46, c = green(82); blade(x0, by, x0 + (r() - .5) * 52, by - ht, 2.6 + r() * 2, c[0], c[1]); }
+        for (let i = 0; i < (cell === 4 ? 9 : 6); i++) {
+          const x0 = cx + (r() - .5) * 30, x1 = x0 + (r() - .5) * 60, y1 = by - (62 + r() * 54);
+          g.strokeStyle = `hsl(84,32%,${32 + r() * 10}%)`; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, by); g.quadraticCurveTo(x0, (by + y1) / 2, x1, y1); g.stroke();
+          if (cell === 4) {
+            g.fillStyle = '#f4f2ea'; for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283; g.beginPath(); g.ellipse(x1 + Math.cos(a) * 4.2, y1 + Math.sin(a) * 4.2, 3.4, 1.7, a, 0, 6.3); g.fill(); }
+            g.fillStyle = '#e3b62a'; g.beginPath(); g.arc(x1, y1, 2.6, 0, 6.3); g.fill();
+          } else {
+            g.fillStyle = `hsl(${46 + r() * 6},92%,${52 + r() * 8}%)`; g.beginPath(); g.arc(x1, y1, 5.5, 0, 6.3); g.fill();
+            g.fillStyle = 'hsl(40,90%,42%)'; g.beginPath(); g.arc(x1, y1, 2.4, 0, 6.3); g.fill();
+          }
+        }
+      } else if (cell === 6) {
+        for (let i = 0; i < 30; i++) {
+          const x0 = cx + (r() - .5) * 30, ht = 80 + r() * 40, x1 = x0 + (r() - .5) * 64, dry = r() < .6, c = dry ? straw() : green(74, 4);
+          blade(x0, by, x1, by - ht, 1.8 + r() * 1.4, c[0], c[1]);
+          if (dry && r() < .6) { g.fillStyle = `hsl(${38 + r() * 10},40%,${56 + r() * 12}%)`; g.save(); g.translate(x1, by - ht); g.rotate((x1 - x0) / 80); g.beginPath(); g.ellipse(0, 4, 2.6, 9, 0, 0, 6.3); g.fill(); g.restore(); }
+        }
+      } else {
+        for (let i = 0; i < 16; i++) {
+          const a = -Math.PI * (.08 + r() * .84), len = 30 + r() * 36, x1 = cx + Math.cos(a) * len, y1 = by + Math.sin(a) * len * .8;
+          g.fillStyle = `hsl(${88 + r() * 20},${32 + r() * 16}%,${28 + r() * 16}%)`; g.save(); g.translate((cx + x1) / 2, (by + y1) / 2); g.rotate(a);
+          g.beginPath(); g.ellipse(0, 0, len / 2, 6 + r() * 5, 0, 0, 6.3); g.fill();
+          g.strokeStyle = 'hsla(86,30%,50%,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-len / 2, 0); g.lineTo(len / 2, 0); g.stroke(); g.restore();
+        }
+      }
+      g.restore();
+    }
+  });
+}
+// fallen leaves blown into a drift, with grit
+export function litter(seed = 5) {
+  const r = rng(seed);
+  return cutout(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 180; i++) { g.fillStyle = `rgba(${50 + r() * 40},${42 + r() * 30},${30 + r() * 20},${.2 + r() * .3})`; g.fillRect(w / 2 + (r() - .5) * w * .8, h / 2 + (r() - .5) * h * .8, 1 + r() * 2, 1 + r() * 2); }
+    for (let i = 0; i < 70; i++) {
+      const a = r() * 6.283, d = Math.pow(r(), .7) * w * .45, len = 7 + r() * 8;
+      g.save(); g.translate(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d); g.rotate(r() * 6.283);
+      g.fillStyle = `hsla(${[38, 28, 48, 70, 20][Math.floor(r() * 5)] + r() * 8},${40 + r() * 25}%,${26 + r() * 24}%,${.75 + r() * .25})`;
+      g.beginPath(); g.moveTo(-len / 2, 0); g.quadraticCurveTo(0, -len * .32, len / 2, 0); g.quadraticCurveTo(0, len * .32, -len / 2, 0); g.fill(); g.restore();
+    }
+  });
+}
 // leaf spray for tree crowns: dark leaves underneath, lighter ones on top, leaves pointing outwards at the edge
 export function foliage(seed, hue, light = 0, sat = 0) {
   const r = rng(seed);

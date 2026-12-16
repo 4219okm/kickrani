@@ -74,6 +74,13 @@ function twoBone(up, mid, end, target, pole) {
   const elbow = _e.clone().add(dir.clone().multiplyScalar(x)).add(_p.multiplyScalar(h));
   aim(up, mid, elbow); aim(mid, end, _t);
 }
+// turns a bone outright: its own directions l1 and l2 (at right angles) end up along the world directions w1 and w2
+const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+function frame(bone, l1, l2, w1, w2) {
+  _m1.makeBasis(l1, l2, _a.crossVectors(l1, l2)); _m2.makeBasis(w1, w2, _b.crossVectors(w1, w2));
+  _q1.setFromRotationMatrix(_m2.multiply(_m1.transpose()));
+  bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_q1)); bone.updateMatrixWorld(true);
+}
 function rotWorld(bone, axis, ang) {
   _q1.setFromAxisAngle(axis, ang); bone.getWorldQuaternion(_q2); _q1.multiply(_q2);
   bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_q1)); bone.updateMatrixWorld(true);
@@ -88,8 +95,38 @@ function wheel(r, w) {
   for (let i = 0; i < 5; i++) { const s = mesh(G('spoke' + k, () => new THREE.BoxGeometry(w + .02, r * .9, .02)), M.rim); s.rotation.x = i * Math.PI / 2.5; g.add(s); }
   return g;
 }
+// The scooter is modelled outside the game (tools/props turns the model into this form) and drawn up in code if it cannot be
+// had. Either way userData.dims says where a rider stands and holds on, in the scooter's frame (it faces -z, the ground at
+// y 0): bar [height, ahead], grip (how far out each hand holds), foot (the height a sole stands at), feet [front, rear]
+// (where the ankles go along the deck), hip (where the rider's root stands), head and tail (the lights: [height, how far out])
 export function makeScooter() {
+  const a = M.assets && M.assets.scooter;
+  return a && a.gltf ? modelScooter(a) : codeScooter();
+}
+function modelScooter(a) {
+  const src = a.gltf.scene.getObjectByName('scooter'), p = src.userData.prop, body = src.getObjectByName('body');
+  body.geometry.userData.shared = 1;
+  const mat = MAT1('scooter', () => new THREE.MeshStandardMaterial({ map: a.map, roughnessMap: a.roughnessMap || null, normalMap: a.normalMap || null, roughness: 1, metalness: 0 }));
+  const g = new THREE.Group(), m = new THREE.Mesh(body.geometry, mat);
+  m.position.copy(body.position); m.quaternion.copy(body.quaternion); m.scale.copy(body.scale); m.castShadow = m.receiveShadow = true; g.add(m);
+  g.userData.wheels = [];   // the wheels are part of the one mesh: plain round wheels look the same turning or not
+  g.userData.baked = 1;     // one mesh already, and its positions are quantized: merging would rewrite them
+  // the lights over the model's own: a lit lens, a lit lamp, and the glow of each
+  const [hy, hz, hw] = p.head, [ty, tz, tw, th] = p.tail, [sy, sz, sw, sd] = p.screen;
+  const lens = mesh(G('scLens', () => new THREE.CircleGeometry(.5, 20)), M.head, 0, hy, hz - .002, false, false); lens.scale.setScalar(hw * .9); lens.rotation.y = Math.PI; g.add(lens);
+  const tl = mesh(G('scTail', () => new THREE.PlaneGeometry(1, 1)), M.tail, 0, ty, tz + .002, false, false); tl.scale.set(tw * .8, th * .7, 1); g.add(tl);
+  const hf = new THREE.Sprite(M.flare); hf.scale.set(.6, .6, 1); hf.position.set(0, hy, hz - .06); g.add(hf); g.userData.headFlare = hf;
+  const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.5, .5, 1); tf.position.set(0, ty, tz + .04); g.add(tf); g.userData.tailFlare = tf;
+  // the display: a lit panel on its flat top
+  const scr = labelMesh('32', Math.min(.07, sw - .01), Math.min(.045, sd - .006), '#06121a', '#5ef0ff', null, true); scr.rotation.x = -Math.PI / 2; scr.position.set(0, sy + .0015, sz); g.add(scr); g.userData.screen = scr;
+  // the feet go where the deck is flat: the front foot near its front, the rear foot clear of the mudguard
+  const feet = [p.deck[1] + .15, p.deck[2] - .09];
+  g.userData.dims = { bar: p.bar, grip: p.grip, foot: p.deck[0] + .008, feet, hip: (feet[0] + feet[1]) / 2 + .03, head: [hy, hz], tail: [ty, tz] };
+  return g;
+}
+function codeScooter() {
   const g = new THREE.Group();
+  g.userData.dims = { bar: [1.22, -.44], grip: .24, foot: .236, feet: [-.1, .3], hip: .13, head: [1.08, -.517], tail: [.25, .76] };
   const deck = mesh(new RoundedBoxGeometry(.2, .07, 1.05, 3, .025), M.lime, 0, .19, .05); g.add(deck);
   g.add(mesh(new THREE.BoxGeometry(.17, .01, .86), M.grip, 0, .228, .08));
   g.add(mesh(new RoundedBoxGeometry(.18, .06, .7, 2, .02), M.black, 0, .14, .05));
@@ -100,8 +137,8 @@ export function makeScooter() {
   const fend = mesh(new THREE.CylinderGeometry(.15, .15, .09, 16, 1, true, -.2, 1.9).rotateZ(Math.PI / 2), M.black, 0, .13, .6); fend.rotation.x = -.3; g.add(fend);
   g.add(mesh(new THREE.BoxGeometry(.08, .03, .02), M.tail, 0, .25, .76, false));
   const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.5, .5, 1); tf.position.set(0, .25, .8); g.add(tf); g.userData.tailFlare = tf;
-  // stem
-  const stem = mesh(new THREE.CylinderGeometry(.022, .028, 1.06, 12), M.lime, 0, .7, -.52); stem.rotation.x = -.16; g.add(stem);
+  // stem: out of the head tube over the front wheel, leaning back to meet the handlebar
+  const stem = mesh(new THREE.CylinderGeometry(.022, .028, 1.03, 12), M.lime, 0, .71, -.4975); stem.rotation.x = .1124; g.add(stem);
   g.add(mesh(new THREE.CylinderGeometry(.03, .03, .2, 12), M.black, 0, .27, -.56));
   const fork = mesh(new THREE.BoxGeometry(.1, .22, .04), M.black, 0, .22, -.55); g.add(fork);
   // handlebar, grips, display
@@ -110,15 +147,15 @@ export function makeScooter() {
   const disp = mesh(new THREE.BoxGeometry(.1, .02, .07), M.black, 0, 1.25, -.45); g.add(disp);
   const scr = labelMesh('32', .07, .045, '#06121a', '#5ef0ff', null, true); scr.rotation.x = -Math.PI / 2 + .5; scr.position.set(0, 1.262, -.452); g.add(scr); g.userData.screen = scr;
   // headlight
-  g.add(mesh(new THREE.CylinderGeometry(.04, .04, .04, 16).rotateX(Math.PI / 2), M.chrome, 0, 1.08, -.58));
-  g.add(mesh(new THREE.CircleGeometry(.032, 16), M.head, 0, 1.08, -.602, false));
-  const hf = new THREE.Sprite(M.flare); hf.scale.set(.6, .6, 1); hf.position.set(0, 1.08, -.66); g.add(hf); g.userData.headFlare = hf;
+  g.add(mesh(new THREE.CylinderGeometry(.04, .04, .04, 16).rotateX(Math.PI / 2), M.chrome, 0, 1.08, -.495));
+  g.add(mesh(new THREE.CircleGeometry(.032, 16), M.head, 0, 1.08, -.517, false));
+  const hf = new THREE.Sprite(M.flare); hf.scale.set(.6, .6, 1); hf.position.set(0, 1.08, -.575); g.add(hf); g.userData.headFlare = hf;
   return g;
 }
 
 /* ---------- rider: the Pangyo developer, posed on the scooter with IK ---------- */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const initPeople = () => PPL.initPeople(M.assets.rig);
+export const initPeople = () => PPL.initPeople(M.assets.rig, M.assets.hero);
 // plays a clip straight onto the bones (every animated bone is written on each call)
 function sampler(clip, b) {
   const items = [];
@@ -135,7 +172,13 @@ export class Rider {
     this.b = f.b; this.rest = {}; this.restP = {};
     for (const k in this.b) { this.rest[k] = this.b[k].quaternion.clone(); this.restP[k] = this.b[k].position.clone(); }
     this.t = 0; this.crouch = 0; this.lean = 0; this.pitch = 0; this.wt = 0;
-    this.s = RIDER_H / PPL.HEIGHT; m.scale.setScalar(this.s);
+    const d = this.dim = f.dim; this.s = RIDER_H / d.height; m.scale.setScalar(this.s);
+    const sc = this.sc = this.scooter.userData.dims;
+    // how high the figure's root rides: whatever the length of its legs, the knees keep the same bend on the deck
+    this.seat = sc.foot - .184 * d.leg * this.s;
+    // the toe joint from the ankle with the foot flat: how far ahead, how far down
+    m.updateMatrixWorld(true); { const a = this.b.LeftFoot.getWorldPosition(V()), t = this.b.LeftToeBase.getWorldPosition(V()); this.toeF = Math.hypot(t.x - a.x, t.z - a.z); this.toeD = a.y - t.y; }
+    this.hand = {}; for (const k of ['Left', 'Right']) this.hand[k] = this.b[k + 'Hand'].getWorldPosition(V()).distanceTo(this.b[k + 'HandMiddle1'].getWorldPosition(V()));   // wrist to knuckle
     this.walk = sampler(PPL.clip('walk'), this.b);
   }
   reset() { const b = this.b; for (const k in this.rest) { b[k].quaternion.copy(this.rest[k]); b[k].position.copy(this.restP[k]); } }
@@ -144,10 +187,11 @@ export class Rider {
     const b = this.b; this.t += dt; this.reset();
     const crouchT = st.crouch + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0);
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
-    this.model.position.set(0, .233 - .15 - this.crouch * .5, .13);
+    const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
+    this.model.position.set(0, this.seat - this.crouch * .5, sc.hip);
     this.model.rotation.set(0, Math.PI + .28, 0);
     this.root.updateMatrixWorld(true);
-    const W = p => this.scooter.localToWorld(p), ank = PPL.ANKLE * this.s;
+    const W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s;
     // lean the torso forward over the bars
     const right = V().set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q()));
     const fwd = V().set(0, 0, -1).applyQuaternion(this.root.getWorldQuaternion(Q()));
@@ -158,27 +202,42 @@ export class Rider {
     rotWorld(b.Neck, right, lean * .55);
     rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
     // legs: front foot forward on the deck, rear foot back
-    const bob = Math.sin(this.t * 14) * .004, fy = .236 + ank + bob;
-    twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(-.035, fy, -.1)), W(V(-.1, .9, -1.2)));
-    twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(.05, fy, .3)), W(V(.2, .9, -1.0)));
-    aim(b.LeftFoot, b.LeftToeBase, W(V(-.04, fy - ank, -.32)));
-    aim(b.RightFoot, b.RightToeBase, W(V(.13, fy - ank, .12)));
+    const bob = Math.sin(this.t * 14) * .004, fy = sc.foot + ank + bob;
+    twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(-.035, fy, zf)), W(V(-.1, .9, -1.2)));
+    twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(.05, fy, zr)), W(V(.2, .9, -1.0)));
+    // soles flat on the deck: the toe joint goes where it sits from the ankle at rest, along the way the foot points
+    const flat = (foot, toe, ax, az, hx, hz) => { const l = Math.hypot(hx, hz); aim(foot, toe, W(V(ax + hx / l * this.toeF, fy - this.toeD, az + hz / l * this.toeF))); };
+    flat(b.LeftFoot, b.LeftToeBase, -.035, zf, -.005, -.22);
+    flat(b.RightFoot, b.RightToeBase, .05, zr, .08, -.18);
     // hands on grips
-    twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(-.2, 1.235, -.425)), W(V(-.7, .9, .2)));
-    twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(.2, 1.235, -.425)), W(V(.7, .9, .2)));
-    aim(b.LeftHand, b.LeftHandMiddle1, W(V(-.3, 1.2, -.47)));
-    aim(b.RightHand, b.RightHandMiddle1, W(V(.3, 1.2, -.47)));
+    if (this.dim.grip) { this.hold('Left', -gx, V(-.7, .9, .2)); this.hold('Right', gx, V(.7, .9, .2)); return; }
+    twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(.04 - gx, by + .015, bz + .015)), W(V(-.7, .9, .2)));
+    twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(gx - .04, by + .015, bz + .015)), W(V(.7, .9, .2)));
+    aim(b.LeftHand, b.LeftHandMiddle1, W(V(-gx - .06, by - .02, bz - .03)));
+    aim(b.RightHand, b.RightHandMiddle1, W(V(gx + .06, by - .02, bz - .03)));
+  }
+  // a hand with modelled fingers closes over the handlebar at x: the bar lies under the palm in the hollow of the fingers,
+  // the wrist behind it. grip = where that hollow is from the middle knuckle (how far back, how far off the palm) and how
+  // much the hand tips down
+  hold(side, x, pole) {
+    const b = this.b, [u, d, tip] = this.dim.grip, s = this.s, c = Math.cos(tip), n = Math.sin(tip);
+    const along = V(0, -n, -c), palm = V(0, -c, n), wrist = V(x, this.sc.bar[0], this.sc.bar[1]).addScaledVector(along, u * s - this.hand[side]).addScaledVector(palm, -d * s);
+    twoBone(b[side + 'Arm'], b[side + 'ForeArm'], b[side + 'Hand'], this.scooter.localToWorld(wrist), this.scooter.localToWorld(pole));
+    const q = this.scooter.getWorldQuaternion(Q());
+    frame(b[side + 'Hand'], V(side === 'Left' ? 1 : -1, 0, 0), V(0, -1, 0), along.applyQuaternion(q), palm.applyQuaternion(q));
   }
   // walking beside the scooter: walk cycle on the body, right hand pushing the handlebar (two-bone IK)
   walkPose(dt, speed) {
     const b = this.b;
     if (speed > .05) this.wt += dt * clamp(speed / 1.5, .3, 1.6);
     this.reset(); this.walk(this.wt);
-    this.model.position.set(-.53, 0, -.16); this.model.rotation.set(0, Math.PI, 0);
+    const [by, bz] = this.sc.bar, gx = this.sc.grip;
+    this.model.position.set(-.53, 0, bz + .28); this.model.rotation.set(0, Math.PI, 0);   // beside the deck, just behind the handlebar
     this.root.updateMatrixWorld(true);
     const W = p => this.scooter.localToWorld(p);
-    twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(-.17, 1.235, -.425)), W(V(.2, .7, .4)));
-    aim(b.RightHand, b.RightHandMiddle1, W(V(-.07, 1.2, -.47)));
+    if (this.dim.grip) return this.hold('Right', .02 - gx, V(.2, .7, .4));
+    twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(.07 - gx, by + .015, bz + .015)), W(V(.2, .7, .4)));
+    aim(b.RightHand, b.RightHandMiddle1, W(V(.17 - gx, by - .02, bz - .03)));
   }
 }
 const RIDER_H = 1.7;
