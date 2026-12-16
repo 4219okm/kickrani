@@ -15,6 +15,7 @@ import * as CITY from './city.js';
 import * as HERO from './hero.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
+import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import { L, LANG, setLang, applyDom } from './i18n.js';
 
@@ -271,14 +272,11 @@ const SHOPMIX = ['cafe', 'cafe', 'cafe', 'bakery', 'bakery', 'books', 'flowers',
 function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
   if (!CO.lotFree(s, d, d + 24)) return 12;
-  if (k === 'station' || k === 'tech') {
-    if (k === 'station' && s > 0 && Math.random() < .45) { for (let i = 0; i < 5; i++) { const x = rnd(13, 30); place(CITY.tree(x, rnd(1.1, 1.5), undefined, x > 20), z - i * 3); } return 16; }
-    const w = rnd(14, 24), dd = rnd(14, 24), h = k === 'tech' ? rnd(30, 95) : rnd(22, 60);
-    const lbl = Math.random() < .55 ? pick(COMPANIES) : null;
-    const b = place(CITY.building({ side: s, w, h, d: dd, label: lbl }), z - dd / 2);
-    b.userData.lobby = { side: s, d: dd, name: lbl || pick(COMPANIES), kind: 'office' };
-    if (Math.random() < .3 && sideFree(s, z - dd / 2)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - dd / 2, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
-    return dd + rnd(3, 8);
+  if (k === 'station' || k === 'tech') { // the real buildings come from the map (spawnReal); street trees and hedges fill the open lots
+    if (realBusy(s, d, d + 16)) return 8;
+    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16); place(CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20), z - i * 5 - rnd(0, 2)); }
+    if (Math.random() < .3 && sideFree(s, z - 8)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
+    return 16;
   }
   if (k === 'park') {
     for (let i = 0; i < 4; i++) {
@@ -344,7 +342,8 @@ const PIECES = [];
   PIECES.push({ d: CO.MALL.b0 - 24, make: CO.mallPiece });
   const pk = CO.SEGS.filter(s => s.park), a0 = pk[0].d0, a1 = pk[pk.length - 1].d1;
   for (let d = a0; d < a1; d += 150) { const a = d, b = Math.min(d + 150, a1); PIECES.push({ d: a, make: () => CO.parkChunk(a, b) }); }
-  PIECES.push({ d: a0 + 420, make: () => CO.pondPiece(a0 + 450) });
+  const pm = Math.round(a0 + (a1 - a0) * .55); PIECES.push({ d: pm - 30, make: () => CO.pondPiece(pm) });
+  PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.sort((a, b) => a.d - b.d);
@@ -362,11 +361,54 @@ function spawnPieces(back = 0) {
     if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; }
   }
 }
+/* ---------- the real buildings of Pangyo (js/pangyo.js, made from OpenStreetMap by tools/map/build.py) ----------
+   Each one stands at its real distance along the loop, at its real setback and angle; only the road width is the game's.
+   half = how far it reaches along the course from its centre, near = its game distance from the road centre. */
+const LOTX = { '1': 13, '-1': 22 };
+const REAL = PG.BUILDINGS.map((b, i) => {
+  const [d, x, rot, h, t] = b, side = x > 0 ? 1 : -1;
+  let half, near;
+  if (b.length === 7) { const c = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot)); half = b[6] / 2 * c + b[5] / 2 * sn; near = Math.abs(x) - (b[5] / 2 * c + b[6] / 2 * sn); }
+  else { const p = b[5]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } half = Math.max(-z0, z1); near = side > 0 ? x + x0 : -(x + x1); }
+  return { i, d, x, rot, h, t, side, half, near, b };
+}).filter(r => {   // set pieces and the procedural shop rows own the front lots there
+  if (!CO.lotFree(r.side, r.d - r.half, r.d + r.half)) return false;
+  const k = kindAt(r.d);
+  if (k === 'cafe' && r.near < LOTX[r.side] + 25) return false;
+  if (k === 'park' && r.near < LOTX[r.side] + 30) return false;
+  return true;
+}).sort((a, b) => (a.d - a.half) - (b.d - b.half));
+// which 20 m stretches of each side already have a real building near the street (trees fill the rest)
+const BUSY = { '1': new Set(), '-1': new Set() };
+for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r.d - r.half) / 20); q <= Math.floor((r.d + r.half) / 20); q++) BUSY[r.side].add(q);
+const realBusy = (side, d0, d1) => { for (let q = Math.floor(CO.wrap(d0) / 20), e = q + Math.ceil((d1 - d0) / 20); q <= e; q++) if (BUSY[side].has(q % Math.ceil(LOOP / 20))) return true; return false; };
+const hsh = i => ((i * 2654435761) >>> 0) / 4294967296;
+const FACOF = { a: [6, 1, 7, 6], h: [6, 1], r: [1, 7, 0], s: [6, 1], o: [0, 2, 3, 4, 5, 0, 2] };
+function makeReal(r, lp) {
+  const b = r.b, k = FACOF[r.t] || FACOF.o, mat = CITY.FAC[k[Math.floor(hsh(r.i) * k.length)]];
+  let g;
+  if (b.length === 7) {
+    const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? COMPANIES[r.i % COMPANIES.length] : null;
+    g = CITY.building({ side: r.side, w: b[5], h: r.h, d: b[6], mat, label: lbl, x: r.x }); g.rotation.y = r.rot;
+    if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: lbl || COMPANIES[(r.i + 3) % COMPANIES.length], kind: 'office' };
+  } else { g = CITY.footprint(b[5], r.h, mat); g.position.x = r.x; }
+  g.userData.span = r.half; g.userData.real = r.i;
+  place(g, -(r.d + lp * LOOP - dist));
+}
+let realK = 0, realLoop = 0;
+function spawnReal(back = 0) {
+  for (let n = 0; n < 60; n++) {
+    const r = REAL[realK], a = realLoop * LOOP;
+    if (r.d - r.half + a > dist - SP) break;
+    if (r.d + r.half + a >= dist - back) makeReal(r, realLoop);
+    if (++realK >= REAL.length) { realK = 0; realLoop++; }
+  }
+}
 function fillScenery(dz) {
   for (const s of [-1, 1]) { side[s] -= dz; while (side[s] <= 0) side[s] += sceneryAt(s, SP + side[s]); }
   propNext -= dz; while (propNext <= 0) { streetProps(SP + propNext); propNext += 17; }
   decoNext -= dz; if (decoNext <= 0) roadDeco(SP);
-  spawnPieces();
+  spawnPieces(); spawnReal();
   const dd = dist - SP, sg = CO.segAt(dd);
   { const k = kindAt(dd); const dens = k === 'cafe' ? .09 : k === 'station' || k === 'tech' ? .06 : k === 'park' ? .04 : .015; if (Math.random() < dz * dens) spawnWalker(SP + rnd(0, 20)); }
   // shoppers browsing along the shopfronts inside the department store
@@ -379,16 +421,12 @@ function seedWorld() {
   pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
   while (PIECES[pieceK].d + pieceLoop * LOOP < dist - 400) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } }
   spawnPieces(400);
-  if (CO.wrap(dist) < 60) { // the start: Pangyo station exit, forest strip, louvre tower, crossing
-    for (const o of scenery.slice()) if (Math.abs(o.position.x) > 11 && o.position.z > -150 && o.position.z < 30 && !o.userData.span) { dispose(o); scenery.splice(scenery.indexOf(o), 1); }
-    place(CITY.station(), -34);
-    for (let i = 0; i < 30; i++) { const x = rnd(13, 34); place(CITY.tree(x, rnd(1.1, 1.6), undefined, x > 20), 25 - i * 5.5); }
-    place(CITY.curveTower(), -70);
-    place(CITY.mall(), -150);
-    place(CITY.building({ side: -1, w: 20, h: 18, d: 18, mat: CITY.FAC[1] }), -12).position.x = -32;
-    place(CITY.crossing(), -190, XCOL); for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.diamond, x, 1.4, 3.4), -160);
+  realLoop = Math.floor((dist - 400) / LOOP); realK = 0;
+  while (REAL[realK].d + REAL[realK].half + realLoop * LOOP < dist - 120) { if (++realK >= REAL.length) { realK = 0; realLoop++; } }
+  spawnReal(120);
+  if (CO.wrap(dist) < 60) { // the start: just over the 운중천 bridge on 판교역로, heading for the station
     place(CITY.busStop(), -8); spawnWaiting(-8);
-    place(CITY.gantry('판교역로', '판교역 160 · 테크노밸리 직진'), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
+    place(CITY.gantry('판교역로', '판교역 · 판교 백화점 직진'), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
   }
   decoNext = 230;
   for (const f of far) scene.remove(f); far = [];
@@ -548,6 +586,7 @@ const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park
 const dropDyn = o => { scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
 function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); return o; }
 const LANES = [-3, 0, 3];
+function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
@@ -555,6 +594,8 @@ function spawnTraffic(ours, z = SP, lane) {
     const g = isBus ? ACT.bus() : ACT.car({ taxi: isTaxi, color: isTaxi ? 0xe8e4dc : undefined });
     let l = lane ?? pick(LANES);
     if (lane === undefined && !spotFree(l, z - 10, z + 10, 1.2)) { l = LANES.find(x => spotFree(x, z - 10, z + 10, 1.2)); if (l === undefined) return null; }
+    // a bus in the right lane before a curb onto (or off) the right sidewalk is a trap: the path narrows into its lane and it is too tall to jump
+    if (isBus && l === LANES[LANES.length - 1] && curbRightAhead(dist - z)) { const o = LANES.find(x => x !== l && spotFree(x, z - 10, z + 10, 1.2)); if (o === undefined) return null; l = o; }
     g.position.set(l, 0, z);
     return addDyn({ g, t: isBus ? 'bus' : isTaxi ? 'taxi' : 'car', v: isBus ? rnd(7, 10) : rnd(9, 15), x: l, tx: l, lc: 0 });
   }
@@ -1226,24 +1267,20 @@ const ctlEl = document.querySelector('.ctl'); let ctlBox = { l: 1e9, r: 0, t: 1e
 function ctlAt() { if (ctlN-- <= 0) { ctlN = 20; const w = ctlEl.offsetWidth, h = ctlEl.offsetHeight, t = ctlEl.offsetTop - h / 2;
   ctlBox = w > h ? { l: ctlEl.offsetLeft - 14, r: 0, t: 1e9, b: 0, x: 18 } : { l: 1e9, r: ctlEl.offsetLeft + w, t, b: t + h, x: t < 96 ? ctlEl.offsetLeft + w + 10 : 18 }; } return ctlBox; }
 /* ---------- minimap: the whole course as a route diagram in the top-right corner ----------
-   Not to scale and not a street map: the course is a made-up loop through real place names, so it is drawn as a
-   smooth closed loop whose length stands for the 7 km. Colour = what you ride on (grey road, yellow sidewalk, green park, violet mall),
+   The real shape of the loop through Pangyo, from the map data. Colour = what you ride on (grey road, yellow sidewalk, green park, violet mall),
    white dots = the zones, ring = the next zone, bar = the start, lime = this lap so far. */
 const MAP = (() => {
-  const K = [[.50, .94], [.76, .90], [.93, .74], [.88, .50], [.95, .27], [.80, .08], [.55, .13], [.33, .05], [.11, .17], [.05, .42], [.16, .62], [.08, .82], [.27, .95]];
-  const pts = [], n = K.length;   // closed Catmull-Rom through K, then resampled so that equal course distance = equal length on the map
-  for (let i = 0; i < n; i++) { const [a, b, c, d] = [K[(i + n - 1) % n], K[i], K[(i + 1) % n], K[(i + 2) % n]];
-    for (let t = 0; t < 1; t += 1 / 40) { const t2 = t * t, t3 = t2 * t, f = (p0, p1, p2, p3) => .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
-      pts.push([f(a[0], b[0], c[0], d[0]), f(a[1], b[1], c[1], d[1])]); } }
+  // the real loop from the map (js/pangyo.js), north up, scaled into the box without stretching
+  const pts = PG.MAP.p.map(p => [p[0], p[1]]), AW = PG.MAP.w, AH = PG.MAP.h;
   pts.push(pts[0]); const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const STEP = 10, N = LOOP / STEP, U = new Float32Array(N + 1), V = new Float32Array(N + 1), tot = cum[cum.length - 1];
+  const STEP = 10, N = Math.round(LOOP / STEP), U = new Float32Array(N + 1), V = new Float32Array(N + 1), tot = cum[cum.length - 1];
   for (let k = 0, j = 0; k <= N; k++) { const L0 = tot * k / N; while (j < cum.length - 2 && cum[j + 1] < L0) j++; const f = (L0 - cum[j]) / (cum[j + 1] - cum[j] || 1); U[k] = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f; V[k] = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f; }
   const col = k => { const s = CO.segAt(k * STEP + 1); return s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
   let layer = null, key = '';
   return {
-    box() { const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .2, 110, 176)), h = Math.round(w * .62) + 30; return { x: HW - w - 14, y: 76, w, h }; },
+    box() { const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 76, w, h }; },
     draw(r) {
-      const dpr = Math.min(2, devicePixelRatio || 1), pad = 10, iw = r.w - pad * 2, ih = r.h - pad - 30, at = k => [pad + U[k] * iw, pad + V[k] * ih];
+      const dpr = Math.min(2, devicePixelRatio || 1), pad = 10, iw = r.w - pad * 2, ih = r.h - pad - 30, sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
       if (key !== r.w + 'x' + r.h + '@' + dpr) {   // the parts that never change are drawn once per size
         key = r.w + 'x' + r.h + '@' + dpr; layer = document.createElement('canvas'); layer.width = Math.round(r.w * dpr); layer.height = Math.round(r.h * dpr);
         const g = layer.getContext('2d'); g.scale(dpr, dpr);

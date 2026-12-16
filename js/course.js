@@ -5,7 +5,10 @@ import * as TX from './tex.js';
 import { C, mesh, labelMesh, night, furniture, MODELS, scanned } from './city.js';
 import * as HERO from './hero.js';
 
-export const LOOP = 7000;
+import { LEN, LEGS } from './pangyo.js';
+
+// one lap = the real loop drawn from OpenStreetMap (tools/map): 판교역로 -> 카페거리 -> 동판교로 -> 운중천 -> 테크노밸리
+export const LOOP = LEN;
 export const WR = 7.7, WL = -16.8, MX = -34, MALL_FRONT = -23, MALL_BACK = -50;
 const smooth = t => t * t * (3 - 2 * t);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -20,41 +23,52 @@ function seg(len, kind, x1, y1, hw, vmax, o = {}) {
   const p = SEGS[SEGS.length - 1];
   SEGS.push({ d0: D, d1: D + len, kind, x0: p ? p.x1 : 0, y0: p ? p.y1 : 0, x1, y1, hw, vmax, ...o }); D += len;
 }
-seg(260, 'road', 0, 0, 4, 99);
-seg(60, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '인도로 올라갑니다' });
-seg(200, 'walk', WR, .16, 2.4, 22, { onR: 1 });
+// the opening, around 판교역 on the real 판교역로: sidewalk, the footbridge to the east side, through the department store, back to the road
+seg(190, 'road', 0, 0, 4, 99);
+seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '인도로 올라갑니다' });
+seg(90, 'walk', WR, .16, 2.4, 22, { onR: 1 });
 seg(60, 'ramp', WR, 6.8, 1.5, 20, { bR: 1, bridge: 1, hint: '나드리육교 진입' });
 seg(60, 'deck', WL, 6.8, 1.5, 20, { bR: 1, bL: 1, bridge: 1 });
 seg(60, 'ramp', WL, .16, 1.5, 20, { bL: 1, bridge: 1 });
-seg(180, 'walk', WL, .16, 2.4, 22, { onL: 1 });
+seg(15, 'walk', WL, .16, 2.4, 22, { onL: 1 });
 seg(40, 'door', MX, .16, 2.2, 18, { bL: 1, mall: 1, hint: '백화점 정문 진입' });
 seg(180, 'mall', MX, .16, 4.5, 18, { bL: 1, mall: 1, indoor: 1 });
 seg(40, 'door', WL, .16, 2.2, 18, { bL: 1, mall: 1 });
-seg(80, 'walk', WL, .16, 2.4, 22, { onL: 1 });
+seg(20, 'walk', WL, .16, 2.4, 22, { onL: 1 });
 seg(60, 'cross', 0, 0, 2.6, 22, { bL: 1, cross: 1, hint: '횡단보도 건너 차도 합류' });
-seg(920, 'road', 0, 0, 4, 99);
-seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '화랑공원 산책로 진입' });
-seg(50, 'park', 24, .06, 2, 22, { bR: 1, park: 1 });
-seg(1000, 'park', 24, .06, 2, 22, { park: 1, wig: 1 });
-seg(50, 'park', WR, .16, 2, 22, { bR: 1, park: 1 });
-seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
-seg(1300, 'road', 0, 0, 4, 99);
-seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '카페거리 인도 진입' });
-seg(300, 'walk', WR, .16, 2.4, 22, { onR: 1 });
-seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
-seg(LOOP - D, 'road', 0, 0, 4, 99);
+// the rest follows the real legs: the cafe street on its sidewalk, the stream trail off the road, roads in between
+for (const lg of LEGS) {
+  if (lg.d1 <= D) continue;
+  if (lg.kind === 'cafe') {
+    if (lg.d0 > D) seg(lg.d0 - D, 'road', 0, 0, 4, 99);
+    seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '카페거리 인도 진입' });
+    seg(lg.d1 - D - 50, 'walk', WR, .16, 2.4, 22, { onR: 1 });
+    seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
+  } else if (lg.kind === 'park') {
+    if (lg.d0 > D) seg(lg.d0 - D, 'road', 0, 0, 4, 99);
+    seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '운중천 산책로 진입' });
+    seg(50, 'park', 24, .06, 2, 22, { bR: 1, park: 1 });
+    seg(lg.d1 - D - 50, 'park', 24, .06, 2, 22, { park: 1, wig: 1 });
+    seg(50, 'park', WR, .16, 2, 22, { bR: 1, park: 1 });
+    seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
+  }
+}
+if (D < LOOP) seg(LOOP - D, 'road', 0, 0, 4, 99);
 
+const legAt = k => LEGS.find(l => l.kind === k).d0;
 export const ZONES = [
-  { name: '판교역', sub: '판교역로 160 · 신분당선 · 경강선', at: 0, kind: 'station' },
-  { name: '판교역로 인도', sub: '보행자와 가로수 사이로 질주', at: 260, kind: 'station' },
-  { name: '나드리육교', sub: '판교역로를 건너는 보행육교', at: 520, kind: 'station' },
-  { name: '판교 백화점', sub: '1층 아트리움 관통 · 쇼핑객 주의', at: 880, kind: 'station' },
-  { name: '판교역로 횡단', sub: '횡단보도 건너 차도 합류', at: 1140, kind: 'station' },
-  { name: '판교테크노밸리', sub: '삼평동 IT 캠퍼스 · 오피스 타워 숲', at: 1280, kind: 'tech', gantry: 1 },
-  { name: '화랑공원', sub: '산책로 질주 · 조깅하는 시민 주의', at: 2200, kind: 'park' },
-  { name: '운중천', sub: '고라니 출몰 지역', at: 3400, kind: 'stream', gantry: 1 },
-  { name: '백현동 카페거리', sub: '카페거리 인도 · 손님 갑툭튀', at: 4600, kind: 'cafe', gantry: 1 },
-  { name: '제2테크노밸리', sub: '야근 행렬', at: 5800, kind: 'tech', gantry: 1 }
+  { name: '판교역로', sub: '운중천을 건너 판교역 방면', at: 0, kind: 'tech' },
+  { name: '판교역', sub: '판교역로 160 · 신분당선 · 경강선', at: 100, kind: 'station' },
+  { name: '나드리육교', sub: '판교역로를 건너는 보행육교', at: 330, kind: 'station' },
+  { name: '판교 백화점', sub: '1층 아트리움 관통 · 쇼핑객 주의', at: 525, kind: 'station' },
+  { name: '판교역로 횡단', sub: '횡단보도 건너 차도 합류', at: 805, kind: 'station' },
+  { name: '백현동', sub: '판교역로 남쪽 · 주택가', at: 1150, kind: 'station' },
+  { name: '백현동 카페거리', sub: '카페거리 인도 · 손님 갑툭튀', at: legAt('cafe'), kind: 'cafe', gantry: 1 },
+  { name: '동판교로', sub: '아파트 단지 사이 대로', at: LEGS.find(l => l.name === '동판교로').d0 + 50, kind: 'station', gantry: 1 },
+  { name: '운중천 산책로', sub: '고라니 출몰 지역', at: legAt('park'), kind: 'park', gantry: 1 },
+  { name: '판교테크노밸리', sub: '분당내곡로 · IT 캠퍼스', at: LEGS.find(l => l.name === '분당내곡로').d0 + 50, kind: 'tech', gantry: 1 },
+  { name: '판교로', sub: '테크노밸리 북쪽 대로', at: LEGS.find(l => l.name === '판교로').d0, kind: 'tech' },
+  { name: '판교역로 북', sub: '운중천 다리 건너 출발점으로', at: LEGS.find(l => l.name === '판교역로 북').d0, kind: 'tech' }
 ];
 
 /* ---------------- path sampling (1 m tables) ---------------- */
@@ -87,8 +101,9 @@ export const onRoad = d => { const k = segAt(d).kind; return k === 'road'; };
 export function blocked(side, d) { const s = segAt(d); return side > 0 ? !!s.bR : !!s.bL; }
 export function riding(side, d) { const s = segAt(d); return side > 0 ? !!(s.onR || s.bR) : !!(s.onL || s.bL); }
 // building lots reserved by set pieces (the department store occupies the left lots)
-export const CAFE_AT = 366; // landmark cafe on the right walk
-const LOTS = [{ side: -1, d0: 860, d1: 1165 }, { side: 1, d0: CAFE_AT - 10, d1: CAFE_AT + 10 }];
+export const CAFE_AT = 290; // landmark cafe on the right walk
+const SG = k => SEGS.find(s => s.kind === k);
+const LOTS = [{ side: -1, d0: SG('door').d0 - 20, d1: SG('cross').d0 + 25 }, { side: 1, d0: CAFE_AT - 10, d1: CAFE_AT + 10 }];
 export function lotFree(side, d0, d1) {
   for (const l of LOTS) { if (l.side !== side) continue; const a = wrap(d0), b = a + (d1 - d0); if (b > l.d0 && a < l.d1) return false; }
   return true;

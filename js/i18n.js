@@ -18,6 +18,11 @@ const EN = {
   '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
   '백현동 카페거리': 'Baekhyeon Cafe Street', '카페거리 인도': 'Cafe street sidewalk', '손님 갑툭튀': 'Customers pop out',
   '제2테크노밸리': 'Techno Valley 2', '야근 행렬': 'The overtime crowd',
+  '판교역로': 'Pangyoyeok-ro', '운중천을 건너 판교역 방면': 'Over Unjung Stream towards the station', '백현동': 'Baekhyeon-dong', '판교역로 남쪽 · 주택가': 'South Pangyoyeok-ro · houses',
+  '동판교로': 'Dongpangyo-ro', '아파트 단지 사이 대로': 'The avenue between apartment blocks', '운중천 산책로': 'Unjung Stream trail',
+  '분당내곡로 · IT 캠퍼스': 'Bundangnaegok-ro · IT campus', '판교로': 'Pangyo-ro', '테크노밸리 북쪽 대로': 'The avenue north of Techno Valley',
+  '판교역로 북': 'North Pangyoyeok-ro', '운중천 다리 건너 출발점으로': 'Over the stream back to the start', '운중천 산책로 진입': 'Onto the stream trail',
+  '판교역 · 판교 백화점 직진': 'Pangyo Station · Dept. store ahead',
   // hints
   '인도로 올라갑니다': 'Up onto the sidewalk', '나드리육교 진입': 'Footbridge ahead', '백화점 정문 진입': 'Into the department store',
   '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 인도 진입': 'Onto the cafe street sidewalk',

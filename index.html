@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Kickrani — ride a shared kick scooter through Pangyo, Korea: weave through traffic, cross the footbridge, cut through a department store and a park. 판교를 킥보드로 질주하는 3D 러너 게임.">
-<meta name="claude:search" content="킥라니는 판교역로 160 판교역 앞에서 출발해 공유 킥보드로 판교 거리를 질주하는 3D 레이싱 러너 게임입니다. 반사되는 유리 빌딩, 광역버스와 승용차, 걷는 직장인, 비와 낮밤이 바뀌는 날씨 속에서 차 사이를 비집고 추월하며 고라니와 공사 구간을 피하고 커피로 부스트를 모읍니다. 3인칭 추격 카메라, 모션 블러와 블룸이 들어간 오토바이 레이싱 같은 엔드리스 러너.">
+<meta name="claude:search" content="킥라니는 실제 판교 지도로 만든 거리(판교역, 카페거리, 운중천, 테크노밸리)를 공유 킥보드로 한 바퀴 질주하는 3D 레이싱 러너 게임입니다. 반사되는 유리 빌딩, 광역버스와 승용차, 걷는 직장인, 비와 낮밤이 바뀌는 날씨 속에서 차 사이를 비집고 추월하며 고라니와 공사 구간을 피하고 커피로 부스트를 모읍니다. 3인칭 추격 카메라, 모션 블러와 블룸이 들어간 오토바이 레이싱 같은 엔드리스 러너.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
@@ -57,6 +57,7 @@ body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;a
 @media(max-width:700px),(max-height:480px){.ctl{right:auto;left:8px;bottom:auto;top:42%;transform:translateY(-50%);flex-direction:column;gap:5px}
 .ctl button{width:36px;min-height:36px;padding:0;font-size:0;border-radius:50%}.ctl button::before{content:attr(data-ic);font-size:15px}.ctl button[aria-pressed=false]{opacity:.45}}
 button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
+.credit{font-size:11px;opacity:.6;margin-top:10px}
 #start{background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
 #start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
 #start::before{top:0}#start::after{bottom:0}
@@ -83,7 +84,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <script>if(self!==top||matchMedia('(pointer:coarse)').matches||/[?&]embed/.test(location.search)||innerHeight<560)document.body.classList.add('fill')</script>
 <header><div class="wrap">
 <h1 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h1>
-<p data-en="Start at Pangyo Station. Weave through traffic, dodge the water deer and race to Techno Valley.">판교역로 160, 판교역 앞에서 출발. 차 사이를 비집고, 고라니를 피해, 테크노밸리까지 질주하라.</p>
+<p data-en="One lap of the real streets of Pangyo: the station, the cafe street, Unjung Stream and Techno Valley. Weave through traffic and dodge the water deer.">실제 판교 거리 한 바퀴: 판교역, 카페거리, 운중천, 테크노밸리. 차 사이를 비집고, 고라니를 피해 질주하라.</p>
 </div></header>
 <main><div class="wrap">
 <div class="box" id="box">
@@ -99,8 +100,9 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div id="startPanel" hidden>
 <p data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
 <p data-en="Phone: drag left/right to steer, tap to jump, swipe down to walk">휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
-<button id="go" data-en="Start from Pangyo Station">판교역에서 출발</button>
+<button id="go" data-en="Start on Pangyoyeok-ro">판교역로에서 출발</button>
 <p><button id="langBtn" class="lang">English</button></p>
+<p class="credit" data-en="Map data © OpenStreetMap contributors (ODbL)">지도 데이터 © OpenStreetMap contributors (ODbL)</p>
 </div>
 </div></div>
 <div class="ov" id="pauseOv" hidden><div class="pn">
