@@ -1,11 +1,12 @@
 # 탈것과 거리 소품 모델 만들기
 
-라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이, 그리고 거리 소품 여섯 가지(신호등, 가로등, 버스 정류장,
-공공자전거, 쓰레기통, 소화전)는 3D 생성 도구 **Tripo**로 만든 모델이다.
-내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차·배달 오토바이·거리 소품은 `make.sh`가 모델마다 정해 둔 설정
-(`cars/<이름>.env`, `street/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
+라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이, 거리 소품 일곱 가지(신호등, 가로등, 버스 정류장,
+공공자전거, 쓰레기통, 소화전, 볼라드), 길을 막는 라바콘과 공사 펜스, 길로 뛰어드는 고라니, 줍는 아이템 셋(커피, 배터리, 헬멧)은
+3D 생성 도구 **Tripo**로 만든 모델이다.
+내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차·배달 오토바이·거리 소품·장애물·고라니·아이템은 `make.sh`가 모델마다 정해 둔 설정
+(`cars/<이름>.env`, `street/<이름>.env`, `animals/<이름>.env`, `items/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
 모델 파일이 없거나 읽기에 실패하면 게임은 코드로 만든 예전 탈것과 소품을 대신 쓴다(`js/actors.js`, `js/city.js`).
-거리 소품은 아래 "거리 소품"에 따로 적었다.
+거리 소품은 아래 "거리 소품"에, 장애물·고라니·아이템은 "장애물·고라니·아이템"에 따로 적었다.
 
 ## 게임이 읽는 파일
 
@@ -241,9 +242,11 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
 | 공공자전거 | `pubbike` | 1만 2천 8백 / 1만 2천 8백 | 512 / 1024px | 256 / 512px |
 | 쓰레기통 (둘이 나란히) | `bins` | 2천 6백 / 4천 | 512 / 1024px | 256 / 512px (`_orm`: 거칠기와 금속) |
 | 소화전 | `hydrant` | 3천 / 5천 | 512 / 1024px | 256 / 512px |
+| 볼라드 (다섯이 한 줄로) | `bollard` | 700 / 1천 8백 | 512 / 1024px | 256 / 512px (`_orm`: 거칠기와 금속) |
 
 파일은 탈것과 같은 꼴이다: `<이름>.glb.txt`와 `<이름>_{diff,nor,rough}.jpg`(가벼운 것, 휴대폰), `<이름>_hd.glb.txt`와 `<이름>_hd_{diff,nor,rough}.jpg`(자세한 것, 컴퓨터).
-쓰레기통은 스테인리스라 금속이 있어 `_rough` 대신 `_orm`이다. 내려받는 양은 여섯 가지 합쳐 가벼운 것 약 1.6MB, 자세한 것 약 3MB다(글자로 담은 GLB 포함).
+쓰레기통과 볼라드는 스테인리스라 금속이 있어 `_rough` 대신 `_orm`이다. 내려받는 양은 처음 여섯 가지 합쳐 가벼운 것 약 1.6MB, 자세한 것 약 3MB,
+볼라드가 60kB / 170kB다(글자로 담은 GLB 포함).
 
 ```bash
 ./make.sh signal <내보낸 신호등.glb>
@@ -252,6 +255,7 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
 ./make.sh pubbike <내보낸 자전거.glb>
 ./make.sh bins <내보낸 쓰레기통.glb>
 ./make.sh hydrant <내보낸 소화전.glb>
+./make.sh bollard <내보낸 볼라드.glb>
 ```
 
 `make.sh`는 `street/<이름>.env`의 `TRIS`·`OPT`로 가벼운 것을, `HD=1`이면 `HDTRIS`·`HDOPT`로 자세한 것을 만든다(탈것의 자세한 것은 4만 개, 2048px로 정해져 있다).
@@ -270,6 +274,8 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
   기다리는 사람은 지붕 아래 벤치 앞에 선다. 안쪽 보도 띠를 걷던 사람은 정류장 6.5m 앞에서 바깥 띠(유리 뒤)로 비켜 간다.
 - 부딪힘 상자: 가로등 0.3m(받침), 신호등 0.34×0.3m(받침), 쓰레기통 0.28×0.54m, 소화전 0.2m, 자전거 거치대 0.9×1.42m, 정류장은 유리 벽·끝 판·열린 쪽 끝 기둥.
   모델이 없을 때 쓰는 코드 소품은 예전 상자를 쓴다.
+- 볼라드는 길가의 볼라드 묶음(`bollards`)에서 다섯 개가 1.5m 간격으로 한 줄로 서고, 인스턴스로 한 번에 그린다(85m, 휴대폰은 60m보다 멀면 그리지 않는다).
+  부딪힘 상자는 줄 전체에 하나다(코스에 있던 것 그대로).
 - 하나라도 읽기에 실패하면 그것만 코드로 만든 예전 소품으로 그린다.
 
 ### 설정과 고친 것
@@ -284,6 +290,7 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
   이음새를 넘어 접게 하면(`Permissive`) 6천 5백 개까지 줄지만 텍스처가 번져(회색 몸체에 초록 얼룩) 쓰지 않았다. 가벼운 것과 자세한 것은 텍스처 크기만 다르다.
   아래 대각선 관(다운튜브)의 초록 띠에 글자를 돋을새김으로 그려 넣어, 띠를 따라 공 아홉 개로 `PAINT`를 걸어 초록(`#4ef25b`)으로 칠하고 돋을새김을 지웠다.
 - **소화전** — 거칠기가 거의 0(거울처럼 반짝임)으로 나와, 게임이 거칠기 그림 대신 0.42를 쓴다.
+- **볼라드** — 스테인리스라(금속 채널 평균 249/255, 거칠기 평균 50/255) `ORM=1`로 `_orm`에 담는다. 다섯이 한 줄로 서서 삼각형을 적게 잡았다.
 
 새로 생긴 설정(`build.mjs` 맨 위에도 있다):
 
@@ -362,6 +369,119 @@ A Korean street fire hydrant as one clean model standing upright: a short sturdy
 ```
 
 빼 달라고 한 것: `logo, text, letters, numbers, sticker, brand mark, advertisement, chain, hose, person, ground, platform, pedestal, grass, broken, cartoon, yellow hydrant`
+
+볼라드 (면 6만 개 한도):
+
+```
+A single modern stainless steel street bollard: a simple smooth round post about 85 cm tall with a slightly domed top and one thin reflective white band near the top, standing upright on its own, brushed metal finish. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, base plate, platform, pedestal, ground, chain, rope, multiple posts, rust, dirt, sign, light, lamp, person`
+
+## 장애물·고라니·아이템
+
+| 모델 | 파일 이름 | 삼각형 (가벼운 것 / 자세한 것) | 색·노멀 | 거칠기 | 설정 |
+|---|---|---|---|---|---|
+| 라바콘 | `cone` | 1천 7백 / 3천 5백 | 512 / 1024px | 256 / 512px | `street/cone.env` |
+| 공사 펜스 (1.45m 한 칸) | `barrier` | 2천 5백 / 6천 | 512 / 1024px | 256 / 512px | `street/barrier.env` |
+| 고라니 (뼈대를 넣은 것) | `gorani` | 6천 / 1만 2천 | 512 / 1024px | 256 / 512px | `animals/gorani.env` |
+| 커피 (부스트) | `coffee` | 6천 / 6천 | 512 / 1024px | 256 / 512px | `items/coffee.env` |
+| 배터리 | `battery` | 2천 9백 / 6천 | 512 / 1024px | 256 / 512px | `items/battery.env` |
+| 헬멧 (한 번 막아 줌) | `helmet` | 3천 3백 / 6천 | 512 / 1024px | 256 / 512px | `items/helmet.env` |
+
+파일 꼴은 거리 소품과 같다. 여섯 가지 합쳐 내려받는 양은 가벼운 것 약 1.3MB, 자세한 것 약 2.5MB다.
+
+```bash
+./make.sh cone <내보낸 라바콘.glb>
+./make.sh barrier <내보낸 펜스.glb>
+./make.sh gorani <내보낸 고라니.glb>
+./make.sh coffee <내보낸 커피.glb>      # battery, helmet도 같다
+```
+
+### 게임에서
+
+`js/actors.js`가 읽는다. 하나라도 읽기에 실패하면 그것만 코드로 만든 예전 것으로 그린다.
+
+- **라바콘·공사 펜스**(`obstacle`) — 기하와 재질을 모두 같이 쓰고, 밤에는 반사띠처럼 전조등 빛을 자기 색으로 되비친다.
+  펜스는 1.45m 한 칸짜리 모델 넷을 이어 예전과 같은 5.8m를 만든다. 칸마다 기둥 위 경광등 자리에 게임이 주황 불빛을 얹어 함께 깜빡인다.
+  '공사중' 표지는 코드로 만든 펜스에만 있다.
+- **고라니**(`gorani`) — 몸과 목·머리·귀, 다리마다 뼈 둘. 게임이 이 뼈를 돌려 뛰는 동작(앞다리는 뻗었다 접고, 뒷다리는 밀고, 몸은 오르내린다)과
+  서서 둘러보는 동작(숨, 고개, 이따금 귀)을 만든다. 동작 파일은 없다.
+- **아이템**(`itemModel`) — 가운데를 원점에 두어 게임이 제자리에서 돌리고 띄운다. 그늘에서도 보이게 자기 색으로 조금 빛나고,
+  배터리는 텍스처의 초록 부분(충전 표시등)만 더 밝게 빛난다. 둘레의 빛 번짐은 예전 것을 그대로 쓴다.
+
+### 설정과 고친 것
+
+- **고라니** — Tripo의 네발 자동 리깅은 뒷다리가 하나뿐인 뼈대를 줬다. 리깅·걷기 동작을 붙여 내보낸 파일을 받지만, 변환은 메시와 텍스처만 쓰고
+  뼈대와 동작은 버린 뒤 `BONES`로 뼈대를 직접 넣는다(아래).
+  모델은 x를 따라 서서(머리가 +x) 고개를 왼쪽으로 돌리고 있다. `TURN=90 HEIGHT=1.2 ORIGIN="0,0.088"`.
+- **공사 펜스** — 모델의 판이 z를 따라 나와 `TURN=-90`으로 돌렸다. 줄무늬가 라이더 쪽(+z)을 본다.
+- **커피** — 삼각형이 6천 개 아래로 줄지 않는다(골판지 홈을 따라 텍스처 이음새가 많다). 이음새를 넘어 접게 하면(`Permissive`) 텍스처가 찢어져 쓰지 않았다.
+  가벼운 것과 자세한 것은 텍스처 크기만 다르다.
+- **배터리·헬멧** — `HEIGHT`를 게임의 예전 크기(0.5m, 0.55m)에 맞췄다.
+
+새로 생긴 설정(`build.mjs` 맨 위에도 있다):
+
+- `BONES="이름,부모,jx,jy,jz,tx,ty,tz,무리,굵기;..."` — 손으로 놓는 뼈대. 뼈마다 관절 자리(j)와 그 마디의 끝(t, m, 모델이 선 자리 기준),
+  움직이는 부분(`body` 몸, `root` 제 몫 없음, 다리 `FL` `FR` `HL` `HR`: 앞·뒤, 왼쪽 = -z), 마디 둘레의 굵기(m)를 적는다. 부모가 `-`이면 뿌리다.
+  모든 뼈는 세계 축과 나란히 쉬어서 게임이 평범한 축으로 돌린다.
+- `LEG="b0,b1,l0,l1"` — 점마다 자기 다리의 뼈와 몸의 뼈에만 묶인다. 몸은 b0에서 b1m 높이로 가며 나타나고, 다리는 l0에서 l1m로 가며 사라진다.
+- `SPLIT=-0.1` — 어느 다리인지는 몸의 네 쪽으로 정한다: x가 이 값보다 앞이면 앞다리, z가 0보다 작으면 왼쪽.
+- `SMOOTH=3` — 묶은 뒤 가중치를 메시 위에서 고르게 펴는 횟수. 가장 큰 넷을 남긴다.
+
+가중치는 각 부분 표면에 가까운 정도(1/(거리 - 굵기)⁴)로 정한다.
+
+### 만든 글 (장애물·고라니·아이템)
+
+모두 HD 모델(v3.5), 텍스처·PBR 켬, 그림자 빼기(delight) 켬. 2048px로 내보냈다. 면 한도는 라바콘 6만, 공사 펜스 10만, 고라니 15만, 아이템 4만 개.
+
+라바콘:
+
+```
+A standard orange road traffic cone about 70 centimetres tall as one clean realistic model, standing upright: a smooth tapered orange PVC cone with two wide white retro-reflective bands around it and a square black rubber base with rounded corners, slightly scuffed and dusty from use, realistic materials, game-ready street prop. No text, no logos, no letters, no numbers, no stickers.
+```
+
+빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, ground, platform, pedestal, grass, broken, melted, bent, multiple cones, toppled, lying down`
+
+공사 펜스:
+
+```
+A road works safety barrier as one clean realistic model standing upright, seen whole: two long straight horizontal plastic boards with bold diagonal red and white stripes, mounted one above the other on two black steel A-frame legs with flat feet, about 2 metres wide and 1.1 metres tall, a small round amber warning lamp on top of one leg, lightly scuffed and dusty from use, realistic materials, game-ready street prop. No text, no logos, no letters, no numbers, no stickers.
+```
+
+빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, sign, ground, platform, pedestal, grass, cones, fence mesh, chain link, broken, bent, curved boards, person, vehicle`
+
+고라니:
+
+```
+A Korean water deer (Hydropotes inermis) as one realistic 3D game animal model, standing in a neutral pose on all four straight legs, legs slightly apart and not touching each other, head raised and looking straight forward, short tail down. A small slender deer with no antlers, a pair of long thin ivory tusks hanging down from the upper jaw, large rounded ears, big dark eyes, a black nose, and a coarse dense coat of warm brown and grey-brown fur with a paler belly and throat. Realistic anatomy and proportions, natural fur colours, clean shape, game-ready. No antlers, no horns, no collar, no text, no logos.
+```
+
+빼 달라고 한 것: `antlers, horns, collar, harness, saddle, text, logo, letters, base, platform, pedestal, ground, grass, rock, lying down, sitting, running pose, jumping pose, extra legs, missing legs, merged legs, cartoon, chibi, toy`
+
+커피:
+
+```
+A takeaway paper coffee cup as one clean realistic 3D model standing upright: a plain cream white paper cup with a ribbed brown corrugated cardboard sleeve around its middle and a dark brown plastic sip lid on top, slightly glossy, realistic materials, game-ready pickup item. No text, no logos, no letters, no numbers, no stickers, no prints.
+```
+
+빼 달라고 한 것: `text, logo, letters, numbers, sticker, print, brand mark, coffee bean, straw, saucer, table, ground, platform, pedestal, multiple cups, crushed, lying down, steam, hand`
+
+배터리:
+
+```
+A rechargeable electric scooter battery pack as one clean realistic 3D model standing upright: a chunky rounded rectangular black and dark grey casing with a carrying handle on top, a vivid lime green stripe of charge level lights on its front face, small silver metal terminals, sleek modern design, realistic materials, game-ready pickup item. No text, no logos, no letters, no numbers, no stickers.
+```
+
+빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, symbol, lightning bolt, cable, wire, plug, charger, ground, platform, pedestal, scooter, multiple batteries, broken`
+
+헬멧:
+
+```
+A bright yellow urban bicycle helmet as one clean realistic 3D model, upright as worn, seen whole: a smooth glossy yellow shell with a few air vents on top, a black inner foam lining, black adjustable chin straps hanging down with a buckle, realistic materials, game-ready pickup item. No text, no logos, no letters, no numbers, no stickers.
+```
+
+빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, visor, goggles, head, face, mannequin, person, ground, platform, pedestal, motorcycle helmet, full face helmet, multiple helmets, broken`
 
 ## 변환이 하는 일
 
@@ -459,6 +579,8 @@ A Korean street fire hydrant as one clean model standing upright: a short sturdy
 - 승용차는 실제 차종을 따라 하지 않는다. 글에 "실제 차종이 아닌 일반적인 디자인"이라고 적었고, 상표나 차종 이름은 글에도 게임에도 쓰지 않는다.
 - 거리 소품 여섯 가지도 모든 텍스처(색·노멀·거칠기·금속)를 원래 크기로(2048px는 넷으로 나눠) 봤다. 글자 같은 무늬는 가로등 헤드 아랫면과 자전거 다운튜브의 초록 띠에 있어 칠해 지웠다.
   정류장 표지('판교역 정류장'), 도착 안내판(지어낸 노선 번호), 포스터는 게임이 그 위에 그린다. 포스터는 실제 상호가 없는 지어낸 것이다.
+
+- 볼라드, 라바콘, 공사 펜스, 고라니, 아이템 셋도 모든 텍스처를 원래 크기로 봤다. 글자나 로고는 없다. 노멀 그림에는 텍스처 이음새의 선만 있다.
 
 도구는 글자를 찾아 주지 않는다. 모델을 새로 만들거나 텍스처 크기를 바꾸면(작은 무늬가 새로 보일 수 있다) 다시 확인해야 한다.
 

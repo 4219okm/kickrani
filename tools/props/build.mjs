@@ -55,6 +55,8 @@
 //                    whose cut edges must stay where they are (LockBorder)
 //   PATCH="x0,y0,z0,x1,y1,z1@x,y,z;..."   holes to cover: a box flat along one axis, filled in the colour at the point after @
 //   ORM=1            a prop with metal in it (a stainless bin): writes _orm.jpg as a vehicle does, not _rough.jpg
+//   BONES="name,parent,jx,jy,jz,tx,ty,tz,group,r;..." LEG="b0,b1,l0,l1" SPLIT=-0.1 SMOOTH=3   a skeleton laid in by hand and the
+//                    weights that bind the mesh to it (an animal: see BONES below)
 //   OPT="base=1024,normal=1024,rough=512,q=82"
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -405,15 +407,62 @@ if (TINT && VEH && img.base && img.orm) {
     for (let q = 0; q < W * H; q++) if (tintMask.data[q]) { for (let j = 0; j < 3; j++) sum[j] += lin(base.data[q * 3 + j]); c++; }
     meta.white = sum.map(v => r4(v / Math.max(1, c))); LOG(`  the paint on average: ${meta.white.join(' ')} (linear)`); }
 }
+/* ---------- BONES="name,parent,jx,jy,jz,tx,ty,tz,group;...": a skeleton laid in by hand, and the weights that bind the mesh to it ---------- */
+// For an animal the generator's rigging got wrong (a deer with one hind leg). Each bone is a joint (j, metres where the model
+// now stands; parent "-" for the root) and the far end of its segment (t); group says what it moves: body, root (nothing of its
+// own), or a leg: FL FR HL HR (front or hind, left = -z or right = +z); a tenth number is how thick the part is round its
+// segment (r, m). Every bone rests lined up with the world, unturned, so the game turns it about plain axes. A vertex is weighted
+// by how near each part's surface is (1/(d-r)^4), but only to the bones of its own
+// leg up to the top of LEG and to the body's from its bottom (LEG="b0,b1,l0,l1": the body fades in from b0 to b1 m up, the legs
+// fade out from l0 to l1); its leg is the one under its quarter of the body (front of SPLIT m along x, left of z = 0). The
+// weights are then evened out over the mesh SMOOTH times and the four largest kept
+const BONES = (process.env.BONES || '').split(';').filter(Boolean).map(s => { const a = s.split(','); return { name: a[0], parent: a[1] === '-' ? null : a[1], j: a.slice(2, 5).map(Number), t: a.slice(5, 8).map(Number), group: a[8] || 'body', r: +(a[9] || 0) }; });
+let skinW = null;
+if (BONES.length) {
+  const b = pieces[0], n = b.P.length / 3, NB = BONES.length, [b0, b1, l0, l1] = (process.env.LEG || '0.4,0.56,0.56,0.8').split(',').map(Number), SPLIT = +(process.env.SPLIT || 0);
+  const sst = (a, c, v) => { const t = Math.min(1, Math.max(0, (v - a) / (c - a))); return t * t * (3 - 2 * t); };
+  const segD = (p, s) => { const d = [0, 1, 2].map(k => s.t[k] - s.j[k]), w = [0, 1, 2].map(k => p[k] - s.j[k]), L = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, u = L ? Math.min(1, Math.max(0, (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / L)) : 0; return Math.hypot(...[0, 1, 2].map(k => w[k] - u * d[k])); };
+  const W = new Float32Array(n * NB), body0 = BONES.findIndex(s => s.group === 'body');
+  for (let i = 0; i < n; i++) {
+    const p = [b.P[i * 3], b.P[i * 3 + 1], b.P[i * 3 + 2]], q = (p[0] > SPLIT ? 'F' : 'H') + (p[2] < 0 ? 'L' : 'R'), mb = sst(b0, b1, p[1]), ml = 1 - sst(l0, l1, p[1]);
+    let sum = 0;
+    BONES.forEach((s, k) => { const m = s.group === 'body' ? mb : s.group === q ? ml : 0, w = m && m / Math.max(segD(p, s) - s.r, .01) ** 4; W[i * NB + k] = w; sum += w; });
+    if (!sum) { W[i * NB + body0] = sum = 1; }
+    for (let k = 0; k < NB; k++) W[i * NB + k] /= sum;
+  }
+  // evened out over the mesh: each vertex halfway to its neighbours' mean (welded by position: the texture's seams split them)
+  const weld = new Uint32Array(n), wm = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(b.P[i * 3] * 1e4) + ',' + Math.round(b.P[i * 3 + 1] * 1e4) + ',' + Math.round(b.P[i * 3 + 2] * 1e4); if (!wm.has(k)) wm.set(k, wm.size); weld[i] = wm.get(k); }
+  const nw = wm.size, adj = Array.from({ length: nw }, () => new Set());
+  for (let t = 0; t < b.I.length; t += 3) for (let e = 0; e < 3; e++) { const a = weld[b.I[t + e]], c = weld[b.I[t + (e + 1) % 3]]; if (a !== c) { adj[a].add(c); adj[c].add(a); } }
+  let G = new Float32Array(nw * NB); const cnt = new Float32Array(nw);
+  for (let i = 0; i < n; i++) { for (let k = 0; k < NB; k++) G[weld[i] * NB + k] += W[i * NB + k]; cnt[weld[i]]++; }
+  for (let v = 0; v < nw; v++) for (let k = 0; k < NB; k++) G[v * NB + k] /= cnt[v];
+  for (let it = 0; it < +(process.env.SMOOTH ?? 3); it++) { const H = new Float32Array(nw * NB);
+    for (let v = 0; v < nw; v++) { const a = adj[v]; for (let k = 0; k < NB; k++) { let s = 0; for (const u of a) s += G[u * NB + k]; H[v * NB + k] = a.size ? .5 * G[v * NB + k] + .5 * s / a.size : G[v * NB + k]; } }
+    G = H; }
+  const J = new Uint8Array(n * 4), WW = new Float32Array(n * 4), ks = [...Array(NB).keys()];
+  for (let i = 0; i < n; i++) { const g = weld[i] * NB, top = ks.slice().sort((x, y) => G[g + y] - G[g + x]).slice(0, 4), s = top.reduce((t, k) => t + G[g + k], 0);
+    top.forEach((k, m) => { J[i * 4 + m] = k; WW[i * 4 + m] = G[g + k] / s; }); }
+  skinW = { J, W: WW };
+  LOG(`skin: ${NB} bones on ${n} vertices: ` + BONES.map((s, k) => { let t = 0; for (let i = 0; i < n * 4; i++) if (J[i] === k) t += WW[i]; return `${s.name} ${(t / n * 100).toFixed(1)}%`; }).join(', '));
+}
 /* ---------- the model, now that meta is complete ---------- */
 const out = new Document(), buf = out.createBuffer(), scene = out.createScene('Scene'), acc = (a, type) => out.createAccessor().setArray(a).setType(type).setBuffer(buf);
 const omat = out.createMaterial(NAME).setRoughnessFactor(1).setMetallicFactor(0);
 const root = out.createNode(NAME).setExtras({ prop: meta }); scene.addChild(root);
 for (const p of pieces) {
   const pr = out.createPrimitive().setMaterial(omat).setIndices(acc(p.I, 'SCALAR')).setAttribute('POSITION', acc(p.P, 'VEC3')).setAttribute('NORMAL', acc(p.N, 'VEC3')).setAttribute('TEXCOORD_0', acc(p.UV, 'VEC2'));
+  if (skinW && p.name === 'body') pr.setAttribute('JOINTS_0', acc(skinW.J, 'VEC4')).setAttribute('WEIGHTS_0', acc(skinW.W, 'VEC4'));
   const m = out.createNode(p.name === 'body' ? 'body' : p.name + '_mesh').setMesh(out.createMesh(p.name).addPrimitive(pr));   // quantizing puts its scale on this node
   if (p.name === 'body') root.addChild(m);
   else { const pivot = out.createNode(p.name).setTranslation(p.o); pivot.addChild(m); root.addChild(pivot); }   // the game turns the pivot about x
+}
+if (skinW) {   // the joints under the root, each placed from its parent's; the bind matrices undo the joints' rest places
+  const jn = {}, ibm = new Float32Array(BONES.length * 16);
+  BONES.forEach((s, k) => { const par = s.parent && BONES.find(x => x.name === s.parent); jn[s.name] = out.createNode(s.name).setTranslation(par ? [0, 1, 2].map(a => s.j[a] - par.j[a]) : s.j); ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -s.j[0], -s.j[1], -s.j[2], 1], k * 16); });
+  BONES.forEach(s => (s.parent ? jn[s.parent] : root).addChild(jn[s.name]));
+  const sk = out.createSkin('skeleton').setInverseBindMatrices(acc(ibm, 'MAT4')).setSkeleton(jn[BONES[0].name]); for (const s of BONES) sk.addJoint(jn[s.name]);
+  root.listChildren().find(c => c.getName() === 'body').setSkin(sk);
 }
 await out.transform(reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }), prune({ keepAttributes: true }));   // keep the UVs: the material here has no textures (the game brings them)
 const glb = await io.writeBinary(out); fs.writeFileSync(path.join(OUT, NAME + '.glb'), glb); fs.writeFileSync(path.join(OUT, NAME + '.glb.txt'), Buffer.from(glb).toString('base64'));

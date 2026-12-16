@@ -19,7 +19,11 @@
 //                                                          also raw (no quantization), uvw / err / flags for the simplifier
 //   ERASE="dark:x0:x1:y0:y1:z0:z1;flat@disc:cx:cy:r:z0:z1;odd:..."   paint marks out of the textures (see "marks" below)
 //   MAP="x0:x1:y0:y1:z0:z1:step"   print where the light texels sit in a box, to find such a mark (MAPAX=z: seen from the side)
+//   WHERE="u0:u1:v0:v1"            print where on the figure a rectangle of the texture lands (a mark seen in the texture)
+//   PATCHUV="u0:u1:v0:v1;..."      fill rectangles of the texture with the colour round them (a small mark on a plain ground)
 //   GRIP="back,off,tip"            where a handlebar sits in the closed hand (see "measurements" below)
+//   WEB=keep                       keep the triangles that join the two shins or feet (a figure that only ever stands: cutting
+//                                  them leaves holes where the knees touched)
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { quantize, reorder, prune } from '@gltf-transform/functions';
@@ -156,15 +160,24 @@ for (const n of KEEP) { const p = par(n);
   bindW[n] = M4().compose(JG[n], C[n], V3(UNIT, UNIT, UNIT)); }
 const IBM = KEEP.map(n => bindW[n].clone().invert()), RESTM = KEEP.map(n => M4().compose(restW[n], Q4(), V3(UNIT, UNIT, UNIT)));
 // weights: every joint the game does not keep hands its share to the nearest kept ancestor
-const mapTo = names.map(n => { let k = n; while (k && !KEEP.includes(k)) k = srcPar[k]; if (!k) throw new Error('no kept ancestor for ' + n); return KEEP.indexOf(k); });
+// (a stray joint outside the skeleton, such as a rig's extra root bone, hands its share to the hips)
+const mapTo = names.map((n, j) => { let k = n; while (k && !KEEP.includes(k)) k = srcPar[k]; if (k) return KEEP.indexOf(k);
+  let c = 0; for (let i = 0; i < NV * 4; i++) if (sj[i] === j && sw[i] > 0) c++; LOG(`  ${n} is outside the skeleton: its weights (${c}) go to the hips`); return KEEP.indexOf('Hips'); });
 for (const f of ['Left', 'Right']) { names.forEach((n, i) => { if (n.startsWith(f + 'Hand') && n !== f + 'Hand') mapTo[i] = KEEP.indexOf(f + 'Hand'); }); }   // the middle finger too: the hand is one piece
 const gj = new Uint8Array(NV * 4), gw = new Float32Array(NV * 4);
 for (let i = 0; i < NV; i++) { const m = new Map(); for (let q = 0; q < 4; q++) { const w = sw[i * 4 + q]; if (w > 0) { const k = mapTo[sj[i * 4 + q]]; m.set(k, (m.get(k) || 0) + w); } }
   const e = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), s = e.reduce((a, b) => a + b[1], 0); e.forEach(([k, w], q) => { gj[i * 4 + q] = k; gw[i * 4 + q] = w / s; }); }
 
+// a model standing with its feet together can have its shoes fused into one piece: the triangles that join the two shins or
+// feet stretch into a web between them as soon as the legs move apart, so they are cut (the thighs keep theirs: the crotch)
+const lowSide = k => /^Left(Leg|Foot|ToeBase)$/.test(KEEP[k]) ? 1 : /^Right(Leg|Foot|ToeBase)$/.test(KEEP[k]) ? 2 : 0;
+const idx1 = (() => { const o = []; let cut = 0;
+  for (let t = 0; t < idx0.length; t += 3) { const sd = [0, 1, 2].map(c => lowSide(gj[idx0[t + c] * 4])); if (process.env.WEB !== 'keep' && sd.includes(1) && sd.includes(2)) { cut++; continue; } o.push(idx0[t], idx0[t + 1], idx0[t + 2]); }
+  if (cut) LOG(`  ${cut} triangles joined the two shins or feet: cut`); return Uint32Array.from(o); })();
+
 /* ---------- 5. fewer triangles ---------- */
 const target = Math.max(3000, +TRIS) * 3, at = new Float32Array(NV * 5); for (let i = 0; i < NV; i++) { at[i * 5] = nor[i * 3]; at[i * 5 + 1] = nor[i * 3 + 1]; at[i * 5 + 2] = nor[i * 3 + 2]; at[i * 5 + 3] = uv[i * 2]; at[i * 5 + 4] = uv[i * 2 + 1]; }
-const [si, serr] = MeshoptSimplifier.simplifyWithAttributes(idx0, pos, 3, at, 5, [.5, .5, .5, OPT.uvw ?? 1, OPT.uvw ?? 1], null, target, OPT.err ?? .02, OPT.flags ? String(OPT.flags).split('+') : []);
+const [si, serr] = MeshoptSimplifier.simplifyWithAttributes(idx1, pos, 3, at, 5, [.5, .5, .5, OPT.uvw ?? 1, OPT.uvw ?? 1], null, target, OPT.err ?? .02, OPT.flags ? String(OPT.flags).split('+') : []);
 const used = new Int32Array(NV).fill(-1); let nv = 0; const order = [];
 for (const i of si) if (used[i] < 0) { used[i] = nv++; order.push(i); }
 const take = (src, n, T) => { const o = new T(nv * n); for (let k = 0; k < nv; k++) for (let c = 0; c < n; c++) o[k * n + c] = src[order[k] * n + c]; return o; };
@@ -211,8 +224,17 @@ if (process.env.MAP) { const [x0, x1, y0, y1, z0, z1, st = .01] = process.env.MA
     const gx = SIDE ? Math.floor((cz - z0) / st) : Math.floor((cx - x0) / st), gy = Math.floor((cy - y0) / st); g[gy][gx] += (CH < 0 ? .299 * data[q] + .587 * data[q + 1] + .114 * data[q + 2] : data[q + CH]); c[gy][gx]++; }
   LOG(`light texels, x ${x0}..${x1} left to right, y ${y1} at the top .. ${y0}, step ${st}`);
   for (let y = ny - 1; y >= 0; y--) LOG((y0 + (y + .5) * st).toFixed(3), [...g[y]].map((v, x) => !c[y][x] ? ' ' : ' .:-=+*#%@'[Math.min(9, Math.floor(v / c[y][x] / 25.6))]).join('')); }
+// WHERE="u0:u1:v0:v1": where on the figure (metres, as bound) a rectangle of the texture lands (u, v from the image's top left, 0..1):
+// to find a mark first seen in the texture, for ERASE
+if (process.env.WHERE) { const [u0, u1, v0, v1] = process.env.WHERE.split(':').map(Number), cells = new Map();
+  for (let t = 0; t < idx0.length; t += 3) { const i = idx0[t], j = idx0[t + 1], k = idx0[t + 2], u = (uv[i * 2] + uv[j * 2] + uv[k * 2]) / 3, v = (uv[i * 2 + 1] + uv[j * 2 + 1] + uv[k * 2 + 1]) / 3;
+    if (u < u0 || u > u1 || v < v0 || v > v1) continue; const key = [0, 1, 2].map(a => (Math.round((pos[i * 3 + a] + pos[j * 3 + a] + pos[k * 3 + a]) / 3 / .02) * .02).toFixed(2)).join(','); cells.set(key, (cells.get(key) || 0) + 1); }
+  LOG(`texture ${u0}..${u1} x ${v0}..${v1} lands in these 2 cm cells (triangles):`); for (const [k, m] of [...cells].sort((a, b) => b[1] - a[1]).slice(0, 12)) LOG('  ', k, m); }
+// PATCHUV="u0:u1:v0:v1;...": rectangles of the texture itself (u, v from the image's top left, 0..1) filled with the colour round
+// their edge, for a small mark that sits on a plain ground (a tag drawn on a sleeve); the normal map goes flat there
+const PATCHUV = (process.env.PATCHUV || '').split(';').filter(Boolean).map(s => s.split(':').map(Number));
 async function painted(texture, kind) {
-  if (!ERASE.length) return sharp(texture.getImage());
+  if (!ERASE.length && !PATCHUV.length) return sharp(texture.getImage());
   const { data, info } = await sharp(texture.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true }), W = info.width, H = info.height, ch = info.channels;
   for (const e of ERASE) { const [x0, x1, y0, y1, z0, z1] = e.b, mask = new Uint8Array(W * H); let nt = 0;
     for (let t = 0; t < idx0.length; t += 3) { const i = idx0[t], j = idx0[t + 1], k = idx0[t + 2];
@@ -234,9 +256,15 @@ async function painted(texture, kind) {
     if (e.mode !== 'flat') for (let r = 0; r < 3; r++) { const h2 = hit.slice(); for (const q of px) if (!hit[q] && (hit[q - 1] || hit[q + 1] || hit[q - W] || hit[q + W])) h2[q] = 1; hit = h2; }   // the soft rim of each stroke too
     for (const q of px) if (hit[q]) { n++; if (kind === 'rough') continue; for (let c = 0; c < 3; c++) data[q * ch + c] = bg[c]; }
     if (kind === 'base') LOG(`  erase ${e.mode}: ${nt} triangles, ${px.length} texels, ${n} repainted with rgb(${bg.join(',')})`); }
+  for (const [u0, u1, v0, v1] of PATCHUV) { const x0 = Math.floor(u0 * W), x1 = Math.ceil(u1 * W), y0 = Math.floor(v0 * H), y1 = Math.ceil(v1 * H), ring = [];
+    for (let x = x0 - 1; x <= x1 + 1; x++) for (const y of [y0 - 1, y1 + 1]) ring.push(y * W + x);
+    for (let y = y0; y <= y1; y++) for (const x of [x0 - 1, x1 + 1]) ring.push(y * W + x);
+    const med = c => ring.map(q => data[q * ch + c]).sort((p, q) => p - q)[ring.length >> 1], col = kind === 'normal' ? [128, 128, 255] : [0, 1, 2].map(med);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (let c = 0; c < 3; c++) data[(y * W + x) * ch + c] = col[c];
+    if (kind === 'base') LOG(`  patch ${u0}..${u1} x ${v0}..${v1}: ${(x1 - x0 + 1) * (y1 - y0 + 1)} texels, rgb(${col.join(',')})`); }
   return sharp(data, { raw: { width: W, height: H, channels: ch } });
 }
 if (tex.base) { const b = await (await painted(tex.base, 'base')).resize(BASE, BASE, { kernel: 'lanczos3' }).jpeg({ quality: OPT.q ?? 82, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + '_diff.jpg'), b); LOG(`${NAME}_diff.jpg ${BASE}px ${(b.length / 1024).toFixed(0)} kB`); }
 if (tex.normal && NORM) { const b = await (await painted(tex.normal, 'normal')).resize(NORM, NORM, { kernel: 'lanczos3' }).jpeg({ quality: 84, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + '_nor.jpg'), b); LOG(`${NAME}_nor.jpg ${NORM}px ${(b.length / 1024).toFixed(0)} kB`); }
 // roughness is the green channel of the model's packed map; the game reads green too, so a grey image does
-if (tex.orm && ROUGH) { const b = await sharp(tex.orm.getImage()).extractChannel(1).resize(ROUGH, ROUGH, { kernel: 'lanczos3' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + '_rough.jpg'), b); LOG(`${NAME}_rough.jpg ${ROUGH}px ${(b.length / 1024).toFixed(0)} kB`); }
+if (tex.orm && ROUGH) { const b = await (await painted(tex.orm, 'rough')).extractChannel(1).resize(ROUGH, ROUGH, { kernel: 'lanczos3' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + '_rough.jpg'), b); LOG(`${NAME}_rough.jpg ${ROUGH}px ${(b.length / 1024).toFixed(0)} kB`); }

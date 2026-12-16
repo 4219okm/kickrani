@@ -1,6 +1,6 @@
 #!/bin/bash
-# 승용차·배달 오토바이·거리 소품을 게임 형식으로 바꿔 assets/에 넣는다. 모델마다 설정은 cars/<이름>.env(탈것)나
-# street/<이름>.env(거리 소품)에 있다.
+# 승용차·배달 오토바이·거리 소품·동물·아이템을 게임 형식으로 바꿔 assets/에 넣는다. 모델마다 설정은 cars/<이름>.env(탈것),
+# street/<이름>.env(거리 소품), animals/<이름>.env(뼈대를 넣는 동물), items/<이름>.env(줍는 아이템)에 있다.
 #
 #   ./make.sh <이름> <내보낸 모델.glb>          예) ./make.sh evsuv ~/받은파일/evsuv.glb
 #   NOCOPY=1 ./make.sh <이름> <모델.glb>        assets/에 넣지 않고 만든 것만 남긴다 (확인용)
@@ -9,8 +9,8 @@
 # HDTRIS·HDOPT로 정한다(기본 40000, 2048). 로그는 만든 폴더에 남는다.
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; n=$1; src=$2; root="$(cd "$here/../.." && pwd)"
-env="$here/cars/$n.env"; [ -f "$env" ] || env="$here/street/$n.env"
-if [ ! -f "$env" ] || [ ! -f "$src" ]; then echo "usage: make.sh <name> <model.glb>  (names: $(cd "$here" && ls cars/*.env street/*.env | sed 's/.*\///; s/\.env//' | tr '\n' ' '))"; exit 1; fi
+env="$here/cars/$n.env"; [ -f "$env" ] || env="$here/street/$n.env"; [ -f "$env" ] || env="$here/animals/$n.env"; [ -f "$env" ] || env="$here/items/$n.env"
+if [ ! -f "$env" ] || [ ! -f "$src" ]; then echo "usage: make.sh <name> <model.glb>  (names: $(cd "$here" && ls cars/*.env street/*.env animals/*.env items/*.env 2>/dev/null | sed 's/.*\///; s/\.env//' | tr '\n' ' '))"; exit 1; fi
 src="$(cd "$(dirname "$src")" && pwd)/$(basename "$src")"
 out=$(mktemp -d "${TMPDIR:-/tmp}/make-$n-XXXX")
 (

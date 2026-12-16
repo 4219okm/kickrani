@@ -172,7 +172,8 @@ function codeScooter() {
 
 /* ---------- rider: the Pangyo developer, posed on the scooter with IK ---------- */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const initPeople = () => PPL.initPeople(M.assets.rig, M.assets.hero);
+export const initPeople = () => PPL.initPeople(M.assets.rig, M.assets.hero, M.assets.folk);
+export const FOLK_N = Object.keys(PPL.FOLK_SET);
 // plays a clip straight onto the bones (every animated bone is written on each call)
 function sampler(clip, b) {
   const items = [];
@@ -523,7 +524,8 @@ export function bus(route = pick(ROUTES)) {
 export function deliveryBike() {
   const a = M.assets && M.assets.dbike, g = a && a.gltf ? modelBike(a) : codeBike(), S = g.userData.seat;
   // rider posed sitting: hips over the seat, feet on the footboard, hands on the grips (S: where they are on this bike)
-  { const f = PPL.figure('delivery'), m = f.root, b = f.b, sc = .95; m.scale.setScalar(sc); g.add(m); g.userData.rider = m;
+  // (a modelled rider keeps his own height; the hips are where the rig has them either way, so the seat finds them the same)
+  { const f = PPL.figure('delivery'), m = f.root, b = f.b, sc = f.model ? f.tall : .95; m.scale.setScalar(sc); g.add(m); g.userData.rider = m;
     const rest = {}; for (const k in b) rest[k] = b[k].quaternion.clone();
     g.userData.free = () => f.mesh.skeleton.dispose();
     g.userData.poseRider = () => {
@@ -586,7 +588,50 @@ function codeBike() {
 }
 
 /* ---------- water deer (고라니) ---------- */
+/* The modelled deer (tools/props, animals/gorani.env): one skinned mesh on a skeleton laid in by hand, every bone at rest lined up
+   with the world. It stands along x, its front to +x, its head turned to its left (-z): it looks at whoever is on that side.
+   run(a) bounds it: a is the game's hop phase, one bound for every half turn of a * .9 (the hop's height is |sin(a * .9)|):
+   stretched out at the top of the leap, gathered under it at take-off and landing */
+let DEER = null;
+function deerModel() {
+  const A = M.assets.gorani; if (!A || !A.scene) return null;
+  if (!DEER) {
+    let src = null; A.scene.traverse(o => { if (o.isSkinnedMesh) src = o; }); if (!src) return null;
+    // the bounds in metres, from the skinned mesh at rest (its raw positions are stored squeezed), with room for the legs' swing
+    src.geometry.userData.shared = 1; A.scene.updateMatrixWorld(true); src.computeBoundingSphere(); const sphere = src.boundingSphere.clone(); sphere.radius += .3;
+    DEER = { src, sphere, mat: new THREE.MeshStandardMaterial({ ...A.tex, roughness: 1, metalness: 0 }) };
+  }
+  const b = {}, rec = o => { if (o.isMesh) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name] = c; return c; };
+  const root = rec(A.scene), m = new THREE.SkinnedMesh(DEER.src.geometry, DEER.mat); m.castShadow = true; root.add(m);
+  m.bind(new THREE.Skeleton(DEER.src.skeleton.bones.map(x => b[x.name]), DEER.src.skeleton.boneInverses), new THREE.Matrix4());
+  m.boundingSphere = DEER.sphere.clone();
+  return { root, b, mesh: m };
+}
+// the legs stand as modelled, one of each pair a step ahead: these bring each pair together, so the two swing as one
+const LEAN = { FLu: .03, FRu: -.03, HLu: .1, HRu: -.1 };
 export function gorani() {
+  const D = deerModel();
+  if (D) {
+    const g = new THREE.Group(); g.userData.kind = 'gorani'; g.add(D.root); g.userData.h = 1.2; g.userData.mirror = 1;
+    const b = D.b, T = Math.PI * 2;
+    g.userData.run = a => {
+      const s = (a * .9 / Math.PI) % 1, c = Math.cos(s * T), sn = Math.sin(s * T), lag = Math.cos(s * T - .5);   // c: 1 on the ground, -1 at the top
+      b.FLu.rotation.z = LEAN.FLu - c * .5; b.FRu.rotation.z = LEAN.FRu - lag * .5;            // fronts reach out at the top, fold back under
+      b.FLl.rotation.z = -Math.max(0, c) * .7; b.FRl.rotation.z = -Math.max(0, lag) * .7;   // and tuck their hooves as they come down
+      b.HLu.rotation.z = LEAN.HLu + c * .45; b.HRu.rotation.z = LEAN.HRu + lag * .45;           // hinds push back at the top, swing under
+      b.HLl.rotation.z = Math.max(0, c) * .4 - Math.max(0, -c) * .15; b.HRl.rotation.z = Math.max(0, lag) * .4 - Math.max(0, -lag) * .15;
+      b.root.rotation.z = sn * .1;                                                            // nose up leaving the ground, down coming in
+      b.neck.rotation.set(0, -.3, -sn * .06); b.head.rotation.set(0, -.3, -sn * .06);          // half turned to where it runs, kept level
+      b.earL.rotation.x = -.5; b.earR.rotation.x = .5;                                          // ears laid back
+    };
+    g.userData.idle = t => {   // stands and watches: breathing, a slow look about, now and then an ear
+      b.root.rotation.z = Math.sin(t * 2.2) * .008; b.neck.rotation.y = Math.sin(t * .7) * .12; b.head.rotation.x = Math.sin(t * .9) * .05;
+      const f = t % 3.1; b.earL.rotation.x = f < .25 ? -Math.sin(f / .25 * Math.PI) * .5 : 0; const e = (t + 1.3) % 4.3; b.earR.rotation.x = e < .25 ? Math.sin(e / .25 * Math.PI) * .5 : 0;
+    };
+    g.userData.idle(0);
+    g.userData.free = () => D.mesh.skeleton.dispose();
+    return g;
+  }
   const g = new THREE.Group(); g.userData.kind = 'gorani';
   const body = mesh(G('gb', () => new THREE.CapsuleGeometry(.24, .62, 8, 16).rotateZ(Math.PI / 2)), M.fur, 0, .82, 0); g.add(body);
   g.add(mesh(G('gb2', () => new THREE.CapsuleGeometry(.17, .4, 6, 12).rotateZ(Math.PI / 2)), M.furLight, 0, .72, 0));
@@ -613,8 +658,17 @@ export function gorani() {
 }
 
 /* ---------- obstacles and pickups ---------- */
+// a modelled obstacle (tools/props, street/<name>.env): its mesh shared, its paint lit back at night as the reflective tape is
+const OBST = {};
+function obstacle(n) {
+  const A = M.assets.obst && M.assets.obst[n]; if (!A) return null;
+  if (!OBST[n]) { let src = null; A.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null; src.geometry.userData.shared = 1;
+    const m = new THREE.MeshStandardMaterial({ ...A.tex, roughness: 1, metalness: 0, emissive: 0xffffff, emissiveMap: A.tex.map, emissiveIntensity: 0 }); night.mats.push(m); m.userData.reflect = 1;
+    src.updateWorldMatrix(true, false); OBST[n] = { geo: src.geometry, mat: m, at: src.matrixWorld.clone() }; }
+  const o = new THREE.Mesh(OBST[n].geo, OBST[n].mat); o.matrixAutoUpdate = false; o.matrix.copy(OBST[n].at); o.castShadow = true; o.receiveShadow = true; return o;
+}
 export function cone() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), mo = obstacle('cone'); if (mo) { g.add(mo); return g; }
   const pts = [new THREE.Vector2(0, .78), new THREE.Vector2(.04, .78), new THREE.Vector2(.19, .06), new THREE.Vector2(.21, .04), new THREE.Vector2(0, .04)];
   g.add(mesh(G('cone', () => new THREE.LatheGeometry(pts, 24)), M.orange));
   g.add(mesh(G('cband', () => new THREE.CylinderGeometry(.115, .145, .14, 24, 1, true)), M.reflect, 0, .48, 0));
@@ -622,8 +676,21 @@ export function cone() {
   g.add(mesh(G('cbase', () => new RoundedBoxGeometry(.5, .05, .5, 2, .02)), M.black, 0, .025, 0));
   return g;
 }
+// the modelled barrier is one 1.45 m board pair on two A-frames: four of them in a row make the same 5.8 m fence, each with its lamp
+const BLINK = { t: 0 };
 export function barrierFence() {
   const g = new THREE.Group();
+  if (M.assets.obst && M.assets.obst.barrier) {
+    const lampM = MAT1('flampB', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xff8a18, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    for (let i = 0; i < 4; i++) {
+      const u = obstacle('barrier'); if (!u) break; const p = new THREE.Group(); p.position.x = (i - 1.5) * 1.45; p.add(u); g.add(p);
+      // the amber lamp on each unit's post (where the model has it): they flash together, as a row of them does
+      const lamp = new THREE.Sprite(lampM); lamp.scale.set(.55, .55, 1); lamp.position.set(p.position.x + .619, 1.215, .03); g.add(lamp);
+      if (i === 0) lamp.onBeforeRender = () => { const t = performance.now() / 1000; if (t !== BLINK.t) { BLINK.t = t; lampM.opacity = (t * 1.6) % 1 < .5 ? 1 : .18; } };
+      if (i === 0) g.userData.blinker = lamp;
+    }
+    if (g.children.length) return g;
+  }
   const st = MAT1('fence', () => { const m = new THREE.MeshStandardMaterial({ map: TX.stripes(), roughness: .5, emissive: 0xffffff, emissiveMap: TX.stripes('#ff3a00', '#ffffff'), emissiveIntensity: 0 }); night.mats.push(m); m.userData.reflect = 1; return m; });
   g.add(mesh(G('fbar', () => new THREE.BoxGeometry(5.6, .32, .06)), st, 0, .9, 0));
   g.add(mesh(G('fbar', () => new THREE.BoxGeometry(5.6, .32, .06)), st, 0, .45, 0));
@@ -650,8 +717,25 @@ export function ramp() {
   const l = labelMesh('점프!', 1.4, .5, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .17; l.position.set(0, .3, .2); g.add(l);
   return g;
 }
+// a modelled pickup (tools/props, items/<name>.env): its mesh shared, its middle at the group's origin (the game spins it about
+// its upright axis there and bobs it); a faint glow of its own colours keeps it readable in shade. Missing, it is drawn up in code
+const ITEM = {};
+function itemModel(n, glow) {
+  const A = M.assets.items && M.assets.items[n]; if (!A) return null;
+  if (!ITEM[n]) { let src = null; A.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null; src.geometry.userData.shared = 1;
+    src.updateWorldMatrix(true, false); const at = src.matrixWorld.clone(), ge = src.geometry; if (!ge.boundingBox) ge.computeBoundingBox();
+    const bb = ge.boundingBox.clone().applyMatrix4(at); at.premultiply(new THREE.Matrix4().makeTranslation(0, -(bb.min.y + bb.max.y) / 2, 0));
+    const m = new THREE.MeshStandardMaterial({ ...A.tex, roughness: 1, metalness: 0, emissive: 0xffffff, emissiveMap: A.tex.map, emissiveIntensity: .14 });
+    // the battery's charge lights: whatever the texture paints green glows (the strip on its front), the black case does not
+    if (glow) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(${glow.map(v => v.toFixed(2)).join(',')}) * clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 3.0, 0.0, 1.0);`); };
+      m.customProgramCacheKey = () => 'itemglow'; }
+    ITEM[n] = { geo: ge, mat: m, at }; }
+  const o = new THREE.Mesh(ITEM[n].geo, ITEM[n].mat); o.matrixAutoUpdate = false; o.matrix.copy(ITEM[n].at); o.castShadow = true; return o;
+}
 export function coffeeCup() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), mo = itemModel('coffee');
+  if (mo) { g.add(mo); const glow = new THREE.Sprite(MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.3, 1.3, 1); g.add(glow); return g; }
   const pts = [new THREE.Vector2(0, -.22), new THREE.Vector2(.13, -.22), new THREE.Vector2(.18, .2), new THREE.Vector2(0, .2)];
   g.add(mesh(G('cup', () => new THREE.LatheGeometry(pts, 24)), MAT1('cup', () => new THREE.MeshPhysicalMaterial({ color: 0xf6f4ee, roughness: .35, clearcoat: .5 }))));
   g.add(mesh(G('sleeve', () => new THREE.CylinderGeometry(.17, .155, .14, 24, 1, true)), MAT1('sleeve', () => new THREE.MeshStandardMaterial({ color: 0x8a5a35, roughness: .9, side: THREE.DoubleSide })), 0, .02, 0));
@@ -662,7 +746,8 @@ export function coffeeCup() {
   return g;
 }
 export function battery() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), mo = itemModel('battery', [.55, 1.6, .12]);
+  if (mo) { g.add(mo); const glow = new THREE.Sprite(MAT1('bglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xb6ff40, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.6, 1.6, 1); g.add(glow); return g; }
   g.add(mesh(G('bcase', () => new RoundedBoxGeometry(.36, .58, .22, 3, .05)), M.black));
   g.add(mesh(G('btip', () => new THREE.BoxGeometry(.14, .06, .12)), M.chrome, 0, .32, 0));
   const bar = MAT1('bbar', () => new THREE.MeshStandardMaterial({ color: 0x9be000, emissive: 0x7fe000, emissiveIntensity: 1.4, toneMapped: true }));
@@ -671,7 +756,8 @@ export function battery() {
   return g;
 }
 export function helmetItem() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), mo = itemModel('helmet');
+  if (mo) { g.add(mo); const glow = new THREE.Sprite(MAT1('hglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffe070, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.8, 1.8, 1); g.add(glow); return g; }
   g.add(mesh(G('hshell', () => new THREE.SphereGeometry(.3, 24, 16, 0, Math.PI * 2, 0, Math.PI * .55)), MAT1('hshell', () => new THREE.MeshPhysicalMaterial({ color: 0xffd23f, roughness: .2, clearcoat: 1, emissive: 0x553300, emissiveIntensity: .4 }))));
   g.add(mesh(G('hrim', () => new THREE.TorusGeometry(.29, .025, 8, 32).rotateX(Math.PI / 2)), M.black));
   const glow = new THREE.Sprite(MAT1('hglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffe070, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.8, 1.8, 1); g.add(glow);

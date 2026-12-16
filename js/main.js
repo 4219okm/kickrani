@@ -112,9 +112,13 @@ const vehTex = n => { const t = { map: TL(n + '_diff.jpg'), ormMap: TL(n + '_orm
 // a phone keeps the light ones
 const VEH = n => MOB ? n : n + '_hd';
 // the street props made the same way (city.js setProps); each one missing is drawn up in code as before
-const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant'];
+const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant', 'bollard'], PROP_ORM = new Set(['bins', 'bollard']);   // the steel ones keep their metal
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
-let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length;
+// the obstacles and the water deer modelled the same way; the people modelled like the rider (people.js FOLK_SET)
+const OBST_N = ['cone', 'barrier'];
+// the pickups too (actors.js coffeeCup, battery, helmetItem)
+const ITEM_N = ['coffee', 'battery', 'helmet'];
+let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.length + ITEM_N.length + 1 + ACT.FOLK_N.length;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -137,7 +141,12 @@ const loads = [
   // the delivery bike's model (one version for both); without it the bike is drawn up in code
   gltfBin('delivbike.glb').then(g => AS.dbike = { gltf: g, ...modelTex('delivbike'), hd: !MOB }, e => console.warn('delivbike', e)),
   // the bins are steel: their maps are a vehicle's (roughness and metal in one)
-  ...PROP_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.props = AS.props || {})[n] = { scene: g.scene, tex: n === 'bins' ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
+  ...PROP_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.props = AS.props || {})[n] = { scene: g.scene, tex: PROP_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
+  // each one missing is drawn up in code as before (actors.js)
+  ...OBST_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.obst = AS.obst || {})[n] = { scene: g.scene, tex: modelTex(VEH(n)) }, e => console.warn(n, e))),
+  ...ITEM_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.items = AS.items || {})[n] = { scene: g.scene, tex: modelTex(VEH(n)) }, e => console.warn(n, e))),
+  gltfBin(VEH('gorani') + '.glb').then(g => AS.gorani = { scene: g.scene, tex: modelTex(VEH('gorani')) }, e => console.warn('gorani', e)),
+  ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
@@ -645,7 +654,7 @@ function autoDrive(cx, hw, vLat, dt) {
   return clamp(P.vx + (want - P.vx) / steerLag(dt, false), -vLat, vLat);
 }
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
-const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.6, .35, 1.35], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.8, .15, 1.15], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
+const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.65, .3, 1.3], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.85, .15, 1.2], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
 function bakeVehicle(g) {
   const u = g.userData, ex = new Set();
   for (const k of ['wheels', 'blink', 'head', 'tailF']) if (Array.isArray(u[k])) u[k].forEach(x => ex.add(x));
@@ -712,7 +721,7 @@ function spawnPathObstacle(dd) {
   if ((t === 'kiosk' || t === 'planter' || t === 'cone') && !spotFree(cx, SP - 10, SP + 6, hw)) return;
   if (t === 'kiosk' || t === 'planter') { const o = off(); const g = t === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(cx + o, y, SP); g.rotation.y = rnd(-.3, .3); addDyn({ g, t, v: 0, x: cx + o }); return; }
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.px(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), SP - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
-  if (t === 'gorani') { const g = ACT.gorani(); const sd = Math.random() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, SP); g.rotation.y = sd > 0 ? Math.PI : 0; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
+  if (t === 'gorani') { const g = ACT.gorani(); const sd = Math.random() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, SP); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
 }
 function spawnWaiting(z) {
   if (!AS.rig) return;
@@ -757,7 +766,8 @@ function spawnObstacle() {
   if (!spotFree(l, SP - 8, SP + 8, 1.2)) { l = LANES.find(x => spotFree(x, SP - 8, SP + 8, 1.2)); if (l === undefined) return; }
   if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, SP, l); if (o && t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
   if (t === 'bike') { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(l, 0, SP); addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); return; }
-  if (t === 'gorani') { const g = ACT.gorani(); const s = Math.random() < .5 ? 1 : -1; g.position.set(s > 0 ? 12 : -16, 0, SP); g.rotation.y = s > 0 ? Math.PI : 0; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); return; }
+  // the modelled deer looks to its left: mirrored when it comes from the left, so that it always looks at the rider
+  if (t === 'gorani') { const g = ACT.gorani(); const s = Math.random() < .5 ? 1 : -1; g.position.set(s > 0 ? 12 : -16, 0, SP); g.rotation.y = s > 0 ? Math.PI : 0; if (g.userData.mirror && s < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); return; }
   if (t === 'ped') { spawnCrosser(SP); dyn[dyn.length - 1].jay = 1; return; }
   if (t === 'cone') {
     const ls = LANES.filter(x => spotFree(x, SP - 8, SP + 3, 1)).sort(() => Math.random() - .5).slice(0, dist > 600 && Math.random() < .5 ? 2 : 1);
@@ -1073,7 +1083,9 @@ function step(dt) {
     if (o.t === 'gorani') {
       const legs = g.userData.legs;
       if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warnT = 1.6; warnTxt = '고라니 출몰!'; }
-      if (o.go) { o.a += dt * 11; g.position.x += o.dir * 7.5 * dt; g.position.y = (o.by || 0) + Math.abs(Math.sin(o.a * .9)) * .45; legs.forEach((l, k) => l.rotation.z = Math.sin(o.a * 1.8 + k * 1.3) * .7); g.userData.head.rotation.z = Math.sin(o.a) * .1; }
+      if (o.go) { o.a += dt * 11; g.position.x += o.dir * 7.5 * dt; g.position.y = (o.by || 0) + Math.abs(Math.sin(o.a * .9)) * .45;
+        if (g.userData.run) g.userData.run(o.a); else { legs.forEach((l, k) => l.rotation.z = Math.sin(o.a * 1.8 + k * 1.3) * .7); g.userData.head.rotation.z = Math.sin(o.a) * .1; } }
+      else if (g.userData.idle) g.userData.idle(o.idle = (o.idle || 0) + dt);
       o.x = g.position.x;
     }
     if (o.t === 'ped') {

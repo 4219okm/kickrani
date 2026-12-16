@@ -8,15 +8,25 @@ const KEEP = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'HeadTop_End'
   'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle1', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddle1',
   'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 const BI = Object.fromEntries(KEEP.map((n, i) => [n, i])), PRE = 'mixamorig';
-let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {};
+let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {}, FOLK = {};
+/* People modelled outside the game the way the rider is (tools/character): file name -> [the kind of person they stand in for,
+   how tall they are meant to stand, m]. Where a kind has some, most people of that kind are drawn from them; the rest are still
+   drawn up in code, which keeps the street varied */
+export const FOLK_SET = { office_m: ['office', 1.76], office_f: ['office', 1.63], casual_m: ['casual', 1.75], casual_f: ['casual', 1.62], elder_f: ['park', 1.55], jog_m: ['jog', 1.76], jog_f: ['jog', 1.65], elder_m: ['park', 1.68], office_m2: ['office', 1.78], office_f2: ['office', 1.65], casual_m2: ['casual', 1.76], casual_f2: ['casual', 1.64], delivery_m: ['delivery', 1.80], staff_f: ['staff', 1.63], staff_m: ['staff', 1.75], delivery_m2: ['delivery', 1.78] };
+// how many of a kind are modelled people: more of them the more models the kind has to choose from (one .7, two .85, three or more .92)
+const FOLK_SHARE = n => Math.min(.92, .55 + .15 * n), FR = TX.rng(5150);   // its own dice: the course's (Math.random) stay as they were
+// kinds that all dress alike (riders, cafe staff): always modelled when there is a model, taken in turn so that two side by side differ
+const UNIFORM = { delivery: 1, staff: 1 }, TURN = {};
 // a figure at scale 1: overall height, hip joint and ankle joint above the ground
 export const HEIGHT = 1.81, HIP = 1.04, ANKLE = .084;
 const DIM = { height: HEIGHT, hip: HIP, ankle: ANKLE, leg: .885 };   // leg: knee and shin together
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const bump = (v, c, w) => Math.max(0, 1 - ((v - c) / w) ** 2);
 
-export function initPeople(rig, hero) {
-  SRC = rig; setHero(hero); const r = cloneRig(); r.root.updateMatrixWorld(true);
+export function initPeople(rig, hero, folk = {}) {
+  SRC = rig; HERO = modelled(hero);
+  for (const n in FOLK_SET) { const f = modelled(folk[n]); if (!f) continue; const [kind, h] = FOLK_SET[n]; f.tall = h / f.dim.height; f.name = n; (FOLK[kind] = FOLK[kind] || []).push(f); }
+  const r = cloneRig(); r.root.updateMatrixWorld(true);
   for (const n of KEEP) { J[n] = r.b[n].getWorldPosition(new THREE.Vector3()); INV.push(r.b[n].matrixWorld.clone().invert()); }
   MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0, envMapIntensity: .5 });
   // every design is drawn up now, while the game is still loading: nobody's first appearance costs a frame later,
@@ -29,20 +39,24 @@ function cloneRig() {
   const rec = o => { if (o.isMesh || o.isBone && !keep.has(o.name)) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name.slice(PRE.length)] = c; return c; };
   return { root: rec(SRC.scene), b };
 }
-/* The rider is modelled and textured outside the game (tools/character turns the model into this form): a skinned mesh on a
-   skeleton with the rig's bone names and rest frames but the model's own proportions, so the same clips and poses drive it.
-   hero: { gltf, map, roughnessMap, normalMap }. Without it the rider is drawn up in code like everyone else. */
-function setHero(h) {
-  if (!h || !h.gltf) return; let src = null; h.gltf.scene.traverse(o => { if (o.isSkinnedMesh) src = o; });
-  const arm = h.gltf.scene.getObjectByName('Armature'), dim = arm && arm.userData.figure; if (!src || !dim) return;
-  src.geometry.userData.shared = 1;
-  HERO = { scene: h.gltf.scene, src, dim, mat: new THREE.MeshStandardMaterial({ map: h.map, roughnessMap: h.roughnessMap || null, normalMap: h.normalMap || null, roughness: 1, metalness: 0 }) };
+/* The rider, and some of the people, are modelled and textured outside the game (tools/character turns a model into this form):
+   a skinned mesh on a skeleton with the rig's bone names and rest frames but the model's own proportions, so the same clips and
+   poses drive it. h: { gltf, map, roughnessMap, normalMap }. Without the rider's, the rider is drawn up in code like everyone else */
+function modelled(h) {
+  if (!h || !h.gltf) return null; let src = null; h.gltf.scene.traverse(o => { if (o.isSkinnedMesh) src = o; });
+  const arm = h.gltf.scene.getObjectByName('Armature'), dim = arm && arm.userData.figure; if (!src || !dim) return null;
+  // its bounds as it stands at rest, in metres: the mesh is stored squeezed (quantized) and its bones' bind matrices undo that, so
+  // the bounds come from the skinned mesh, not from its raw positions. A walking person reaches a little further than that
+  src.geometry.userData.shared = 1; h.gltf.scene.updateMatrixWorld(true); src.computeBoundingSphere(); const sphere = src.boundingSphere.clone(); sphere.radius += .15 * dim.height;
+  return { scene: h.gltf.scene, src, dim, sphere, mat: new THREE.MeshStandardMaterial({ map: h.map, roughnessMap: h.roughnessMap || null, normalMap: h.normalMap || null, roughness: 1, metalness: 0 }) };
 }
-function heroFigure() {
+function modelFigure(F, tall) {
   const b = {}, rec = o => { if (o.isMesh) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name.slice(PRE.length)] = c; return c; };
-  const root = rec(HERO.scene), s = HERO.src, m = new THREE.SkinnedMesh(s.geometry, HERO.mat); m.castShadow = true; m.receiveShadow = true; root.add(m);
+  const root = rec(F.scene), s = F.src, m = new THREE.SkinnedMesh(s.geometry, F.mat); m.castShadow = true; m.receiveShadow = true; root.add(m);
   m.bind(new THREE.Skeleton(s.skeleton.bones.map(x => b[x.name.slice(PRE.length)]), s.skeleton.boneInverses), new THREE.Matrix4());
-  return { root, b, mesh: m, tall: 1, carry: false, dim: HERO.dim };
+  // the bounds worked out once (skinning them afresh for every new person would cost a frame now and then)
+  m.boundingSphere = F.sphere.clone(); m.boundingBox = new THREE.Box3().setFromCenterAndSize(m.boundingSphere.center, new THREE.Vector3(1, 1, 1).multiplyScalar(m.boundingSphere.radius * 2));
+  return { root, b, mesh: m, tall, carry: false, dim: F.dim, model: true };
 }
 export function clip(name) {
   if (CLIPS[name]) return CLIPS[name];
@@ -318,8 +332,11 @@ const MIX = { office: ['office', 'office', 'office', 'casual'], casual: ['casual
 
 // a posable figure: root (faces +z), bones by short name, the skinned mesh, how tall the design stands (scale) and its measurements at scale 1
 export function figure(kind = 'any', r, v) {
-  if (kind === 'rider' && HERO) return heroFigure();
-  const D = design(r === undefined && MIX[kind] ? MIX[kind][Math.floor(Math.random() * MIX[kind].length)] : kind, r, v), { root, b } = cloneRig();
+  if (kind === 'rider' && HERO) return modelFigure(HERO, 1);
+  const k = r === undefined && MIX[kind] ? MIX[kind][Math.floor(Math.random() * MIX[kind].length)] : kind, D = design(k, r, v), fl = r === undefined && FOLK[k];
+  if (fl && UNIFORM[k]) { const F = fl[TURN[k] = ((TURN[k] ?? -1) + 1) % fl.length]; return modelFigure(F, F.tall * lerp(.97, 1.03, FR())); }
+  if (fl && FR() < FOLK_SHARE(fl.length)) { const F = fl[Math.floor(FR() * fl.length)]; return modelFigure(F, F.tall * lerp(.97, 1.03, FR())); }
+  const { root, b } = cloneRig();
   const m = new THREE.SkinnedMesh(D.geo, MAT); m.castShadow = true; m.receiveShadow = true; root.add(m);
   m.bind(new THREE.Skeleton(KEEP.map(n => b[n]), INV), new THREE.Matrix4());
   m.boundingSphere = D.geo.boundingSphere.clone(); m.boundingBox = new THREE.Box3().setFromCenterAndSize(m.boundingSphere.center, new THREE.Vector3(1, 1, 1).multiplyScalar(m.boundingSphere.radius * 2));
@@ -329,4 +346,4 @@ export function figure(kind = 'any', r, v) {
 let HANG = null;
 export function hang() { return HANG || (HANG = ['Arm', 'ForeArm', 'Hand'].map(n => ['Left' + n, new THREE.Quaternion().fromArray(clip('idle').tracks.find(t => t.name === PRE + 'Left' + n + '.quaternion').values, 0)])); }
 export const kinds = () => Object.fromEntries(Object.entries(KIND).map(([k, l]) => [k, l.length]));
-export function stats() { const o = {}; for (const k in DES) o[k] = DES[k].geo.index.count / 3; return o; }
+export function stats() { const o = {}; for (const k in DES) o[k] = DES[k].geo.index.count / 3; for (const k in FOLK) for (const F of FOLK[k]) o[F.name] = F.src.geometry.index.count / 3; return o; }

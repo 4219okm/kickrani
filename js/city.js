@@ -810,6 +810,9 @@ export function furniture(type, x, face = 1) {
     g.userData.prop = { k: 'pubbike', items: [0, 1, 2, 3].map(i => [-face * .27, y, (i - 1.5) * .72, face * Math.PI / 2 + (i % 2 ? .05 : -.04)]), c: [-face * .27, .72, 0], r: 1.9, far: PROPS.mob ? 60 : 95 };
     g.userData.cols = [{ x: -face * .27, hx: .9, hz: 1.42, h: 1.1, why: 'furn' }]; return g;
   }
+  if (type === 'bollards' && PROPS.bollard) {   // five steel posts in a line along the kerb (the course's collider for the row stays)
+    g.userData.prop = { k: 'bollard', items: [0, 1, 2, 3, 4].map(i => [0, y, (i - 2) * 1.5, i * 1.3]), c: [0, .5, 0], r: 3.2, far: PROPS.mob ? 60 : 85 }; return g;
+  }
   if (type === 'bench' && MODELS.bench) {
     const b = scanned('bench'); b.scale.setScalar(1.55); b.rotation.y = -face * Math.PI / 2; b.position.y = y; g.add(b);
   } else if (type === 'bench') {
