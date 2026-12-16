@@ -470,9 +470,9 @@ function autoDrive(cx, hw, vLat, dt) {
       mark(k, lo, hi, cls === 1 ? 25 : cls === 2 ? jc : 1000 - 5 * k, cls === 1 ? 0 : 2); if (cls === 2) rows.push(k, lo, hi);
       if (cls !== 1 && kf < 0) { kf = k; lf = lo; hf = hi; }
     }
-    // be out of its way a moment before it arrives, not at the last instant (steering takes time to bite, longer in the rain);
-    // for something that can be jumped, being in its way that late simply means jumping it
-    for (let n = 1; n <= nose && kf - n >= 0; n++) if ((kf - n) * DT >= free) { mark(kf - n, lf, hf, cls === 2 ? jc : 60, 0); if (cls === 2) rows.push(kf - n, lf, hf); }
+    // be out of its way a moment before it arrives, not at the last instant (steering takes time to bite, longer in the rain).
+    // These rows only cost; the jump itself is decided by the rows in which it is really alongside, so cutting across in front of it is not a jump
+    for (let n = 1; n <= nose && kf - n >= 0; n++) if ((kf - n) * DT >= free) mark(kf - n, lf, hf, cls === 2 ? jc : 60, 0);
     if (rows.length) J.push({ tj, air: jmp === 2, rows });
     if (autoX && cls) autoX.o.push([ref._id || (ref._id = ++autoId), kind, k0, k1, +dbg.toFixed(2), +hx.toFixed(2), cls, +kz.toFixed(1)]);
   };
@@ -483,7 +483,9 @@ function autoDrive(cx, hw, vLat, dt) {
       if (o.got) continue;
       let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k]); if (z < zb) { zb = z; kb = k; } }
       if (zb > 1.1 + V[kb] * DT * .5 || Math.abs(o.y0 - (GY[kb] + Y[kb] + 1)) > 1.05 || kb * DT > tEmpty) continue;
-      const worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : .6;
+      let worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : .6;
+      // the only battery that what is left in the scooter can still reach: missing it may end the run, so it is worth squeezing for (never worth a hit)
+      if (o.kind === 'batt' && batt < 40 && !dyn.some(q => q !== o && q.t === 'item' && q.kind === 'batt' && !q.got && q.g.position.z < z0 - 1 && -q.g.position.z < speed * tEmpty * .8)) worth = Math.max(worth, 10 * (40 - batt));
       mark(kb, o.x - CX[kb] - .6, o.x - CX[kb] + .6, -worth * (1 - .3 * kb / K), 0);   // the nearer one first: a far one may still be there later
       if (autoX && o.kind !== 'coffee') autoX.o.push([o._id || (o._id = ++autoId), o.kind, kb, kb, +(o.x - CX[kb]).toFixed(2), .6, 0, kb]); continue;
     }
@@ -518,11 +520,17 @@ function autoDrive(cx, hw, vLat, dt) {
   for (let k = 0; k < K; k++) { i = NX[k * M + i]; U[k + 1] = (i - half) * CELL; worst = Math.max(worst, C[(k + 1) * M + i]); }
   // 4. act on it: jump if the route goes over something low, use the boost on a clear stretch of road, steer to the next cell
   let tj = 9, air = false;
-  for (const j of J) { let on = false; for (let n = 0; n < j.rows.length && !on; n += 3) on = U[j.rows[n]] > j.rows[n + 1] - .01 && U[j.rows[n]] < j.rows[n + 2] + .01; if (on && j.tj < tj) { tj = j.tj; air = j.air; } }
+  for (const j of J) { // only when the route really passes through cells that were charged for it (the same rounding as in mark)
+    let on = false; for (let n = 0; n < j.rows.length && !on; n += 3) { const c = U[j.rows[n]] / CELL + half; on = c > Math.ceil(j.rows[n + 1] / CELL + half) - .5 && c < Math.floor(j.rows[n + 2] / CELL + half) + .5; }
+    if (on && j.tj < tj) { tj = j.tj; air = j.air; }
+  }
   if (tj <= dt * .5 && !P.walk && (air ? P.air && P.jumps < 2 : !P.air)) jump();
   if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99)) useBoost();   // also as a way out when nothing else is left
   if (autoX) { autoX.u0 = +u0.toFixed(2); autoX.cost = Math.round(G[i0]); autoX.worst = Math.round(worst); autoX.tj = +tj.toFixed(2); autoX.cell = R[0]; autoX.path = Array.from(U.subarray(0, K + 1)).filter((_, k) => k % 4 === 0).map(x => +x.toFixed(2)); }
-  return clamp(((NX[i0] - half) * CELL - u0) / DT, -vLat, vLat);
+  // steer at the pace of the planned route (its first step), easing the rider onto the centre of its cell meanwhile.
+  // Sideways speed follows the stick with a lag (longer in the rain): ask for as much more as cancels it, so the rider is where the plan expects
+  const want = (U[1] - U[0]) / DT + (U[0] - u0) * 6;
+  return clamp(P.vx + (want - P.vx) / steerLag(dt, false), -vLat, vLat);
 }
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
 const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.6, .35, 1.35], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.8, .15, 1.15], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
@@ -834,6 +842,8 @@ function crash(r, o) {
 
 /* ================= simulation ================= */
 const _v = new THREE.Vector3();
+// share of the gap between the wanted and the current sideways speed that closes in one step (slower in the rain, and softer under a player's hand)
+const steerLag = (dt, input) => Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
 // cruising speed at distance d: the base pace grows with distance; off-road sections ease it instead of braking hard
 // (their cap grows with the base speed, is read far enough ahead to start slowing early, and is approached gently)
 function cruise(d, v) {
@@ -870,7 +880,7 @@ function step(dt) {
   let targetVx = input * vLat * ramp;
   if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
   if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vLat, dt); } // TEMP(dev)
-  P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
+  P.vx += (targetVx - P.vx) * steerLag(dt, input);
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
   const wall = sg.bridge || sg.indoor;
