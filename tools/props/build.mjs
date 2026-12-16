@@ -38,12 +38,23 @@
 //                    its share of the model's: the wheels, small on screen, would take a third)
 //   SIGN=1 ROOF=1.5  a car with a sign box on its roof (a taxi): measure what stands above ROOF
 //   HEAD TAIL BLINK PLATE FPLATE LED RLED SLED GLOW   where the lamps, the plates and the signs are (see KIND=car|bus below)
-//   PAINT="x,y,z,r;x,y,z,rx,ry,rz@x,y,z"   marks to paint over (see PAINT below)
+//   PAINT="x,y,z,r;x,y,z,rx,ry,rz@x,y,z;x,y,z,r#rrggbb;box:x0,y0,z0,x1,y1,z1@x,y,z"   marks to paint over (see PAINT below)
+//   DROP="x0,y0,z0,x1,y1,z1;..."   boxes (metres, after turning and scaling, before STRETCH): the triangles whose middle is in
+//                    one are taken out (a part the model should not have)
 //   FLAT="x,y,z,rx,ry,rz[:z];..."   badges modelled in relief, to press flat into the panel round them (paint them over too);
 //                    ":z" presses along that axis (a badge on a grille, whose slats face every way)
 //   TINT=1           a car in plain light paint: mark where the paint is (red channel of _orm.jpg) so the game can colour it;
 //                    KEEP="x,y,z,r;..." leaves more out of it (balls or eggs as in PAINT, mirrored across the middle)
 //                    LAMPR=.16: the ball round each lamp left out of it
+//   ORIGIN="x,z"     move the model so this point (after the steps above) is at x = 0, z = 0 (a pole's axis)
+//   ERR=.02          how far simplifying may move the surface, as a share of the model's size (thin parts, a bike's spokes,
+//                    stop it short of the triangles asked for: a larger share lets it go further)
+//   FLAGS=Permissive,Prune   the simplifier's options in place of LockBorder: a model cut into many small pieces of texture
+//                    (a bike: spokes, chain, basket wires) has hardly an edge the simplifier may collapse while it keeps every
+//                    seam; Permissive lets it collapse across them, Prune drops the bits too small to matter. Not with CUT,
+//                    whose cut edges must stay where they are (LockBorder)
+//   PATCH="x0,y0,z0,x1,y1,z1@x,y,z;..."   holes to cover: a box flat along one axis, filled in the colour at the point after @
+//   ORM=1            a prop with metal in it (a stainless bin): writes _orm.jpg as a vehicle does, not _rough.jpg
 //   OPT="base=1024,normal=1024,rough=512,q=82"
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -58,6 +69,9 @@ const [SRC, OUT, NAME = 'prop', TRIS = '10000'] = process.argv.slice(2);
 if (!SRC || !OUT) { console.log('usage: node build.mjs <model.glb> <out dir> [name] [triangles]'); process.exit(1); }
 const OPT = Object.fromEntries((process.env.OPT || '').split(',').filter(Boolean).map(s => { const [k, v = '1'] = s.split('='); return [k, isNaN(+v) ? v : +v]; }));
 const TURN = +(process.env.TURN || 0) * Math.PI / 180, HEIGHT = +(process.env.HEIGHT || 1), LENGTH = +(process.env.LENGTH || 0), KIND = process.env.KIND || '';
+const ERR = +(process.env.ERR || .02);   // how far the simplifier may move the surface, as a share of the model's size
+const FLAGS = process.env.FLAGS ? process.env.FLAGS.split(',') : ['LockBorder'];   // the simplifier's options
+const ORM = process.env.ORM === '1';   // a prop that keeps its metal: _orm.jpg as a vehicle's (red 255, roughness green, metal blue)
 const MIRROR = process.env.MIRROR === '1', CUT = process.env.CUT === '1', SIGN = process.env.SIGN === '1', VEH = KIND === 'car' || KIND === 'bus', TINT = process.env.TINT === '1';
 const WHEELS = (process.env.WHEELS || '').split(';').filter(Boolean).map(s => s.split(',').map(Number));
 const WARC = +(process.env.WARC || 0) * Math.PI / 180;   // fit each tyre to the arc this many degrees either side of straight down (0: the whole lower half)
@@ -73,7 +87,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(SRC), node = doc.getRoot().listNodes().find(n => n.getMesh()), prims = node.getMesh().listPrimitives();
 if (prims.length !== 1) throw new Error('expected one primitive, found ' + prims.length);
 const prim = prims[0], mat = prim.getMaterial(), W0 = new THREE.Matrix4().fromArray(node.getWorldMatrix()), NM = new THREE.Matrix3().getNormalMatrix(W0);
-const aP = prim.getAttribute('POSITION'), aN = prim.getAttribute('NORMAL'), aU = prim.getAttribute('TEXCOORD_0'), NV = aP.getCount(), idx = Uint32Array.from(prim.getIndices().getArray());
+const aP = prim.getAttribute('POSITION'), aN = prim.getAttribute('NORMAL'), aU = prim.getAttribute('TEXCOORD_0'), NV = aP.getCount();
+let idx = Uint32Array.from(prim.getIndices().getArray());
 const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), uv = new Float32Array(NV * 2);
 { const e = [], v = new THREE.Vector3(), c = Math.cos(TURN), s = Math.sin(TURN);
   for (let i = 0; i < NV; i++) {
@@ -85,6 +100,18 @@ const box = new THREE.Box3().setFromArray(pos), sc = LENGTH ? LENGTH / (box.max.
 for (let i = 0; i < NV; i++) { pos[i * 3] = (pos[i * 3] - mid.x) * sc; pos[i * 3 + 1] = (pos[i * 3 + 1] - box.min.y) * sc; pos[i * 3 + 2] = (pos[i * 3 + 2] - mid.z) * sc; }
 box.setFromArray(pos);
 LOG(`model: ${NV} vertices, ${idx.length / 3} triangles; scaled ${sc.toFixed(4)}: box ${f3(box.min.toArray())} .. ${f3(box.max.toArray())}`);
+/* ---------- DROP="x0,y0,z0,x1,y1,z1;...": parts the model should not have are taken out ---------- */
+// A model may come with a part it was not asked for (a second pole under a signal's lamp head): each box (metres, once the
+// model is turned and scaled, before STRETCH) takes out every triangle whose middle lies in it
+const DROP = (process.env.DROP || '').split(';').filter(Boolean).map(s => s.split(',').map(Number));
+if (DROP.length) {
+  const keep = [], n0 = idx.length / 3;
+  for (let t = 0; t < idx.length; t += 3) { const m = [0, 1, 2].map(a => (pos[idx[t] * 3 + a] + pos[idx[t + 1] * 3 + a] + pos[idx[t + 2] * 3 + a]) / 3);
+    if (!DROP.some(b => m[0] > b[0] && m[0] < b[3] && m[1] > b[1] && m[1] < b[4] && m[2] > b[2] && m[2] < b[5])) keep.push(idx[t], idx[t + 1], idx[t + 2]); }
+  idx = Uint32Array.from(keep);
+  LOG(`dropped ${n0 - idx.length / 3} triangles in ${DROP.length} box(es)`);
+}
+
 // STRETCH: a model whose proportions came out wrong (a bus too short for its height) is made longer in the parts named, and left
 // as it is elsewhere, so its wheels and wheel arches stay round; XS narrows or widens it
 if (STRETCH.length || XS !== 1) {
@@ -101,6 +128,11 @@ const X = i => pos[i * 3], Y = i => pos[i * 3 + 1], Z = i => pos[i * 3 + 2];
 const bodyBand = i => Y(i) > box.max.y * .2 && Y(i) < box.max.y * .5 && Math.abs(Z(i)) < (box.max.z - box.min.z) * .3;
 if (VEH) { let a = 1e9, b = -1e9; for (let i = 0; i < NV; i++) if (bodyBand(i)) { a = Math.min(a, X(i)); b = Math.max(b, X(i)); }
   const cx = (a + b) / 2; for (let i = 0; i < NV; i++) pos[i * 3] -= cx; box.setFromArray(pos); LOG(`centred across on the body (${(b - a).toFixed(3)} m wide): moved ${(-cx).toFixed(3)} in x`); }
+
+// ORIGIN="x,z": a prop that stands on a point of its own (a pole) is moved so that point is at x = 0, z = 0: the game stands it
+// on its marker there. The settings below (FLAT, PAINT) count from there
+const ORIGIN = (process.env.ORIGIN || '').split(',').filter(Boolean).map(Number);
+if (ORIGIN.length === 2) { for (let i = 0; i < NV; i++) { pos[i * 3] -= ORIGIN[0]; pos[i * 3 + 2] -= ORIGIN[1]; } box.setFromArray(pos); LOG(`moved so ${ORIGIN.join(',')} is at the origin: box ${f3(box.min.toArray())} .. ${f3(box.max.toArray())}`); }
 
 /* ---------- FLAT="x,y,z,rx,ry,rz;...": a badge modelled in relief is pressed flat into the panel round it ---------- */
 // Letters and emblems often stand out of the panel as shapes of their own: painting them over leaves the shape, which still
@@ -189,7 +221,7 @@ const pieces = [];
 for (let k = 0; k <= (CUT ? wheels.length : 0); k++) {
   const tri = []; for (let t = 0; t < NT; t++) if (part[t] === k) tri.push(idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]);
   const want = CUT ? (WT ? (k ? WT : +TRIS - WT * wheels.length) : Math.max(k ? 300 : 2000, Math.round(+TRIS * tri.length / idx.length))) * 3 : +TRIS * 3;
-  const [si] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(tri), pos, 3, at, 5, [.5, .5, .5, 1, 1], null, Math.min(want, tri.length), .02, ['LockBorder']);
+  const [si] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(tri), pos, 3, at, 5, [.5, .5, .5, 1, 1], null, Math.min(want, tri.length), ERR, FLAGS);
   const used = new Map(), order = []; for (const i of si) if (!used.has(i)) { used.set(i, order.length); order.push(i); }
   const w = k && wheels[k - 1], o = k ? [(w.x0 + w.x1) / 2, w.y, w.z] : [0, 0, 0];   // a wheel's vertices are kept from its axle
   const P = new Float32Array(order.length * 3), N = new Float32Array(order.length * 3), UV = new Float32Array(order.length * 2);
@@ -198,8 +230,30 @@ for (let k = 0; k <= (CUT ? wheels.length : 0); k++) {
   LOG(`${pieces.at(-1).name}: ${tri.length / 3} -> ${si.length / 3} triangles, ${order.length} vertices`);
 }
 
+/* ---------- PATCH="x0,y0,z0,x1,y1,z1@x,y,z;...": a hole the model came with is covered ---------- */
+// A pane the model left a hole in (a bus shelter's glass): each box (metres, where the model now stands) is flat along one
+// axis; a quad fills it in the middle of that axis, faced both ways, in the colour the model has at the point after "@" (all
+// of it takes the texture there). Where the pane is whole the quad lies inside it, out of sight
+for (const s of (process.env.PATCH || '').split(';').filter(Boolean)) {
+  const [a, b] = s.split('@'), q = a.split(',').map(Number), at = b.split(',').map(Number), lo = q.slice(0, 3), hi = q.slice(3, 6);
+  const ax = [0, 1, 2].reduce((m, k) => hi[k] - lo[k] < hi[m] - lo[m] ? k : m, 0), [u, v] = [0, 1, 2].filter(k => k !== ax), mid = (lo[ax] + hi[ax]) / 2;
+  let bt = -1, bd = 1e9; for (let t = 0; t < NT; t++) { const d = Math.hypot(...[0, 1, 2].map(k => (pos[idx[t * 3] * 3 + k] + pos[idx[t * 3 + 1] * 3 + k] + pos[idx[t * 3 + 2] * 3 + k]) / 3 - at[k])); if (d < bd) { bd = d; bt = t; } }
+  const tu = [0, 1].map(k => (uv[idx[bt * 3] * 2 + k] + uv[idx[bt * 3 + 1] * 2 + k] + uv[idx[bt * 3 + 2] * 2 + k]) / 3), body = pieces[0];
+  const corner = (i, j) => { const c = [0, 0, 0]; c[ax] = mid; c[u] = i ? hi[u] : lo[u]; c[v] = j ? hi[v] : lo[v]; return c; };
+  const P = [], N = [], UV = [], I = [], n0 = body.P.length / 3;
+  for (const side of [1, -1]) { const nv = [0, 0, 0]; nv[ax] = side; const k = P.length / 3;
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push(...corner(i, j)); N.push(...nv); UV.push(...tu); }
+    // the winding that faces this way: (u, v) turn counter-clockwise seen from +ax when u, v, ax are in cyclic order
+    const ccw = ((u + 1) % 3 === v) === (side > 0);
+    I.push(...(ccw ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map(x => n0 + k + x)); }
+  const cat = (A, B, T) => { const o = new T(A.length + B.length); o.set(A); o.set(B, A.length); return o; };
+  body.P = cat(body.P, P, Float32Array); body.N = cat(body.N, N, Float32Array); body.UV = cat(body.UV, UV, Float32Array); body.I = cat(body.I, I, Uint32Array);
+  LOG(`patched ${f3(lo)} .. ${f3(hi)} (flat along ${'xyz'[ax]}), coloured as the model at ${f3(at)} (${bd.toFixed(3)} from it)`);
+}
+
 /* ---------- KIND=scooter: where the rider's hands and feet go, where the lights and the display are ---------- */
 const meta = { height: HEIGHT, box: [f3(box.min.toArray()), f3(box.max.toArray())].join(' .. '), wheels: wheels.map(w => w.side ? [r4((w.x0 + w.x1) / 2), r4(w.z), r4(w.y), r4(w.r)] : [r4(w.z), r4(w.y), r4(w.r)]) };
+if (!VEH) meta.size = [r4(box.max.x - box.min.x), r4(box.max.y), r4(box.max.z - box.min.z)];   // a prop: width, height, length
 if (VEH) { meta.height = r4(box.max.y); meta.length = r4(box.max.z - box.min.z); meta.width = r4(box.max.x - box.min.x); meta.cut = CUT ? 1 : 0; if (TINT) meta.tint = 1; }
 // rays at the model as it is before simplifying, and the colour where they land
 const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -267,20 +321,24 @@ const img = { base: mat.getBaseColorTexture()?.getImage(), nor: mat.getNormalTex
 // middle is in it take the colour of what is nearest to them on the model just outside it, so a badge on a black strip comes out
 // black and one on the paint the colour of the paint, even where the badge has a piece of the texture of its own. A mark that sits
 // across two colours (a badge on a dark strip under a white lid) takes "@x,y,z" after it: all of it takes the colour the model
-// has at that point. Its relief in the normal map is flattened
-const PAINT = (process.env.PAINT || '').split(';').filter(Boolean).map(s => { const [a, b] = s.split('@'), n = a.split(',').map(Number);
-  return { c: n.slice(0, 3), r: n.length >= 6 ? n.slice(3, 6) : [n[3], n[3], n[3]], at: b ? b.split(',').map(Number) : null }; });
+// has at that point; or "#rrggbb" after it: the base colour is that, and the other maps are left as they are (a band of
+// paint the model filled with letters all along it, where no colour round it is the band's). Its relief in the normal map is flattened
+// "box:x0,y0,z0,x1,y1,z1" is a box in place of a ball (a flat panel, which no egg fits without reaching what lies beside it)
+const PAINT = (process.env.PAINT || '').split(';').filter(Boolean).map(s => { const box = s.startsWith('box:'), [s1, hex] = s.replace(/^box:/, '').split('#'), [a, b] = s1.split('@'), n = a.split(',').map(Number);
+  const c = box ? [0, 1, 2].map(i => (n[i] + n[i + 3]) / 2) : n.slice(0, 3), r = box ? [0, 1, 2].map(i => Math.abs(n[i + 3] - n[i]) / 2) : n.length >= 6 ? n.slice(3, 6) : [n[3], n[3], n[3]];
+  return { box, c, r, at: b ? b.split(',').map(Number) : null, hex: hex ? [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)) : null }; });
 if (PAINT.length) {
   const raw = {}; for (const k in img) if (img[k]) raw[k] = await sharp(img[k]).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const cen = t => [0, 1, 2].map(a => (pos[idx[t * 3] * 3 + a] + pos[idx[t * 3 + 1] * 3 + a] + pos[idx[t * 3 + 2] * 3 + a]) / 3);
   const cuv = t => [0, 1].map(a => (uv[idx[t * 3] * 2 + a] + uv[idx[t * 3 + 1] * 2 + a] + uv[idx[t * 3 + 2] * 2 + a]) / 3);
   const read = (r, u, v) => { const { width: W, height: H } = r.info, x = Math.min(W - 1, Math.floor(u * W)), y = Math.min(H - 1, Math.floor(v * H)), q = (y * W + x) * 3; return [r.data[q], r.data[q + 1], r.data[q + 2]]; };
   const colours = t => Object.fromEntries(Object.entries(raw).map(([k, r]) => [k, read(r, ...cuv(t))]));
-  const reach = (e, p, grow = 1) => Math.hypot((p[0] - e.c[0]) / (e.r[0] * grow), (p[1] - e.c[1]) / (e.r[1] * grow), (p[2] - e.c[2]) / (e.r[2] * grow));
+  const reach = (e, p, grow = 1) => { const d = [0, 1, 2].map(a => (p[a] - e.c[a]) / (e.r[a] * grow)); return e.box ? Math.max(...d.map(Math.abs)) : Math.hypot(...d); };
   const C = Array.from({ length: NT }, (_, t) => cen(t)), owner = new Int16Array(NT).fill(-1);
   for (let t = 0; t < NT; t++) owner[t] = PAINT.findIndex(e => reach(e, C[t]) < 1);
   // where each mark takes its colours from: the triangles just round it (out to half as far again), or the one nearest its point
   for (const [k, e] of PAINT.entries()) {
+    if (e.hex) { e.src = [{ p: e.c, c: { base: e.hex } }]; continue; }
     if (e.at) { let bt = -1, bd = 1e9; for (let t = 0; t < NT; t++) { if (owner[t] >= 0) continue; const d = Math.hypot(C[t][0] - e.at[0], C[t][1] - e.at[1], C[t][2] - e.at[2]); if (d < bd) { bd = d; bt = t; } }
       e.src = [{ p: C[bt], c: colours(bt) }]; LOG(`  mark ${k}: coloured as the model at ${f3(C[bt])} (${bd.toFixed(3)} from its point): ${e.src[0].c.base.join(',')}`); }
     else e.src = C.map((p, t) => owner[t] < 0 && reach(e, p, 1.5) < 1 ? { p, c: colours(t) } : null).filter(Boolean); }
@@ -299,7 +357,7 @@ if (PAINT.length) {
         if (k === 'nor') { r.data.set([128, 128, 255], q * 3); continue; }
         const P = [0, 1, 2].map(j => l0 * pos[a * 3 + j] + l1 * pos[b * 3 + j] + l2 * pos[c * 3 + j]);
         let best = null, bd = 1e9; for (const s of src) { const d = (s.p[0] - P[0]) ** 2 + (s.p[1] - P[1]) ** 2 + (s.p[2] - P[2]) ** 2; if (d < bd) { bd = d; best = s; } }
-        if (best) r.data.set(best.c[k], q * 3); } }
+        if (best && best.c[k]) r.data.set(best.c[k], q * 3); } }
     img[k] = await sharp(r.data, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer(); }
   LOG(`painted over ${PAINT.length} marks: ${tris} triangles, ${n} texels in all maps`);
 }
@@ -364,7 +422,7 @@ const jpg = async (im, px, name, q, chan) => { let s = sharp(im); if (chan != nu
 if (img.base) await jpg(img.base, BASE, '_diff.jpg', OPT.q ?? 82);
 if (img.nor && NORM) await jpg(img.nor, NORM, '_nor.jpg', 84);
 if (img.orm && ROUGH) { const st = await sharp(img.orm).stats(); LOG(`  metal channel: max ${st.channels[2].max}, mean ${st.channels[2].mean.toFixed(1)} (of 255)`);
-  if (VEH) {   // a vehicle keeps its metal (the wheel rims, the trim): green roughness and blue metal, as the game's material reads them
+  if (VEH || ORM) {   // a vehicle keeps its metal (the wheel rims, the trim): green roughness and blue metal, as the game's material reads them
     const { data, info } = await sharp(img.orm).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     let tm = null; if (tintMask) tm = tintMask.W === info.width && tintMask.H === info.height ? tintMask.data : await sharp(Buffer.from(tintMask.data), { raw: { width: tintMask.W, height: tintMask.H, channels: 1 } }).resize(info.width, info.height).raw().toBuffer();
     for (let q = 0, i = 0; q < data.length; q += 3, i++) data[q] = tm ? tm[i] : 255;

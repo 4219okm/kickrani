@@ -284,7 +284,7 @@ export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron gra
    used to cost two or three and two more for its shadow, and each light three to six */
 export const batchLayer = new THREE.Group();   // goes into the street scene
 const TB = {}, _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tc = new THREE.Vector3(), _ty = new THREE.Vector3(0, 1, 0);
-const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4();
+const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4(), _tp = new THREE.Vector3();
 // o: cast, recv (shadows), depth (the shadow's own material), order (renderOrder)
 function batch(k, geo, mat, o = {}) {
   let b = TB[k];
@@ -325,14 +325,20 @@ export function drawBatched(list, cam, sun) {
       const l = u.lamp, d = l.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d));
       _tsp.center.set(p.x + K.c.x, p.y + K.c.y, p.z + K.c.z); _tsp.radius = K.r;
       if (!seen()) continue;
-      add(batch('lamp' + d, K.body, C.pole, { cast: 1, recv: 1 }), at(_tm, p, 0, 0, 0));
-      add(batch('lens', K.lens, C.lampHead, { recv: 1 }), at(_tm, p, d * 3, 9.31, 0));
+      add(batch('lamp' + d + K.key, K.body, K.mat, { cast: 1, recv: 1 }), at(_tm, p, 0, 0, 0));
+      add(batch('lens' + K.key, K.lens, C.lampHead, { recv: 1 }), at(_tm, p, d * K.lx, K.ly, 0));
       if (lit) {
-        add(batch('glow', K.glow, lampGlow()), at(_tm, p, d * 3, 9.1, 0).scale(_ts.set(5, 5, 1)));
-        add(batch('pool', K.pool, C.poolMat, { order: 2 }), at(_tm, p, d * 3, .05, 0));
-        add(batch('cone', K.cone, C.coneMat, { order: 3 }), at(_tm, p, d * 3, 0, 0));
+        add(batch('glow', K.glow, lampGlow()), at(_tm, p, d * K.lx, K.ly - .2, 0).scale(_ts.set(5, 5, 1)));
+        add(batch('pool', K.pool, C.poolMat, { order: 2 }), at(_tm, p, d * K.lx, .05, 0));
+        add(batch('cone', K.cone, C.coneMat, { order: 3 }), at(_tm, p, d * K.lx, 0, 0));
       }
       if (l.ban) for (const m of K.ban) { _tm.copy(m); _tm.elements[12] += p.x; _tm.elements[13] += p.y; _tm.elements[14] += p.z; add(batch('ban' + l.ban.uuid, K.banGeo, l.ban), _tm); }
+    } else if (u.prop) {   // modelled street furniture (see setProps): each item one instance of its model
+      const q = u.prop, M = PROPS[q.k]; if (!M) continue;
+      _tsp.center.set(p.x + q.c[0], p.y + q.c[1], p.z + q.c[2]); _tsp.radius = q.r;
+      if (_tsp.center.distanceTo(_tc) > q.far || !seen()) continue;
+      const b = batch('prop' + q.k, M.geo, M.mat, { cast: M.cast, recv: 1 });
+      for (const [x, y, z, ry] of q.items) add(b, _tm.compose(_tp.set(p.x + x, p.y + y, p.z + z), _tq.setFromAxisAngle(_ty, ry), _ts.set(1, 1, 1)));
     }
   }
   for (const k in TB) {
@@ -358,6 +364,46 @@ export function scanned(k, cast = true) {
   const g = new THREE.Group(); g.userData.baked = 1;
   for (const p of MODELS[k]) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = cast; m.receiveShadow = !p.leaf; g.add(m); }
   return g;
+}
+/* ---------- street props from the 3D generator (signal mast, street light, bus shelter, shared bikes, bins, hydrant) ---------- */
+// made in tools/props (see its README). Each is one geometry and one material: drawn many at once (the lights and the small
+// furniture, in drawBatched) or as one mesh a crossing or a shelter keeps out of bake (userData.keep)
+export const PROPS = {};
+// the file's geometry is packed small (integers and a matrix on its node): here plain floats with the matrix applied
+function flat(o) {
+  const s = o.geometry, n = s.attributes.position.count, g = new THREE.BufferGeometry(), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), sn = s.attributes.normal, su = s.attributes.uv;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(s.attributes.position, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3);
+    if (sn) v.fromBufferAttribute(sn, i).applyMatrix3(nm).normalize().toArray(N, i * 3);
+    if (su) { U[i * 2] = su.getX(i); U[i * 2 + 1] = su.getY(i); }
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  const ix = s.index ? Array.from(s.index.array) : Array.from({ length: n }, (_, i) => i);
+  if (o.matrixWorld.determinant() < 0) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+  g.setIndex(ix); if (!sn) g.computeVertexNormals(); g.computeBoundingSphere(); g.userData.shared = 1; return g;
+}
+// its mirror image across x = 0, its faces turned back to face out
+function mirrorX(src) {
+  const g = src.clone(); g.userData = { shared: 1 }; g.scale(-1, 1, 1);
+  const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+  g.computeBoundingSphere(); return g;
+}
+// src: name -> { scene, tex: { map, normalMap, roughnessMap } or { map, normalMap, ormMap } (roughness green, metal blue) };
+// mob: on a phone the bikes cast no shadow (four of them are the most triangles of anything on the pavement)
+export function setProps(src, mob) {
+  PROPS.mob = !!mob;
+  for (const k in src) {
+    const s = src[k]; let geo = null; s.scene.updateMatrixWorld(true);
+    s.scene.traverse(o => { if (o.isMesh && !geo) geo = flat(o); });
+    if (!geo) continue;
+    const t = s.tex || {}, orm = t.ormMap || null;
+    const mat = new THREE.MeshStandardMaterial({ map: t.map || null, normalMap: t.normalMap || null, roughnessMap: orm || t.roughnessMap || null, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0 });
+    if (k === 'bins') { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; }   // the slots open onto an inside the model left out
+    if (k === 'hydrant') { mat.roughnessMap = null; mat.roughness = .42; }   // its paint came out as a mirror
+    PROPS[k] = { geo, mat, cast: k !== 'pubbike' || !mob };
+  }
+  for (const d in LAMPS) delete LAMPS[d];   // the lights take the model from now on
 }
 export function hedge(x, len) {
   const g = new THREE.Group();
@@ -386,19 +432,29 @@ const LAMPS = {};
 // shader turns to the camera), the pool of light on the ground, the cone of light in the air, the banners' places; and the
 // sphere that holds it all
 function lampKind(dir) {
+  const M = PROPS.streetlight;
+  if (M) {   // the modelled light: its arm reaches out to +x (the other side's is its mirror image), its head's underside at 9.31 m
+    const body = dir > 0 ? M.geo : M.mirror || (M.mirror = mirrorX(M.geo));
+    return lampParts(dir, { key: 'm', body, mat: M.mat, lx: 3.03, ly: 9.3, lens: G('llens2', () => new THREE.PlaneGeometry(1, .4).rotateX(Math.PI / 2)) });
+  }
   const arm = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(0, 8.6, 0), V3(0, 9.6, 0), V3(2.6, 9.45, 0)), 16, .065, 8).scale(dir, 1, 1);
   if (dir < 0) { const ix = arm.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } }   // mirrored: its faces turned back to face out
   const parts = [new THREE.CylinderGeometry(.09, .15, 9, 12).translate(0, 4.5, 0), new THREE.CylinderGeometry(.22, .26, .7, 12).translate(0, .35, 0), arm,
     new THREE.BoxGeometry(1.1, .16, .42).translate(dir * 3, 9.4, 0)];
   const body = mergeGeometries(parts); for (const g of parts) g.dispose(); body.userData.shared = 1;
-  const k = {
-    body, lens: G('llens', () => new THREE.PlaneGeometry(.9, .32).rotateX(Math.PI / 2)), glow: G('lglow', () => new THREE.PlaneGeometry(1, 1)),
+  return lampParts(dir, { key: '', body, mat: C.pole, lx: 3, ly: 9.31, lens: G('llens', () => new THREE.PlaneGeometry(.9, .32).rotateX(Math.PI / 2)) });
+}
+// k: the body, its material, the lens and where it is (lx out from the pole, ly up)
+function lampParts(dir, k) {
+  const { body, lx } = k;
+  Object.assign(k, {
+    glow: G('lglow', () => new THREE.PlaneGeometry(1, 1)),
     pool: G('lpool', () => new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2)), cone: G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)),
     banGeo: G('lbl0.6x1.6', () => { const q = new THREE.PlaneGeometry(.6, 1.6); q.userData.shared = 1; return q; }),   // labelMesh's own plane for a banner
     ban: [new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(-dir * .35, 5.2, 0), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-dir * .37, 5.2, 0)]
-  };
+  });
   body.computeBoundingBox();
-  const box = body.boundingBox.clone().union(new THREE.Box3(V3(dir * 3 - 5.5, 0, -5.5), V3(dir * 3 + 5.5, 11.6, 5.5)));   // the pool and the glow
+  const box = body.boundingBox.clone().union(new THREE.Box3(V3(dir * lx - 5.5, 0, -5.5), V3(dir * lx + 5.5, 11.6, 5.5)));   // the pool and the glow
   k.c = box.getCenter(new THREE.Vector3()); k.r = box.getSize(new THREE.Vector3()).length() / 2;
   return k;
 }
@@ -599,7 +655,21 @@ export function gantry(name, sub) {
   return g;
 }
 export function busStop() {
-  const g = new THREE.Group(); g.userData.own = 1;
+  const g = new THREE.Group(); g.userData.own = 1; g.userData.stop = 1;
+  const B = PROPS.busstop;
+  if (B) {   // the modelled shelter: open to -x, glass along its back (x .59 … .72), a bench, a dark panel across its +z end
+    const m = new THREE.Mesh(B.geo, B.mat); m.castShadow = m.receiveShadow = true; m.userData.keep = 1; g.add(m);
+    g.position.y = .16;   // its slab on the pavement, not sunk in it
+    // a poster on the end panel, facing the way the street comes from; the boards on the beam under the front of the roof
+    g.add(mesh(G('bsad', () => new THREE.PlaneGeometry(1, 1.6)), pick(C.posters), -.035, 1.55, 2.69, false));
+    const board = labelMesh('9007 · 2분 후 도착', 1.5, .28, '#050505', '#ffb020', null, true); board.position.set(-.81, 2.69, -1.3); board.rotation.y = -Math.PI / 2; g.add(board);
+    const sign = labelMesh('판교역 정류장', 1.8, .3, '#1e5aa8', '#fff', null, true); sign.position.set(-.81, 2.69, 1.15); sign.rotation.y = -Math.PI / 2; g.add(sign);
+    // a light strip under the roof (the lights' lens material: lit after dark)
+    g.add(mesh(G('bslight', () => new THREE.PlaneGeometry(.22, 4.6).rotateX(Math.PI / 2)), C.lampHead, 0, 2.59, 0, false, false));
+    // solid on foot: the glass, the end panel, the open end's post
+    g.userData.cols = [{ x: .64, hx: .09, hz: 2.62, h: 99, why: 'furn' }, { x: -.03, z: 2.64, hx: .7, hz: .07, h: 99, why: 'furn' }, { x: -.62, z: -2.47, hx: .08, hz: .08, h: 99, why: 'pole' }];
+    g.position.x = 6.6; return g;
+  }
   g.add(mesh(new THREE.BoxGeometry(1.9, .14, 6), C.darkMetal, 0, 2.8, 0));
   for (const z of [-2.8, 2.8]) for (const x of [-.8, .8]) g.add(mesh(new THREE.BoxGeometry(.1, 2.8, .1), C.darkMetal, x, 1.4, z));
   const back = mesh(new THREE.PlaneGeometry(5.6, 2.4), C.glass, .85, 1.45, 0, false); back.rotation.y = Math.PI / 2; g.add(back);
@@ -614,13 +684,22 @@ export function crossing() {
   const zb = new THREE.Mesh(G('zebra', () => new THREE.PlaneGeometry(TX.ROAD_W, 6).rotateX(-Math.PI / 2)), C.zebra);
   zb.position.set(TX.ROAD_L + TX.ROAD_W / 2, .03, 0); zb.receiveShadow = true; zb.renderOrder = 1; g.add(zb);
   // signal mast arms over both carriageways (Korean horizontal 4-light heads)
+  const S = PROPS.signal;
   for (const [x, s] of [[5.6, -1], [-14.4, 1]]) {
-    g.add(mesh(G('spole', () => new THREE.CylinderGeometry(.12, .16, 7, 12).translate(0, 3.5, 0)), C.pole, x, 0, -4));
-    const arm = mesh(G('sarm', () => new THREE.BoxGeometry(6.5, .14, .14)), C.pole, x + s * 3.25, 6.6, -4); g.add(arm);
-    const head = mesh(G('shead', () => new THREE.BoxGeometry(1.9, .5, .35)), C.darkMetal, x + s * 5.5, 6.6, -4); g.add(head);
-    for (let i = 0; i < 4; i++) {
-      const lit = i === 3 ? C.sigG : C.sigOff;
-      g.add(mesh(G('slamp', () => new THREE.CircleGeometry(.17, 16)), lit, x + s * 5.5 - .7 + i * .46, 6.6, -3.82, false, false));
+    if (S) {   // the modelled mast: its arm reaches along -z with five lamps facing +x; turned to reach out over the road (x - s·z),
+      // the near side's mirrored. A lamp is lit on each disc's lens; green is the one furthest to the right (+x), as on a Korean head
+      const m = new THREE.Mesh(S.geo, S.mat); m.position.set(x, 0, -4); m.rotation.y = -Math.PI / 2; m.scale.z = s;
+      m.castShadow = m.receiveShadow = true; m.userData.keep = 1; g.add(m);
+      const L = [-3.769, -4.375, -4.982, -5.595, -6.202].map(z => x - s * z), hi = Math.max(...L);
+      for (const lx of L) g.add(mesh(G('slamp2', () => new THREE.CircleGeometry(.215, 20)), lx === hi ? C.sigG : C.sigOff, lx, 6.463, -3.768, false, false));   // just before the lens's dome (its top at .218 out)
+    } else {
+      g.add(mesh(G('spole', () => new THREE.CylinderGeometry(.12, .16, 7, 12).translate(0, 3.5, 0)), C.pole, x, 0, -4));
+      const arm = mesh(G('sarm', () => new THREE.BoxGeometry(6.5, .14, .14)), C.pole, x + s * 3.25, 6.6, -4); g.add(arm);
+      const head = mesh(G('shead', () => new THREE.BoxGeometry(1.9, .5, .35)), C.darkMetal, x + s * 5.5, 6.6, -4); g.add(head);
+      for (let i = 0; i < 4; i++) {
+        const lit = i === 3 ? C.sigG : C.sigOff;
+        g.add(mesh(G('slamp', () => new THREE.CircleGeometry(.17, 16)), lit, x + s * 5.5 - .7 + i * .46, 6.6, -3.82, false, false));
+      }
     }
     // pedestrian signal
     g.add(mesh(G('ppole', () => new THREE.CylinderGeometry(.07, .07, 3, 8).translate(0, 1.5, 0)), C.pole, x - s * .2, 0, 3.2));
@@ -717,6 +796,20 @@ export function farTower(side) {
 /* ---------- street furniture ---------- */
 export function furniture(type, x, face = 1) {
   const g = new THREE.Group(); g.position.x = x; const y = .16;
+  // the modelled pieces are markers drawBatched draws (prop: the model, each item's place and turn, a sphere round them, how far
+  // they are drawn), with their own colliders
+  if (type === 'bin' && PROPS.bins) {   // two bins side by side along the walk, their slots (+x on the model) facing it
+    g.userData.prop = { k: 'bins', items: [[0, y, 0, face > 0 ? Math.PI : 0]], c: [0, .66, 0], r: .8, far: 85 };
+    g.userData.cols = [{ hx: .28, hz: .54, h: 1.0, why: 'furn' }]; return g;
+  }
+  if (type === 'hydrant' && PROPS.hydrant) {   // its big outlet (+z on the model) toward the road
+    g.userData.prop = { k: 'hydrant', items: [[0, y, 0, face > 0 ? -Math.PI / 2 + .35 : Math.PI / 2 - .35]], c: [0, .56, 0], r: .5, far: 70 };
+    g.userData.cols = [{ hx: .2, hz: .2, h: .85, why: 'furn' }]; return g;
+  }
+  if (type === 'bikes' && PROPS.pubbike) {   // four shared bikes in a rack, fronts (-z on the model) toward the walk, all of them on the paving
+    g.userData.prop = { k: 'pubbike', items: [0, 1, 2, 3].map(i => [-face * .27, y, (i - 1.5) * .72, face * Math.PI / 2 + (i % 2 ? .05 : -.04)]), c: [-face * .27, .72, 0], r: 1.9, far: PROPS.mob ? 60 : 95 };
+    g.userData.cols = [{ x: -face * .27, hx: .9, hz: 1.42, h: 1.1, why: 'furn' }]; return g;
+  }
   if (type === 'bench' && MODELS.bench) {
     const b = scanned('bench'); b.scale.setScalar(1.55); b.rotation.y = -face * Math.PI / 2; b.position.y = y; g.add(b);
   } else if (type === 'bench') {

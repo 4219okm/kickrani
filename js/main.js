@@ -111,8 +111,10 @@ const vehTex = n => { const t = { map: TL(n + '_diff.jpg'), ormMap: TL(n + '_orm
 // on a computer the vehicles come in their detailed versions (three times the triangles, textures twice as wide);
 // a phone keeps the light ones
 const VEH = n => MOB ? n : n + '_hd';
+// the street props made the same way (city.js setProps); each one missing is drawn up in code as before
+const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant'];
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
-let binDone = 0; const BIN_N = 12 + ACT.CARS.length;
+let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -134,6 +136,8 @@ const loads = [
   ...ACT.CARS.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.cars = AS.cars || {})[n] = { gltf: g, ...vehTex(VEH(n)), hd: !MOB }, e => console.warn(n, e))),
   // the delivery bike's model (one version for both); without it the bike is drawn up in code
   gltfBin('delivbike.glb').then(g => AS.dbike = { gltf: g, ...modelTex('delivbike'), hd: !MOB }, e => console.warn('delivbike', e)),
+  // the bins are steel: their maps are a vehicle's (roughness and metal in one)
+  ...PROP_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.props = AS.props || {})[n] = { scene: g.scene, tex: n === 'bins' ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
@@ -205,7 +209,7 @@ function bake(o, ex) {
   o.updateMatrixWorld(true); _bi.copy(o.matrixWorld).invert();
   const buckets = new Map(), drop = [];
   o.traverse(c => {
-    if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || skip(c)) return;
+    if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || c.userData.keep || skip(c)) return;   // keep: a model drawn as it is (one big mesh, maybe mirrored)
     // a material per group: three.js draws every group on its own (a box: six draws, shadow pass included), so each group is
     // taken apart and joins the bucket of its material
     const multi = Array.isArray(c.material), mats = multi ? c.material : [c.material];
@@ -242,7 +246,7 @@ function bake(o, ex) {
 function place(o, z, cols) { if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); o.position.z = z; if (cols) o.userData.cols = cols; scene.add(o); scenery.push(o); return o; }
 // static colliders (local to the object): hx/hz half extents, h = height (jumpable if low), why = crash reason
 const COL = {
-  tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .2, hz: .2, h: 99, why: 'pole' }],
+  tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .3, hz: .3, h: 99, why: 'pole' }],
   sign: [{ hx: .1, hz: .1, h: 99, why: 'pole' }], hydrant: [{ hx: .18, hz: .18, h: .9, why: 'furn' }], bollards: [{ hx: .14, hz: 3.1, h: .85, why: 'furn' }],
   bin: [{ hx: .34, hz: .4, h: 1.0, why: 'furn' }, { hx: .34, hz: .34, h: 1, why: 'furn', z: .7 }], bench: [{ hx: .3, hz: .95, h: .95, why: 'furn' }],
   planter: [{ hx: .55, hz: 1.25, h: 1.1, why: 'furn' }], bikes: [{ hx: .35, hz: 1.55, h: 1.1, why: 'furn' }]
@@ -335,8 +339,8 @@ function streetProps(z) {
   if (k !== 'stream' || r < .3) {
     const t = pick(k === 'cafe' ? ['bench', 'bin', 'planter', 'bikes', 'sign', 'bench'] : k === 'park' ? ['bench', 'bench', 'bin', 'sign'] : ['bin', 'bollards', 'planter', 'bikes', 'sign', 'hydrant', 'bench']);
     const x = t === 'sign' || t === 'hydrant' || t === 'bollards' ? 7.5 : 10.2;
-    if (sideFree(1, z - 9)) place(CITY.furniture(t, x, 1), z - 9, COL[t]);
-    if (Math.random() < .6 && sideFree(-1, z - 2)) { const t2 = pick(['bin', 'bench', 'planter', 'sign', 'hydrant']); place(CITY.furniture(t2, t2 === 'sign' || t2 === 'hydrant' ? -14.3 : -19.3, -1), z - 2, COL[t2]); }
+    if (sideFree(1, z - 9)) { const f = CITY.furniture(t, x, 1); place(f, z - 9, f.userData.cols || COL[t]); }   // a modelled piece brings its own colliders
+    if (Math.random() < .6 && sideFree(-1, z - 2)) { const t2 = pick(['bin', 'bench', 'planter', 'sign', 'hydrant']), f = CITY.furniture(t2, t2 === 'sign' || t2 === 'hydrant' ? -14.3 : -19.3, -1); place(f, z - 2, f.userData.cols || COL[t2]); }
   }
   // road surface details
   if (Math.random() < .5) place(CITY.decal(CITY.C.manhole, pick([-3, 0, 3, -6, -9]) + rnd(-.6, .6), .9, .9), z - rnd(0, 15));
@@ -346,7 +350,7 @@ function streetProps(z) {
   if (lampFlip) { if (sideFree(1, z)) place(CITY.streetLight(5.05, -1), z, COL.lamp); if (sideFree(-1, z - 15)) place(CITY.streetLight(-14.05, 1), z - 15, COL.lamp); }
   if (k !== 'stream' || Math.random() < .4) { if (sideFree(1, z - 4) && CO.lotFree(1, dist - z + 4 - 7, dist - z + 4 + 7)) place(CITY.tree(9.3, rnd(.9, 1.1)), z - 4, COL.tree); if (sideFree(-1, z - 10)) place(CITY.tree(-18.2, rnd(.9, 1.1)), z - 10, COL.tree); }
 }
-const XCOL = [{ x: 5.6, z: -4, hx: .16, hz: .16, h: 99, why: 'pole' }, { x: 5.4, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }, { x: -14.4, z: -4, hx: .16, hz: .16, h: 99, why: 'pole' }, { x: -14.2, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }];
+const XCOL = [{ x: 5.6, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: 5.4, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }, { x: -14.4, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: -14.2, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }];
 function roadDeco(z) {
   const d = dist - z, k = kindAt(d);
   if (k === 'park' || k === 'stream' || !clearOfSets(d, 60) || CO.blocked(1, d) || CO.blocked(-1, d)) { decoNext = k === 'park' || k === 'stream' ? rnd(220, 300) : 40; return; }
@@ -714,7 +718,7 @@ function spawnWaiting(z) {
   if (!AS.rig) return;
   for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i++) {
     const g = ACT.person(folk(dist - z), 'idle');
-    g.position.set(rnd(7.6, 8.6), .16, z + rnd(-2.5, 2.5)); g.rotation.y = -Math.PI / 2 + rnd(-.5, .5);
+    g.position.set(rnd(6.05, 6.5), .16, z + rnd(-2, 2)); g.rotation.y = -Math.PI / 2 + rnd(-.5, .5);   // under the shelter's roof, in front of its bench
     addDyn({ g, t: 'waiting', v: 0, x: g.position.x });
   }
 }
@@ -1045,6 +1049,7 @@ function step(dt) {
   // dynamic actors
   { const cars = dyn.filter(o => (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead);
     for (const a of cars) for (const b of cars) { if (a === b || Math.abs(a.g.position.x - b.g.position.x) > 1.6) continue; const gap = a.g.position.z - b.g.position.z - (a.g.userData.len + b.g.userData.len) / 2; if (gap > 0 && gap < 5 && a.v > b.v) a.v = b.v; } }
+  const stopZ = []; for (const o of scenery) if (o.userData.stop) stopZ.push(o.position.z);   // the bus shelters, which stand on the inner walk band
   for (let i = dyn.length - 1; i >= 0; i--) {
     const o = dyn[i], g = o.g;
     const prevZ = g.position.z;
@@ -1077,7 +1082,11 @@ function step(dt) {
       o.x = g.position.x;
       if (o.go && !o.honk && Math.abs(o.x) < 5 && g.position.z > -45 && g.position.z < -10) { o.honk = 1; warnT = 1.2; warnTxt = '무단횡단 주의!'; }
     }
-    if (o.t === 'walker' && Math.abs(g.position.z) < 200) g.userData.mixer?.update(0);
+    if (o.t === 'walker') {   // on the inner band ahead of a shelter: over to the outer band (behind its glass) before reaching it
+      if (o.x > 5 && o.x < 7.8 && stopZ.some(z => Math.abs(z - g.position.z) < 6.5)) o.x = 8.15 + ((g.position.z * 1.7) % .5 + .5) % .5;   // no dice: a seed keeps its street
+      const sx = o.x - g.position.x; if (sx) g.position.x += Math.abs(sx) < 1.4 * dt ? sx : Math.sign(sx) * 1.4 * dt;
+      if (Math.abs(g.position.z) < 200) g.userData.mixer?.update(0);
+    }
     if (o.t === 'item') {
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
@@ -1578,6 +1587,7 @@ Promise.all(loads).then(() => {
   LB.init(envTex, { pavers }, A);
   ACT.initPeople();
   CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
+  CITY.setProps(AS.props || {}, MOB);
   rider = new ACT.Rider(); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();

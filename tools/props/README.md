@@ -1,8 +1,11 @@
-# 탈것 모델 만들기 (킥보드·택시·버스·승용차·배달 오토바이)
+# 탈것과 거리 소품 모델 만들기
 
-라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이는 3D 생성 도구 **Tripo**로 만든 모델이다.
-내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차와 배달 오토바이는 `make.sh`가 모델마다 정해 둔 설정(`cars/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
-모델 파일이 없거나 읽기에 실패하면 게임은 코드로 만든 예전 탈것을 대신 쓴다(`js/actors.js`).
+라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이, 그리고 거리 소품 여섯 가지(신호등, 가로등, 버스 정류장,
+공공자전거, 쓰레기통, 소화전)는 3D 생성 도구 **Tripo**로 만든 모델이다.
+내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차·배달 오토바이·거리 소품은 `make.sh`가 모델마다 정해 둔 설정
+(`cars/<이름>.env`, `street/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
+모델 파일이 없거나 읽기에 실패하면 게임은 코드로 만든 예전 탈것과 소품을 대신 쓴다(`js/actors.js`, `js/city.js`).
+거리 소품은 아래 "거리 소품"에 따로 적었다.
 
 ## 게임이 읽는 파일
 
@@ -228,6 +231,138 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
 
 빼 달라고 한 것: `rider, person, logo, text, letters, numbers, license plate, sticker, brand mark, advertisement, kickstand, base, platform, pedestal, ground, shadow, bent, broken, turned front wheel, leaning, sidecar`
 
+## 거리 소품
+
+| 소품 | 파일 이름 | 삼각형 (가벼운 것 / 자세한 것) | 색·노멀 | 거칠기 |
+|---|---|---|---|---|
+| 신호등 (가로 5구 신호등이 달린 기둥) | `signal` | 4천 / 9천 | 512 / 1024px | 256 / 512px |
+| 가로등 | `streetlight` | 2천 5백 / 6천 | 512 / 1024px | 256 / 512px |
+| 버스 정류장 | `busstop` | 6천 / 1만 4천 | 1024 / 2048px | 512 / 1024px |
+| 공공자전거 | `pubbike` | 1만 2천 8백 / 1만 2천 8백 | 512 / 1024px | 256 / 512px |
+| 쓰레기통 (둘이 나란히) | `bins` | 2천 6백 / 4천 | 512 / 1024px | 256 / 512px (`_orm`: 거칠기와 금속) |
+| 소화전 | `hydrant` | 3천 / 5천 | 512 / 1024px | 256 / 512px |
+
+파일은 탈것과 같은 꼴이다: `<이름>.glb.txt`와 `<이름>_{diff,nor,rough}.jpg`(가벼운 것, 휴대폰), `<이름>_hd.glb.txt`와 `<이름>_hd_{diff,nor,rough}.jpg`(자세한 것, 컴퓨터).
+쓰레기통은 스테인리스라 금속이 있어 `_rough` 대신 `_orm`이다. 내려받는 양은 여섯 가지 합쳐 가벼운 것 약 1.6MB, 자세한 것 약 3MB다(글자로 담은 GLB 포함).
+
+```bash
+./make.sh signal <내보낸 신호등.glb>
+./make.sh streetlight <내보낸 가로등.glb>
+./make.sh busstop <내보낸 정류장.glb>
+./make.sh pubbike <내보낸 자전거.glb>
+./make.sh bins <내보낸 쓰레기통.glb>
+./make.sh hydrant <내보낸 소화전.glb>
+```
+
+`make.sh`는 `street/<이름>.env`의 `TRIS`·`OPT`로 가벼운 것을, `HD=1`이면 `HDTRIS`·`HDOPT`로 자세한 것을 만든다(탈것의 자세한 것은 4만 개, 2048px로 정해져 있다).
+
+### 게임에서
+
+`js/city.js`의 `setProps`가 모델마다 기하 하나(정수로 줄여 담은 좌표를 소수로 풀고 노드의 행렬을 적용한 것)와 재질 하나를 만든다.
+
+- 가로등·쓰레기통·소화전·공공자전거는 길가에 표시만 놓고 `drawBatched`가 같은 모델끼리 한 번에 그린다(인스턴스). 가로등은 모델의 팔이 +x로 뻗어서
+  반대편 것은 x를 뒤집은 기하를 따로 만든다. 헤드 아랫면(높이 9.31m)에 게임의 렌즈 판을 얹어 밤에 빛나게 하고, 그 아래로 빛 번짐·빛 원뿔·바닥의 빛 웅덩이를 그린다.
+- 쓰레기통은 투입구가 보도를 보게, 소화전은 큰 배출구가 차도를 보게 돌린다. 공공자전거는 넷이 0.72m 간격으로 앞바퀴를 보도 쪽으로 두고 선다(보도 포장 안에).
+  멀면 그리지 않는다(자전거 95m, 휴대폰은 60m · 쓰레기통 85m · 소화전 70m). 휴대폰에서 자전거는 그림자를 만들지 않는다(넷이면 5만 개 넘는 삼각형).
+- 신호등과 정류장은 횡단보도·정류장 묶음 안에 메시 하나로 들어간다. `bake`가 합치지 않게 `userData.keep`을 단다(신호등 하나는 거울상이라 합치면 면이 뒤집힌다).
+  신호등은 팔이 -z로 뻗고 등이 +x를 보게 만들어져, 돌려서 차도 위로 뻗게 하고 가까운 쪽 것은 z를 뒤집는다. 다섯 등 렌즈마다 게임이 원판을 얹고, 오른쪽 끝을 초록으로 켠다.
+- 정류장은 보도 높이(0.16m)에 놓는다. 앞 처마 보에 '판교역 정류장' 표지와 도착 안내판을, 끝 판에 포스터를, 지붕 아래에 밤에 켜지는 조명 띠를 얹는다.
+  기다리는 사람은 지붕 아래 벤치 앞에 선다. 안쪽 보도 띠를 걷던 사람은 정류장 6.5m 앞에서 바깥 띠(유리 뒤)로 비켜 간다.
+- 부딪힘 상자: 가로등 0.3m(받침), 신호등 0.34×0.3m(받침), 쓰레기통 0.28×0.54m, 소화전 0.2m, 자전거 거치대 0.9×1.42m, 정류장은 유리 벽·끝 판·열린 쪽 끝 기둥.
+  모델이 없을 때 쓰는 코드 소품은 예전 상자를 쓴다.
+- 하나라도 읽기에 실패하면 그것만 코드로 만든 예전 소품으로 그린다.
+
+### 설정과 고친 것
+
+- **신호등** — 모델에 기둥이 하나 더 있었다(헤드 아래). `DROP`으로 그 상자 안 삼각형(4만 6천 개)을 뺐다. 팔은 `STRETCH`로 늘려 헤드 끝이 기둥에서 7.17m에 오게 했다.
+  뺀 기둥 위 끝이 헤드 아랫면에 구멍(약 0.19m)을 남겨, `PATCH`로 헤드 아랫면 색의 판을 대어 막았다. 글에는 등 넷을 달라고 했는데 다섯 개로 나왔다.
+- **가로등** — 헤드 아랫면(LED 렌즈)의 밝은 면에 글자 같은 무늬가 있었다. `PAINT`의 상자(`box:`)로 아랫면 전체를 옆면의 짙은 회색으로 칠했다. 게임이 그 위에 렌즈 판을 얹는다.
+- **버스 정류장** — 처음 것(v1)은 뒤 유리 한 장의 아래 모서리에 구멍이 뚫려 있었다(유리 판을 관통하는 구멍이라 열린 변은 없다). `PATCH`로 유리 가운데에 판을 대어 막았다.
+  다시 만든 것(v2)은 유리가 아예 없어 쓰지 않았다.
+- **쓰레기통** — 처음 것(v1)은 몸체가 거의 검었다. 다시 만든 것(v2)을 쓴다. 금속이라(금속 채널 평균 150/255) `ORM=1`로 `_orm`에 담고, 투입구 안쪽이 비어 있어 양면으로 그린다.
+- **공공자전거** — 삼각형이 1만 2천 8백 개 아래로 줄지 않는다. 텍스처 이음새가 많아 줄이는 도구가 이음새를 넘어 접지 못한다(`LockBorder`를 빼거나 오차를 0.3까지 올려도 그대로).
+  이음새를 넘어 접게 하면(`Permissive`) 6천 5백 개까지 줄지만 텍스처가 번져(회색 몸체에 초록 얼룩) 쓰지 않았다. 가벼운 것과 자세한 것은 텍스처 크기만 다르다.
+  아래 대각선 관(다운튜브)의 초록 띠에 글자를 돋을새김으로 그려 넣어, 띠를 따라 공 아홉 개로 `PAINT`를 걸어 초록(`#4ef25b`)으로 칠하고 돋을새김을 지웠다.
+- **소화전** — 거칠기가 거의 0(거울처럼 반짝임)으로 나와, 게임이 거칠기 그림 대신 0.42를 쓴다.
+
+새로 생긴 설정(`build.mjs` 맨 위에도 있다):
+
+- `DROP="x0,y0,z0,x1,y1,z1;..."` — 상자(m, 돌리고 키운 뒤, `STRETCH` 전) 안에 가운데가 든 삼각형을 뺀다. 모델에 있으면 안 되는 부분(신호등의 두 번째 기둥).
+- `ORIGIN="x,z"` — 이 점(앞 단계를 거친 뒤)이 x 0, z 0에 오게 옮긴다. 기둥의 축을 원점에(신호등, 가로등).
+- `ORM=1` — 차가 아닌 모델도 거칠기와 금속을 `_orm.jpg`에 담는다(빨강 255). 금속이 있는 소품(쓰레기통).
+- `ERR=.02`, `FLAGS=LockBorder` — 줄이는 도구의 오차 한도(모델 크기의 비율)와 옵션(meshoptimizer의 `LockBorder`, `Permissive`, `Prune` 등).
+- `PATCH="x0,y0,z0,x1,y1,z1@x,y,z;..."` — 모델에 뚫린 구멍을 막는다. 상자는 한 축으로 납작하다. 그 축의 가운데에 양쪽을 보는 판을 대고, `@` 점의 모델 색으로 칠한다.
+- `PAINT`의 `#rrggbb` — 그 색으로 칠한다(다른 그림은 그대로, 노멀은 평평하게). 주변에 띠의 색이 없는 곳(글자가 가득한 띠).
+- `PAINT`의 `box:x0,y0,z0,x1,y1,z1` — 공이나 달걀 대신 상자. 납작한 판(가로등 헤드 아랫면)은 달걀로 덮으면 모서리가 남거나 옆의 것까지 닿는다.
+
+### 만든 글 (거리 소품)
+
+모두 HD 모델(v3.5), 텍스처·PBR 켬, 그림자 빼기(delight) 켬. 2048px로 내보냈다.
+
+신호등:
+
+```
+A Korean city traffic signal pole as one clean model standing perfectly upright: a straight dark grey steel pole about 7 metres tall on a small square base plate, with one long straight horizontal mast arm at the top reaching about 6 metres out to one side, and at the far end of the arm one long horizontal black traffic signal housing with four round lamps in a row and short black visors over each lamp, the lamps unlit and dark. Realistic proportions, clean powder-coated metal, game-ready street furniture. No signs, no logos, no text, no letters, no numbers, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `sign, street name sign, logo, text, letters, numbers, sticker, brand mark, advertisement, camera, person, ground, platform, pedestal, grass, bent, broken, vertical signal, two arms, curved arm, lit lamps`
+
+가로등:
+
+```
+A modern Korean city street light as one clean model standing perfectly upright: a tall straight slim tapered dark grey steel pole about 9 metres tall on a small round base, with one long slim arm curving out at the top to one side about 2.5 metres, ending in a flat slim rectangular LED lamp head facing down. Clean powder-coated metal, realistic proportions, game-ready street furniture. No signs, no banners, no logos, no text, no letters, no numbers, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `sign, banner, flag, logo, text, letters, numbers, sticker, brand mark, advertisement, camera, person, ground, platform, pedestal, grass, bent pole, broken, two arms, double arm, lantern, globe lamp, ornate, vintage`
+
+버스 정류장 (쓰는 것, v1):
+
+```
+A modern city bus stop shelter as found on Korean streets, as one clean product model standing on flat ground: a long thin flat canopy roof on four slim dark grey steel posts, clear glass panels along the back and at both ends, a long plain wooden bench inside along the back, and a blank dark rectangular screen panel fixed to one end post. About 5.5 metres long, 1.8 metres deep and 2.8 metres tall. Clean realistic materials: brushed dark grey metal, clear glass, warm wood. Game-ready street furniture. No advertisements, no posters, no maps, no logos, no text, no letters, no numbers, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `advertisement, poster, map, logo, text, letters, numbers, sticker, brand mark, person, bus, ground slab, platform, pedestal, grass, broken, damaged, curved roof`
+
+버스 정류장 (쓰지 않은 것, v2):
+
+```
+A modern Korean city bus shelter as one clean model on a low concrete base slab: a slim dark grey steel frame about 5.5 metres long, 1.8 metres deep and 2.8 metres tall, a flat roof canopy, a back wall of five tall frosted glass panels that are complete and unbroken from the bottom rail to the top rail, a wooden bench along the back wall, open at the front, one narrow dark end panel at each end. Clean realistic materials, game-ready street furniture. No logos, no text, no letters, no numbers, no posters, no maps, no advertisements, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, poster, map, advertisement, sign, timetable, screen, person, broken glass, cracked glass, hole, missing panel, damaged, graffiti, grass, trees, ground plane`
+
+공공자전거:
+
+```
+A public rental city bicycle as used in Korean cities, standing perfectly upright and straight on its two wheels with no rider, as one clean product model: a sturdy step-through aluminium frame in light grey with bright green accents, a front basket, full mudguards, a chain guard, a comfortable black saddle, upright handlebars with black grips, black tyres on grey rims, the front wheel pointing straight ahead. Realistic proportions, about 1.75 metres long and 1.1 metres tall. Clean plain surfaces, realistic game-ready look. No rider, no kickstand, no logos, no text, no letters, no numbers, no QR codes, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `rider, person, logo, text, letters, numbers, QR code, sticker, brand mark, advertisement, kickstand, base, platform, pedestal, ground, shadow, bent, broken, turned front wheel, leaning, motor, electric scooter`
+
+쓰레기통 (쓰는 것, v2):
+
+```
+A pair of modern Korean outdoor street litter bins standing side by side as one clean model on flat ground, each a tall rectangular box about 1 metre tall, 0.5 metres wide and 0.4 metres deep, with a body of brushed silver stainless steel, a dark charcoal flat lid, and one rounded rectangular slot opening on the front of each bin showing a dark interior. Clean realistic materials, game-ready street furniture. No logos, no text, no letters, no numbers, no symbols, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, symbol, recycling symbol, sticker, brand mark, advertisement, rubbish, litter, bags, person, ground slab, platform, pedestal, grass, broken, damaged, wheelie bin, black body, see-through hole`
+
+쓰레기통 (쓰지 않은 것, v1):
+
+```
+A Korean street litter bin station as one clean model standing on flat ground: a pair of modern rectangular outdoor waste bins side by side, one for general waste and one for recycling, each about 1 metre tall, 0.5 metres wide and 0.4 metres deep, in brushed stainless steel with dark grey powder-coated panels, a flat top and a round opening on the front of each. Clean realistic materials, game-ready street furniture. No logos, no text, no letters, no numbers, no symbols, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, symbol, recycling symbol, sticker, brand mark, advertisement, rubbish, litter, bags, person, ground slab, platform, pedestal, grass, broken, damaged, wheelie bin`
+
+소화전:
+
+```
+A Korean street fire hydrant as one clean model standing upright: a short sturdy red cast-iron above-ground hydrant about 0.8 metres tall with a round domed cap, two side outlets with round caps, a pentagonal valve nut on top and a small round flange at its foot. Glossy red paint, slightly worn, realistic game-ready street furniture. No logos, no text, no letters, no numbers, no stickers, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, sticker, brand mark, advertisement, chain, hose, person, ground, platform, pedestal, grass, broken, cartoon, yellow hydrant`
+
 ## 변환이 하는 일
 
 1. **세우기** — 앞이 -z를 보게 돌리고, 바닥에 세우고, 좌우·앞뒤 가운데를 원점에 맞추고, `HEIGHT`(또는 `LENGTH`)로 키운다. `STRETCH`가 있으면 그 구간만 늘린다.
@@ -243,6 +378,7 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
 
 글로 빼 달라고 해도 생성 모델은 엠블럼 같은 표시를 그려 넣곤 한다. 항목 하나가 공 `x,y,z,r` 또는 달걀 `x,y,z,rx,ry,rz`(m, 변환된 모델 기준)다.
 가운데가 그 안에 든 삼각형의 텍셀은 바로 바깥 가장 가까운 곳의 색으로 칠해진다(검은 띠 위 엠블럼은 검게, 도장 위 것은 도장 색으로). 두 색에 걸친 표시는 뒤에 `@x,y,z`를 붙여 그 점의 색 하나로 칠한다.
+뒤에 `#rrggbb`를 붙이면 그 색으로 칠하고, 앞에 `box:`를 붙이면 공·달걀 대신 상자 `x0,y0,z0,x1,y1,z1`다(위 "거리 소품").
 노멀 맵의 돋을새김도 평평하게 지운다.
 
 지운 것:
@@ -321,6 +457,8 @@ A 125cc delivery motor scooter as used by food delivery riders in Korean cities,
 - 번호판, TAXI 표시, 노선 번호, '배달' 글씨는 모델에 그려진 것이 아니라 게임이 그 위에 그린다. 번호와 노선은 지어낸 것이다.
 - 승용차 여섯 종과 배달 오토바이도 텍스처를 원래 크기로(2048px는 넷으로 나눠) 모두 봤다. 남은 글자나 로고는 없다. 엠블럼 자리는 위 `PAINT`·`FLAT`으로 지웠다.
 - 승용차는 실제 차종을 따라 하지 않는다. 글에 "실제 차종이 아닌 일반적인 디자인"이라고 적었고, 상표나 차종 이름은 글에도 게임에도 쓰지 않는다.
+- 거리 소품 여섯 가지도 모든 텍스처(색·노멀·거칠기·금속)를 원래 크기로(2048px는 넷으로 나눠) 봤다. 글자 같은 무늬는 가로등 헤드 아랫면과 자전거 다운튜브의 초록 띠에 있어 칠해 지웠다.
+  정류장 표지('판교역 정류장'), 도착 안내판(지어낸 노선 번호), 포스터는 게임이 그 위에 그린다. 포스터는 실제 상호가 없는 지어낸 것이다.
 
 도구는 글자를 찾아 주지 않는다. 모델을 새로 만들거나 텍스처 크기를 바꾸면(작은 무늬가 새로 보일 수 있다) 다시 확인해야 한다.
 
