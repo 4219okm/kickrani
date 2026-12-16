@@ -228,7 +228,7 @@ function bake(o, ex) {
   const buckets = new Map(), drop = [];
   o.traverse(c => {
     if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || Array.isArray(c.material) || c.material.transparent && c.renderOrder || skip(c)) return;
-    let g = c.geometry.clone();
+    let g = c.geometry.clone(); g.userData = {};   // clone() shares userData with the source: a cached 'shared' flag would keep this copy alive
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && c.material.vertexColors)) g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -244,6 +244,7 @@ function bake(o, ex) {
   for (const { m, gs } of buckets.values()) {
     const g = gs.length === 1 ? gs[0] : mergeGeometries(gs, false);
     if (!g) continue;
+    g.userData.own = 1;   // made for this object only: freed with it
     if (gs.length > 1) for (const x of gs) x.dispose();
     const mm = new THREE.Mesh(g, m.material); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow;
     if (m.customDepthMaterial) mm.customDepthMaterial = m.customDepthMaterial;
@@ -543,7 +544,8 @@ function bakeVehicle(g) {
 }
 // who is out and about, by neighbourhood
 const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park', cafe: 'casual' })[kindAt(d)] || 'any';
-const dropDyn = o => { scene.remove(o.g); o.g.userData.free?.(); };
+// a moving thing that leaves: take it out of the scene and free what was made for it alone (its merged meshes); shared parts stay
+const dropDyn = o => { scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
 function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); return o; }
 const LANES = [-3, 0, 3];
 function spawnTraffic(ours, z = SP, lane) {

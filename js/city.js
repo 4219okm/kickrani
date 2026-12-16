@@ -8,6 +8,7 @@ export const C = {}; // shared materials
 export const night = { mats: [], glows: [], pools: [], signs: [], inner: [] };
 const geo = {};
 const G = (k, f) => geo[k] || (geo[k] = f());
+const MC = {}, MAT = (k, f) => MC[k] || (MC[k] = f());
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export const FAC = [];
@@ -25,7 +26,8 @@ export function labelMesh(txt, w, h, bg, fg, sub, emissive = false, border) {
       : new THREE.MeshStandardMaterial({ map: t, roughness: .45, metalness: .1 });
     if (emissive) night.signs.push(LBL[k]);
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), LBL[k]); return m;
+  const pk = 'lbl' + w + 'x' + h, pg = geo[pk] || (geo[pk] = new THREE.PlaneGeometry(w, h), geo[pk].userData.shared = 1, geo[pk]);
+  const m = new THREE.Mesh(pg, LBL[k]); return m;
 }
 
 export function initCity(aniso) {
@@ -364,10 +366,10 @@ export function building(o) {
   if (h > 50 && Math.random() < .5) { // helipad
     const hp = labelMesh('H', 5, 5, '#5f6467', '#f2f2f2', null); hp.rotation.x = -Math.PI / 2; hp.position.set(0, top + 1.25, 0); g.add(hp);
   }
-  if (o.label) {
+  if (o.label) { // sign widths snap to half metres: every distinct width is another cached texture
     const roadFace = -Math.sign(o.side) * (w / 2 + .35);
-    const l = labelMesh(o.label, Math.min(w * .8, 9), 1.5, '#1d232e', '#ffffff', null, true); l.position.set(roadFace, pod - 1.4, 0); l.rotation.y = -Math.sign(o.side) * Math.PI / 2; g.add(l);
-    if (h > 30) { const t = labelMesh(o.label, Math.min(d * .7, 12), 2.2, null, '#ffffff', null, true); t.position.set(roadFace * 1.0, top - 2.2, 0); t.rotation.y = -Math.sign(o.side) * Math.PI / 2; g.add(t); }
+    const l = labelMesh(o.label, Math.min(Math.round(w * 1.6) / 2, 9), 1.5, '#1d232e', '#ffffff', null, true); l.position.set(roadFace, pod - 1.4, 0); l.rotation.y = -Math.sign(o.side) * Math.PI / 2; g.add(l);
+    if (h > 30) { const t = labelMesh(o.label, Math.min(Math.round(d * 1.4) / 2, 12), 2.2, null, '#ffffff', null, true); t.position.set(roadFace * 1.0, top - 2.2, 0); t.rotation.y = -Math.sign(o.side) * Math.PI / 2; g.add(t); }
   }
   g.traverse(c => { if (c.isMesh && c.geometry.parameters && c.geometry.parameters.height > 20) c.castShadow = true; });
   g.position.x = o.x ?? (o.side > 0 ? 13 + w / 2 + rnd(0, 4) : -(22 + w / 2 + rnd(0, 4)));
@@ -477,7 +479,7 @@ export function decal(mat, x, w, l) {
   d.position.set(x, .031, 0); d.receiveShadow = true; d.renderOrder = 1; return d;
 }
 export function hill(side) {
-  const h = mesh(G('hill', () => new THREE.IcosahedronGeometry(1, 3)), std(0x4c6f45, { roughness: 1, flatShading: false }), side * rnd(55, 80), -2, 0, false);
+  const h = mesh(G('hill', () => new THREE.IcosahedronGeometry(1, 3)), MAT('hill', () => std(0x4c6f45, { roughness: 1, flatShading: false })), side * rnd(55, 80), -2, 0, false);
   h.scale.set(rnd(25, 40), rnd(10, 22), rnd(20, 30)); return h;
 }
 export function water(x, len) {
