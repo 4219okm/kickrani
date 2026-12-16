@@ -12,6 +12,7 @@ import * as CO from './course.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
+import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom } from './i18n.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
@@ -831,6 +832,7 @@ spray.geometry.setAttribute('position', new THREE.BufferAttribute(sprPos, 3)); s
 /* ================= game state ================= */
 let mode = 'load', dist = 0, speed = 24, batt = 100, coffee = 0, score = 0, T = 0, zi = -1, banner = 0;
 let boost = 0, gauge = 0, combo = 0, comboT = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', pops = [];
+let fullNoted = false;   // the "boost ready" line has been shown for this fill of the gauge
 let weather = 'clear', wet = 0, rainAmt = 0, cloudAmt = .2, weatherNext = 900, thunderT = 0;
 let nextObs = 0, nextItem = 0, nextOncoming = 0, nextOurs = 0;
 let best = 0; try { best = +localStorage.getItem('kickrani-best3') || 0; } catch (e) { }
@@ -913,7 +915,8 @@ async function exitLobby() {
   mode = 'play'; last = performance.now(); lobbyBusy = false; pop('다시 거리로 · ↓ 킥보드 타기', '#ffd23f'); await fade(0, 500);
 }
 function useBoost() { if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
-function pop(t, c = '#fff', s = 1) { pops.push({ t: L(t), c, s, l: 1.2 }); }
+// a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
+function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2 }); if (pops.length > 4) pops.shift(); }
 
 function start() {
   if (mode === 'load') return;
@@ -1079,7 +1082,6 @@ function step(dt) {
         if (o.kind === 'coffee') { coffee++; score += 10 * (1 + combo * .1); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); }
         if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); pop('배터리 +35%', '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); pop('헬멧 착용', '#ffd23f'); }
-        if (gauge >= 1 && !o.fullNoted) { pop('부스트 준비 완료 · Shift', '#ffd23f'); }
       }
     }
     if (o.t === 'ramp') {
@@ -1126,7 +1128,11 @@ function step(dt) {
   }
   $('lobbyBtn').classList.remove('in'); $('lobbyBtn').hidden = !lobbyNear; if (lobbyNear) $('lobbyBtn').textContent = L((MOB ? '' : 'E · ') + lobbyNear.name + (lobbyNear.kind === 'cafe' ? ' 들어가기' : ' 로비 들어가기'));
   comboT -= dt; if (comboT <= 0 && combo > 0) { combo = 0; }
+  // the gauge has just filled (coffee or near misses): say so once, until the boost is spent
+  if (gauge >= 1 && !fullNoted) { fullNoted = true; pop(MOB ? '부스트 준비 완료 · 부스트 버튼' : '부스트 준비 완료 · Shift', '#ffd23f'); } else if (gauge < 1) fullNoted = false;
   for (const p of pops) p.l -= dt; pops = pops.filter(p => p.l > 0);
+  // newest lowest, each older one a line above it (eased there), so no two overlap
+  for (let i = pops.length - 1, s = 0; i >= 0; i--) { const p = pops[i]; p.y = p.y == null ? s : p.y + (s - p.y) * Math.min(1, dt * 14); s += p.s; }
 }
 
 /* ================= visuals each frame ================= */
@@ -1464,18 +1470,23 @@ function drawHud(look) {
     const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? bannerH + 10 : sm || HW / 2 - w / 2 < tlR ? lowY : 74;
     const xr = mapRight(y, y + 30), cx = clamp(HW / 2, 8 + w / 2, xr - w / 2);
     hx.fillStyle = 'rgba(166,214,8,.92)'; rr(cx - w / 2, y, w, 30, 15); hx.fill(); txt(t, cx, y + 21, 15, '#16210a', 'center', 900, undefined, xr - 8 - 30); topB = y + 30; } }
+  if (mode === 'pause') return;   // the pause screen stands alone: no warnings or score lines behind it
   if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, Math.max(HH * .36, topB + (sm ? 26 : 36)), sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif', HW - 24 - 2 * cb.r); hx.restore(); }
-  pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900, undefined, HW - 24 - 2 * cb.r); hx.restore(); hx.globalAlpha = 1; });
+  { const lh = (sm ? 16 : 20) * 1.3;
+    for (const p of pops) { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 14 - (p.y || 0) * lh, (sm ? 16 : 20) * p.s, p.c, 'center', 900, undefined, HW - 24 - 2 * cb.r); hx.restore(); hx.globalAlpha = 1; } }
 }
 
 /* ================= quality / resize / loop ================= */
-let QL = 0, qT = 0, qN = 0;
+let QL = 0;
 // the frame rate as the player sees it (frame times not clamped), over the last two seconds of riding: for the pause screen
 const PF = { t: 0, n: 0, fps: 0 };
 // [pixel ratio, sun shadows, bloom, ambient occlusion, light shafts]; occlusion needs the depth buffer as a texture: not on phones.
 // The effects go first and the sharpness last: a blurred picture is what looks worst on a phone's fine screen, and the shadows'
 // pass, its draw calls, costs a phone more than its pixels do
 const QUAL = [[BASEPR, 1, 1, 1, 1], [BASEPR, 1, 1, 0, 0], [BASEPR, 0, 1, 0, 0], [Math.min(BASEPR, 1.25), 0, 1, 0, 0], [1, 0, 0, 0, 0], [.75, 0, 0, 0, 0]];
+// which step, from how the frames arrive (js/qual.js). A phone starts without the sun's shadows and goes up once its frames allow:
+// starting at the top, its first seconds of every ride stuttered while the steps came down
+const QG = new Governor(QUAL.length, MOB ? 2 : 0);
 function setQ(l) {
   QL = l; const [pr, sh, bl, ao, ry] = QUAL[l]; R.setPixelRatio(pr); POST.bloomOn = !!bl; POST.aoOn = !!ao; POST.raysOn = !!ry;
   // shadows off: the sun keeps casting as far as the shaders know (turning castShadow off rebuilds every material's shader, a
@@ -1486,7 +1497,11 @@ function setQ(l) {
   SHQ.ahead = MOB ? 85 : l === 0 ? 150 : 130;
   resize();
 }
-function quality(rdt) { if (window.__ql != null) { if (QL !== window.__ql) setQ(window.__ql); return; } if (mode !== 'play') return; qT += rdt; qN++; if (qT >= 2) { const fps = qN / qT; qT = qN = 0; if (fps < 45 && QL < QUAL.length - 1) setQ(QL + 1); else if (fps > 58 && QL > 0 && Math.random() < .1) setQ(QL - 1); } }
+function quality(rdt) {
+  if (window.__ql != null) { if (QL !== window.__ql) { setQ(window.__ql); QG.set(QL); } return; }
+  if (mode !== 'play') return;
+  const l = QG.frame(rdt); if (l >= 0) setQ(l);
+}
 function resize() {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
   R.setSize(w, h, false); POST.setSize(w, h, R.getPixelRatio());
@@ -1551,7 +1566,7 @@ buildGround();
 CO.initCourse({ pavers });
 cloudSprites = CITY.clouds(scene);
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
-setQ(0);
+setQ(QG.level);
 requestAnimationFrame(loop);
 Promise.all(loads).then(() => {
   AS.hdr.mapping = THREE.EquirectangularReflectionMapping;
@@ -1565,7 +1580,7 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; },
+if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {
     const n = Math.round(sec / dt), xr = this._xr || (this._xr = []); let i = 0;
