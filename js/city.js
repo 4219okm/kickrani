@@ -82,17 +82,18 @@ export function initCity(aniso) {
   // in the wind from the root and grow in from nothing at the far end of their range, so none pops up
   C.tuft = new THREE.MeshStandardMaterial({ map: TX.tufts(), alphaTest: .4, side: THREE.DoubleSide, roughness: .95, metalness: 0, vertexColors: true });
   C.tuft.alphaToCoverage = true;
+  C.tuftSize = { value: new THREE.Vector2(512, 256) };   // the sheet's size in texels (setTufts brings a finer one)
   C.tuft.onBeforeCompile = sh => {
-    sh.uniforms.uWind = C.wind;
+    sh.uniforms.uWind = C.wind; sh.uniforms.uTS = C.tuftSize;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
       { float top = max( position.y - .2, 0. ), ph = position.x * 1.3 + position.z * .9;
         transformed.x += sin( uWind * 2.1 + ph ) * top * .07; transformed.z += cos( uWind * 1.7 + ph * 1.4 ) * top * .05;
         transformed.y *= 1. - smoothstep( 125., 160., length( ( modelViewMatrix * vec4( position, 1. ) ).xyz ) ); }`);
     // a card is seen from either side: its normal stays up on both (the stock shader turns it over on the back, which
     // would light half the plants from below), and thin blades keep their cover as they shrink with distance
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = nonPerturbedNormal = normalize( vNormal );')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uTS;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = nonPerturbedNormal = normalize( vNormal );')
       .replace('#include <map_fragment>', `#include <map_fragment>
-      { vec2 tq = vMapUv * vec2( 512., 256. ), qx = dFdx( tq ), qy = dFdy( tq );
+      { vec2 tq = vMapUv * uTS, qx = dFdx( tq ), qy = dFdy( tq );
         diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .3; }`);
   };
   C.tuft.customProgramCacheKey = () => 'tuft';
@@ -404,6 +405,12 @@ export function setProps(src, mob) {
     PROPS[k] = { geo, mat, cast: k !== 'pubbike' || !mob };
   }
   for (const d in LAMPS) delete LAMPS[d];   // the lights take the model from now on
+}
+/* The grass cards' sheet drawn from real grass (tools/props/grasscards.mjs: Poly Haven's grass_medium_02, CC0): the colour and,
+   apart, the shape of the leaves. Until it is here (or if it cannot be had) the cards wear the sheet drawn in code */
+export function setTufts(map, alpha) {
+  const old = C.tuft.map; map.colorSpace = THREE.SRGBColorSpace;
+  C.tuft.map = map; C.tuft.alphaMap = alpha; C.tuft.needsUpdate = true; C.tuftSize.value.set(map.image.width, map.image.height); old.dispose();
 }
 export function hedge(x, len) {
   const g = new THREE.Group();
@@ -735,7 +742,7 @@ export function flora() {
         const geo = new THREE.BufferGeometry(), n = new Float32Array(nv * 3); for (let i = 1; i < n.length; i += 3) n[i] = 1;
         geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(n, 3));
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); geo.setIndex(I);
-        const m = new THREE.Mesh(geo, C.tuft); m.receiveShadow = true; m.castShadow = false; g.add(m);
+        const m = new THREE.Mesh(geo, C.tuft); m.receiveShadow = true; m.castShadow = false; m.renderOrder = 9; g.add(m);   // last of the solid world (gfx.js holdDepth)
       }
       g.userData.own = 1; return g.children.length ? g : null;
     }

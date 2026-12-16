@@ -146,6 +146,8 @@ const loads = [
   ...OBST_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.obst = AS.obst || {})[n] = { scene: g.scene, tex: OBST_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
   ...ITEM_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.items = AS.items || {})[n] = { scene: g.scene, tex: modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin(VEH('gorani') + '.glb').then(g => AS.gorani = { scene: g.scene, tex: modelTex(VEH('gorani')) }, e => console.warn('gorani', e)),
+  // the grass cards' sheet drawn from real grass (city.js setTufts); without it they keep the one drawn in code
+  Promise.all(['tufts_diff.jpg', 'tufts_alpha.png'].map(n => texL.loadAsync('assets/tex/' + n))).then(([m, a]) => { for (const t of [m, a]) t.anisotropy = R.capabilities.getMaxAnisotropy(); AS.tufts = [m, a]; }, e => console.warn('tufts', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
@@ -334,7 +336,7 @@ function knollAt(s, z, inner = 27) {
   // long grass, flowers and shrubs take to a slope nobody mows (placed from where the knoll is, not by the dice)
   const r = lcg(Math.floor(dw) * 31 + (s > 0 ? 7 : 3)), F = CITY.flora(), X = o.position.x;
   const on = (lx, lz) => CITY.knollH(kn, lx, lz);
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0, n = MOB ? 110 : 160; i < n; i++) {
     const ang = r() * 6.283, q = .25 + r() * .7, lx = Math.cos(ang) * rx * q, lz = Math.sin(ang) * rz * q, y = on(lx, lz), v = .78 + r() * .36, t = r(), cell = r() < .1 ? 6 : r() < .16 ? 4 + Math.floor(r() * 2) : Math.floor(r() * 4), big = cell === 6 ? 1.7 : 1;
     if (y > .12) F.tuft(X + lx, y, lz, (.6 + r() * .6) * big * .8, (.34 + r() * .44) * big, cell, [v * (.94 + t * .14), v, v * (.8 + r() * .2)], r() * 3.14, (r() - .5) * .2);
   }
@@ -455,8 +457,9 @@ function floraAt(q) {
     };
     const gy = (ax, dz) => knolls.length ? groundY(s * ax, dist - d0 - dz) : 0;   // on a knoll, plants stand on it
     const put = (ax, dz, w, h, cell, y = .02) => { const v = .72 + r() * .4, t = r(), b = r(), rot = r() * 3.14, lean = (r() - .5) * .16; if (open(ax, dz)) F.tuft(s * ax, y + gy(ax, dz), -dz, w, h, cell, [v * (.92 + t * .16), v, v * (.8 + b * .2)], rot, lean); };
-    for (let i = 0; i < 13; i++) put(edge + .08 + r() * r() * .9, r() * FQ, .34 + r() * .3, .2 + r() * .3, r() < .25 ? 7 : Math.floor(r() * 4));   // weeds along the edge of the pavement
-    for (let i = 0; i < 44; i++) put(edge + .3 + Math.pow(r(), 1.7) * reach, r() * FQ, .5 + r() * .5, .26 + r() * .4, Math.floor(r() * 4));       // grass gone long, thinning away from the street
+    // (a computer grows the verge thicker: its cards cost little, and the grass on them is real blades, fine but thin)
+    for (let i = 0, n = MOB ? 13 : 18; i < n; i++) put(edge + .08 + r() * r() * .9, r() * FQ, .34 + r() * .3, .2 + r() * .3, r() < .25 ? 7 : Math.floor(r() * 4));   // weeds along the edge of the pavement
+    for (let i = 0, n = MOB ? 44 : 72; i < n; i++) put(edge + .3 + Math.pow(r(), 1.7) * reach, r() * FQ, .5 + r() * .5, .26 + r() * .4, Math.floor(r() * 4));       // grass gone long, thinning away from the street
     for (let p = 0; p < 2; p++) {   // patches in flower
       const cx = edge + .8 + r() * Math.min(reach, 9), cz = r() * FQ, cell = r() < .6 ? 4 : 5, n = 5 + Math.floor(r() * 6), on = r() < .7;
       for (let i = 0; i < n; i++) { const ax = cx + (r() - .5) * 2.4, dz = cz + (r() - .5) * 2.4, w = .5 + r() * .3, h = .42 + r() * .3; if (on) put(ax, dz, w, h, cell); }
@@ -1585,6 +1588,7 @@ function loop(now) {
 
 /* ================= boot ================= */
 CITY.initCity(R.capabilities.getMaxAnisotropy());
+CITY.C.tuft.onBeforeRender = r => POST.holdDepth(r);   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
 buildGround();
@@ -1600,6 +1604,7 @@ Promise.all(loads).then(() => {
   ACT.initPeople();
   CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
   CITY.setProps(AS.props || {}, MOB);
+  if (AS.tufts) CITY.setTufts(...AS.tufts);
   rider = new ACT.Rider(); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();

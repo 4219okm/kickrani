@@ -505,6 +505,27 @@ A bright yellow urban bicycle helmet as one clean realistic 3D model, upright as
 
 빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, visor, goggles, head, face, mannequin, person, ground, platform, pedestal, motorcycle helmet, full face helmet, multiple helmets, broken`
 
+## 길가 풀 카드 (Poly Haven)
+
+길가·공원·언덕의 풀포기는 십자로 엇갈린 카드 두 장이다(`js/city.js` `flora`의 `tuft`). 카드 그림은 4×2칸 한 장으로, 칸마다
+0 보통 덤불, 1 키 큰 덤불, 2 낮고 빽빽한 덤불, 3 마른 잎 섞인 덤불, 4 흰 꽃, 5 노란 꽃, 6 키 큰 마른 풀, 7 넓은 잎 잡초다.
+이 그림을 Poly Haven의 [grass_medium_02](https://polyhaven.com/a/grass_medium_02)(CC0, 실제 풀을 스캔한 모델)로 그린 것이 `assets/tex/tufts_diff.jpg`(색, 1024×512),
+`assets/tex/tufts_alpha.png`(잎 모양, 8비트 흑백)다. 두 파일을 읽지 못하면 게임은 코드로 그린 예전 그림(`js/tex.js` `tufts()`)을 쓴다.
+Tripo는 쓰지 않았다. 풀잎은 얇고 수가 많아, 모델을 그대로 세우면(포기마다 삼각형 수천 개) 같은 양으로는 성기고 가늘게 보였다.
+
+```
+node grasscards.mjs <grass_medium_02.gltf> <alpha_1k.png> <dry_diff_1k.jpg> <만들 폴더>
+```
+
+- 받는 것: 1k glTF(`.gltf`, `.bin`, `textures/`의 diff)와 따로 받는 Alpha 1k png, dry_diff 1k jpg.
+- 풀포기 수십 개를 칸마다 다른 크기·모양·마른 잎 비율의 덤불로 모아, 옆에서 9° 위로 본 모습을 직교 투영으로 찍는다(칸 하나를 1024²로 찍어 256²로 줄인다).
+- 빛은 넣지 않고 색만 쓴다(뿌리 쪽과 뒤쪽 잎은 어둡게). 게임이 카드를 땅처럼 비춘다.
+- 잎 밖은 가까운 잎 색으로 채운다(멀리서 밉맵이 섞일 때 가장자리가 검게 번지지 않게).
+- 잡초 칸은 게임의 그림을 두 배 곱게 그려 그대로 쓴다(`tufts(2)`). 꽃 두 칸은 꽃만 그린 그림(`tufts(2, true)`)을 낮은 풀 덤불 위에 얹는다.
+
+빽빽한 카드는 화면 공간 음영(AO)이 벽으로 여겨 덤불 둘레 땅을 까맣게 칠했다. 그래서 카드는 단단한 것들 다음 맨 마지막에 그리고(`renderOrder` 9),
+첫 카드를 그리기 직전의 깊이를 떼어 음영에 쓴다(`js/gfx.js` `holdDepth`). 컴퓨터는 길가 풀을 휴대폰보다 빽빽하게 심는다(`js/main.js` `floraAt`, `knollAt`).
+
 ## 변환이 하는 일
 
 1. **세우기** — 앞이 -z를 보게 돌리고, 바닥에 세우고, 좌우·앞뒤 가운데를 원점에 맞추고, `HEIGHT`(또는 `LENGTH`)로 키운다. `STRETCH`가 있으면 그 구간만 늘린다.

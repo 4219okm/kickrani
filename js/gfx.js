@@ -285,7 +285,7 @@ const POS = `uniform sampler2D tDepth; uniform vec4 uProj; uniform vec2 uRes;
   }`;
 export class Post {
   constructor(R, mobile) {
-    this.R = R; this.mobile = mobile; this.bloomOn = true; this.aoOn = false; this.raysOn = false;
+    this.R = R; this.mobile = mobile; this.bloomOn = true; this.aoOn = false; this.raysOn = false; this.hold = false;
     const HF = { type: THREE.HalfFloatType, depthBuffer: false };
     this.sceneRT = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: mobile ? 2 : 4 });
     if (!mobile) this.sceneRT.depthTexture = new THREE.DepthTexture(16, 16);
@@ -423,10 +423,23 @@ export class Post {
     this.aoMat.uniforms.uPx.value.set(1 / W, 1 / H); this.aoMat.uniforms.uRes.value.set(W, H); this.aoBlur.uniforms.uPx.value.set(2 / W, 2 / H);
   }
   pass(m, target) { this.q.material = m; this.R.setRenderTarget(target); this.q.render(this.R); }
+  // The verge's grass cards are the last of the solid world to be drawn (city.js gives them the last renderOrder): just before
+  // the first of them, the depth drawn so far is set aside for the occlusion, which would take a bunch of cards for a wall and
+  // shut the ground about it in black. A frame with no cards in it takes the depth whole at its end, as before
+  holdDepth(R) {
+    const S = this.sceneRT; if (!this.hold || R.getRenderTarget() !== S) return;
+    this.hold = false;
+    const p = R.properties.get(S), ms = p.__webglMultisampledFramebuffer; if (!ms) return;   // drawn straight into the texture: nothing to set aside
+    const gl = R.getContext(), st = R.state;
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, p.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, S.width, S.height, 0, 0, S.width, S.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ms);   // as three.js leaves them after its own resolve
+    S.resolveDepthBuffer = false;
+  }
   render(scene, cam) {
     const R = this.R, U = this.U, S = this.sceneRT, ao = this.aoOn && !!S.depthTexture, rays = this.raysOn && U.raysCol.value.r + U.raysCol.value.g + U.raysCol.value.b > .002;
-    S.resolveDepthBuffer = ao;
-    R.setRenderTarget(S); R.render(scene, cam);
+    S.resolveDepthBuffer = ao; this.hold = ao;
+    R.setRenderTarget(S); R.render(scene, cam); this.hold = false;
     U.tScene.value = S.texture;
     if (ao) {
       const u = this.aoMat.uniforms, t = Math.tan(cam.fov * Math.PI / 360);

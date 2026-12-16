@@ -282,10 +282,12 @@ export function cutout(w, h, draw) {
 /* Verge plants, one sheet of 4 x 2: four clumps of long grass, a weed in white flower, one in yellow, tall dry grass
    in seed, a low broad-leaved weed. Drawn blade by blade; each blade is dark at the root and catches light at the tip.
    The tones sit around the lawn's own (a yellowish olive), a little greener, so a clump reads as grass gone long. */
-export function tufts() {
+// k: drawn k times as fine. bare: the flowers without the grass about their feet (tools/props/grasscards.mjs takes the flowers
+// and the weeds from here at k = 2 and stands the flowers in grass of real blades)
+export function tufts(k = 1, bare = false) {
   const r = rng(4242), C = 128;
-  return cutout(512, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
+  return cutout(512 * k, 256 * k, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.scale(k, k); w /= k; h /= k;
     const blade = (x0, y0, x1, y1, wd, c0, c1) => {   // tapering and slightly bent
       const mx = (x0 + x1) / 2 + (x1 - x0) * .15, my = (y0 + y1) / 2 - (y0 - y1) * .12, gr = g.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, c0); gr.addColorStop(.35, c0); gr.addColorStop(1, c1);
@@ -303,7 +305,7 @@ export function tufts() {
           blade(x0, by, x1, by - ht, 2.6 + r() * 2.2, c[0], c[1]);
         }
       } else if (cell < 6) {
-        for (let i = 0; i < 22; i++) { const x0 = cx + (r() - .5) * 42, ht = 34 + r() * 46, c = green(82); blade(x0, by, x0 + (r() - .5) * 52, by - ht, 2.6 + r() * 2, c[0], c[1]); }
+        if (!bare) for (let i = 0; i < 22; i++) { const x0 = cx + (r() - .5) * 42, ht = 34 + r() * 46, c = green(82); blade(x0, by, x0 + (r() - .5) * 52, by - ht, 2.6 + r() * 2, c[0], c[1]); }
         for (let i = 0; i < (cell === 4 ? 9 : 6); i++) {
           const x0 = cx + (r() - .5) * 30, x1 = x0 + (r() - .5) * 60, y1 = by - (62 + r() * 54);
           g.strokeStyle = `hsl(84,32%,${32 + r() * 10}%)`; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, by); g.quadraticCurveTo(x0, (by + y1) / 2, x1, y1); g.stroke();
