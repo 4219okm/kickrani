@@ -105,8 +105,13 @@ const AS = {};
 // the textures of the two modelled things (laid out for a glTF mesh: v runs down)
 const modelTex = n => { const t = { map: TL(n + '_diff.jpg'), roughnessMap: TL(n + '_rough.jpg'), normalMap: TL(n + '_nor.jpg') }; for (const k in t) t[k].flipY = false; t.map.colorSpace = THREE.SRGBColorSpace; return t; };
 const heroTex = modelTex('hero'), scooterTex = modelTex('scooter');
+// a vehicle's: its roughness (green) and its metal (blue) in one map
+const vehTex = n => { const t = { map: TL(n + '_diff.jpg'), ormMap: TL(n + '_orm.jpg'), normalMap: TL(n + '_nor.jpg') }; for (const k in t) t[k].flipY = false; t.map.colorSpace = THREE.SRGBColorSpace; return t; };
+// on a computer the taxi and the bus come in their detailed versions (three times the triangles, textures twice as wide);
+// a phone keeps the light ones
+const VEH = n => MOB ? n : n + '_hd';
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
-let binDone = 0; const BIN_N = 9;
+let binDone = 0; const BIN_N = 11;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -121,6 +126,9 @@ const loads = [
   gltfBin('hero.glb').then(g => AS.hero = { gltf: g, ...heroTex }, e => console.warn('hero', e)),
   // the scooter's model; without it the scooter is drawn up in code
   gltfBin('scooter.glb').then(g => AS.scooter = { gltf: g, ...scooterTex }, e => console.warn('scooter', e)),
+  // the taxi's and the bus's models; without them both are drawn up in code
+  gltfBin(VEH('taxi') + '.glb').then(g => AS.taxi = { gltf: g, ...vehTex(VEH('taxi')) }, e => console.warn('taxi', e)),
+  gltfBin(VEH('bus') + '.glb').then(g => AS.bus = { gltf: g, ...vehTex(VEH('bus')) }, e => console.warn('bus', e)),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {

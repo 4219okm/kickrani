@@ -318,7 +318,65 @@ function carGeo(t) {
 const carPaint = {};
 function cpaint(hex) { return carPaint[hex] || (carPaint[hex] = new THREE.MeshPhysicalMaterial({ color: hex, vertexColors: true, metalness: .45, roughness: .32, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.35 })); }
 const PLATES = Array.from({ length: 24 }, () => `${Math.floor(rnd(10, 399))}${pick(['가', '나', '다', '라', '마', '거', '너', '더', '러', '머', '버', '서', '어', '저', '고', '노', '도', '로', '모', '보', '소', '오', '조', '구', '누', '두', '루', '무', '부', '수', '우', '주', '하', '허', '호'])} ${Math.floor(rnd(1000, 9999))}`);
+// taxis and buses carry people for hire: their plates are yellow, with the letters kept for that
+const WORK_PLATES = Array.from({ length: 16 }, () => `${Math.floor(rnd(10, 99))}${pick(['바', '사', '아', '자'])} ${Math.floor(rnd(1000, 9999))}`);
+const ROUTES = ['9007', '1550', '9003', '8409', '4000'];
+// the lit box on a taxi's roof, its middle at (x, y, z)
+function taxiSign(x, y, z) {
+  const sign = mesh(G('taxisign', () => new RoundedBoxGeometry(.7, .22, .28, 2, .05)), MAT1('taxisign', () => new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffd040, emissiveIntensity: .6 })), x, y, z);
+  const tl = labelMesh('TAXI', .6, .17, '#ffd23f', '#1a1a1a', null, true); tl.position.set(0, 0, .145); sign.add(tl);
+  const tl2 = tl.clone(); tl2.rotation.y = Math.PI; tl2.position.z = -.145; sign.add(tl2);
+  return sign;
+}
+
+/* ---------- the taxi and the bus as modelled outside the game (tools/props); drawn up in code (car, bus) if they cannot be had ---------- */
+// userData.prop in the file says where the lamps, the plates and the signs are (metres; the vehicle faces -z, the ground at y 0),
+// and each wheel is a mesh of its own on a pivot at its axle. What is added here is what the code car and bus carry, under the
+// same names, so the game treats both alike: wheels, head (flares), tailF, blink, beam, len, w
+function modelVehicle(a, kind, route) {
+  const src = a.gltf.scene.getObjectByName(kind), p = src.userData.prop, isBus = kind === 'bus';
+  const mat = MAT1('model' + kind, () => new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 }));
+  const g = new THREE.Group(); g.userData.kind = isBus ? 'bus' : 'car';
+  g.userData.baked = 1;   // one mesh already, and its positions are quantized: merging would rewrite them
+  const copy = (s, to) => { s.geometry.userData.shared = 1; const m = new THREE.Mesh(s.geometry, mat); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = m.receiveShadow = true; to.add(m); };
+  copy(src.getObjectByName('body'), g);
+  const wheels = [];
+  for (let k = 0; ; k++) { const pv = src.getObjectByName('wheel' + k); if (!pv) break; const w = new THREE.Group(); w.position.copy(pv.position); copy(pv.children[0], w); g.add(w); wheels.push(w); }
+  g.userData.wheels = wheels;
+  // the lamps: the glow at night over the model's own; a tail lamp given a size is drawn too (the bus's came out the colour of its body)
+  const [hx, hy, hz] = p.head, [tx, ty, tz, tw, th] = p.tail, hf = [], tf = [];
+  for (const s of [-1, 1]) {
+    const f = new THREE.Sprite(M.flare); f.scale.setScalar(isBus ? 2 : 1.6); f.position.set(s * hx, hy, hz - (isBus ? .15 : .05)); g.add(f); hf.push(f);
+    const r = new THREE.Sprite(M.redFlare); r.scale.setScalar(isBus ? 1.2 : 1.1); r.position.set(s * tx, ty, tz + (isBus ? .15 : .05)); g.add(r); tf.push(r);
+    if (tw) { const l = mesh(G('mvTail', () => new THREE.PlaneGeometry(1, 1)), M.tailDim, s * tx, ty, tz + .012, false, false); l.scale.set(tw, th, 1); g.add(l); }
+  }
+  g.userData.head = hf; g.userData.tailF = tf;
+  // blinkers (a taxi's, for its lane changes): left then right, as on the code car
+  const bl = []; if (p.blink) for (const s of [-1, 1]) { const b = mesh(G('blinkl', () => new THREE.BoxGeometry(.1, .07, .08)), M.amber, s * p.blink[0], p.blink[1], p.blink[2], false, false); b.visible = false; g.add(b); bl.push(b); }
+  g.userData.blink = bl;
+  const beam = new THREE.Mesh(G('beam', () => new THREE.PlaneGeometry(4, 12).rotateX(-Math.PI / 2)), M.beam); beam.position.set(0, .06, -p.length / 2 - 6); g.add(beam); g.userData.beam = beam;
+  // a flat thing laid on the surface: q = [x, y, z, w, h, ny, nz], (0, ny, nz) the way the surface faces there
+  const lay = (m, q, out = .006) => { const [x, y, z, , , ny, nz] = q; m.position.set(x, y + ny * out, z + nz * out); m.lookAt(m.position.x, m.position.y + ny, m.position.z + nz); g.add(m); };
+  const num = pick(WORK_PLATES);
+  for (const q of [p.plate, p.fplate]) if (q) lay(labelMesh(num, q[3], q[4], '#f2c230', '#111', null), q);
+  if (p.sign) g.add(taxiSign(p.sign[0], p.sign[1], p.sign[2]));
+  if (isBus) {
+    const led = busLed(route);
+    for (const q of [p.led, p.rled]) if (q) lay(new THREE.Mesh(G('mvLed' + q[3] + 'x' + q[4], () => new THREE.PlaneGeometry(q[3], q[4])), led), q, .012);
+    if (p.sled) { const [x, y, z, w, h] = p.sled, m = new THREE.Mesh(G('mvLed' + w + 'x' + h, () => new THREE.PlaneGeometry(w, h)), led); m.position.set(x + .012, y, z); m.rotation.y = Math.PI / 2; g.add(m); }
+    // the light in its windows at night, laid just outside the glass (the model's windows are solid)
+    if (p.glow) { const [y0, y1, z0, z1, xr, xl] = p.glow;
+      for (const [x, s] of [[xr, 1], [xl, -1]]) { const m = new THREE.Mesh(G('mvGlow', () => new THREE.PlaneGeometry(z1 - z0, y1 - y0)), busGlow()); m.position.set(x + s * .015, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.y = s * Math.PI / 2; g.add(m); } }
+  }
+  g.add(blob(p.body + (isBus ? 1.4 : 1.1), p.length + (isBus ? 1.6 : 1.4)));
+  g.userData.len = p.length; g.userData.w = p.body;
+  return g;
+}
+const busLed = route => MAT1('bled' + route, () => { const t = TX.ledSign(route + ' 판교역'); return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.1 }); });
+const busGlow = () => MAT1('bwin', () => { const m = new THREE.MeshBasicMaterial({ map: TX.busWindows(), transparent: true, blending: THREE.AdditiveBlending, opacity: 0, depthWrite: false }); night.pools.push(m); return m; });
+
 export function car(o = {}) {
+  if (o.taxi && M.assets && M.assets.taxi && M.assets.taxi.gltf) return modelVehicle(M.assets.taxi, 'taxi');
   const type = o.type || pick(['sedan', 'sedan', 'suv', 'hatch']);
   const { body, cabin, B } = carGeo(type);
   const g = new THREE.Group(); g.userData.kind = 'car';
@@ -348,9 +406,7 @@ export function car(o = {}) {
   g.userData.head = hf; g.userData.tailF = tf;
   const beam = new THREE.Mesh(G('beam', () => new THREE.PlaneGeometry(4, 12).rotateX(-Math.PI / 2)), M.beam); beam.position.set(0, -.0 + .06, -B.L / 2 - 6); g.add(beam); g.userData.beam = beam;
   if (o.taxi) {
-    const sign = mesh(G('taxisign', () => new RoundedBoxGeometry(.7, .22, .28, 2, .05)), MAT1('taxisign', () => new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffd040, emissiveIntensity: .6 })), 0, profAt(B.prof, .55) + .1, .1);
-    const tl = labelMesh('TAXI', .6, .17, '#ffd23f', '#1a1a1a', null, true); tl.position.set(0, 0, .145); sign.add(tl);
-    const tl2 = tl.clone(); tl2.rotation.y = Math.PI; tl2.position.z = -.145; sign.add(tl2); g.add(sign);
+    g.add(taxiSign(0, profAt(B.prof, .55) + .1, .1));
     const sl = labelMesh('개인', .5, .16, '#1a1a1a', '#ffd23f', null); sl.position.set(B.w / 2 + .01, .7, -.4); sl.rotation.y = Math.PI / 2; g.add(sl);
   }
   // blinker meshes (for lane changes)
@@ -360,7 +416,8 @@ export function car(o = {}) {
   return g;
 }
 
-export function bus(route = pick(['9007', '1550', '9003', '8409', '4000'])) {
+export function bus(route = pick(ROUTES)) {
+  if (M.assets && M.assets.bus && M.assets.bus.gltf) return modelVehicle(M.assets.bus, 'bus', route);
   const g = new THREE.Group(); g.userData.kind = 'bus';
   const L = 12, W = 2.5, H = 3.25;
   const side = MAT1('bside' + route, () => new THREE.MeshPhysicalMaterial({ map: TX.busSide(route), roughness: .3, metalness: .3, clearcoat: 1, clearcoatRoughness: .1 }));
@@ -370,11 +427,11 @@ export function bus(route = pick(['9007', '1550', '9003', '8409', '4000'])) {
   for (const s of [-1, 1]) { const wb = mesh(new THREE.BoxGeometry(.04, 1.15, L - 1.6), M.glass, s * (W / 2 + .005), 2.65, .3, false); g.add(wb); }
   const wsh = mesh(new THREE.BoxGeometry(W - .2, 1.7, .04), M.glass, 0, 2.3, -L / 2 - .005, false); wsh.rotation.x = -.06; g.add(wsh);
   g.add(mesh(new THREE.BoxGeometry(W - .4, .9, .04), M.glass, 0, 2.75, L / 2 + .005, false));
-  const led = MAT1('bled' + route, () => { const t = TX.ledSign(route + ' 판교역'); return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.1 }); });
+  const led = busLed(route);
   const ls = mesh(new THREE.PlaneGeometry(1.9, .34), led, 0, 3.32, -L / 2 - .03, false); ls.rotation.y = Math.PI; g.add(ls);
   const ls2 = mesh(new THREE.PlaneGeometry(1.2, .22), led, W / 2 + .02, 3.32, -3.5, false); ls2.rotation.y = Math.PI / 2; g.add(ls2);
   // interior glow at night
-  const ig = MAT1('bwin', () => { const m = new THREE.MeshBasicMaterial({ map: TX.busWindows(), transparent: true, blending: THREE.AdditiveBlending, opacity: 0, depthWrite: false }); night.pools.push(m); return m; }); for (const s of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(L - 1.8, 1.0), ig, s * (W / 2 - .02), 2.62, .3, false); p.rotation.y = s * Math.PI / 2; g.add(p); }
+  const ig = busGlow(); for (const s of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(L - 1.8, 1.0), ig, s * (W / 2 - .02), 2.62, .3, false); p.rotation.y = s * Math.PI / 2; g.add(p); }
   for (const s of [-1, 1]) {
     g.add(mesh(new THREE.BoxGeometry(.42, .14, .06), M.headDim, s * .85, .85, -L / 2 - .02, false));
     g.add(mesh(new THREE.BoxGeometry(.3, .4, .06), M.tailDim, s * 1.05, 1.1, L / 2 + .02, false));

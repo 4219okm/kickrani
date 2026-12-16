@@ -2,7 +2,7 @@
   "name": "kickrani-prop-tools",
   "private": true,
   "type": "module",
-  "description": "Turns a generated prop model (the scooter) into the form the game loads",
+  "description": "Turns a generated prop model (the scooter, the taxi, the bus) into the form the game loads",
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
