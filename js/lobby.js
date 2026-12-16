@@ -2,7 +2,7 @@
 // sliding glass doors, office lobby (reception, LED media wall, speed gates, elevators) or a café.
 import * as THREE from 'three';
 import * as TX from './tex.js';
-import { C, mesh, labelMesh } from './city.js';
+import { C, mesh, labelMesh, propOf } from './city.js';
 import * as ACT from './actors.js';
 import { mallPlanter } from './course.js';
 
@@ -22,7 +22,11 @@ export const joy = { x: 0, y: 0 };
 let M = null, room = null, W = 26, DP = 32, H = 9, kind = 'office', name = '';
 let cols = [], doors = [], gates = [], lifts = [], people = [], led = null, ledT = 0, rider = null, doorK = 0, doorWas = 0, sfx = null;
 const S = { x: 0, z: 4.5, yaw: 0, v: 0, phase: 'in', t: 0 };
-const camP = new THREE.Vector3(), camL = new THREE.Vector3(), _v = new THREE.Vector3();
+const camP = new THREE.Vector3(), camL = new THREE.Vector3(), _v = new THREE.Vector3(), _b = new THREE.Box3();
+// the furniture modelled in tools/props (lobby/*.env), handed over once it has loaded (main.js): name -> { geo, mat }. A room
+// built before then, or without one of them, keeps the boxes drawn in code
+let MD = {};
+export function setModels(src) { MD = {}; for (const k in src) { const p = propOf(src[k]); if (p) MD[k] = p; } }
 
 export function init(env, tex, audio) {
   scene.environment = env; scene.environmentIntensity = .38; sfx = audio;
@@ -118,7 +122,16 @@ function person(clip, x, z, ry, walk, who) {
   const g = ACT.person(who || (kind === 'cafe' ? 'casual' : 'office'), clip); g.position.set(x, 0, z); g.rotation.y = ry; add(g);
   people.push({ g, walk, dir: 1, ry }); return g;
 }
+// one of the models at (x, y, z) turned by ry, with a collider round its footprint (pad metres wider) unless pad is null
+function model(k, x, y, z, ry = 0, s = 1, pad = .05) {
+  const p = MD[k]; if (!p) return null;
+  const o = add(new THREE.Mesh(p.geo, p.mat)); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); o.castShadow = o.receiveShadow = true;
+  if (pad !== null) { o.updateMatrixWorld(); _b.setFromObject(o); cols.push({ x0: _b.min.x - pad, x1: _b.max.x + pad, z0: _b.min.z - pad, z1: _b.max.z + pad }); }
+  return o;
+}
+// a lounge sofa facing local -z (turned by ry). The model's front is +x: a quarter turn more
 function sofa(x, z, ry, m) {
+  if (model('sofa', x, 0, z, ry + Math.PI / 2)) return;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
   g.add(mesh(new THREE.BoxGeometry(3.2, .42, 1), m, 0, .3, 0)); g.add(mesh(new THREE.BoxGeometry(3.2, .55, .25), m, 0, .7, .4));
   for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(.25, .55, 1), m, s * 1.6, .45, 0));
@@ -173,7 +186,9 @@ function office() {
   cyl(.7, .42, M.white, -9.2, .21, -9.7); box(1.8, .02, 1.2, M.wood, -9.2, .43, -9.7, false);
   person('idle', -5.6, -14.2, -2.4);
   // sculpture on a plinth in the middle of the hall
-  box(1.6, .9, 1.6, M.white, 0, .45, -8.5); const art = add(mesh(new THREE.TorusKnotGeometry(.55, .16, 160, 20), M.metalArt, 0, 1.75, -8.5)); art.userData.spin = 1;
+  // (the steel ribbon, 2.3 m tall, turns slowly on a low plinth; without it a gilt knot on a tall one)
+  if (MD.sculpture) { box(1.2, .45, 1.2, M.white, 0, .225, -8.5); model('sculpture', 0, .45, -8.5, .6, 1.45, null).userData.spin = .22; }
+  else { box(1.6, .9, 1.6, M.white, 0, .45, -8.5); add(mesh(new THREE.TorusKnotGeometry(.55, .16, 160, 20), M.metalArt, 0, 1.75, -8.5)).userData.spin = .5; }
   // columns and pendant lights
   for (const z of [-5, -14]) for (const x of [-4.4, 4.4]) cyl(.42, H, M.white, x, H / 2, z);
   for (let i = 0; i < 6; i++) { const x = -5 + (i % 3) * 5, z = -6 - Math.floor(i / 3) * 8; add(mesh(new THREE.CylinderGeometry(.01, .01, 2.2, 4), M.dark, x, H - 1.1, z, false)); add(mesh(new THREE.SphereGeometry(.3, 20, 12), M.glow, x, H - 2.3, z, false)); }
@@ -218,18 +233,24 @@ function cafe() {
   box(10, 1.05, 1.1, M.wood, -1, .52, -16.6); box(10.2, .06, 1.3, M.white, -1, 1.08, -16.6, false);
   const dc = add(mesh(new THREE.BoxGeometry(2.4, .5, .9), M.glass, -4.2, 1.36, -16.5, false, false)); dc.renderOrder = 3;
   for (let i = 0; i < 6; i++) add(mesh(new THREE.SphereGeometry(.12, 12, 8), M.fabric2, -5.1 + i * .36, 1.2, -16.4, false));
-  box(1.2, .7, .6, M.steel, 1.6, 1.45, -16.8, false); box(1.25, .1, .62, M.red, 1.6, 1.82, -16.8, false);
   const mb = plane(5, 2.5, M.menu, -1, 3.2, -DP + .05); mb.receiveShadow = false;
-  person('idle', -1, -17.9, 0, null, 'staff'); person('idle', 1.6, -17.9, .3, null, 'staff');
+  // the back counter along the wall, the espresso machine on it with its group heads out to the barista working it (the model's
+  // front is +x: turned to +z)
+  box(6, .9, .7, M.wood, 1.5, .45, -19.6); box(6.1, .05, .76, M.white, 1.5, .925, -19.6, false);
+  if (!model('espresso', 2.7, .95, -19.58, -Math.PI / 2, 1, null)) { box(1.2, .7, .6, M.steel, 2.7, 1.3, -19.6, false); box(1.25, .1, .62, M.red, 2.7, 1.67, -19.6, false); }
+  person('idle', -1, -17.9, 0, null, 'staff'); person('idle', 1.95, -18.7, Math.PI - .65, null, 'staff');   // turned to the machine, beside it
   person('idle', -3, -14.4, Math.PI); person('idle', -1.6, -13.4, Math.PI * .9);
   // tables with chairs and pendant bulbs
   for (const x of [-5.5, 0, 5.5]) for (const z of [-5, -10]) {
     if (x === 0 && z === -5) continue;
-    cyl(.55, .05, M.wood, x, .75, z, true); add(mesh(new THREE.CylinderGeometry(.06, .06, .72, 8), M.dark, x, .37, z));
-    for (const s of [-1, 1]) { box(.45, .45, .45, M.fabric2, x + s * .9, .23, z, true); box(.45, .5, .06, M.fabric2, x + s * 1.1, .7, z, false).rotation.y = Math.PI / 2; }
+    // the model's two chairs face each other along z: a quarter turn puts them either side of the table along x, as the boxes are
+    if (!model('cafeset', x, 0, z, Math.PI / 2)) {
+      cyl(.55, .05, M.wood, x, .75, z, true); add(mesh(new THREE.CylinderGeometry(.06, .06, .72, 8), M.dark, x, .37, z));
+      for (const s of [-1, 1]) { box(.45, .45, .45, M.fabric2, x + s * .9, .23, z, true); box(.45, .5, .06, M.fabric2, x + s * 1.1, .7, z, false).rotation.y = Math.PI / 2; }
+    }
     add(mesh(new THREE.CylinderGeometry(.005, .005, 1.4, 4), M.dark, x, H - .7, z, false)); add(mesh(new THREE.SphereGeometry(.16, 16, 10), M.glow, x, H - 1.5, z, false));
   }
-  person('idle', 5.5 + .9, -10, -Math.PI / 2);
+  person('idle', 5.5, -9.05, Math.PI);   // at the table's side, clear of the chairs
   plant(-W / 2 + 1, -2, .9); plant(W / 2 - 1, -2, .9); plant(W / 2 - 1, -15, .9);
   pts[0].position.set(0, 4, -5); pts[1].position.set(0, 4, -13); pts[2].position.set(-6, 4, -9); pts[3].position.set(6, 4, -9);
   for (const p of pts) { p.color.set(0xffd9a8); p.intensity = 14; p.distance = 16; }
@@ -304,7 +325,7 @@ export function update(dt, keys, cam, T) {
     p.g.userData.mixer?.update(dt);
     if (p.walk) { const w = p.walk, pos = p.g.position; pos.x += p.dir * w.v * dt; if (pos.x > w.b) { p.dir = -1; } if (pos.x < w.a) { p.dir = 1; } p.g.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
   }
-  room.traverse(c => { if (c.userData.spin) c.rotation.y += dt * .5; });
+  room.traverse(c => { if (c.userData.spin) c.rotation.y += dt * c.userData.spin; });
   ledT += dt; if (kind === 'office' && ledT > 1 / 12) { ledT = 0; drawLed(T); }
   // the rider (pushing the scooter)
   rider.root.position.set(S.x, 0, S.z); rider.root.rotation.set(0, S.yaw, 0);

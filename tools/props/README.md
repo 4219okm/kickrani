@@ -2,11 +2,11 @@
 
 라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이, 거리 소품 일곱 가지(신호등, 가로등, 버스 정류장,
 공공자전거, 쓰레기통, 소화전, 볼라드), 길을 막는 라바콘과 공사 펜스, 점프대, 길로 뛰어드는 고라니, 줍는 아이템 셋(커피, 배터리, 헬멧),
-보도의 카페 테라스·배달 로봇·전기차 충전기·고양이·산책하는 강아지는 3D 생성 도구 **Tripo**로 만든 모델이다.
+보도의 카페 테라스·배달 로봇·전기차 충전기·고양이·산책하는 강아지, 건물 안의 소파·카페 탁자 세트·에스프레소 머신·조형물은 3D 생성 도구 **Tripo**로 만든 모델이다.
 내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차·배달 오토바이·거리 소품·장애물·고라니·아이템은 `make.sh`가 모델마다 정해 둔 설정
-(`cars/<이름>.env`, `street/<이름>.env`, `animals/<이름>.env`, `items/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
+(`cars/<이름>.env`, `street/<이름>.env`, `animals/<이름>.env`, `items/<이름>.env`, `lobby/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
 모델 파일이 없거나 읽기에 실패하면 게임은 코드로 만든 예전 탈것과 소품을 대신 쓴다(`js/actors.js`, `js/city.js`).
-거리 소품은 아래 "거리 소품"에, 장애물·고라니·아이템은 "장애물·고라니·아이템"에, 보도의 것들은 "보도의 것들"에 따로 적었다.
+거리 소품은 아래 "거리 소품"에, 장애물·고라니·아이템은 "장애물·고라니·아이템"에, 보도의 것들은 "보도의 것들"에, 건물 안 가구는 "로비 가구"에 따로 적었다.
 
 ## 게임이 읽는 파일
 
@@ -613,6 +613,87 @@ A long rectangular precast concrete street planter standing on the ground: a smo
 
 빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, graffiti, flowers, tree, tall plants, palm, cactus, bench, seat, person, platform, pedestal, ground, grass lawn, pots, broken, cracked, moss, dirt stains`
 
+## 로비 가구 (소파·카페 탁자 세트·에스프레소 머신·조형물)
+
+| 모델 | 파일 이름 | 삼각형 (가벼운 것 / 자세한 것) | 색·노멀 | 거칠기 | 설정 |
+|---|---|---|---|---|---|
+| 라운지 소파 (3인용) | `sofa` | 4천 / 1만 | 512 / 1024px | 256 / 512px | `lobby/sofa.env` |
+| 카페 탁자 세트 (둥근 탁자, 의자 둘) | `cafeset` | 5천 / 1만 2천 | 512 / 1024px | 256 / 512px | `lobby/cafeset.env` |
+| 에스프레소 머신 (2그룹) | `espresso` | 4천 7백 / 1만 | 512 / 1024px | 256 / 512px (`_orm`: 거칠기와 금속) | `lobby/espresso.env` |
+| 강철 리본 조형물 | `sculpture` | 5천 / 1만 2천 | 512 / 1024px | 256 / 512px (`_orm`) | `lobby/sculpture.env` |
+
+파일 꼴은 거리 소품과 같다. 넷을 합쳐 내려받는 양은 가벼운 것 약 0.77MB, 자세한 것 약 1.9MB다(글자로 담은 GLB 포함).
+게임이 시작된 뒤에 따로 받는다(`js/main.js` `LOBBY_N`). 시작 화면은 이것을 기다리지 않고, 다 받기 전에 들어간 건물은 코드로 그린 상자 가구를 쓴다.
+
+```bash
+./make.sh sofa <내보낸 소파.glb>      # cafeset, espresso, sculpture도 같다
+```
+
+### 게임에서
+
+- **사무실 로비**(`js/lobby.js` `office`) — 소파 둘이 LED 벽을 바라본다(모델의 앞이 +x라 상자 소파보다 90° 더 돌린다).
+  홀 가운데 조형물은 1.45배(2.3m)로 키워 낮은 받침대(1.2×0.45m) 위에 세우고 천천히 돈다(초당 0.22라디안).
+- **카페**(`cafe`) — 탁자 다섯 자리에 탁자 세트를 놓는다. 의자가 z로 마주 보게 나와 90° 돌려, 의자가 탁자 양옆(x)에 오게 했다.
+  에스프레소 머신은 벽을 따라 새로 둔 뒤쪽 조리대(6×0.9×0.7m) 위에 그룹헤드를 손님 쪽(+z)으로 두고, 바리스타 한 명이 비스듬히 마주 보고 선다.
+  예전에는 앞 계산대 위에 상자로 그린 머신이 있었다.
+- 부딪힘 상자는 모델을 놓은 자리의 바닥 모양(돌린 뒤의 상자)에 5cm를 더한 것이다. 조형물은 받침대가, 에스프레소 머신은 조리대가 막는다.
+- 모델마다 지오메트리 하나와 재질 하나를 모든 방이 같이 쓴다. 방을 지을 때 다시 만들지 않고, 방을 허물 때 지우지 않는다(`shared`).
+
+### 설정과 고친 것
+
+- **소파** — `HEIGHT=0.82`. 앞이 +x로 나온다.
+- **카페 탁자 세트** — `HEIGHT=0.88`. 금속 채널이 거의 비어(가장 큰 값 98, 평균 3.5) `_orm` 대신 거칠기만 쓴다.
+- **에스프레소 머신** — `ORM=1 HEIGHT=0.55`. 옆판에 글자 하나가 든 작은 네모 엠블럼이 눌려 있어 `UVPAINT`로 둘레 색(#c1bab1)을 칠해 지웠다(노멀의 돋을새김도 평평하게).
+  앞(그룹헤드)이 +x로 나온다. 너비 0.5m, 깊이 0.67m.
+- **조형물** — `ORM=1 HEIGHT=1.6`. 금속 채널 평균 243으로 거울 같은 강철이다.
+- **안내 데스크** — 만들었지만 쓰지 않았다. 흰 통 위에 참나무 판자 두 장을 얹은 낮은 화분처럼 나왔다. 글을 고쳐 다시 만들려 했지만 크레딧이 떨어져
+  만들지 못했다(`insufficient_balance`). 게임은 코드로 그린 데스크를 그대로 쓴다.
+- 화분은 만들지 않았다. 로비는 이미 Poly Haven의 화분 스캔(`potted_plant`, CC0)을 쓴다.
+
+### 만든 글 (로비 가구)
+
+모두 HD 모델(v3.5), 텍스처·PBR 켬, 그림자 빼기(delight) 켬. 2048px로 내보냈다. 면 한도는 소파·탁자 세트·데스크 8만, 에스프레소 머신·조형물 6만 개.
+
+소파:
+
+```
+A modern three-seat lounge sofa for an office lobby, standing on the ground as one clean model: a low wide box-shaped frame upholstered in soft charcoal grey woven fabric, three plump seat cushions and three back cushions with neat seams, square armrests on both ends, and short slim light oak wooden legs. About 2.4 metres long, 0.9 metres deep and 0.8 metres tall. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, label, tag, pillows, throw blanket, person, platform, pedestal, rug, floor, ground, coffee table, lamp, sectional, L-shaped, recliner, leather, broken, stains`
+
+카페 탁자 세트:
+
+```
+An indoor cafe table set standing on the ground as one model: a small round wooden cafe table about 75 centimetres tall with a warm oak top and a single dark metal pedestal base, and two matching simple wooden cafe chairs with curved backrests, placed on opposite sides of the table facing each other. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, menu, cup, plate, food, vase, flowers, person, platform, pedestal slab, rug, floor, ground, parasol, umbrella, multiple tables, sofa, cushions, broken`
+
+에스프레소 머신:
+
+```
+A professional two-group espresso machine for a cafe counter as one clean model: a wide box-shaped body of brushed stainless steel with softly rounded edges, two group heads at the front each holding a portafilter with a black handle, a steam wand on each side, a few round black control knobs and plain round buttons, a drip tray grille at the bottom, and a row of small white ceramic cups resting upside down on the flat top. About 80 centimetres wide and 50 centimetres tall. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no letters, no numbers, no badges, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, badge, emblem, nameplate, watermark, screen, display, digital readout, pressure gauge, gauge numbers, coffee grinder, counter, table, person, platform, pedestal, ground, broken, rust, retro chrome dome`
+
+조형물:
+
+```
+An abstract modern art sculpture for a corporate lobby as one clean model: a tall flowing loop of a single polished stainless steel ribbon that twists and folds over itself in smooth curves, with a mirror-like reflective metal finish, standing on a small square base. About 1.6 metres tall. Realistic high quality game asset, clean smooth shapes, soft even lighting. No logos, no text, no letters, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, plaque, human figure, animal, face, statue, bust, person, ground, floor, multiple pieces, broken, rust`
+
+안내 데스크 (쓰지 않은 것):
+
+```
+A modern office lobby reception desk standing on the ground as one clean model: a long straight counter about 3.5 metres long and 1.1 metres tall, with a smooth seamless white front panel, a raised light oak wooden top ledge for visitors, a lower work surface behind it, and a thin warm white light strip running along the base of the front panel. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no letters, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, sign, signage, nameplate, watermark, computer, monitor, keyboard, phone, chair, person, plants, flowers, platform, pedestal, ground, floor, curved desk, round desk, broken`
+
 ## 길가 풀 카드 (Poly Haven)
 
 길가·공원·언덕의 풀포기는 십자로 엇갈린 카드 두 장이다(`js/city.js` `flora`의 `tuft`). 카드 그림은 4×2칸 한 장으로, 칸마다
@@ -734,6 +815,8 @@ node grasscards.mjs <grass_medium_02.gltf> <alpha_1k.png> <dry_diff_1k.jpg> <만
 - 볼라드, 라바콘, 공사 펜스, 점프대, 고라니, 아이템 셋도 모든 텍스처를 원래 크기로 봤다. 글자나 로고는 없다. 노멀 그림에는 텍스처 이음새의 선만 있다.
 - 카페 테라스, 배달 로봇, 전기차 충전기, 고양이, 강아지도 모든 텍스처를 원래 크기로 봤다. 충전기 화면의 글자 줄과 흰 막대는 `UVPAINT`로 칠해 지웠다.
   나머지에는 글자나 로고가 없다. 파라솔은 무늬 없는 크림색 천이고, 로봇에는 글자·QR 코드·스티커가 없다.
+- 소파, 카페 탁자 세트, 에스프레소 머신, 조형물도 모든 텍스처를 원래 크기로 봤다. 에스프레소 머신 옆판의 작은 네모 엠블럼은 `UVPAINT`로 칠해 지웠다.
+  컵 받침 격자와 단추는 무늬 없는 모양 그대로다. 나머지에는 글자나 로고가 없다.
 
 도구는 글자를 찾아 주지 않는다. 모델을 새로 만들거나 텍스처 크기를 바꾸면(작은 무늬가 새로 보일 수 있다) 다시 확인해야 한다.
 

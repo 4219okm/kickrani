@@ -391,16 +391,22 @@ function mirrorX(src) {
   const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
   g.computeBoundingSphere(); return g;
 }
-// src: name -> { scene, tex: { map, normalMap, roughnessMap } or { map, normalMap, ormMap } (roughness green, metal blue) };
+// one model ({ scene, tex: { map, normalMap, roughnessMap } or { map, normalMap, ormMap } (roughness green, metal blue) }) as one
+// geometry (shared: a room taken down keeps it) and one material
+export function propOf(s) {
+  let geo = null; s.scene.updateMatrixWorld(true);
+  s.scene.traverse(o => { if (o.isMesh && !geo) geo = flat(o); });
+  if (!geo) return null;
+  const t = s.tex || {}, orm = t.ormMap || null;
+  return { geo, mat: new THREE.MeshStandardMaterial({ map: t.map || null, normalMap: t.normalMap || null, roughnessMap: orm || t.roughnessMap || null, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0 }) };
+}
+// src: name -> such a model;
 // mob: on a phone the bikes and the parked scooters cast no shadow (they are the most triangles of anything on the pavement)
 export function setProps(src, mob) {
   PROPS.mob = !!mob;
   for (const k in src) {
-    const s = src[k]; let geo = null; s.scene.updateMatrixWorld(true);
-    s.scene.traverse(o => { if (o.isMesh && !geo) geo = flat(o); });
-    if (!geo) continue;
-    const t = s.tex || {}, orm = t.ormMap || null;
-    const mat = new THREE.MeshStandardMaterial({ map: t.map || null, normalMap: t.normalMap || null, roughnessMap: orm || t.roughnessMap || null, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0 });
+    const p = propOf(src[k]); if (!p) continue;
+    const { geo, mat } = p;
     if (k === 'bins') { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; }   // the slots open onto an inside the model left out
     if (k === 'hydrant') { mat.roughnessMap = null; mat.roughness = .42; }   // its paint came out as a mirror
     PROPS[k] = { geo, mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };

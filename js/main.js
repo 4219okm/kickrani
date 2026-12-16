@@ -120,13 +120,17 @@ const OBST_N = ['cone', 'barrier', 'ramp'], OBST_ORM = new Set(['ramp']);   // t
 const ITEM_N = ['coffee', 'battery', 'helmet'];
 let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.length + ITEM_N.length + 2 + ACT.FOLK_N.length;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
-async function bin(name) {
+async function bin(name, late) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
   const s = atob((await r.text()).trim()), u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  binDone++; binProgress(); return u.buffer;
+  if (!late) { binDone++; binProgress(); } return u.buffer;
 }
-const gltfBin = name => bin(name).then(b => gltfL.parseAsync(b, ''));
+// late: fetched once the game is up, outside the loading bar
+const gltfBin = (name, late) => bin(name, late).then(b => gltfL.parseAsync(b, ''));
+// the lobbies' furniture (tools/props lobby/*.env), fetched after the start so the start waits for none of it: a room entered
+// before it is here keeps the boxes drawn in code (lobby.js). The steel ones keep their metal
+const LOBBY_N = ['sofa', 'cafeset', 'espresso', 'sculpture'], LOBBY_ORM = new Set(['espresso', 'sculpture']);
 const loads = [
   gltfBin('rig.glb').then(g => AS.rig = g),
   // the rider's model; if it cannot be had the rider is drawn up in code like the people on the pavement
@@ -963,12 +967,13 @@ async function enterLobby() {
   if (mode !== 'play' || !lobbyNear || lobbyBusy || !rider) return;
   const L = lobbyNear; lobbyBusy = true; mode = 'pause'; $('lobbyBtn').hidden = true; await fade(1);
   LB.enter(L, rider); viewScene = LB.scene; mode = 'lobby'; lobbyBusy = false;
+  pops = [];   // the street's lines stay outside
   pop(L.kind === 'cafe' ? `${L.name} 입장` : `${L.name} 로비 입장`, '#c8f25a'); await fade(0, 500);
 }
 async function exitLobby() {
   if (lobbyBusy) return; lobbyBusy = true; mode = 'pause'; await fade(1);
   LB.leave(scene); viewScene = scene; cam.fov = 70; cam.updateProjectionMatrix(); camPos.set(P.x, P.gy + 3, 6);
-  mode = 'play'; last = performance.now(); lobbyBusy = false; pop('다시 거리로 · ↓ 킥보드 타기', '#ffd23f'); await fade(0, 500);
+  mode = 'play'; last = performance.now(); lobbyBusy = false; pops = []; pop('다시 거리로 · ↓ 킥보드 타기', '#ffd23f'); await fade(0, 500);
 }
 function useBoost() { if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
 // a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
@@ -1487,7 +1492,7 @@ function drawHud(look) {
     { const t = L(MOB ? '화면을 끌어 걷기 · 입구로 나가면 다시 거리로' : '↑↓ 걷기 · ←→ 방향 · 입구로 나가면 거리로 · E 바로 나가기'); hx.font = '700 13px "Noto Sans KR",sans-serif';
       const row = ctlAt().l, w = hx.measureText(t).width, r = Math.min(row, HW - 18), up = row < 1e9 && w > r - 18, e = up ? HW - 18 : r;   // beside the button row, or above it when there is no room
       hx.fillStyle = '#fff'; hx.textAlign = 'center'; hx.fillText(t, w > e - 18 ? (18 + e) / 2 : clamp(HW / 2, 18 + w / 2, e - w / 2), HH - (up ? 64 : 22), e - 18); }
-    hx.restore(); pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); txt(p.t, HW / 2, HH * .3 - i * 22, 20, p.c, 'center', 900, undefined, HW - 24 - 2 * ctlAt().r); hx.globalAlpha = 1; });
+    hx.restore(); pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); txt(p.t, HW / 2, HH * .3 - i * 28, 20, p.c, 'center', 900, undefined, HW - 24 - 2 * ctlAt().r); hx.globalAlpha = 1; });
     for (const p of pops) p.l -= 1 / 60; pops = pops.filter(p => p.l > 0); return;
   }
   const sm = HW < 560, cb = ctlAt(), tx = cb.x;
@@ -1644,6 +1649,8 @@ Promise.all(loads).then(() => {
   AS.hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(R); envTex = pm.fromEquirectangular(AS.hdr).texture; AS.hdr.dispose(); pm.dispose();   // the lobbies' ambient light; the street uses the sky probe
   LB.init(envTex, { pavers }, A);
+  Promise.all(LOBBY_N.map(n => gltfBin(VEH(n) + '.glb', true).then(g => [n, { scene: g.scene, tex: LOBBY_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }], e => console.warn(n, e))))
+    .then(r => LB.setModels(Object.fromEntries(r.filter(Boolean))));
   ACT.initPeople();
   CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
   // the shared scooters parked along the walk are the rider's own model (its one mesh), drawn many at once with the furniture
