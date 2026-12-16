@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>킥라니 자동주행 연구 노트</title>
+<meta name="description" content="킥라니의 개발용 자동주행을 고치면서 쓴 알고리즘과 시험 방법을 그림과 측정값으로 정리한 기록">
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --ink: #1b1c1f; --ink-2: #666666; --rule: #c2c2c2; --grid: #e7e7e7; --soft: #eceef1;
+  --link: #1c66c4;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac;
+  --good: #0aac23; --critical: #dc3c3d;
+  --div-neg: #257de0; --div-mid: #efefef; --div-pos: #dc3c3d; --obstacle: #5b5f66;
+  --sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101113; --surface: #191919; --ink: #e9e9eb; --ink-2: #9c9c9c; --rule: #474747; --grid: #303030; --soft: #222326;
+    --link: #6aa9f2;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
+    --good: #00a888; --critical: #e5484d;
+    --div-neg: #338ced; --div-mid: #383838; --div-pos: #e5484d; --obstacle: #a4a7ad;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101113; --surface: #191919; --ink: #e9e9eb; --ink-2: #9c9c9c; --rule: #474747; --grid: #303030; --soft: #222326;
+  --link: #6aa9f2;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
+  --good: #00a888; --critical: #e5484d;
+  --div-neg: #338ced; --div-mid: #383838; --div-pos: #e5484d; --obstacle: #a4a7ad;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+a { color: var(--link); text-underline-offset: 3px; }
+header.top { padding: 56px 20px 8px; }
+.col { max-width: 720px; margin: 0 auto; }
+.wide { max-width: 960px; margin-left: auto; margin-right: auto; }
+.kicker { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; color: var(--ink-2); margin: 0 0 14px; }
+h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.2; letter-spacing: -.02em; margin: 0 0 18px; font-weight: 600; }
+.lede { font-size: 19px; line-height: 1.7; margin: 0 0 12px; }
+.meta { color: var(--ink-2); font-size: 14px; margin: 0; }
+nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--grid); margin-top: 28px; }
+nav.toc ol { list-style: none; display: flex; gap: 4px; margin: 0 auto; padding: 8px 16px; max-width: 960px; overflow-x: auto; scrollbar-width: none; font-size: 14px; }
+nav.toc ol::-webkit-scrollbar { display: none; }
+nav.toc a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--soft); color: var(--ink); }
+main { padding: 0 20px 96px; }
+section { padding-top: 64px; }
+h2 { font-size: 27px; line-height: 1.3; letter-spacing: -.01em; margin: 0 0 6px; font-weight: 600; }
+h2 .no { display: block; font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--ink-2); letter-spacing: .04em; margin-bottom: 6px; }
+h3 { font-size: 19px; margin: 38px 0 6px; font-weight: 600; }
+p { margin: 12px 0; }
+.sub { color: var(--ink-2); margin-top: 0; }
+ul, ol { padding-left: 1.3em; }
+li { margin: 6px 0; }
+code, .num { font-family: var(--mono); font-size: .88em; }
+code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; margin: 14px 0; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 26px auto 0; }
+.tile { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 16px 16px 14px; }
+.tile .lab { font-size: 13.5px; color: var(--ink-2); line-height: 1.4; min-height: 2.8em; }
+.tile .big { font-size: 34px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tile .big small { font-size: 16px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.tile .was { font-size: 13.5px; color: var(--ink-2); margin-top: 4px; }
+@media (max-width: 760px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+figure { margin: 26px auto; }
+figcaption { font-size: 14.5px; color: var(--ink-2); line-height: 1.6; margin-top: 10px; }
+figcaption b { color: var(--ink); font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 18px; }
+.card h4 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+.card .hint { margin: 0 0 12px; font-size: 13.5px; color: var(--ink-2); }
+.scroll { overflow-x: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--ink); margin: 0 0 10px; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 6px; margin: 0; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+.legend i.line { height: 0; border-top: 2px solid; border-radius: 0; width: 16px; }
+.legend i.dash { height: 0; border-top: 2px dashed; border-radius: 0; width: 16px; background: none !important; }
+svg text { font-family: var(--sans); fill: var(--ink); }
+svg .mute { fill: var(--ink-2); }
+svg .monot { font-family: var(--mono); }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; padding: 7px 10px; border-radius: 6px; max-width: 260px; opacity: 0; transition: opacity .08s; }
+.tip.on { opacity: 1; }
+button, .seg button { font: inherit; }
+.btn { font-size: 13.5px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { background: var(--soft); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn:focus-visible, nav.toc a:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.tools label { font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.data th { font-weight: 600; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+table.data td.n, table.data th.n { text-align: right; padding-right: 16px; white-space: nowrap; }
+table.data tr:last-child td { border-bottom: 0; }
+.tablewrap { margin-top: 12px; overflow-x: auto; }
+.tablewrap[hidden] { display: none; }
+.qa { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+@media (max-width: 760px) { .qa { grid-template-columns: 1fr; } }
+.qa .card p { margin: 8px 0; font-size: 15.5px; }
+.qa .q { font-size: 14px; color: var(--ink-2); margin: 0; }
+.qa .a { font-size: 21px; font-weight: 600; line-height: 1.4; margin: 4px 0 8px !important; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 18px 0; }
+.steps > li { counter-increment: s; position: relative; padding: 0 0 0 44px; margin: 0 0 18px; }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--rule); font-family: var(--mono); font-size: 13px; display: grid; place-items: center; color: var(--ink-2); background: var(--surface); }
+.steps b.t { display: block; font-weight: 600; }
+.lab-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.lab-pane { flex: none; scroll-snap-align: start; }
+.lab-pane h5 { margin: 0 0 6px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.lab-pane h5 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.lab-pane canvas { display: block; border: 1px solid var(--grid); border-radius: 6px; }
+.lab-pane .stat { font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); margin-top: 6px; min-height: 1.5em; }
+#labNote { font-size: 15px; margin: 12px 0 0; min-height: 5.2em; }
+#labScenes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.scale { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); margin-top: 10px; }
+.scale .bar { width: 170px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--div-neg), var(--div-mid) 38%, var(--div-pos)); }
+.verlist { list-style: none; padding: 0; margin: 22px 0 0; }
+.verlist > li { border-top: 1px solid var(--grid); padding: 18px 0 6px; margin: 0; display: grid; grid-template-columns: 112px 1fr; gap: 8px 18px; }
+.verlist .tag { font-family: var(--mono); font-size: 13px; color: var(--ink-2); padding-top: 3px; }
+.verlist .tag b { display: block; font-size: 21px; color: var(--ink); font-weight: 600; font-family: var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.verlist h4 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.verlist p { margin: 6px 0; font-size: 15.5px; }
+@media (max-width: 560px) { .verlist > li { grid-template-columns: 1fr; } }
+.scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 860px) { .scenes { grid-template-columns: 1fr; } }
+.scenes .card p { font-size: 14.5px; margin: 8px 0 0; line-height: 1.6; }
+.scenes .card .where { font-family: var(--mono); font-size: 12px; color: var(--ink-2); margin: 0 0 8px; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+.status.ok::before { background: var(--good); } .status.no::before { background: var(--critical); } .status.part::before { background: var(--series-4); }
+dl.gloss { display: grid; grid-template-columns: 170px 1fr; gap: 10px 18px; margin: 18px 0; font-size: 15.5px; }
+dl.gloss dt { font-weight: 600; } dl.gloss dd { margin: 0; }
+@media (max-width: 560px) { dl.gloss { grid-template-columns: 1fr; gap: 2px; } dl.gloss dd { margin-bottom: 10px; } }
+footer { border-top: 1px solid var(--grid); padding: 28px 20px 60px; color: var(--ink-2); font-size: 14px; }
+.rngdemo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 560px) { .rngdemo { grid-template-columns: 1fr; } }
+.rngdemo .lane { border: 1px solid var(--grid); border-radius: 8px; padding: 10px 12px; }
+.rngdemo .lane b { font-size: 13.5px; font-weight: 600; }
+.rngdemo .seq { font-family: var(--mono); font-size: 13px; line-height: 1.9; margin-top: 4px; word-break: break-all; }
+.rngdemo .seq span { display: inline-block; padding: 0 5px; margin: 0 3px 3px 0; border-radius: 4px; background: var(--soft); }
+.rngdemo .seq span.game { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.rngdemo .seq span.changed { outline: 2px solid var(--critical); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="col">
+    <p class="kicker">킥라니 · 개발 기록 · 2026-12-16</p>
+    <h1>자동주행 연구 노트</h1>
+    <p class="lede">개발용 자동주행이 왜 부딪히는지 찾고, 조향 방식을 새로 만들고, 그것이 정말 나아졌는지 재는 방법까지 만든 과정을 정리했습니다. 게임에 들어가는 요소가 아니라, 무엇을 어떻게 했는지 남겨 두는 공부용 자료입니다.</p>
+    <p class="meta">자동주행은 시험할 때 쓰는 임시 기능입니다(게임에서 <code>T</code> 키 또는 「자동」 버튼). 이 문서의 숫자는 모두 실제 측정 기록에서 뽑았습니다. 재는 도구와 주행별 기록은 <a href="https://github.com/4219okm/kickrani/tree/main/docs/autodrive">저장소의 docs/autodrive 폴더</a>에 있습니다.</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="목차">
+  <ol>
+    <li><a href="#glance">한눈에</a></li>
+    <li><a href="#answers">두 질문의 답</a></li>
+    <li><a href="#measure">재는 방법</a></li>
+    <li><a href="#old">옛 방식</a></li>
+    <li><a href="#new">새 방식</a></li>
+    <li><a href="#lab">실험실</a></li>
+    <li><a href="#history">고친 순서</a></li>
+    <li><a href="#verify">검증</a></li>
+    <li><a href="#found">찾은 것들</a></li>
+    <li><a href="#limits">한계</a></li>
+    <li><a href="#terms">용어</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="glance">
+  <div class="col">
+    <h2><span class="no">01</span>한눈에 보기</h2>
+    <p class="sub">7km 코스 한 바퀴를 서로 다른 교통 상황으로 100번씩 달리게 해서 잰 결과입니다.</p>
+  </div>
+  <div class="tiles wide" id="tiles"></div>
+  <div class="col">
+    <p>옛 방식은 "지금 어디가 비었나"를 보고 그쪽으로 방향을 틀었습니다. 새 방식은 "앞으로 3초 동안 어떤 길로 지나가야 하나"를 계산합니다. 바뀐 것은 이 한 가지이고, 나머지(점프, 부스트, 배터리 먹기)는 그 계산 위에 얹었습니다.</p>
+  </div>
+</section>
+
+<section id="answers">
+  <div class="col">
+    <h2><span class="no">02</span>두 질문의 답</h2>
+  </div>
+  <div class="qa wide">
+    <div class="card">
+      <p class="q">자동주행인데 왜 부딪히나?</p>
+      <p class="a">조향 방식 자체의 한계였습니다.</p>
+      <p>옛 방식으로 100번 달려 완주가 한 번도 없었습니다. 충돌 90건을 기록으로 나눠 보면 세 갈래입니다.</p>
+      <ul>
+        <li><b data-v="old.free"></b>건: 점수로는 비어 있던 자리로 갔는데 부딪힘. 도착할 때 장애물이 어디 있을지를 계산하지 않았기 때문입니다.</li>
+        <li><b data-v="old.blocked"></b>건: 갈 곳이 하나도 없음. 옆으로 피하는 것 말고는 방법이 없었습니다.</li>
+        <li><b data-v="old.side"></b>건: 목적지는 비었는데 가는 길에 부딪힘. 목적지만 보고 그 사이는 보지 않았습니다.</li>
+      </ul>
+      <p>나머지 10번은 배터리가 떨어져 끝났습니다.</p>
+    </div>
+    <div class="card">
+      <p class="q">부스트를 쓰면 자동주행이 풀리나?</p>
+      <p class="a">풀리지 않습니다. 다만 그렇게 보이는 원인이 셋 있었습니다.</p>
+      <p>실제 키와 터치를 넣어 확인했습니다. 자동 부스트, <code>Shift</code>, <code>B</code>, 부스트 버튼 어느 경우에도 자동주행은 켜진 채 조향을 계속합니다.</p>
+      <ul>
+        <li>부스트가 끝난 직후 2.5초 안에 부딪힌 주행이 100번 중 <b data-v="v0.postBoost"></b>번. 옛 방식은 게이지가 차면 앞을 보지 않고 바로 썼습니다.</li>
+        <li>브라우저가 터치를 가로채면(화면 가장자리 쓸기 등) 손가락이 계속 닿아 있는 것으로 남아, 자동주행이 조향을 사람에게 넘긴 채 멈췄습니다.</li>
+        <li>방향키를 누른 채 창이 포커스를 잃으면 키가 눌린 상태로 남아 같은 일이 생겼습니다.</li>
+      </ul>
+      <p>첫째는 조향 방식을 바꾸면서 없어졌고(마지막 버전에서 <span data-v="final.postBoost"></span>번), 나머지 둘은 입력 처리를 고쳤습니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="measure">
+  <div class="col">
+    <h2><span class="no">03</span>재는 방법</h2>
+    <p class="sub">고치기 전에 먼저 "나아졌는지 알 수 있는 방법"부터 만들었습니다. 한두 번 눈으로 보는 것으로는 운이 좋았는지 실제로 나아졌는지 구분할 수 없기 때문입니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card scroll"><div id="pipe"></div></div>
+    <figcaption>재고 고치는 한 바퀴. 고친 뒤에는 반드시 같은 시드 100개를 다시 돌려, 고친 것 때문에 다른 곳이 망가지지 않았는지 봅니다.</figcaption>
+  </figure>
+  <div class="col">
+    <h3>화면 없이 게임 논리만 돌리기</h3>
+    <p>게임의 한 걸음(<code>step</code>)은 그리기와 분리되어 있습니다. 개발 모드(<code>#dev</code>)에만 있는 <code>__K.sim()</code>은 그리지 않고 이 걸음만 반복합니다. 7km 한 바퀴는 게임 시간으로 약 <span data-v="final.lapT"></span>초, 1/60초 걸음으로 약 12,000걸음입니다. 브라우저를 창 없이 띄워(헤드리스) 4개를 동시에 돌리면 100바퀴에 10~14분 걸립니다. 그 시간의 대부분은 걸음 계산이 아니라, 달리는 만큼 새로 지어지는 거리(건물, 차, 사람)를 만드는 데 듭니다. 걸음을 1/30초로 키워 걸음 수를 절반으로 줄여도 걸리는 시간은 거의 같았습니다. 이 문서의 표와 그래프에 쓴 주행은 모두 <span data-v="tot.runs"></span>번, 게임 시간으로 <span data-v="tot.hours"></span>시간, 거리로 <span data-v="tot.km"></span>km입니다.</p>
+
+    <h3>시드 고정: 같은 번호면 같은 세상</h3>
+    <p>교통은 난수로 만들어집니다. 난수 발생기를 번호(시드)로 초기화하면 같은 번호에서 같은 차가 같은 자리에 나옵니다. 그래야 "고치기 전에는 37번에서 부딪혔는데 고친 뒤에는 지나간다"를 말할 수 있습니다.</p>
+    <p>처음에는 같은 시드인데도 결과가 달랐습니다. 원인은 둘이었습니다.</p>
+    <ul>
+      <li><b>난수 한 줄을 여럿이 나눠 씀.</b> 3D 라이브러리(물체 ID 만들기)와 소리 코드도 같은 <code>Math.random</code>을 씁니다. 이들이 몇 번 부르느냐에 따라 게임이 받는 숫자가 밀립니다. 누가 불렀는지 호출 위치로 구분해, 게임 논리가 아닌 호출은 원래 난수로 돌려보냈습니다.</li>
+      <li><b>초기화되지 않는 상태.</b> 가로등 좌우 번갈이와 "직전에 나온 가게" 기억이 새 판에서도 남아 있었습니다. 판을 시작할 때 함께 초기화하도록 고쳤습니다.</li>
+    </ul>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>난수 한 줄을 나눠 쓰면</h4>
+      <p class="hint">같은 시드에서 나온 숫자 12개입니다. 파란 테두리가 게임이 받는 숫자입니다.</p>
+      <div class="tools" style="margin-top:0">
+        <button class="btn" id="rngBtn" type="button" aria-pressed="false">소리 코드가 중간에 난수를 2번 쓰게 하기</button>
+      </div>
+      <div class="rngdemo">
+        <div class="lane"><b>걸러내지 않을 때</b><div class="seq" id="rngA"></div></div>
+        <div class="lane"><b>호출 위치로 걸러낼 때</b><div class="seq" id="rngB"></div></div>
+      </div>
+    </div>
+    <figcaption>걸러내지 않으면 소리 코드가 숫자 2개를 가져간 뒤로 게임이 받는 숫자가 전부 달라집니다(빨간 테두리). 교통이 통째로 바뀌는 것입니다.</figcaption>
+  </figure>
+  <div class="col">
+    <h3>100번 돌리고, 끝난 이유를 나누기</h3>
+    <p>한 번의 주행은 결과 한 줄(JSON)로 남깁니다: 어디서 어떻게 끝났는지, 부스트·점프·아슬아슬 통과 횟수, 그리고 <b>마지막 2초(120걸음)의 기록</b>. 마지막 2초에는 걸음마다 라이더 위치와 계획한 길, 격자에 칠한 장애물이 들어 있습니다.</p>
+    <p>이 기록으로 충돌을 네 가지로 자동 분류했습니다. 분류가 곧 어디를 고쳐야 하는지를 알려 줍니다.</p>
+  </div>
+  <div class="col">
+    <div class="tablewrap" style="margin-top:6px">
+      <table class="data">
+        <thead><tr><th>분류</th><th>기록에서 보이는 것</th><th>고칠 곳</th></tr></thead>
+        <tbody>
+          <tr><td>격자에 없었음</td><td>부딪힌 물체가 계획 기록에 한 번도 안 나옴</td><td>보는 범위, 물체 종류 누락</td></tr>
+          <tr><td>길은 비었는데 부딪힘</td><td>계획한 길의 값은 낮은데 충돌</td><td>움직임 예측, 여유 폭, 조향 지연</td></tr>
+          <tr><td>빈 길이 없었음</td><td>계획 자체에 충돌(값 700 이상)이 들어 있음</td><td>더 일찍 움직이기, 점프·부스트</td></tr>
+          <tr><td>넘으려다 실패</td><td>점프 대상으로 표시했는데 충돌</td><td>점프 높이·시점 계산</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>한 장면만 다시 틀기</h3>
+    <p>시드와 거리를 주면 그 지점 직전 2초를 걸음 단위로 뽑습니다. 분류만으로 원인이 안 보일 때 씁니다. 아래 <a href="#history">고친 순서</a>에 나오는 장면 그림들이 이렇게 뽑은 실제 기록입니다.</p>
+
+    <h3>일부러 나쁜 조건 만들기</h3>
+    <p>드물게 일어나는 일은 100번으로도 잘 안 나옵니다. 그래서 그 조건을 강제로 만들었습니다. "배터리 아이템이 우연히는 절대 안 나오는 세상"을 만들어 돌리니, 3번 모두 정확히 1,981m에서 배터리가 떨어졌습니다. 이 시험으로 배터리 규칙을 고치고 확인했습니다(<a href="#found">찾은 것들</a>).</p>
+
+    <h3>처음 보는 주행으로 확인하기</h3>
+    <p>시드 1~100번을 보면서 고치다 보면, 그 100개에만 맞는 수정이 될 수 있습니다. 그래서 마지막에는 한 번도 본 적 없는 101~200번을 돌렸습니다. 여기서도 같은 결과가 나와야 "나아졌다"고 말할 수 있습니다.</p>
+
+    <h3>조건 바꾸기, 실제 입력 넣기</h3>
+    <p>비 오는 날(좌우 반응이 느려짐)과 느린 기기(한 걸음을 1/30초로)도 각각 100번씩 쟀습니다. 부스트 질문은 논리 시뮬레이션이 아니라 실제 브라우저에 키 입력과 터치 이벤트를 넣어 확인했습니다. 터치가 취소되는 경우도 브라우저 디버깅 통로로 직접 만들었습니다.</p>
+  </div>
+</section>
+
+<section id="old">
+  <div class="col">
+    <h2><span class="no">04</span>옛 방식: 목적지에 점수 매기기</h2>
+    <p>옛 방식은 코스 폭을 15곳으로 나누고, 곳마다 벌점을 매겨 가장 낮은 곳으로 향했습니다.</p>
+    <ul>
+      <li>3.2초 안에 닿을 장애물이 그 자리에 겹치면 벌점 100 이상, 1.2m 안으로 가까우면 조금.</li>
+      <li>지금 위치에서 멀수록, 코스 가운데에서 멀수록 조금.</li>
+      <li>아이템이 있으면 조금 감점.</li>
+      <li>고른 자리가 막혔고 장애물이 0.22초 앞이며 낮으면(1.3m 미만) 그때 점프.</li>
+      <li>게이지가 차면 바로 부스트.</li>
+    </ul>
+    <p>짧고 이해하기 쉬운 방법이지만, 100번의 기록이 보여 준 문제는 구조에 있었습니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card">
+      <h4>옛 방식 100번은 어디서 끝났나</h4>
+      <p class="hint">점 하나가 주행 한 번입니다. 가로축은 코스 위의 거리(0~7km)이고, 아래 띠는 구간 종류입니다.</p>
+      <ul class="legend" id="stripLegend"></ul>
+      <div class="scroll"><div id="strip"></div></div>
+      <div class="tools"><button class="btn" type="button" data-table="stripTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="stripTable" hidden></div>
+    </div>
+    <figcaption><b>100번 중 64번이 첫 520m 안에서 끝났습니다.</b> 차도에서 인도로 올라서는 턱(260~320m)과 폭 4.8m의 인도(320~520m)입니다. 가장 멀리 간 것이 3.9km였습니다.</figcaption>
+  </figure>
+  <figure class="col">
+    <div class="card">
+      <h4>옛 방식 100번은 어떻게 끝났나</h4>
+      <p class="hint">충돌 90건은 충돌 직전 기록에서 15곳의 벌점을 읽어 셋으로 나눴습니다.</p>
+      <div id="oldCause"></div>
+      <div class="tools"><button class="btn" type="button" data-table="oldCauseTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="oldCauseTable" hidden></div>
+    </div>
+    <figcaption>나눈 기준: 충돌 직전 마지막 기록에서 15곳 모두 벌점 100 이상이면 "갈 곳 없음"(그중 <span data-v="old.blockedLong"></span>건은 0.3초 넘게 그 상태), 고른 자리는 비었는데 옆으로 초속 2.5m 이상 움직이던 중이면 "가는 길에 부딪힘", 그 밖은 "비어 있다고 본 자리에서 부딪힘". 기준 숫자는 제가 정한 것입니다.</figcaption>
+  </figure>
+  <div class="col">
+    <ol>
+      <li><b>언제를 모른다.</b> 장애물을 "지금 있는 자리"로 봅니다. 내가 그 옆에 도착할 때 어디 있을지가 아닙니다. 차선을 바꾸는 택시나 길을 건너는 사람은 넓은 상자로 뭉뚱그렸고, 코스가 비스듬히 꺾이는 턱 구간에서는 기준선 자체가 옆으로 움직여 계산이 어긋났습니다.</li>
+      <li><b>피하는 것밖에 못 한다.</b> 좁은 인도에서 사람과 벤치가 15곳을 모두 막으면 "덜 나쁜 곳"으로 가서 부딪혔습니다. 점프는 마지막 순간의 반사 동작뿐이었고, 100번 동안 모두 <span data-v="v0.jumps"></span>번 뛰었습니다.</li>
+      <li><b>길이 아니라 목적지를 본다.</b> 두 차선 건너가 비었으면 그리로 향하는데, 그 사이에 있는 옆 차는 계산에 없습니다. 아래 <a href="#lab">실험실</a>의 첫 장면이 이 경우입니다.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="new">
+  <div class="col">
+    <h2><span class="no">05</span>새 방식: 3초 뒤까지의 길 찾기</h2>
+    <p>질문을 바꿨습니다. "어디가 비었나"가 아니라 <b>"지금부터 3초 동안, 순간순간 어디에 있어야 가장 안전하고 이득인가"</b>입니다. 이것은 시간과 좌우 위치로 된 지도에서 길을 찾는 문제가 됩니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card scroll"><div id="gridFig"></div></div>
+    <figcaption><b>시공간 격자.</b> 세로는 시간(아래가 지금, 위가 3초 뒤), 가로는 코스 가운데에서 잰 좌우 위치입니다. 도로 그림과 달리 장애물은 "내가 그 옆을 지나는 시간"에만 칠해집니다. 서 있는 콘은 두 줄, 느린 차는 일곱 줄인데, 나와 속도가 비슷한 옆 차선의 차는 23줄(1.7초)짜리 기둥이 됩니다. 붉을수록 값이 큰 칸이고 푸른 칸은 아이템입니다. 띠 둘레의 옅은 붉은색은 "가까이 가지 말라"는 값입니다. 이 그림은 아래 <a href="#lab">실험실</a>의 축소판 계산기로 그렸습니다.</figcaption>
+  </figure>
+  <div class="col">
+    <ol class="steps">
+      <li><b class="t">내 3초를 먼저 그린다</b>0.075초 간격으로 41줄. 줄마다 내가 얼마나 앞에 가 있을지(부스트와 구간 속도 제한 포함), 그 지점의 코스 가운데와 폭, 지금 공중이라면 그때의 높이를 계산해 둡니다.</li>
+      <li><b class="t">격자를 깐다</b>가로 한 칸은 11.5cm. 코스 폭에 따라 한 줄에 최대 127칸입니다. 코스 가운데를 기준으로 재기 때문에 길이 휘어도 격자는 반듯합니다.</li>
+      <li><b class="t">칸마다 값을 칠한다</b>장애물 하나마다 "내가 그것과 나란해지는 줄"을 찾아 그 줄의 그 자리에 값을 더합니다. 차선을 바꾸는 택시는 깜빡이 0.9초 뒤 초속 2.6m로 옆으로 가는 것으로, 길을 건너는 사람과 고라니는 출발 시점과 걷는 속도로 그때의 자리를 계산합니다. 아이템은 값을 빼 줍니다.</li>
+      <li><b class="t">가장 싼 길을 찾는다</b>맨 위 줄부터 거꾸로 내려오며, 칸마다 "여기서 끝까지 가는 가장 싼 값"을 적습니다. 한 줄에서 다음 줄로는 좌우 몇 칸까지만 움직일 수 있습니다(실제로 낼 수 있는 좌우 속도에 맞춰, 넓은 차도에서 3칸, 좁은 길이나 비 오는 날은 2칸). 다 적고 나면 지금 내 칸에서 값이 가장 낮은 쪽을 따라가는 것이 최선의 길입니다.</li>
+      <li><b class="t">첫걸음만 실행하고, 다시 계산한다</b>찾은 길의 첫걸음만큼만 조향합니다. 다음 걸음(1/60초 뒤)에는 세상이 조금 바뀌었으므로 처음부터 다시 계산합니다. 3초짜리 계획을 초당 60번 새로 세우는 셈입니다.</li>
+    </ol>
+
+    <h3>칸의 값</h3>
+    <p>값은 "얼마나 피하고 싶은가"를 숫자로 적은 것입니다. 절대 크기보다 서로의 비율이 중요합니다. 부딪히는 것은 점프 25번보다 나쁘고, 배터리가 바닥일 때의 배터리는 점프 두세 번 값을 한다는 식입니다.</p>
+  </div>
+  <div class="col">
+    <div class="tablewrap" style="margin-top:6px">
+      <table class="data">
+        <thead><tr><th>칸의 상태</th><th class="n">값</th><th>이유</th></tr></thead>
+        <tbody>
+          <tr><td>코스 밖</td><td class="n">3000</td><td>무슨 일이 있어도 안 감</td></tr>
+          <tr><td>부딪힘</td><td class="n">1000 − 5×줄</td><td>먼 충돌보다 가까운 충돌이 조금 더 나쁨. 그사이 상황이 바뀔 수 있어서</td></tr>
+          <tr><td>장애물 직전 3줄 (비 오면 5줄)</td><td class="n">60</td><td>닿기 직전에 비키지 말고 미리 비켜 있기</td></tr>
+          <tr><td>연속 두 번 점프로 넘기</td><td class="n">40</td><td>차나 사람을 넘는 최후 수단</td></tr>
+          <tr><td>부스트 중 들이받기</td><td class="n">25</td><td>통과는 되지만 굳이 하지는 않음</td></tr>
+          <tr><td>한 번 점프로 넘기</td><td class="n">6</td><td>콘·울타리. 싸지만 공짜는 아님</td></tr>
+          <tr><td>장애물 옆 35cm 이내</td><td class="n">최대 14</td><td>가까울수록 가파르게. 좁은 틈으로 끼어들지 않게</td></tr>
+          <tr><td>장애물 옆 1m 이내</td><td class="n">최대 2</td><td>여유가 있으면 떨어져서</td></tr>
+          <tr><td>옆으로 한 칸 이동</td><td class="n">0.06~0.13</td><td>쓸데없이 흔들리지 않게. 먼 미래일수록 조금 더</td></tr>
+          <tr><td>커피</td><td class="n">−0.6</td><td>가는 길이면 먹음</td></tr>
+          <tr><td>헬멧 (없을 때)</td><td class="n">−8</td><td></td></tr>
+          <tr><td>배터리</td><td class="n">−4 ~ −101</td><td>배터리가 적을수록 큼. 가까운 것일수록 큼(먼 것은 70%)</td></tr>
+          <tr><td>배터리 (마지막 기회일 때)</td><td class="n">최대 −400</td><td>배터리가 40% 아래이고, 남은 양으로 닿을 수 있는 다른 배터리가 없을 때. 10 × (40 − 배터리%)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>가장 싼 길을 찾는 계산, 작은 예</h4>
+      <p class="hint">5칸 × 4줄. 한 줄에 좌우 한 칸까지 움직일 수 있고, 옆으로 가면 1이 더 든다고 합시다. 칸의 큰 숫자가 "여기서 끝까지의 가장 싼 값"이고, 굵은 테두리와 화살표가 그 길입니다. 칸에 마우스를 올리면 계산이 보입니다.</p>
+      <div class="scroll"><div id="dpFig"></div></div>
+    </div>
+    <figcaption>맨 윗줄은 자기 칸의 값 그대로입니다. 그 아랫줄부터는 "내 칸의 값 + 위 줄에서 갈 수 있는 세 칸 중 가장 싼 것(옆으로 가면 +1)"을 적습니다. 이 방법을 <b>동적 계획법</b>이라고 합니다. 모든 길을 일일이 세어 보지 않고도(실제 격자에서는 길의 수가 천문학적입니다) 칸 수만큼의 계산으로 최선의 길을 찾습니다. 실제 격자는 차도에서 41줄 × 71칸이고 칸마다 다음 줄의 7칸을 비교하므로, 한 번 계획에 비교가 2만 번쯤 듭니다. 재 보니 계획 한 번에 약 0.06ms였습니다(같은 60초를 자동주행을 켠 채와 끈 채로, 걸음 수를 바꿔 가며 돌린 시간의 차이). 초당 60번 계획해도 한 프레임 16.7ms의 0.4%쯤입니다.</figcaption>
+  </figure>
+  <div class="col">
+    <h3>점프도 같은 계획 안에서</h3>
+    <p>점프는 높이가 시간에 따라 정해진 곡선입니다. 그래서 "이 장애물을 넘을 수 있는가"는 계산으로 답할 수 있습니다. 장애물의 앞 끝부터 뒤 끝까지 지나는 동안 내 높이가 장애물 높이보다 높으면 됩니다.</p>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>점프 높이</h4>
+      <ul class="legend" id="jumpLegend"></ul>
+      <div class="scroll"><div id="jumpFig"></div></div>
+    </div>
+    <figcaption>한 번 점프는 0.38초에 1.44m까지 올라 0.76초에 내려옵니다. 꼭대기에서 한 번 더 뛰면 2.6m. 그래서 높이 1.22m까지(콘, 방호벽, 울타리)는 한 번 점프로, 2.05m까지(승용차, 사람)는 두 번 점프로 넘을 수 있다고 봅니다. 키오스크(2.4m)와 버스(3.4m)는 못 넘습니다. 초록 점선 아래(1.08m)에 있을 때만 땅의 아이템을 먹을 수 있습니다.</figcaption>
+  </figure>
+  <div class="col">
+    <p>넘을 수 있는 장애물은 격자에 "부딪힘(1000)" 대신 "점프(6 또는 40)"로 칠합니다. 그러면 길 찾기가 알아서 저울질합니다. 옆으로 비키는 편이 싸면 비키고, 길 전체가 막혔으면 넘습니다. 뛰는 시점은 꼭대기가 장애물 한가운데에 오도록 거꾸로 계산합니다.</p>
+
+    <h3>부스트: 쓸 때와 안 쓸 때</h3>
+    <p>부스트 중에는 차를 들이받고 지나갈 수 있지만, 끝나는 순간 보호가 사라지고 속도는 초속 14m 더 빠른 상태입니다. 그래서 두 경우에만 씁니다.</p>
+    <ul>
+      <li><b>달릴 만할 때:</b> 배터리가 절반 넘게 남았고, 계획한 길이 깨끗하고, 부스트로 가게 될 거리 안에 속도 제한 구간(인도, 턱, 문)이 없을 때.</li>
+      <li><b>달리 방법이 없을 때:</b> 계획한 길에 충돌이 들어 있으면(값 700 이상) 들이받고 지나가는 탈출구로.</li>
+    </ul>
+    <p>계획에도 부스트가 반영됩니다. 부스트가 남아 있는 줄의 장애물은 "들이받기(25)"로, 끝난 뒤의 줄은 "부딪힘"으로 칠합니다. 부스트가 끝나기 0.3초 전부터는 이미 끝난 것으로 봅니다.</p>
+
+    <h3>조향 지연 보정</h3>
+    <p>이 게임에서 좌우 속도는 원하는 값을 바로 따라가지 않고 서서히 따라갑니다. 비가 오면 더 느립니다. 계획은 "다음 줄에는 이 칸"이라고 하는데 실제 몸은 늦게 움직이고, 멈추라고 해도 미끄러져 지나칩니다.</p>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>옆으로 0.7m 옮기라는 명령에 대한 반응 (비 오는 날)</h4>
+      <p class="hint">게임의 좌우 속도 식으로 계산한 곡선입니다(주행 기록이 아닙니다).</p>
+      <ul class="legend" id="lagLegend"></ul>
+      <div class="scroll"><div id="lagFig"></div></div>
+      <div class="tools"><button class="btn" type="button" data-table="lagTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="lagTable" hidden></div>
+    </div>
+    <figcaption>보정이 없으면(버전 4까지) 늦게 출발해서 목표를 <span data-v="lag.over"></span>cm 지나쳤다가 돌아옵니다. 보정은 "한 걸음에 속도가 원하는 값의 몇 %만 따라오는지"를 알고 있으므로 그만큼 더 세게(한도 안에서) 명령하고, 다음 칸의 중심이 아니라 계획한 길의 기울기를 따라갑니다. 비 오는 날 버스 옆 14cm 틈에서 9cm를 지나쳐 부딪힌 주행이 이것으로 해결됐습니다.</figcaption>
+  </figure>
+</section>
+
+<section id="lab">
+  <div class="col">
+    <h2><span class="no">06</span>축소판 실험실</h2>
+    <p>같은 도로를 두 운전자가 달립니다. 주황이 옛 방식, 파랑이 새 방식입니다. 세 번째 그림은 새 방식이 지금 보고 있는 격자입니다. 붉을수록 피하고 싶은 칸, 푸른 칸은 아이템, 실선이 고른 길입니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card">
+      <div id="labScenes" role="group" aria-label="장면 고르기"></div>
+      <div class="lab-row">
+        <div class="lab-pane">
+          <h5><i style="background:var(--series-2)"></i>옛 방식</h5>
+          <canvas id="labOld" role="img" aria-label="옛 방식 운전자가 달리는 도로를 위에서 본 그림"></canvas>
+          <div class="stat" id="labOldStat"></div>
+        </div>
+        <div class="lab-pane">
+          <h5><i style="background:var(--series-1)"></i>새 방식</h5>
+          <canvas id="labNew" role="img" aria-label="새 방식 운전자가 달리는 도로를 위에서 본 그림"></canvas>
+          <div class="stat" id="labNewStat"></div>
+        </div>
+        <div class="lab-pane">
+          <h5>새 방식이 보는 격자</h5>
+          <canvas id="labGrid" role="img" aria-label="새 방식의 시공간 격자. 세로는 앞으로 3초, 가로는 좌우 위치"></canvas>
+          <div class="stat" id="labPlanStat"></div>
+        </div>
+      </div>
+      <div class="scale"><span>아이템</span><span class="bar"></span><span>피할 칸 (값이 클수록 붉음)</span></div>
+      <p id="labNote"></p>
+      <div class="tools">
+        <button class="btn" id="labPlay" type="button" aria-pressed="false">재생</button>
+        <button class="btn" id="labStep" type="button">0.1초 앞으로</button>
+        <button class="btn" id="labAgain" type="button">처음부터</button>
+        <label><input type="checkbox" id="labSlow"> 1/4 속도</label>
+      </div>
+    </div>
+    <figcaption><b>이것은 원리를 보여 주는 축소판입니다.</b> 곧은 3차선, 속도 초속 30m 고정, 부스트와 날씨 없음. 칸 크기, 시간 간격, 값, 점프 높이, 충돌 판정은 게임과 같은 수치를 씁니다. 무작위 교통을 시드 10개로 2분씩(합계 20분) 돌리면 옛 방식은 <span data-v="lab.old"></span>번 부딪히고 새 방식은 <span data-v="lab.neu"></span>번, 배터리는 <span data-v="lab.oldGot"></span>개 대 <span data-v="lab.neuGot"></span>개를 먹습니다. 도로 그림에서 옛 방식 위의 회색 막대는 15곳의 벌점입니다.</figcaption>
+  </figure>
+</section>
+
+<section id="history">
+  <div class="col">
+    <h2><span class="no">07</span>고친 순서</h2>
+    <p class="sub">한 번에 되지 않았습니다. 돌리고, 끝난 이유를 나누고, 한 장면을 들여다보고, 고치고, 다시 100번을 돌리는 일을 다섯 번 반복했습니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card">
+      <h4>버전마다 100번의 결과</h4>
+      <p class="hint">맑은 날, 시드 1~100번. 막대 하나가 100번의 주행입니다.</p>
+      <ul class="legend" id="verLegend"></ul>
+      <div class="scroll"><div id="verChart"></div></div>
+      <div class="tools"><button class="btn" type="button" data-table="verTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="verTable" hidden></div>
+    </div>
+  </figure>
+  <div class="col">
+    <ol class="verlist" id="verlist"></ol>
+  </div>
+  <div class="col">
+    <h3>기록에서 꺼낸 장면들</h3>
+    <p>아래 그림은 실제 주행 기록의 한순간입니다. 실험실의 격자와 같은 방식으로 읽습니다. 아래가 지금, 위가 미래, 실선이 그 순간 계획한 길입니다. 길은 4줄(0.3초)마다 한 점씩 기록했고 그 사이는 직선으로 이었습니다.</p>
+    <ul class="legend" id="sceneLegend"></ul>
+  </div>
+  <div class="scenes wide" id="sceneCards"></div>
+</section>
+
+<section id="verify">
+  <div class="col">
+    <h2><span class="no">08</span>검증</h2>
+    <p class="sub">마지막 버전을 조건별로 100번씩 돌린 결과입니다.</p>
+    <div class="tablewrap">
+      <table class="data" id="verifyTable"></table>
+    </div>
+    <p class="meta" style="margin-top:8px">점프·부스트·들이받기는 주행 한 번당 평균 횟수입니다.</p>
+    <p>부스트 한 번당 들이받기는 옛 방식 <span data-v="v0.smashPer"></span>번에서 <span data-v="final.smashPer"></span>번으로 줄었습니다. 옛 방식은 게이지가 차면 바로 썼고, 새 방식은 앞이 비었을 때 씁니다.</p>
+    <h3>실제 입력 시험</h3>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>넣은 입력</th><th>자동주행</th><th>조향</th></tr></thead>
+        <tbody>
+          <tr><td>게이지가 차서 자동 부스트</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td><code>Shift</code> 누르고 있기 (부스트)</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td><code>B</code> 누르기 (부스트)</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td>터치: 부스트 버튼 누르기</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td>터치: 손가락으로 직접 조향</td><td>켜짐 유지</td><td>사람에게 넘김 (의도한 동작). 떼면 다시 자동</td></tr>
+          <tr><td>터치 중 브라우저가 터치를 취소</td><td>켜짐 유지</td><td><span class="status ok">계속</span> 고치기 전에는 멈춤</td></tr>
+          <tr><td>방향키를 누른 채 창이 포커스를 잃음</td><td>켜짐 유지</td><td><span class="status ok">계속</span> 고치기 전에는 멈춤</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="found">
+  <div class="col">
+    <h2><span class="no">09</span>도중에 찾은 것들</h2>
+    <p class="sub">자동주행을 100번씩 돌리다 보니 자동주행과 상관없는 게임 문제도 드러났습니다.</p>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>찾은 것</th><th>내용</th><th>상태</th></tr></thead>
+        <tbody>
+          <tr><td>터치 취소</td><td>브라우저가 터치를 가로채면 손가락이 계속 닿은 것으로 남음</td><td><span class="status ok">고침</span></td></tr>
+          <tr><td>키 고착</td><td>키를 누른 채 창을 벗어나면 계속 눌린 상태로 남음</td><td><span class="status ok">고침</span></td></tr>
+          <tr><td>배터리 운</td><td>배터리가 낮아도 배터리 아이템이 안 나올 수 있었음. 배터리가 33%에서 11%로 줄어드는 동안 커피만 8번 연속 나온 주행이 있었음</td><td><span class="status ok">규칙 변경</span></td></tr>
+          <tr><td>같은 시드, 다른 세상</td><td>가로등·가게 배치 상태가 새 판에 남아 있었음</td><td><span class="status ok">고침</span></td></tr>
+          <tr><td>메모리 증가</td><td>오래 달리면 탭 메모리가 계속 늘어남</td><td><span class="status no">원인만 찾음</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>배터리 규칙 (게임 규칙이 바뀐 부분입니다)</h3>
+    <p>전에는 배터리가 45% 아래일 때 아이템의 절반쯤이 배터리였습니다. 확률이라서 운이 나쁘면 한 번도 안 나오고, 그러면 아무리 잘 달려도 판이 끝납니다. 이제는 <b>40% 아래이고 앞쪽에 배터리가 없으면 다음 아이템은 반드시 배터리</b>입니다.</p>
+    <p>왜 40%인가. 아이템은 340m 앞에 나타나는데, 그 거리를 달리는 데 배터리가 약 16% 듭니다. 30%로 정했을 때는 배터리 가뭄 시험 3번 중 1번이 여전히 방전됐습니다. 하나를 놓치면 다음 것이 오기 전에 바닥났기 때문입니다. 40%에서는 8번 모두 완주했습니다.</p>
+    <h3>메모리 증가 (아직 고치지 않았습니다)</h3>
+    <p>한 탭에서 계속 달리면 메모리가 바퀴마다 늘어납니다. 3바퀴 동안 잰 값입니다.</p>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th></th><th class="n">시작</th><th class="n">1바퀴</th><th class="n">2바퀴</th><th class="n">3바퀴</th></tr></thead>
+        <tbody>
+          <tr><td>자바스크립트 메모리 (MB)</td><td class="n">54</td><td class="n">198</td><td class="n">319</td><td class="n">446</td></tr>
+          <tr><td>탭 전체 메모리 (MB)</td><td class="n">532</td><td class="n">910</td><td class="n">1,170</td><td class="n">1,447</td></tr>
+          <tr><td>그래픽 형상 수</td><td class="n">899</td><td class="n">8,927</td><td class="n">16,023</td><td class="n">23,391</td></tr>
+          <tr><td>텍스처 수</td><td class="n">170</td><td class="n">732</td><td class="n">1,171</td><td class="n">1,664</td></tr>
+          <tr><td>장면에 있는 물체 수</td><td class="n">1,973</td><td class="n">3,056</td><td class="n">2,894</td><td class="n">2,669</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>장면에 있는 물체 수는 3,000개 안팎에서 늘지 않는데 형상과 텍스처만 바퀴마다 7,000개, 450개쯤 늘어납니다. 지나간 차와 건물을 장면에서 빼기만 하고 그래픽 자원을 해제하지 않기 때문입니다. 100번 측정이 도중에 죽어서(탭 하나가 2.5GB까지 감) 알게 됐고, 측정 쪽은 10번마다 새 탭을 여는 것으로 피해 갔습니다. 게임 쪽 수정은 화면에 영향을 줄 수 있어 따로 확인하며 해야 하는 일로 남겨 두었습니다. 한 판만 하는 보통 플레이에서는 문제가 드러나지 않지만, 오래 켜 두면 느려질 수 있습니다.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="col">
+    <h2><span class="no">10</span>한계</h2>
+    <ul>
+      <li><b>논리 시뮬레이션으로 잰 값입니다.</b> 그리지 않고 일정한 걸음으로 돌렸습니다. 실제 기기에서는 걸음 간격이 들쭉날쭉합니다. 1/30초 간격 시험이 그 일부를 대신하지만, 실제 휴대폰에서 확인하지는 않았습니다.</li>
+      <li><b>게임 내부를 직접 읽습니다.</b> 택시가 언제 차선을 바꿀지, 사람이 얼마나 빨리 걷는지를 코드에서 그대로 가져옵니다. 화면만 보고 운전하는 것이 아니므로, 사람의 플레이를 흉내 낸 것은 아닙니다.</li>
+      <li><b>값은 손으로 정했습니다.</b> 1000, 60, 40, 6 같은 숫자는 실패 장면을 보며 조정한 것입니다. 처음 보는 시드 100개로 확인은 했지만, 게임의 교통 규칙이 바뀌면 다시 재야 합니다.</li>
+      <li><b>브레이크가 없습니다.</b> 이 게임은 속도를 줄일 수 없습니다. 3초 앞이 완전히 막히면 넘거나 들이받는 것 말고는 방법이 없고, 둘 다 안 되는 상황이 이론적으로 있을 수 있습니다.</li>
+      <li><b>점프는 장애물마다 따로 판단합니다.</b> "이것을 넘으려고 두 번째 점프를 쓰면 바로 뒤의 저것은 못 넘는다"까지는 계산하지 않습니다.</li>
+      <li><b>100번은 100번입니다.</b> 100번 모두 완주했다는 것은 실패 확률이 낮다는 뜻이지 0이라는 뜻이 아닙니다. 조건마다 100번, 합쳐서 수백 번의 범위에서 확인한 것입니다.</li>
+      <li><b>임시 기능입니다.</b> 코드에 <code>TEMP(dev)</code>로 표시해 두었고, 출시 전에 걷어낼 수 있습니다.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="terms">
+  <div class="col">
+    <h2><span class="no">11</span>용어 풀이</h2>
+    <dl class="gloss">
+      <dt>시드</dt><dd>난수 발생기의 시작 번호. 같은 시드면 같은 순서의 난수가 나오고, 따라서 같은 교통이 만들어진다.</dd>
+      <dt>헤드리스</dt><dd>창을 띄우지 않고 브라우저를 돌리는 것. 사람이 보지 않아도 되는 시험에 쓴다.</dd>
+      <dt>시공간 격자</dt><dd>한 축은 시간, 한 축은 위치인 표. "언제 어디에 있을 것인가"를 한 칸으로 나타낸다.</dd>
+      <dt>값 (비용)</dt><dd>어떤 칸을 지나는 것이 얼마나 나쁜지를 적은 숫자. 길의 값은 지나는 칸의 값을 모두 더한 것이다.</dd>
+      <dt>동적 계획법</dt><dd>큰 문제를 "여기서부터 끝까지의 최선"이라는 작은 문제로 나눠, 끝에서부터 거꾸로 채워 나가는 계산 방법.</dd>
+      <dt>매번 다시 계획하기</dt><dd>먼 미래까지 계획하되 첫걸음만 실행하고, 다음 순간 새 정보로 다시 계획하는 방식. 로봇과 자율주행에서 흔히 쓰며 영어로는 receding horizon이라고 한다.</dd>
+      <dt>처음 보는 시드</dt><dd>고치는 동안 한 번도 돌려 보지 않은 시드. 특정 사례에만 맞춘 수정이 아닌지 확인하는 데 쓴다.</dd>
+      <dt>결함 주입</dt><dd>드문 나쁜 상황을 일부러 만들어 넣는 시험. 여기서는 "배터리가 우연히는 안 나오는 세상".</dd>
+      <dt>조향 지연</dt><dd>명령한 좌우 속도를 실제 속도가 서서히 따라가는 성질. 이 게임에서는 걸음마다 차이의 일정 비율만 좁혀진다.</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="run">
+  <div class="col">
+    <h2><span class="no">12</span>직접 돌려 보기</h2>
+    <p>도구는 <a href="https://github.com/4219okm/kickrani/tree/main/docs/autodrive/tools">docs/autodrive/tools</a>에, 이 문서에 쓴 주행별 결과는 <a href="https://github.com/4219okm/kickrani/tree/main/docs/autodrive/runs">docs/autodrive/runs</a>에 있습니다. Node.js와 Playwright(크로미움)가 필요하고, 저장소 맨 위 폴더에서 실행합니다. 서버는 띄우지 않아도 됩니다.</p>
+<pre><code># 시드 1~100번을 한 바퀴씩 (브라우저 4개 동시), 결과 요약
+docs/autodrive/tools/par.sh 1 100 out.jsonl
+python3 docs/autodrive/tools/sum.py out.jsonl
+
+# 비 오는 날 / 한 걸음 1/30초 / 처음 보는 시드
+OPT='{"weather":"rain"}' docs/autodrive/tools/par.sh 1 100 rain.jsonl
+docs/autodrive/tools/par.sh 1 100 slow.jsonl 0.0333333
+docs/autodrive/tools/par.sh 101 100 held.jsonl
+
+# 충돌이 어떻게 일어났는지 나누고, 한 장면을 걸음 단위로 보기
+python3 docs/autodrive/tools/why.py out.jsonl all
+node docs/autodrive/tools/trace.js 10 1990 > t.jsonl
+python3 docs/autodrive/tools/trshow.py t.jsonl
+
+# 아이템 단위로 다시 틀기 / 배터리 가뭄 시험
+WEATHER=rain node docs/autodrive/tools/items.js 37
+DROUGHT=1 docs/autodrive/tools/few.sh drought.jsonl 10,37,51
+
+# 실제 키 입력 / 터치 입력 시험
+node docs/autodrive/tools/inp.js desktop
+node docs/autodrive/tools/inp.js touch
+
+# 계획 한 번의 계산 시간 / 바퀴마다 메모리
+node docs/autodrive/tools/plancost.js
+node docs/autodrive/tools/mem.js 3
+
+# 이 문서에 쓴 기록을 다시 요약해 보기
+python3 docs/autodrive/tools/sum.py docs/autodrive/runs/*.jsonl</code></pre>
+    <p>게임에서 직접 보려면 달리는 중에 <code>T</code>를 누르거나 「자동」 버튼을 누르면 됩니다. 주소 끝에 <code>?auto</code>를 붙여 열면 켜진 채로 시작합니다.</p>
+  </div>
+</section>
+
+</main>
+<footer><div class="col">킥라니 개발 기록. 측정 환경: 헤드리스 크로미움, 소프트웨어 렌더링, 한 걸음 1/60초(따로 적은 경우 제외).</div></footer>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+<!--DATA-->
+<!--DEMO-->
+<!--CHARTS-->
+</body>
+</html>

@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>킥라니 자동주행 연구 노트</title>
+<meta name="description" content="킥라니의 개발용 자동주행을 고치면서 쓴 알고리즘과 시험 방법을 그림과 측정값으로 정리한 기록">
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --ink: #1b1c1f; --ink-2: #666666; --rule: #c2c2c2; --grid: #e7e7e7; --soft: #eceef1;
+  --link: #1c66c4;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac;
+  --good: #0aac23; --critical: #dc3c3d;
+  --div-neg: #257de0; --div-mid: #efefef; --div-pos: #dc3c3d; --obstacle: #5b5f66;
+  --sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101113; --surface: #191919; --ink: #e9e9eb; --ink-2: #9c9c9c; --rule: #474747; --grid: #303030; --soft: #222326;
+    --link: #6aa9f2;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
+    --good: #00a888; --critical: #e5484d;
+    --div-neg: #338ced; --div-mid: #383838; --div-pos: #e5484d; --obstacle: #a4a7ad;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101113; --surface: #191919; --ink: #e9e9eb; --ink-2: #9c9c9c; --rule: #474747; --grid: #303030; --soft: #222326;
+  --link: #6aa9f2;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
+  --good: #00a888; --critical: #e5484d;
+  --div-neg: #338ced; --div-mid: #383838; --div-pos: #e5484d; --obstacle: #a4a7ad;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+a { color: var(--link); text-underline-offset: 3px; }
+header.top { padding: 56px 20px 8px; }
+.col { max-width: 720px; margin: 0 auto; }
+.wide { max-width: 960px; margin-left: auto; margin-right: auto; }
+.kicker { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; color: var(--ink-2); margin: 0 0 14px; }
+h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.2; letter-spacing: -.02em; margin: 0 0 18px; font-weight: 600; }
+.lede { font-size: 19px; line-height: 1.7; margin: 0 0 12px; }
+.meta { color: var(--ink-2); font-size: 14px; margin: 0; }
+nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--grid); margin-top: 28px; }
+nav.toc ol { list-style: none; display: flex; gap: 4px; margin: 0 auto; padding: 8px 16px; max-width: 960px; overflow-x: auto; scrollbar-width: none; font-size: 14px; }
+nav.toc ol::-webkit-scrollbar { display: none; }
+nav.toc a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--soft); color: var(--ink); }
+main { padding: 0 20px 96px; }
+section { padding-top: 64px; }
+h2 { font-size: 27px; line-height: 1.3; letter-spacing: -.01em; margin: 0 0 6px; font-weight: 600; }
+h2 .no { display: block; font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--ink-2); letter-spacing: .04em; margin-bottom: 6px; }
+h3 { font-size: 19px; margin: 38px 0 6px; font-weight: 600; }
+p { margin: 12px 0; }
+.sub { color: var(--ink-2); margin-top: 0; }
+ul, ol { padding-left: 1.3em; }
+li { margin: 6px 0; }
+code, .num { font-family: var(--mono); font-size: .88em; }
+code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; margin: 14px 0; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 26px auto 0; }
+.tile { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 16px 16px 14px; }
+.tile .lab { font-size: 13.5px; color: var(--ink-2); line-height: 1.4; min-height: 2.8em; }
+.tile .big { font-size: 34px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tile .big small { font-size: 16px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.tile .was { font-size: 13.5px; color: var(--ink-2); margin-top: 4px; }
+@media (max-width: 760px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+figure { margin: 26px auto; }
+figcaption { font-size: 14.5px; color: var(--ink-2); line-height: 1.6; margin-top: 10px; }
+figcaption b { color: var(--ink); font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 18px; }
+.card h4 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+.card .hint { margin: 0 0 12px; font-size: 13.5px; color: var(--ink-2); }
+.scroll { overflow-x: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--ink); margin: 0 0 10px; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 6px; margin: 0; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+.legend i.line { height: 0; border-top: 2px solid; border-radius: 0; width: 16px; }
+.legend i.dash { height: 0; border-top: 2px dashed; border-radius: 0; width: 16px; background: none !important; }
+svg text { font-family: var(--sans); fill: var(--ink); }
+svg .mute { fill: var(--ink-2); }
+svg .monot { font-family: var(--mono); }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; padding: 7px 10px; border-radius: 6px; max-width: 260px; opacity: 0; transition: opacity .08s; }
+.tip.on { opacity: 1; }
+button, .seg button { font: inherit; }
+.btn { font-size: 13.5px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { background: var(--soft); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn:focus-visible, nav.toc a:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.tools label { font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.data th { font-weight: 600; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+table.data td.n, table.data th.n { text-align: right; padding-right: 16px; white-space: nowrap; }
+table.data tr:last-child td { border-bottom: 0; }
+.tablewrap { margin-top: 12px; overflow-x: auto; }
+.tablewrap[hidden] { display: none; }
+.qa { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+@media (max-width: 760px) { .qa { grid-template-columns: 1fr; } }
+.qa .card p { margin: 8px 0; font-size: 15.5px; }
+.qa .q { font-size: 14px; color: var(--ink-2); margin: 0; }
+.qa .a { font-size: 21px; font-weight: 600; line-height: 1.4; margin: 4px 0 8px !important; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 18px 0; }
+.steps > li { counter-increment: s; position: relative; padding: 0 0 0 44px; margin: 0 0 18px; }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--rule); font-family: var(--mono); font-size: 13px; display: grid; place-items: center; color: var(--ink-2); background: var(--surface); }
+.steps b.t { display: block; font-weight: 600; }
+.lab-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.lab-pane { flex: none; scroll-snap-align: start; }
+.lab-pane h5 { margin: 0 0 6px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.lab-pane h5 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.lab-pane canvas { display: block; border: 1px solid var(--grid); border-radius: 6px; }
+.lab-pane .stat { font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); margin-top: 6px; min-height: 1.5em; }
+#labNote { font-size: 15px; margin: 12px 0 0; min-height: 5.2em; }
+#labScenes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.scale { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); margin-top: 10px; }
+.scale .bar { width: 170px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--div-neg), var(--div-mid) 38%, var(--div-pos)); }
+.verlist { list-style: none; padding: 0; margin: 22px 0 0; }
+.verlist > li { border-top: 1px solid var(--grid); padding: 18px 0 6px; margin: 0; display: grid; grid-template-columns: 112px 1fr; gap: 8px 18px; }
+.verlist .tag { font-family: var(--mono); font-size: 13px; color: var(--ink-2); padding-top: 3px; }
+.verlist .tag b { display: block; font-size: 21px; color: var(--ink); font-weight: 600; font-family: var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.verlist h4 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.verlist p { margin: 6px 0; font-size: 15.5px; }
+@media (max-width: 560px) { .verlist > li { grid-template-columns: 1fr; } }
+.scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 860px) { .scenes { grid-template-columns: 1fr; } }
+.scenes .card p { font-size: 14.5px; margin: 8px 0 0; line-height: 1.6; }
+.scenes .card .where { font-family: var(--mono); font-size: 12px; color: var(--ink-2); margin: 0 0 8px; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+.status.ok::before { background: var(--good); } .status.no::before { background: var(--critical); } .status.part::before { background: var(--series-4); }
+dl.gloss { display: grid; grid-template-columns: 170px 1fr; gap: 10px 18px; margin: 18px 0; font-size: 15.5px; }
+dl.gloss dt { font-weight: 600; } dl.gloss dd { margin: 0; }
+@media (max-width: 560px) { dl.gloss { grid-template-columns: 1fr; gap: 2px; } dl.gloss dd { margin-bottom: 10px; } }
+footer { border-top: 1px solid var(--grid); padding: 28px 20px 60px; color: var(--ink-2); font-size: 14px; }
+.rngdemo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 560px) { .rngdemo { grid-template-columns: 1fr; } }
+.rngdemo .lane { border: 1px solid var(--grid); border-radius: 8px; padding: 10px 12px; }
+.rngdemo .lane b { font-size: 13.5px; font-weight: 600; }
+.rngdemo .seq { font-family: var(--mono); font-size: 13px; line-height: 1.9; margin-top: 4px; word-break: break-all; }
+.rngdemo .seq span { display: inline-block; padding: 0 5px; margin: 0 3px 3px 0; border-radius: 4px; background: var(--soft); }
+.rngdemo .seq span.game { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.rngdemo .seq span.changed { outline: 2px solid var(--critical); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="col">
+    <p class="kicker">킥라니 · 개발 기록 · 2026-12-16</p>
+    <h1>자동주행 연구 노트</h1>
+    <p class="lede">개발용 자동주행이 왜 부딪히는지 찾고, 조향 방식을 새로 만들고, 그것이 정말 나아졌는지 재는 방법까지 만든 과정을 정리했습니다. 게임에 들어가는 요소가 아니라, 무엇을 어떻게 했는지 남겨 두는 공부용 자료입니다.</p>
+    <p class="meta">자동주행은 시험할 때 쓰는 임시 기능입니다(게임에서 <code>T</code> 키 또는 「자동」 버튼). 이 문서의 숫자는 모두 실제 측정 기록에서 뽑았습니다. 재는 도구와 주행별 기록은 <a href="https://github.com/4219okm/kickrani/tree/main/docs/autodrive">저장소의 docs/autodrive 폴더</a>에 있습니다.</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="목차">
+  <ol>
+    <li><a href="#glance">한눈에</a></li>
+    <li><a href="#answers">두 질문의 답</a></li>
+    <li><a href="#measure">재는 방법</a></li>
+    <li><a href="#old">옛 방식</a></li>
+    <li><a href="#new">새 방식</a></li>
+    <li><a href="#lab">실험실</a></li>
+    <li><a href="#history">고친 순서</a></li>
+    <li><a href="#verify">검증</a></li>
+    <li><a href="#found">찾은 것들</a></li>
+    <li><a href="#limits">한계</a></li>
+    <li><a href="#terms">용어</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="glance">
+  <div class="col">
+    <h2><span class="no">01</span>한눈에 보기</h2>
+    <p class="sub">7km 코스 한 바퀴를 서로 다른 교통 상황으로 100번씩 달리게 해서 잰 결과입니다.</p>
+  </div>
+  <div class="tiles wide" id="tiles"></div>
+  <div class="col">
+    <p>옛 방식은 "지금 어디가 비었나"를 보고 그쪽으로 방향을 틀었습니다. 새 방식은 "앞으로 3초 동안 어떤 길로 지나가야 하나"를 계산합니다. 바뀐 것은 이 한 가지이고, 나머지(점프, 부스트, 배터리 먹기)는 그 계산 위에 얹었습니다.</p>
+  </div>
+</section>
+
+<section id="answers">
+  <div class="col">
+    <h2><span class="no">02</span>두 질문의 답</h2>
+  </div>
+  <div class="qa wide">
+    <div class="card">
+      <p class="q">자동주행인데 왜 부딪히나?</p>
+      <p class="a">조향 방식 자체의 한계였습니다.</p>
+      <p>옛 방식으로 100번 달려 완주가 한 번도 없었습니다. 충돌 90건을 기록으로 나눠 보면 세 갈래입니다.</p>
+      <ul>
+        <li><b data-v="old.free"></b>건: 점수로는 비어 있던 자리로 갔는데 부딪힘. 도착할 때 장애물이 어디 있을지를 계산하지 않았기 때문입니다.</li>
+        <li><b data-v="old.blocked"></b>건: 갈 곳이 하나도 없음. 옆으로 피하는 것 말고는 방법이 없었습니다.</li>
+        <li><b data-v="old.side"></b>건: 목적지는 비었는데 가는 길에 부딪힘. 목적지만 보고 그 사이는 보지 않았습니다.</li>
+      </ul>
+      <p>나머지 10번은 배터리가 떨어져 끝났습니다.</p>
+    </div>
+    <div class="card">
+      <p class="q">부스트를 쓰면 자동주행이 풀리나?</p>
+      <p class="a">풀리지 않습니다. 다만 그렇게 보이는 원인이 셋 있었습니다.</p>
+      <p>실제 키와 터치를 넣어 확인했습니다. 자동 부스트, <code>Shift</code>, <code>B</code>, 부스트 버튼 어느 경우에도 자동주행은 켜진 채 조향을 계속합니다.</p>
+      <ul>
+        <li>부스트가 끝난 직후 2.5초 안에 부딪힌 주행이 100번 중 <b data-v="v0.postBoost"></b>번. 옛 방식은 게이지가 차면 앞을 보지 않고 바로 썼습니다.</li>
+        <li>브라우저가 터치를 가로채면(화면 가장자리 쓸기 등) 손가락이 계속 닿아 있는 것으로 남아, 자동주행이 조향을 사람에게 넘긴 채 멈췄습니다.</li>
+        <li>방향키를 누른 채 창이 포커스를 잃으면 키가 눌린 상태로 남아 같은 일이 생겼습니다.</li>
+      </ul>
+      <p>첫째는 조향 방식을 바꾸면서 없어졌고(마지막 버전에서 <span data-v="final.postBoost"></span>번), 나머지 둘은 입력 처리를 고쳤습니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="measure">
+  <div class="col">
+    <h2><span class="no">03</span>재는 방법</h2>
+    <p class="sub">고치기 전에 먼저 "나아졌는지 알 수 있는 방법"부터 만들었습니다. 한두 번 눈으로 보는 것으로는 운이 좋았는지 실제로 나아졌는지 구분할 수 없기 때문입니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card scroll"><div id="pipe"></div></div>
+    <figcaption>재고 고치는 한 바퀴. 고친 뒤에는 반드시 같은 시드 100개를 다시 돌려, 고친 것 때문에 다른 곳이 망가지지 않았는지 봅니다.</figcaption>
+  </figure>
+  <div class="col">
+    <h3>화면 없이 게임 논리만 돌리기</h3>
+    <p>게임의 한 걸음(<code>step</code>)은 그리기와 분리되어 있습니다. 개발 모드(<code>#dev</code>)에만 있는 <code>__K.sim()</code>은 그리지 않고 이 걸음만 반복합니다. 7km 한 바퀴는 게임 시간으로 약 <span data-v="final.lapT"></span>초, 1/60초 걸음으로 약 12,000걸음입니다. 브라우저를 창 없이 띄워(헤드리스) 4개를 동시에 돌리면 100바퀴에 10~14분 걸립니다. 그 시간의 대부분은 걸음 계산이 아니라, 달리는 만큼 새로 지어지는 거리(건물, 차, 사람)를 만드는 데 듭니다. 걸음을 1/30초로 키워 걸음 수를 절반으로 줄여도 걸리는 시간은 거의 같았습니다. 이 문서의 표와 그래프에 쓴 주행은 모두 <span data-v="tot.runs"></span>번, 게임 시간으로 <span data-v="tot.hours"></span>시간, 거리로 <span data-v="tot.km"></span>km입니다.</p>
+
+    <h3>시드 고정: 같은 번호면 같은 세상</h3>
+    <p>교통은 난수로 만들어집니다. 난수 발생기를 번호(시드)로 초기화하면 같은 번호에서 같은 차가 같은 자리에 나옵니다. 그래야 "고치기 전에는 37번에서 부딪혔는데 고친 뒤에는 지나간다"를 말할 수 있습니다.</p>
+    <p>처음에는 같은 시드인데도 결과가 달랐습니다. 원인은 둘이었습니다.</p>
+    <ul>
+      <li><b>난수 한 줄을 여럿이 나눠 씀.</b> 3D 라이브러리(물체 ID 만들기)와 소리 코드도 같은 <code>Math.random</code>을 씁니다. 이들이 몇 번 부르느냐에 따라 게임이 받는 숫자가 밀립니다. 누가 불렀는지 호출 위치로 구분해, 게임 논리가 아닌 호출은 원래 난수로 돌려보냈습니다.</li>
+      <li><b>초기화되지 않는 상태.</b> 가로등 좌우 번갈이와 "직전에 나온 가게" 기억이 새 판에서도 남아 있었습니다. 판을 시작할 때 함께 초기화하도록 고쳤습니다.</li>
+    </ul>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>난수 한 줄을 나눠 쓰면</h4>
+      <p class="hint">같은 시드에서 나온 숫자 12개입니다. 파란 테두리가 게임이 받는 숫자입니다.</p>
+      <div class="tools" style="margin-top:0">
+        <button class="btn" id="rngBtn" type="button" aria-pressed="false">소리 코드가 중간에 난수를 2번 쓰게 하기</button>
+      </div>
+      <div class="rngdemo">
+        <div class="lane"><b>걸러내지 않을 때</b><div class="seq" id="rngA"></div></div>
+        <div class="lane"><b>호출 위치로 걸러낼 때</b><div class="seq" id="rngB"></div></div>
+      </div>
+    </div>
+    <figcaption>걸러내지 않으면 소리 코드가 숫자 2개를 가져간 뒤로 게임이 받는 숫자가 전부 달라집니다(빨간 테두리). 교통이 통째로 바뀌는 것입니다.</figcaption>
+  </figure>
+  <div class="col">
+    <h3>100번 돌리고, 끝난 이유를 나누기</h3>
+    <p>한 번의 주행은 결과 한 줄(JSON)로 남깁니다: 어디서 어떻게 끝났는지, 부스트·점프·아슬아슬 통과 횟수, 그리고 <b>마지막 2초(120걸음)의 기록</b>. 마지막 2초에는 걸음마다 라이더 위치와 계획한 길, 격자에 칠한 장애물이 들어 있습니다.</p>
+    <p>이 기록으로 충돌을 네 가지로 자동 분류했습니다. 분류가 곧 어디를 고쳐야 하는지를 알려 줍니다.</p>
+  </div>
+  <div class="col">
+    <div class="tablewrap" style="margin-top:6px">
+      <table class="data">
+        <thead><tr><th>분류</th><th>기록에서 보이는 것</th><th>고칠 곳</th></tr></thead>
+        <tbody>
+          <tr><td>격자에 없었음</td><td>부딪힌 물체가 계획 기록에 한 번도 안 나옴</td><td>보는 범위, 물체 종류 누락</td></tr>
+          <tr><td>길은 비었는데 부딪힘</td><td>계획한 길의 값은 낮은데 충돌</td><td>움직임 예측, 여유 폭, 조향 지연</td></tr>
+          <tr><td>빈 길이 없었음</td><td>계획 자체에 충돌(값 700 이상)이 들어 있음</td><td>더 일찍 움직이기, 점프·부스트</td></tr>
+          <tr><td>넘으려다 실패</td><td>점프 대상으로 표시했는데 충돌</td><td>점프 높이·시점 계산</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>한 장면만 다시 틀기</h3>
+    <p>시드와 거리를 주면 그 지점 직전 2초를 걸음 단위로 뽑습니다. 분류만으로 원인이 안 보일 때 씁니다. 아래 <a href="#history">고친 순서</a>에 나오는 장면 그림들이 이렇게 뽑은 실제 기록입니다.</p>
+
+    <h3>일부러 나쁜 조건 만들기</h3>
+    <p>드물게 일어나는 일은 100번으로도 잘 안 나옵니다. 그래서 그 조건을 강제로 만들었습니다. "배터리 아이템이 우연히는 절대 안 나오는 세상"을 만들어 돌리니, 3번 모두 정확히 1,981m에서 배터리가 떨어졌습니다. 이 시험으로 배터리 규칙을 고치고 확인했습니다(<a href="#found">찾은 것들</a>).</p>
+
+    <h3>처음 보는 주행으로 확인하기</h3>
+    <p>시드 1~100번을 보면서 고치다 보면, 그 100개에만 맞는 수정이 될 수 있습니다. 그래서 마지막에는 한 번도 본 적 없는 101~200번을 돌렸습니다. 여기서도 같은 결과가 나와야 "나아졌다"고 말할 수 있습니다.</p>
+
+    <h3>조건 바꾸기, 실제 입력 넣기</h3>
+    <p>비 오는 날(좌우 반응이 느려짐)과 느린 기기(한 걸음을 1/30초로)도 각각 100번씩 쟀습니다. 부스트 질문은 논리 시뮬레이션이 아니라 실제 브라우저에 키 입력과 터치 이벤트를 넣어 확인했습니다. 터치가 취소되는 경우도 브라우저 디버깅 통로로 직접 만들었습니다.</p>
+  </div>
+</section>
+
+<section id="old">
+  <div class="col">
+    <h2><span class="no">04</span>옛 방식: 목적지에 점수 매기기</h2>
+    <p>옛 방식은 코스 폭을 15곳으로 나누고, 곳마다 벌점을 매겨 가장 낮은 곳으로 향했습니다.</p>
+    <ul>
+      <li>3.2초 안에 닿을 장애물이 그 자리에 겹치면 벌점 100 이상, 1.2m 안으로 가까우면 조금.</li>
+      <li>지금 위치에서 멀수록, 코스 가운데에서 멀수록 조금.</li>
+      <li>아이템이 있으면 조금 감점.</li>
+      <li>고른 자리가 막혔고 장애물이 0.22초 앞이며 낮으면(1.3m 미만) 그때 점프.</li>
+      <li>게이지가 차면 바로 부스트.</li>
+    </ul>
+    <p>짧고 이해하기 쉬운 방법이지만, 100번의 기록이 보여 준 문제는 구조에 있었습니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card">
+      <h4>옛 방식 100번은 어디서 끝났나</h4>
+      <p class="hint">점 하나가 주행 한 번입니다. 가로축은 코스 위의 거리(0~7km)이고, 아래 띠는 구간 종류입니다.</p>
+      <ul class="legend" id="stripLegend"></ul>
+      <div class="scroll"><div id="strip"></div></div>
+      <div class="tools"><button class="btn" type="button" data-table="stripTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="stripTable" hidden></div>
+    </div>
+    <figcaption><b>100번 중 64번이 첫 520m 안에서 끝났습니다.</b> 차도에서 인도로 올라서는 턱(260~320m)과 폭 4.8m의 인도(320~520m)입니다. 가장 멀리 간 것이 3.9km였습니다.</figcaption>
+  </figure>
+  <figure class="col">
+    <div class="card">
+      <h4>옛 방식 100번은 어떻게 끝났나</h4>
+      <p class="hint">충돌 90건은 충돌 직전 기록에서 15곳의 벌점을 읽어 셋으로 나눴습니다.</p>
+      <div id="oldCause"></div>
+      <div class="tools"><button class="btn" type="button" data-table="oldCauseTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="oldCauseTable" hidden></div>
+    </div>
+    <figcaption>나눈 기준: 충돌 직전 마지막 기록에서 15곳 모두 벌점 100 이상이면 "갈 곳 없음"(그중 <span data-v="old.blockedLong"></span>건은 0.3초 넘게 그 상태), 고른 자리는 비었는데 옆으로 초속 2.5m 이상 움직이던 중이면 "가는 길에 부딪힘", 그 밖은 "비어 있다고 본 자리에서 부딪힘". 기준 숫자는 제가 정한 것입니다.</figcaption>
+  </figure>
+  <div class="col">
+    <ol>
+      <li><b>언제를 모른다.</b> 장애물을 "지금 있는 자리"로 봅니다. 내가 그 옆에 도착할 때 어디 있을지가 아닙니다. 차선을 바꾸는 택시나 길을 건너는 사람은 넓은 상자로 뭉뚱그렸고, 코스가 비스듬히 꺾이는 턱 구간에서는 기준선 자체가 옆으로 움직여 계산이 어긋났습니다.</li>
+      <li><b>피하는 것밖에 못 한다.</b> 좁은 인도에서 사람과 벤치가 15곳을 모두 막으면 "덜 나쁜 곳"으로 가서 부딪혔습니다. 점프는 마지막 순간의 반사 동작뿐이었고, 100번 동안 모두 <span data-v="v0.jumps"></span>번 뛰었습니다.</li>
+      <li><b>길이 아니라 목적지를 본다.</b> 두 차선 건너가 비었으면 그리로 향하는데, 그 사이에 있는 옆 차는 계산에 없습니다. 아래 <a href="#lab">실험실</a>의 첫 장면이 이 경우입니다.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="new">
+  <div class="col">
+    <h2><span class="no">05</span>새 방식: 3초 뒤까지의 길 찾기</h2>
+    <p>질문을 바꿨습니다. "어디가 비었나"가 아니라 <b>"지금부터 3초 동안, 순간순간 어디에 있어야 가장 안전하고 이득인가"</b>입니다. 이것은 시간과 좌우 위치로 된 지도에서 길을 찾는 문제가 됩니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card scroll"><div id="gridFig"></div></div>
+    <figcaption><b>시공간 격자.</b> 세로는 시간(아래가 지금, 위가 3초 뒤), 가로는 코스 가운데에서 잰 좌우 위치입니다. 도로 그림과 달리 장애물은 "내가 그 옆을 지나는 시간"에만 칠해집니다. 서 있는 콘은 두 줄, 느린 차는 일곱 줄인데, 나와 속도가 비슷한 옆 차선의 차는 23줄(1.7초)짜리 기둥이 됩니다. 붉을수록 값이 큰 칸이고 푸른 칸은 아이템입니다. 띠 둘레의 옅은 붉은색은 "가까이 가지 말라"는 값입니다. 이 그림은 아래 <a href="#lab">실험실</a>의 축소판 계산기로 그렸습니다.</figcaption>
+  </figure>
+  <div class="col">
+    <ol class="steps">
+      <li><b class="t">내 3초를 먼저 그린다</b>0.075초 간격으로 41줄. 줄마다 내가 얼마나 앞에 가 있을지(부스트와 구간 속도 제한 포함), 그 지점의 코스 가운데와 폭, 지금 공중이라면 그때의 높이를 계산해 둡니다.</li>
+      <li><b class="t">격자를 깐다</b>가로 한 칸은 11.5cm. 코스 폭에 따라 한 줄에 최대 127칸입니다. 코스 가운데를 기준으로 재기 때문에 길이 휘어도 격자는 반듯합니다.</li>
+      <li><b class="t">칸마다 값을 칠한다</b>장애물 하나마다 "내가 그것과 나란해지는 줄"을 찾아 그 줄의 그 자리에 값을 더합니다. 차선을 바꾸는 택시는 깜빡이 0.9초 뒤 초속 2.6m로 옆으로 가는 것으로, 길을 건너는 사람과 고라니는 출발 시점과 걷는 속도로 그때의 자리를 계산합니다. 아이템은 값을 빼 줍니다.</li>
+      <li><b class="t">가장 싼 길을 찾는다</b>맨 위 줄부터 거꾸로 내려오며, 칸마다 "여기서 끝까지 가는 가장 싼 값"을 적습니다. 한 줄에서 다음 줄로는 좌우 몇 칸까지만 움직일 수 있습니다(실제로 낼 수 있는 좌우 속도에 맞춰, 넓은 차도에서 3칸, 좁은 길이나 비 오는 날은 2칸). 다 적고 나면 지금 내 칸에서 값이 가장 낮은 쪽을 따라가는 것이 최선의 길입니다.</li>
+      <li><b class="t">첫걸음만 실행하고, 다시 계산한다</b>찾은 길의 첫걸음만큼만 조향합니다. 다음 걸음(1/60초 뒤)에는 세상이 조금 바뀌었으므로 처음부터 다시 계산합니다. 3초짜리 계획을 초당 60번 새로 세우는 셈입니다.</li>
+    </ol>
+
+    <h3>칸의 값</h3>
+    <p>값은 "얼마나 피하고 싶은가"를 숫자로 적은 것입니다. 절대 크기보다 서로의 비율이 중요합니다. 부딪히는 것은 점프 25번보다 나쁘고, 배터리가 바닥일 때의 배터리는 점프 두세 번 값을 한다는 식입니다.</p>
+  </div>
+  <div class="col">
+    <div class="tablewrap" style="margin-top:6px">
+      <table class="data">
+        <thead><tr><th>칸의 상태</th><th class="n">값</th><th>이유</th></tr></thead>
+        <tbody>
+          <tr><td>코스 밖</td><td class="n">3000</td><td>무슨 일이 있어도 안 감</td></tr>
+          <tr><td>부딪힘</td><td class="n">1000 − 5×줄</td><td>먼 충돌보다 가까운 충돌이 조금 더 나쁨. 그사이 상황이 바뀔 수 있어서</td></tr>
+          <tr><td>장애물 직전 3줄 (비 오면 5줄)</td><td class="n">60</td><td>닿기 직전에 비키지 말고 미리 비켜 있기</td></tr>
+          <tr><td>연속 두 번 점프로 넘기</td><td class="n">40</td><td>차나 사람을 넘는 최후 수단</td></tr>
+          <tr><td>부스트 중 들이받기</td><td class="n">25</td><td>통과는 되지만 굳이 하지는 않음</td></tr>
+          <tr><td>한 번 점프로 넘기</td><td class="n">6</td><td>콘·울타리. 싸지만 공짜는 아님</td></tr>
+          <tr><td>장애물 옆 35cm 이내</td><td class="n">최대 14</td><td>가까울수록 가파르게. 좁은 틈으로 끼어들지 않게</td></tr>
+          <tr><td>장애물 옆 1m 이내</td><td class="n">최대 2</td><td>여유가 있으면 떨어져서</td></tr>
+          <tr><td>옆으로 한 칸 이동</td><td class="n">0.06~0.13</td><td>쓸데없이 흔들리지 않게. 먼 미래일수록 조금 더</td></tr>
+          <tr><td>커피</td><td class="n">−0.6</td><td>가는 길이면 먹음</td></tr>
+          <tr><td>헬멧 (없을 때)</td><td class="n">−8</td><td></td></tr>
+          <tr><td>배터리</td><td class="n">−4 ~ −101</td><td>배터리가 적을수록 큼. 가까운 것일수록 큼(먼 것은 70%)</td></tr>
+          <tr><td>배터리 (마지막 기회일 때)</td><td class="n">최대 −400</td><td>배터리가 40% 아래이고, 남은 양으로 닿을 수 있는 다른 배터리가 없을 때. 10 × (40 − 배터리%)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>가장 싼 길을 찾는 계산, 작은 예</h4>
+      <p class="hint">5칸 × 4줄. 한 줄에 좌우 한 칸까지 움직일 수 있고, 옆으로 가면 1이 더 든다고 합시다. 칸의 큰 숫자가 "여기서 끝까지의 가장 싼 값"이고, 굵은 테두리와 화살표가 그 길입니다. 칸에 마우스를 올리면 계산이 보입니다.</p>
+      <div class="scroll"><div id="dpFig"></div></div>
+    </div>
+    <figcaption>맨 윗줄은 자기 칸의 값 그대로입니다. 그 아랫줄부터는 "내 칸의 값 + 위 줄에서 갈 수 있는 세 칸 중 가장 싼 것(옆으로 가면 +1)"을 적습니다. 이 방법을 <b>동적 계획법</b>이라고 합니다. 모든 길을 일일이 세어 보지 않고도(실제 격자에서는 길의 수가 천문학적입니다) 칸 수만큼의 계산으로 최선의 길을 찾습니다. 실제 격자는 차도에서 41줄 × 71칸이고 칸마다 다음 줄의 7칸을 비교하므로, 한 번 계획에 비교가 2만 번쯤 듭니다. 재 보니 계획 한 번에 약 0.06ms였습니다(같은 60초를 자동주행을 켠 채와 끈 채로, 걸음 수를 바꿔 가며 돌린 시간의 차이). 초당 60번 계획해도 한 프레임 16.7ms의 0.4%쯤입니다.</figcaption>
+  </figure>
+  <div class="col">
+    <h3>점프도 같은 계획 안에서</h3>
+    <p>점프는 높이가 시간에 따라 정해진 곡선입니다. 그래서 "이 장애물을 넘을 수 있는가"는 계산으로 답할 수 있습니다. 장애물의 앞 끝부터 뒤 끝까지 지나는 동안 내 높이가 장애물 높이보다 높으면 됩니다.</p>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>점프 높이</h4>
+      <ul class="legend" id="jumpLegend"></ul>
+      <div class="scroll"><div id="jumpFig"></div></div>
+    </div>
+    <figcaption>한 번 점프는 0.38초에 1.44m까지 올라 0.76초에 내려옵니다. 꼭대기에서 한 번 더 뛰면 2.6m. 그래서 높이 1.22m까지(콘, 방호벽, 울타리)는 한 번 점프로, 2.05m까지(승용차, 사람)는 두 번 점프로 넘을 수 있다고 봅니다. 키오스크(2.4m)와 버스(3.4m)는 못 넘습니다. 초록 점선 아래(1.08m)에 있을 때만 땅의 아이템을 먹을 수 있습니다.</figcaption>
+  </figure>
+  <div class="col">
+    <p>넘을 수 있는 장애물은 격자에 "부딪힘(1000)" 대신 "점프(6 또는 40)"로 칠합니다. 그러면 길 찾기가 알아서 저울질합니다. 옆으로 비키는 편이 싸면 비키고, 길 전체가 막혔으면 넘습니다. 뛰는 시점은 꼭대기가 장애물 한가운데에 오도록 거꾸로 계산합니다.</p>
+
+    <h3>부스트: 쓸 때와 안 쓸 때</h3>
+    <p>부스트 중에는 차를 들이받고 지나갈 수 있지만, 끝나는 순간 보호가 사라지고 속도는 초속 14m 더 빠른 상태입니다. 그래서 두 경우에만 씁니다.</p>
+    <ul>
+      <li><b>달릴 만할 때:</b> 배터리가 절반 넘게 남았고, 계획한 길이 깨끗하고, 부스트로 가게 될 거리 안에 속도 제한 구간(인도, 턱, 문)이 없을 때.</li>
+      <li><b>달리 방법이 없을 때:</b> 계획한 길에 충돌이 들어 있으면(값 700 이상) 들이받고 지나가는 탈출구로.</li>
+    </ul>
+    <p>계획에도 부스트가 반영됩니다. 부스트가 남아 있는 줄의 장애물은 "들이받기(25)"로, 끝난 뒤의 줄은 "부딪힘"으로 칠합니다. 부스트가 끝나기 0.3초 전부터는 이미 끝난 것으로 봅니다.</p>
+
+    <h3>조향 지연 보정</h3>
+    <p>이 게임에서 좌우 속도는 원하는 값을 바로 따라가지 않고 서서히 따라갑니다. 비가 오면 더 느립니다. 계획은 "다음 줄에는 이 칸"이라고 하는데 실제 몸은 늦게 움직이고, 멈추라고 해도 미끄러져 지나칩니다.</p>
+  </div>
+  <figure class="col">
+    <div class="card">
+      <h4>옆으로 0.7m 옮기라는 명령에 대한 반응 (비 오는 날)</h4>
+      <p class="hint">게임의 좌우 속도 식으로 계산한 곡선입니다(주행 기록이 아닙니다).</p>
+      <ul class="legend" id="lagLegend"></ul>
+      <div class="scroll"><div id="lagFig"></div></div>
+      <div class="tools"><button class="btn" type="button" data-table="lagTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="lagTable" hidden></div>
+    </div>
+    <figcaption>보정이 없으면(버전 4까지) 늦게 출발해서 목표를 <span data-v="lag.over"></span>cm 지나쳤다가 돌아옵니다. 보정은 "한 걸음에 속도가 원하는 값의 몇 %만 따라오는지"를 알고 있으므로 그만큼 더 세게(한도 안에서) 명령하고, 다음 칸의 중심이 아니라 계획한 길의 기울기를 따라갑니다. 비 오는 날 버스 옆 14cm 틈에서 9cm를 지나쳐 부딪힌 주행이 이것으로 해결됐습니다.</figcaption>
+  </figure>
+</section>
+
+<section id="lab">
+  <div class="col">
+    <h2><span class="no">06</span>축소판 실험실</h2>
+    <p>같은 도로를 두 운전자가 달립니다. 주황이 옛 방식, 파랑이 새 방식입니다. 세 번째 그림은 새 방식이 지금 보고 있는 격자입니다. 붉을수록 피하고 싶은 칸, 푸른 칸은 아이템, 실선이 고른 길입니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card">
+      <div id="labScenes" role="group" aria-label="장면 고르기"></div>
+      <div class="lab-row">
+        <div class="lab-pane">
+          <h5><i style="background:var(--series-2)"></i>옛 방식</h5>
+          <canvas id="labOld" role="img" aria-label="옛 방식 운전자가 달리는 도로를 위에서 본 그림"></canvas>
+          <div class="stat" id="labOldStat"></div>
+        </div>
+        <div class="lab-pane">
+          <h5><i style="background:var(--series-1)"></i>새 방식</h5>
+          <canvas id="labNew" role="img" aria-label="새 방식 운전자가 달리는 도로를 위에서 본 그림"></canvas>
+          <div class="stat" id="labNewStat"></div>
+        </div>
+        <div class="lab-pane">
+          <h5>새 방식이 보는 격자</h5>
+          <canvas id="labGrid" role="img" aria-label="새 방식의 시공간 격자. 세로는 앞으로 3초, 가로는 좌우 위치"></canvas>
+          <div class="stat" id="labPlanStat"></div>
+        </div>
+      </div>
+      <div class="scale"><span>아이템</span><span class="bar"></span><span>피할 칸 (값이 클수록 붉음)</span></div>
+      <p id="labNote"></p>
+      <div class="tools">
+        <button class="btn" id="labPlay" type="button" aria-pressed="false">재생</button>
+        <button class="btn" id="labStep" type="button">0.1초 앞으로</button>
+        <button class="btn" id="labAgain" type="button">처음부터</button>
+        <label><input type="checkbox" id="labSlow"> 1/4 속도</label>
+      </div>
+    </div>
+    <figcaption><b>이것은 원리를 보여 주는 축소판입니다.</b> 곧은 3차선, 속도 초속 30m 고정, 부스트와 날씨 없음. 칸 크기, 시간 간격, 값, 점프 높이, 충돌 판정은 게임과 같은 수치를 씁니다. 무작위 교통을 시드 10개로 2분씩(합계 20분) 돌리면 옛 방식은 <span data-v="lab.old"></span>번 부딪히고 새 방식은 <span data-v="lab.neu"></span>번, 배터리는 <span data-v="lab.oldGot"></span>개 대 <span data-v="lab.neuGot"></span>개를 먹습니다. 도로 그림에서 옛 방식 위의 회색 막대는 15곳의 벌점입니다.</figcaption>
+  </figure>
+</section>
+
+<section id="history">
+  <div class="col">
+    <h2><span class="no">07</span>고친 순서</h2>
+    <p class="sub">한 번에 되지 않았습니다. 돌리고, 끝난 이유를 나누고, 한 장면을 들여다보고, 고치고, 다시 100번을 돌리는 일을 다섯 번 반복했습니다.</p>
+  </div>
+  <figure class="wide">
+    <div class="card">
+      <h4>버전마다 100번의 결과</h4>
+      <p class="hint">맑은 날, 시드 1~100번. 막대 하나가 100번의 주행입니다.</p>
+      <ul class="legend" id="verLegend"></ul>
+      <div class="scroll"><div id="verChart"></div></div>
+      <div class="tools"><button class="btn" type="button" data-table="verTable" aria-expanded="false">표로 보기</button></div>
+      <div class="tablewrap" id="verTable" hidden></div>
+    </div>
+  </figure>
+  <div class="col">
+    <ol class="verlist" id="verlist"></ol>
+  </div>
+  <div class="col">
+    <h3>기록에서 꺼낸 장면들</h3>
+    <p>아래 그림은 실제 주행 기록의 한순간입니다. 실험실의 격자와 같은 방식으로 읽습니다. 아래가 지금, 위가 미래, 실선이 그 순간 계획한 길입니다. 길은 4줄(0.3초)마다 한 점씩 기록했고 그 사이는 직선으로 이었습니다.</p>
+    <ul class="legend" id="sceneLegend"></ul>
+  </div>
+  <div class="scenes wide" id="sceneCards"></div>
+</section>
+
+<section id="verify">
+  <div class="col">
+    <h2><span class="no">08</span>검증</h2>
+    <p class="sub">마지막 버전을 조건별로 100번씩 돌린 결과입니다.</p>
+    <div class="tablewrap">
+      <table class="data" id="verifyTable"></table>
+    </div>
+    <p class="meta" style="margin-top:8px">점프·부스트·들이받기는 주행 한 번당 평균 횟수입니다.</p>
+    <p>부스트 한 번당 들이받기는 옛 방식 <span data-v="v0.smashPer"></span>번에서 <span data-v="final.smashPer"></span>번으로 줄었습니다. 옛 방식은 게이지가 차면 바로 썼고, 새 방식은 앞이 비었을 때 씁니다.</p>
+    <h3>실제 입력 시험</h3>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>넣은 입력</th><th>자동주행</th><th>조향</th></tr></thead>
+        <tbody>
+          <tr><td>게이지가 차서 자동 부스트</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td><code>Shift</code> 누르고 있기 (부스트)</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td><code>B</code> 누르기 (부스트)</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td>터치: 부스트 버튼 누르기</td><td>켜짐 유지</td><td><span class="status ok">계속</span></td></tr>
+          <tr><td>터치: 손가락으로 직접 조향</td><td>켜짐 유지</td><td>사람에게 넘김 (의도한 동작). 떼면 다시 자동</td></tr>
+          <tr><td>터치 중 브라우저가 터치를 취소</td><td>켜짐 유지</td><td><span class="status ok">계속</span> 고치기 전에는 멈춤</td></tr>
+          <tr><td>방향키를 누른 채 창이 포커스를 잃음</td><td>켜짐 유지</td><td><span class="status ok">계속</span> 고치기 전에는 멈춤</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="found">
+  <div class="col">
+    <h2><span class="no">09</span>도중에 찾은 것들</h2>
+    <p class="sub">자동주행을 100번씩 돌리다 보니 자동주행과 상관없는 게임 문제도 드러났습니다.</p>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th>찾은 것</th><th>내용</th><th>상태</th></tr></thead>
+        <tbody>
+          <tr><td>터치 취소</td><td>브라우저가 터치를 가로채면 손가락이 계속 닿은 것으로 남음</td><td><span class="status ok">고침</span></td></tr>
+          <tr><td>키 고착</td><td>키를 누른 채 창을 벗어나면 계속 눌린 상태로 남음</td><td><span class="status ok">고침</span></td></tr>
+          <tr><td>배터리 운</td><td>배터리가 낮아도 배터리 아이템이 안 나올 수 있었음. 배터리가 33%에서 11%로 줄어드는 동안 커피만 8번 연속 나온 주행이 있었음</td><td><span class="status ok">규칙 변경</span></td></tr>
+          <tr><td>같은 시드, 다른 세상</td><td>가로등·가게 배치 상태가 새 판에 남아 있었음</td><td><span class="status ok">고침</span></td></tr>
+          <tr><td>메모리 증가</td><td>오래 달리면 탭 메모리가 계속 늘어남</td><td><span class="status no">원인만 찾음</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>배터리 규칙 (게임 규칙이 바뀐 부분입니다)</h3>
+    <p>전에는 배터리가 45% 아래일 때 아이템의 절반쯤이 배터리였습니다. 확률이라서 운이 나쁘면 한 번도 안 나오고, 그러면 아무리 잘 달려도 판이 끝납니다. 이제는 <b>40% 아래이고 앞쪽에 배터리가 없으면 다음 아이템은 반드시 배터리</b>입니다.</p>
+    <p>왜 40%인가. 아이템은 340m 앞에 나타나는데, 그 거리를 달리는 데 배터리가 약 16% 듭니다. 30%로 정했을 때는 배터리 가뭄 시험 3번 중 1번이 여전히 방전됐습니다. 하나를 놓치면 다음 것이 오기 전에 바닥났기 때문입니다. 40%에서는 8번 모두 완주했습니다.</p>
+    <h3>메모리 증가 (아직 고치지 않았습니다)</h3>
+    <p>한 탭에서 계속 달리면 메모리가 바퀴마다 늘어납니다. 3바퀴 동안 잰 값입니다.</p>
+    <div class="tablewrap">
+      <table class="data">
+        <thead><tr><th></th><th class="n">시작</th><th class="n">1바퀴</th><th class="n">2바퀴</th><th class="n">3바퀴</th></tr></thead>
+        <tbody>
+          <tr><td>자바스크립트 메모리 (MB)</td><td class="n">54</td><td class="n">198</td><td class="n">319</td><td class="n">446</td></tr>
+          <tr><td>탭 전체 메모리 (MB)</td><td class="n">532</td><td class="n">910</td><td class="n">1,170</td><td class="n">1,447</td></tr>
+          <tr><td>그래픽 형상 수</td><td class="n">899</td><td class="n">8,927</td><td class="n">16,023</td><td class="n">23,391</td></tr>
+          <tr><td>텍스처 수</td><td class="n">170</td><td class="n">732</td><td class="n">1,171</td><td class="n">1,664</td></tr>
+          <tr><td>장면에 있는 물체 수</td><td class="n">1,973</td><td class="n">3,056</td><td class="n">2,894</td><td class="n">2,669</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>장면에 있는 물체 수는 3,000개 안팎에서 늘지 않는데 형상과 텍스처만 바퀴마다 7,000개, 450개쯤 늘어납니다. 지나간 차와 건물을 장면에서 빼기만 하고 그래픽 자원을 해제하지 않기 때문입니다. 100번 측정이 도중에 죽어서(탭 하나가 2.5GB까지 감) 알게 됐고, 측정 쪽은 10번마다 새 탭을 여는 것으로 피해 갔습니다. 게임 쪽 수정은 화면에 영향을 줄 수 있어 따로 확인하며 해야 하는 일로 남겨 두었습니다. 한 판만 하는 보통 플레이에서는 문제가 드러나지 않지만, 오래 켜 두면 느려질 수 있습니다.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="col">
+    <h2><span class="no">10</span>한계</h2>
+    <ul>
+      <li><b>논리 시뮬레이션으로 잰 값입니다.</b> 그리지 않고 일정한 걸음으로 돌렸습니다. 실제 기기에서는 걸음 간격이 들쭉날쭉합니다. 1/30초 간격 시험이 그 일부를 대신하지만, 실제 휴대폰에서 확인하지는 않았습니다.</li>
+      <li><b>게임 내부를 직접 읽습니다.</b> 택시가 언제 차선을 바꿀지, 사람이 얼마나 빨리 걷는지를 코드에서 그대로 가져옵니다. 화면만 보고 운전하는 것이 아니므로, 사람의 플레이를 흉내 낸 것은 아닙니다.</li>
+      <li><b>값은 손으로 정했습니다.</b> 1000, 60, 40, 6 같은 숫자는 실패 장면을 보며 조정한 것입니다. 처음 보는 시드 100개로 확인은 했지만, 게임의 교통 규칙이 바뀌면 다시 재야 합니다.</li>
+      <li><b>브레이크가 없습니다.</b> 이 게임은 속도를 줄일 수 없습니다. 3초 앞이 완전히 막히면 넘거나 들이받는 것 말고는 방법이 없고, 둘 다 안 되는 상황이 이론적으로 있을 수 있습니다.</li>
+      <li><b>점프는 장애물마다 따로 판단합니다.</b> "이것을 넘으려고 두 번째 점프를 쓰면 바로 뒤의 저것은 못 넘는다"까지는 계산하지 않습니다.</li>
+      <li><b>100번은 100번입니다.</b> 100번 모두 완주했다는 것은 실패 확률이 낮다는 뜻이지 0이라는 뜻이 아닙니다. 조건마다 100번, 합쳐서 수백 번의 범위에서 확인한 것입니다.</li>
+      <li><b>임시 기능입니다.</b> 코드에 <code>TEMP(dev)</code>로 표시해 두었고, 출시 전에 걷어낼 수 있습니다.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="terms">
+  <div class="col">
+    <h2><span class="no">11</span>용어 풀이</h2>
+    <dl class="gloss">
+      <dt>시드</dt><dd>난수 발생기의 시작 번호. 같은 시드면 같은 순서의 난수가 나오고, 따라서 같은 교통이 만들어진다.</dd>
+      <dt>헤드리스</dt><dd>창을 띄우지 않고 브라우저를 돌리는 것. 사람이 보지 않아도 되는 시험에 쓴다.</dd>
+      <dt>시공간 격자</dt><dd>한 축은 시간, 한 축은 위치인 표. "언제 어디에 있을 것인가"를 한 칸으로 나타낸다.</dd>
+      <dt>값 (비용)</dt><dd>어떤 칸을 지나는 것이 얼마나 나쁜지를 적은 숫자. 길의 값은 지나는 칸의 값을 모두 더한 것이다.</dd>
+      <dt>동적 계획법</dt><dd>큰 문제를 "여기서부터 끝까지의 최선"이라는 작은 문제로 나눠, 끝에서부터 거꾸로 채워 나가는 계산 방법.</dd>
+      <dt>매번 다시 계획하기</dt><dd>먼 미래까지 계획하되 첫걸음만 실행하고, 다음 순간 새 정보로 다시 계획하는 방식. 로봇과 자율주행에서 흔히 쓰며 영어로는 receding horizon이라고 한다.</dd>
+      <dt>처음 보는 시드</dt><dd>고치는 동안 한 번도 돌려 보지 않은 시드. 특정 사례에만 맞춘 수정이 아닌지 확인하는 데 쓴다.</dd>
+      <dt>결함 주입</dt><dd>드문 나쁜 상황을 일부러 만들어 넣는 시험. 여기서는 "배터리가 우연히는 안 나오는 세상".</dd>
+      <dt>조향 지연</dt><dd>명령한 좌우 속도를 실제 속도가 서서히 따라가는 성질. 이 게임에서는 걸음마다 차이의 일정 비율만 좁혀진다.</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="run">
+  <div class="col">
+    <h2><span class="no">12</span>직접 돌려 보기</h2>
+    <p>도구는 <a href="https://github.com/4219okm/kickrani/tree/main/docs/autodrive/tools">docs/autodrive/tools</a>에, 이 문서에 쓴 주행별 결과는 <a href="https://github.com/4219okm/kickrani/tree/main/docs/autodrive/runs">docs/autodrive/runs</a>에 있습니다. Node.js와 Playwright(크로미움)가 필요하고, 저장소 맨 위 폴더에서 실행합니다. 서버는 띄우지 않아도 됩니다.</p>
+<pre><code># 시드 1~100번을 한 바퀴씩 (브라우저 4개 동시), 결과 요약
+docs/autodrive/tools/par.sh 1 100 out.jsonl
+python3 docs/autodrive/tools/sum.py out.jsonl
+
+# 비 오는 날 / 한 걸음 1/30초 / 처음 보는 시드
+OPT='{"weather":"rain"}' docs/autodrive/tools/par.sh 1 100 rain.jsonl
+docs/autodrive/tools/par.sh 1 100 slow.jsonl 0.0333333
+docs/autodrive/tools/par.sh 101 100 held.jsonl
+
+# 충돌이 어떻게 일어났는지 나누고, 한 장면을 걸음 단위로 보기
+python3 docs/autodrive/tools/why.py out.jsonl all
+node docs/autodrive/tools/trace.js 10 1990 > t.jsonl
+python3 docs/autodrive/tools/trshow.py t.jsonl
+
+# 아이템 단위로 다시 틀기 / 배터리 가뭄 시험
+WEATHER=rain node docs/autodrive/tools/items.js 37
+DROUGHT=1 docs/autodrive/tools/few.sh drought.jsonl 10,37,51
+
+# 실제 키 입력 / 터치 입력 시험
+node docs/autodrive/tools/inp.js desktop
+node docs/autodrive/tools/inp.js touch
+
+# 계획 한 번의 계산 시간 / 바퀴마다 메모리
+node docs/autodrive/tools/plancost.js
+node docs/autodrive/tools/mem.js 3
+
+# 이 문서에 쓴 기록을 다시 요약해 보기
+python3 docs/autodrive/tools/sum.py docs/autodrive/runs/*.jsonl</code></pre>
+    <p>게임에서 직접 보려면 달리는 중에 <code>T</code>를 누르거나 「자동」 버튼을 누르면 됩니다. 주소 끝에 <code>?auto</code>를 붙여 열면 켜진 채로 시작합니다.</p>
+  </div>
+</section>
+
+</main>
+<footer><div class="col">킥라니 개발 기록. 측정 환경: 헤드리스 크로미움, 소프트웨어 렌더링, 한 걸음 1/60초(따로 적은 경우 제외).</div></footer>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+<script>
+window.DATA = {"versions":[{"id":"v0","runs":100,"finished":0,"median":442,"mean":852,"min":122,"max":3901,"veh":36,"ped":24,"obj":30,"batt":10,"other":0,"boosts":139,"smash":54,"jumps":23,"near":314,"postBoost":11,"lapT":null,"failed":100,"jumpsPer":0.2,"boostsPer":1.4,"smashPerRun":0.54,"seg_road":28,"seg_curb":17,"seg_walk":47,"seg_ramp":1,"seg_deck":2,"seg_door":1,"seg_mall":0,"seg_cross":1,"seg_park":3,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"v1","runs":100,"finished":75,"median":7066,"mean":5861,"min":599,"max":7182,"veh":14,"ped":11,"obj":0,"batt":0,"other":0,"boosts":738,"smash":56,"jumps":1198,"near":3920,"postBoost":2,"lapT":204,"failed":25,"jumpsPer":12.0,"boostsPer":7.4,"smashPerRun":0.56,"seg_road":3,"seg_curb":5,"seg_walk":2,"seg_ramp":0,"seg_deck":3,"seg_door":1,"seg_mall":0,"seg_cross":7,"seg_park":4,"how_nofree":19,"how_clear":6,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"v2","runs":100,"finished":81,"median":7079,"mean":6159,"min":774,"max":7187,"veh":14,"ped":2,"obj":0,"batt":3,"other":0,"boosts":788,"smash":71,"jumps":1245,"near":4134,"postBoost":0,"lapT":204,"failed":19,"jumpsPer":12.4,"boostsPer":7.9,"smashPerRun":0.71,"seg_road":3,"seg_curb":6,"seg_walk":2,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":7,"seg_park":1,"how_nofree":13,"how_clear":3,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"v3","runs":100,"finished":98,"median":7084,"mean":6968,"min":441,"max":7183,"veh":0,"ped":1,"obj":0,"batt":1,"other":0,"boosts":1038,"smash":69,"jumps":1212,"near":6390,"postBoost":0,"lapT":204,"failed":2,"jumpsPer":12.1,"boostsPer":10.4,"smashPerRun":0.69,"seg_road":1,"seg_curb":0,"seg_walk":1,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":1,"how_unseen":0,"how_other":0},{"id":"v4","runs":100,"finished":100,"median":7092,"mean":7087,"min":7001,"max":7186,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1128,"smash":62,"jumps":760,"near":8051,"postBoost":0,"lapT":204,"failed":0,"jumpsPer":7.6,"boostsPer":11.3,"smashPerRun":0.62,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"held4","runs":100,"finished":100,"median":7076,"mean":7085,"min":7002,"max":7174,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1129,"smash":53,"jumps":766,"near":8266,"postBoost":0,"lapT":204,"failed":0,"jumpsPer":7.7,"boostsPer":11.3,"smashPerRun":0.53,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"rain4","runs":100,"finished":95,"median":7102,"mean":6918,"min":1630,"max":7192,"veh":1,"ped":0,"obj":1,"batt":3,"other":0,"boosts":1068,"smash":174,"jumps":1271,"near":8167,"postBoost":1,"lapT":204,"failed":5,"jumpsPer":12.7,"boostsPer":10.7,"smashPerRun":1.74,"seg_road":5,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":1,"how_jump":1,"how_unseen":0,"how_other":0},{"id":"slow4","runs":100,"finished":100,"median":7070,"mean":7083,"min":7003,"max":7162,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1163,"smash":53,"jumps":700,"near":8036,"postBoost":0,"lapT":200,"failed":0,"jumpsPer":7.0,"boostsPer":11.6,"smashPerRun":0.53,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"v5","runs":100,"finished":100,"median":7074,"mean":7082,"min":7002,"max":7167,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1138,"smash":69,"jumps":454,"near":8406,"postBoost":0,"lapT":204,"failed":0,"jumpsPer":4.5,"boostsPer":11.4,"smashPerRun":0.69,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"held5","runs":100,"finished":100,"median":7114,"mean":7096,"min":7005,"max":7181,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1167,"smash":53,"jumps":423,"near":8623,"postBoost":0,"lapT":200,"failed":0,"jumpsPer":4.2,"boostsPer":11.7,"smashPerRun":0.53,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"rain5","runs":100,"finished":100,"median":7100,"mean":7094,"min":7004,"max":7185,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1109,"smash":110,"jumps":556,"near":8575,"postBoost":0,"lapT":204,"failed":0,"jumpsPer":5.6,"boostsPer":11.1,"smashPerRun":1.1,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0},{"id":"slow5","runs":100,"finished":100,"median":7114,"mean":7094,"min":7005,"max":7191,"veh":0,"ped":0,"obj":0,"batt":0,"other":0,"boosts":1167,"smash":50,"jumps":452,"near":8341,"postBoost":0,"lapT":200,"failed":0,"jumpsPer":4.5,"boostsPer":11.7,"smashPerRun":0.5,"seg_road":0,"seg_curb":0,"seg_walk":0,"seg_ramp":0,"seg_deck":0,"seg_door":0,"seg_mall":0,"seg_cross":0,"seg_park":0,"how_nofree":0,"how_clear":0,"how_jump":0,"how_unseen":0,"how_other":0}],"crashes":{"v0":[[122,"veh","bus","road",54],[122,"veh","bus","road",72],[191,"veh","bus","road",46],[221,"veh","car","road",27],[227,"veh","taxi","road",7],[271,"veh","car","curb",17],[275,"veh","car","curb",8],[276,"veh","taxi","curb",92],[277,"veh","taxi","curb",41],[278,"veh","bus","curb",66],[290,"veh","car","curb",3],[290,"veh","car","curb",37],[290,"veh","car","curb",63],[290,"veh","taxi","curb",35],[292,"veh","car","curb",24],[292,"veh","car","curb",61],[293,"veh","bus","curb",49],[294,"veh","car","curb",100],[296,"veh","car","curb",4],[296,"veh","car","curb",90],[332,"obj","furn","walk",30],[349,"obj","furn","walk",99],[366,"obj","furn","walk",98],[366,"obj","pole","walk",15],[366,"obj","pole","walk",44],[367,"ped","walker","walk",32],[369,"ped","walker","walk",2],[381,"ped","walker","walk",28],[382,"obj","furn","walk",45],[382,"obj","furn","walk",75],[383,"obj","pole","walk",19],[383,"obj","pole","walk",96],[386,"obj","furn","walk",65],[392,"ped","walker","walk",67],[394,"ped","walker","walk",25],[395,"ped","walker","walk",85],[397,"obj","furn","walk",11],[398,"ped","walker","walk",14],[399,"obj","furn","walk",69],[399,"obj","furn","walk",89],[400,"obj","furn","walk",6],[400,"obj","furn","walk",78],[402,"obj","furn","walk",12],[409,"ped","pbike","walk",1],[414,"obj","furn","walk",95],[428,"ped","walker","walk",71],[434,"obj","furn","walk",81],[434,"obj","pole","walk",52],[437,"ped","walker","walk",18],[440,"ped","walker","walk",21],[444,"ped","pwalk","walk",5],[448,"obj","furn","walk",36],[451,"obj","pole","walk",38],[451,"obj","pole","walk",73],[465,"obj","furn","walk",20],[467,"ped","walker","walk",16],[468,"obj","furn","walk",34],[468,"ped","walker","walk",70],[469,"obj","furn","walk",39],[484,"obj","furn","walk",80],[495,"ped","walker","walk",82],[502,"obj","pole","walk",53],[502,"obj","pole","walk",76],[506,"obj","furn","walk",77],[613,"ped","pwalk","deck",91],[631,"ped","pwalk","deck",88],[663,"ped","pwalk","ramp",74],[783,"ped","walker","walk",58],[807,"ped","walker","walk",83],[1128,"ped","pwalk","door",29],[1160,"ped","pwalk","walk",56],[1268,"veh","bus","cross",51],[1298,"veh","taxi","road",93],[1452,"veh","car","road",33],[1542,"veh","taxi","road",26],[1551,"veh","taxi","road",59],[1583,"veh","car","road",42],[1593,"veh","taxi","road",62],[1683,"batt","batt","road",50],[1734,"batt","batt","road",57],[1737,"batt","batt","road",40],[1741,"batt","batt","road",87],[1745,"batt","batt","road",9],[1750,"batt","batt","road",48],[1765,"veh","car","road",68],[1790,"batt","batt","road",97],[1792,"batt","batt","road",84],[1796,"batt","batt","road",22],[1835,"veh","taxi","road",47],[1897,"veh","car","road",94],[2019,"veh","bike","road",86],[2137,"veh","bus","road",31],[2140,"veh","taxi","road",13],[2153,"veh","taxi","road",64],[2217,"veh","taxi","curb",23],[2223,"veh","bus","curb",43],[2261,"ped","jogger","park",10],[2431,"obj","cone","park",60],[2766,"ped","jogger","park",79],[3901,"batt","batt","road",55]],"v1":[[599,"ped","pwalk","deck",76],[607,"ped","pwalk","deck",81],[619,"ped","pwalk","deck",37],[798,"ped","pwalk","walk",43],[803,"ped","walker","walk",44],[1109,"ped","pbike","door",50],[1261,"veh","bus","cross",13],[1261,"veh","taxi","cross",27],[1262,"veh","bus","cross",36],[1264,"veh","car","cross",14],[1266,"veh","car","cross",7],[1267,"veh","car","cross",59],[1269,"veh","car","cross",49],[2137,"veh","car","road",12],[2356,"ped","gorani","park",69],[2422,"ped","jogger","park",75],[2430,"ped","pwalk","park",1],[3121,"ped","jogger","park",21],[3371,"veh","car","curb",96],[3372,"veh","bus","curb",97],[3381,"veh","bus","curb",25],[3381,"veh","bus","curb",42],[3973,"ped","gorani","road",51],[4719,"veh","car","curb",94],[5871,"veh","taxi","road",34]],"v2":[[774,"ped","walker","walk",24],[1259,"veh","taxi","cross",27],[1261,"veh","bus","cross",13],[1261,"veh","car","cross",14],[1266,"veh","bus","cross",17],[1266,"veh","car","cross",7],[1267,"veh","car","cross",49],[1267,"veh","car","cross",59],[1981,"batt","batt","road",8],[1981,"batt","batt","road",23],[2046,"veh","car","road",11],[2217,"veh","taxi","curb",99],[2225,"veh","taxi","curb",62],[2226,"veh","car","curb",41],[2695,"batt","batt","park",54],[3372,"veh","bus","curb",97],[3384,"veh","taxi","curb",3],[4724,"veh","bus","curb",94],[4775,"ped","walker","walk",89]],"v3":[[441,"ped","pwalk","walk",35],[1981,"batt","batt","road",10]],"v4":[],"held4":[],"rain4":[[1630,"veh","bus","road",31],[1981,"batt","batt","road",51],[3797,"obj","jersey","road",74],[3975,"batt","batt","road",37],[6002,"batt","batt","road",83]],"slow4":[],"v5":[],"held5":[],"rain5":[],"slow5":[]},"final":{"clear":"v5","held":"held5","rain":"rain5","slow":"slow5"},"preview":false,"old":{"blocked":32,"blockedLong":28,"free":48,"side":10,"batt":10},"totals":{"runs":1200,"hours":61.1,"km":7638},"course":[[0,260,"road"],[260,320,"curb"],[320,520,"walk"],[520,580,"ramp"],[580,640,"deck"],[640,700,"ramp"],[700,880,"walk"],[880,920,"door"],[920,1100,"mall"],[1100,1140,"door"],[1140,1220,"walk"],[1220,1280,"cross"],[1280,2200,"road"],[2200,2250,"curb"],[2250,2300,"park"],[2300,3300,"park"],[3300,3350,"park"],[3350,3400,"curb"],[3400,4700,"road"],[4700,4750,"curb"],[4750,5050,"walk"],[5050,5100,"curb"],[5100,7000,"road"]],"lab":{"old":90,"neu":0,"oldGot":144,"neuGot":387},"labScenes":["0 옆에 붙은 차 {\"old\":1,\"neu\":0,\"oldGot\":0,\"neuGot\":0,\"t\":6.399999999999983}","1 깜빡이 켠 택시 {\"old\":0,\"neu\":0,\"oldGot\":0,\"neuGot\":0,\"t\":5.399999999999986}","2 차 너머의 배터리 {\"old\":0,\"neu\":0,\"oldGot\":0,\"neuGot\":1,\"t\":4.899999999999988}","3 넘어야 하는 울타리 {\"old\":0,\"neu\":0,\"oldGot\":1,\"neuGot\":1,\"t\":4.899999999999988}","4 무단횡단 {\"old\":0,\"neu\":0,\"oldGot\":0,\"neuGot\":0,\"t\":5.399999999999986}"],"scenes":[{"title":"좁은 틈으로 낸 길","where":"버전 3 · 시드 35 · 맑음 · 인도 441m · 충돌 0.44초 전","hw":2.4,"rows":16,"x":-1.81,"obs":[{"name":"보행자","u":-1.2,"hx":0.3,"k0":14,"k1":16,"cls":2,"show":false},{"name":"보행자","u":-1.43,"hx":0.3,"k0":6,"k1":7,"cls":3,"show":true},{"name":"보행자","u":0.58,"hx":0.3,"k0":6,"k1":7,"cls":3,"show":true},{"name":"시설물","u":2.5,"hx":0.3,"k0":1,"k1":3,"cls":3,"show":false},{"name":"가로수","u":1.6,"hx":0.3,"k0":0,"k1":0,"cls":3,"show":false},{"name":"시설물","u":-0.2,"hx":0.14,"k0":9,"k1":14,"cls":2,"show":false},{"name":"기둥","u":-2.65,"hx":0.2,"k0":6,"k1":7,"cls":3,"show":true,"at":"left"},{"name":"가로수","u":1.6,"hx":0.3,"k0":8,"k1":9,"cls":3,"show":false}],"items":[],"paths":[{"u":[-1.81,-2.08,-1.95,-1.95,-1.95,-0.83,-0.83,-0.83,-0.83,-0.69,-0.69]}],"note":"왼쪽 가로등 기둥과 보행자 사이로 길을 냈습니다. 여유 폭을 빼고 계산하면 4cm, 실제로는 16cm짜리 틈입니다. 오른쪽에는 73cm짜리 틈이 있었지만 좁은 틈에 값을 거의 매기지 않아 가까운 쪽을 골랐습니다. 게다가 그때는 칸 크기가 걸음마다 조금씩 달라져서, 0.3초 뒤 그 틈에 놓이는 칸이 사라졌고 급히 방향을 바꾸다 보행자와 부딪혔습니다. <b>고친 것:</b> 칸 크기를 11.5cm로 고정, 단단한 물체 옆 35cm는 값이 가파르게 오르게."},{"title":"가까운 배터리를 버림","where":"버전 3 · 시드 10 · 맑음 · 차도 1,920m · 배터리 약 3%","hw":4,"rows":41,"x":-1.47,"obs":[{"name":"승용차","u":0,"hx":0.97,"k0":20,"k1":26,"cls":2,"show":true},{"name":"택시","u":3,"hx":0.93,"k0":26,"k1":32,"cls":2,"show":false},{"name":"택시","u":0,"hx":1.05,"k0":30,"k1":35,"cls":2,"show":false},{"name":"울타리","u":-1.5,"hx":2.8,"k0":38,"k1":40,"cls":2,"show":true,"lx":-3.1}],"items":[{"u":-1.5,"k":13,"name":"1초 앞"},{"u":1.5,"k":40,"name":"3초 앞"}],"paths":[{"u":[-1.66,-1.66,-1.66,-1.66,-1.66,-1.66,-1.66,-1.66,-1.66,-1.66,-1.66],"alt":true},{"u":[-1.48,0,1.48,1.66,1.66,1.66,1.66,1.66,1.66,1.66,1.66]}],"note":"배터리가 3%쯤 남은 순간입니다. 0.1초 전까지는 1초 앞의 배터리로 가고 있었는데(파란 점선), 3초 앞에 두 번째 배터리가 보이자 그쪽으로 틀었습니다(실선). 두 배터리의 값이 같았고, 가까운 쪽 길 끝에는 울타리 점프(값 6)가 하나 더 있었기 때문입니다. 하지만 남은 배터리로는 2초밖에 못 갑니다. 둘 다 못 먹고 1,981m에서 멈췄습니다. <b>고친 것:</b> 가까운 배터리를 더 값지게, 남은 양으로 닿지 못할 배터리는 0으로."},{"title":"빗길에서 미끄러져 지나침","where":"버전 4 · 시드 31 · 비 · 차도 1,630m · 충돌 0.53초 전","hw":4,"rows":24,"x":-0.69,"obs":[{"name":"승용차","u":3,"hx":0.9,"k0":0,"k1":3,"cls":3,"show":false},{"name":"택시","u":0,"hx":0.93,"k0":9,"k1":15,"cls":2,"show":true},{"name":"승용차","u":-3,"hx":0.93,"k0":0,"k1":2,"cls":3,"show":false},{"name":"버스","u":-3,"hx":1.25,"k0":4,"k1":13,"cls":3,"show":true},{"name":"보행자","u":1.82,"hx":0.55,"k0":8,"k1":9,"cls":2,"show":false}],"items":[],"paths":[{"u":[-0.69,-1.38,-1.38,-1.38,-2.07,-2.3,-2.3,-2.3,-2.3,-2.3,-2.3]}],"note":"왼쪽 버스와 가운데 택시 사이, 계산상 14cm짜리 틈으로 길을 냈습니다. 계획은 가운데에서 왼쪽 1.38m에 멈추는 것이었는데, 빗길에서는 좌우 속도가 명령을 늦게 따라와 1.47m까지 미끄러졌고 버스 옆에 닿았습니다. <b>고친 것:</b> 조향 지연을 계산에 넣어, 그만큼 더 세게(멈출 때는 더 일찍) 명령하도록."}],"story":[{"id":"v0","short":"옛 방식","tag":"시작","title":"기준선: 목적지에 점수 매기기","text":["고치기 전의 상태부터 쟀습니다. 100번 모두 중간에 끝났고 주행 거리 중간값은 442m였습니다. 이 기록이 이후 모든 비교의 기준입니다."]},{"id":"v1","short":"1 · 시공간 격자","tag":"버전 1","title":"조향을 시공간 격자 길 찾기로 교체","text":["3초 앞까지를 격자로 놓고 가장 싼 길을 찾는, 지금의 뼈대입니다. 점프는 한 번 점프만 계산했고, 부스트는 길이 깨끗할 때만 쓰게 했습니다. 완주가 0번에서 75번이 됐고 배터리 방전은 10번에서 0번이 됐습니다.","남은 25건을 기록으로 나누니 19건이 '빈 길이 없었음', 6건이 '길은 비었는데 부딪힘'이었습니다. 장소로는 횡단보도 7건, 턱 5건, 육교 3건으로, 코스가 비스듬히 꺾이는 곳에 몰려 있었습니다."]},{"id":"v2","short":"2 · 나란한 순간","tag":"버전 2","title":"장애물을 '정말로 나란한 순간'의 자리에 칠하기","text":["비스듬한 구간에서는 코스 가운데가 옆으로 빠르게 움직입니다. 격자는 코스 가운데를 기준으로 재므로, 한 줄(0.075초) 사이에도 장애물의 좌우 위치가 30cm쯤 달라집니다. 버전 1은 줄마다 한 시각의 위치 하나만 칠했기 때문에, 띠가 실제보다 옆으로 밀려 칠해지곤 했습니다.","줄 안에서 실제로 나란한 구간의 처음과 끝을 구하고, 그 사이에 장애물이 차지하는 폭 전체를 칠하도록 바꿨습니다. 실패하던 시드 6개 중 5개가 완주로 바뀌었고 전체는 81번이 됐습니다. 남은 19건은 차도로 합류하는 횡단보도와 턱에서 줄지은 차에 막힌 경우 13건, 배터리 방전 3건, 길은 비었는데 부딪힌 경우 3건이었습니다."]},{"id":"v3","short":"3 · 미리 비키기, 두 번 점프","tag":"버전 3","title":"피할 곳이 없을 때의 방법, 그리고 불필요한 점프 없애기","text":["합류 지점에서는 차가 줄지어 있어 옆으로 피할 곳이 없었습니다. 세 가지를 넣었습니다. 장애물과 나란해지기 직전의 3줄(비 오면 5줄)에도 값을 매겨 닿기 직전이 아니라 미리 비켜 있게 했고, 높이 2.05m까지는 연속 두 번 점프로 넘을 수 있다고 계산했고, 계획한 길에 충돌이 들어 있으면 부스트로 들이받고 지나가게 했습니다.","그 상태로 돌리니 이번에는 배터리 방전이 나왔습니다. 한 주행을 아이템 단위로 다시 틀어 보니 배터리 바로 앞에서 뛰고 있었습니다. 길이 점프 칸의 한 칸 옆을 지나기만 해도 뛰게 되어 있었고, 공중에서는 아이템을 먹지 못합니다. 길이 실제로 점프 칸을 지날 때만 뛰도록 고쳤습니다. 다시 돌려 본 시드 8개에서 주행 한 번당 점프가 평균 38번에서 13번으로 줄었고, 전체 완주는 98번이 됐습니다."]},{"id":"v4","short":"4 · 고정 격자, 배터리","tag":"버전 4","title":"남은 두 건: 좁은 틈과 버린 배터리","text":["남은 2건을 장면 단위로 봤습니다(아래 그림의 첫째와 둘째). 하나는 계산상 4cm짜리 틈으로 길을 낸 경우, 하나는 배터리가 거의 바닥인데 가까운 배터리를 두고 먼 배터리로 방향을 튼 경우였습니다.","칸 크기를 11.5cm로 고정했습니다(전에는 앞쪽 길 폭에 따라 칸 크기가 걸음마다 달라졌습니다). 장애물 옆 35cm 안쪽은 값이 가파르게 오르게 했고, 아이템은 가까울수록 값지게, 남은 배터리로 닿지 못할 아이템은 0으로 쳤습니다. 그리고 게임 규칙에 배터리 보장을 넣었습니다(<a href=\"#found\">찾은 것들</a>). 100번 모두 완주했고, 처음 보는 시드 101~200번에서도 100번 완주했습니다."]},{"id":"v5","short":"5 · 빗길 조향","tag":"버전 5","title":"비 오는 날: 조향 지연과 점프 판정","text":["버전 4를 비 오는 날로 돌리니 95번 완주였습니다. 실패 5건의 원인은 셋이었습니다. 첫째, 점프 판정에 1cm의 허용 오차가 남아 있어, 길이 점프 칸 바로 옆 칸을 지나는데도 뛰는 경우가 있었습니다. 차 옆에서 쓸데없이 두 번째 점프를 써 버리고 방호벽 위에 떨어졌습니다. 둘째, 빗길에서는 좌우 속도가 명령을 늦게 따라와 좁은 틈에서 지나쳤습니다(아래 그림의 셋째). 셋째, 같은 지연 때문에 배터리 쪽으로 건너가는 계획이 매번 조금씩 뒤처져, 건너려다 말기를 되풀이하다 배터리를 놓쳤습니다.","다섯 가지를 한 번에 하나씩 고치고 그때마다 실패하던 시드를 다시 돌렸습니다. 점프 판정을 칸 단위로 정확히 하기, 조향 지연만큼 더 세게 명령하기, 장애물 직전 줄은 값만 매기고 점프 신호로는 쓰지 않기, 닿을 수 있는 마지막 배터리는 훨씬 값지게 치기, 다음 칸의 중심을 쫓는 대신 계획한 길의 기울기대로 조향하기. 비 오는 날 100번, 맑은 날 100번 완주입니다. 필요 없는 점프가 사라져 맑은 날 주행 한 번당 점프도 7.6번에서 4.5번으로 줄었습니다."]}]};
+</script>
+<script>
+/* ===== 축소판 실험실: 같은 도로를 두 운전자가 달린다 =====
+   게임 코드를 그대로 옮긴 것이 아니라 원리를 보여 주는 축소판이다.
+   속도는 초속 30m로 고정, 코스는 곧은 3차선(좌우 ±4m), 부스트와 날씨는 없다.
+   칸 크기·시간 간격·값(비용)·점프 높이·충돌 판정 수치는 게임과 같다. */
+(function () {
+  'use strict';
+  var DT = 0.075, K = 40, CELL = 0.115, HW = 4, V = 30, VLAT = 5.8, STEP = 1 / 60;
+  var HALF = Math.ceil(HW / CELL), M = 2 * HALF + 1, RM = Math.floor(VLAT * 0.85 * DT / CELL + 0.05);
+  // 반폭, 반길이, 높이 (m)
+  var DIM = { car: [0.95, 2.4, 1.5], taxi: [0.95, 2.4, 1.5], bus: [1.3, 6, 3.4], cone: [0.25, 0.25, 0.8], ped: [0.3, 0.3, 1.8], fence: [2.8, 0.15, 1.15] };
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  var jumpY = function (t) { return t <= 0 || t >= 0.76 ? 0 : 7.6 * t - 10 * t * t; };
+  function rng(seed) { var a = seed >>> 0; return function () { a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  var W = null, riders = null, scen = 0, playing = false, slow = false, acc = 0, last = 0, seed = 7;
+
+  function rider(kind, u) {
+    return { kind: kind, u: u, vx: 0, y: 0, vy: 0, air: false, jumps: 0, inv: 0, flash: 0, hits: 0, got: 0,
+      C: new Float32Array((K + 1) * M), G: new Float32Array((K + 1) * M), NX: new Uint8Array((K + 1) * M), U: new Float32Array(K + 1), cand: null, best: u, cost: 0, tj: 9 };
+  }
+  function obs(kind, x, z, v, extra) { var o = { kind: kind, x: x, x0: x, z: z, v: v || 0, got: {}, go: 0, lc: 0, blinkT: 0 }; if (extra) for (var k in extra) o[k] = extra[k]; return o; }
+  function item(x, z) { return { kind: 'batt', item: true, x: x, x0: x, z: z, v: 0, got: {} }; }
+
+  // 장면들: z는 앞쪽이 음수(지금 라이더 위치가 0), v는 그 물체의 속도(m/s)
+  var SCENES = [
+    { name: '옆에 붙은 차', dur: 6.5, start: -3,
+      note: '내 차선 앞에는 느린 차, 바로 옆 차선에는 나와 거의 같은 속도의 차가 붙어 있고, 그 너머 차선은 비어 있습니다. 옛 방식은 빈 차선을 목적지로 고르고 옆 차를 가로질러 가다 부딪힙니다. 새 방식은 옆 차가 뒤로 처질 때까지 기다렸다가 빠져나갑니다.',
+      make: function () { return [obs('car', -3, -75, 8), obs('car', 0, -1.5, 28)]; } },
+    { name: '깜빡이 켠 택시', dur: 5.5, start: 0,
+      note: '오른쪽 차선의 택시가 깜빡이를 켜고 0.9초 뒤 내 차선으로 넘어옵니다. 옛 방식은 택시가 지나갈 범위 전체를 막힌 것으로 보고 왼쪽으로 피했다가, 택시가 넘어온 뒤 다시 오른쪽으로 크게 꺾습니다. 새 방식은 격자에 택시가 "내가 그 옆을 지날 때 있을 자리"를 칠하므로, 처음부터 택시가 비울 차선으로 갑니다.',
+      make: function () { return [obs('taxi', 3, -42, 12, { lc: 1, tx: 0 }), obs('car', -3, -64, 10)]; } },
+    { name: '차 너머의 배터리', dur: 5, start: -3,
+      note: '배터리가 가운데 차선의 차 너머 오른쪽에 있습니다. 새 방식은 3초 앞까지의 길을 통째로 계산하므로, 차에 닿기 전에 미리 앞을 건너가 배터리를 먹습니다. 옛 방식은 가까워진 뒤에야 움직여 배터리를 놓칩니다.',
+      make: function () { return [obs('car', 0, -40, 14), item(1.5, -75), obs('car', -3, -95, 10)]; } },
+    { name: '넘어야 하는 울타리', dur: 5, start: 1.5,
+      note: '울타리가 길 전체를 막고 있어 옆으로는 못 피합니다. 높이 1.22m까지는 한 번 점프로 넘을 수 있어, 격자에는 "막힘(1000)"이 아니라 "점프(6)"로 옅게 칠해집니다. 두 방식 모두 넘지만 시점이 다릅니다. 옛 방식은 닿기 0.22초 전에 반사적으로, 새 방식은 꼭대기가 울타리 위에 오도록 0.38초 전에 뜁니다.',
+      make: function () { return [obs('fence', -2.4, -58, 0), obs('fence', 2.4, -58, 0), item(1.5, -84)]; } },
+    { name: '무단횡단', dur: 5.5, start: 3,
+      note: '오른쪽 인도의 보행자는 내가 가까워지면 길을 건너기 시작합니다. 언제 출발해 내가 지날 때 어디까지 와 있을지를 계산하므로, 격자에는 세로 기둥이 아니라 왼쪽으로 기울어진 띠로 칠해집니다. 이 장면은 두 방식 모두 피합니다. 차이는 격자에서 보입니다.',
+      make: function () { return [obs('ped', 6, -88, 0, { dir: -1, walk: 1.5 }), obs('car', 0, -30, 22)]; } },
+    { name: '무작위 교통', dur: 1e9, start: 0, random: true,
+      note: '차·버스·콘·배터리가 무작위로 나옵니다(시드를 고정해 다시 틀어도 같은 순서). 두 운전자가 같은 도로를 달리고, 충돌 횟수가 아래에 쌓입니다. 부딪혀도 멈추지 않고 1.5초 무적 뒤 계속 달립니다.',
+      make: function () { return []; } }
+  ];
+
+  function reset(keepScore) {
+    var s = SCENES[scen], old = riders;
+    W = { t: 0, obs: s.make(), rnd: rng(seed), nextCar: 20, nextItem: 40, nextCone: 150 };
+    riders = { old: rider('old', s.start), neu: rider('new', s.start) };
+    if (keepScore && old) { riders.old.hits = old.old.hits; riders.neu.hits = old.neu.hits; riders.old.got = old.old.got; riders.neu.got = old.neu.got; }
+    acc = 0; plan(riders.old); plan(riders.neu);
+  }
+
+  /* ---------- 새 방식: 시공간 격자에서 가장 싼 길 ---------- */
+  function planNew(r) {
+    var C = r.C, G = r.G, NX = r.NX, U = r.U, k, i, row;
+    var land = r.air ? (r.vy + Math.sqrt(r.vy * r.vy + 40 * Math.max(0, r.y))) / 20 : 0, free = r.inv - 0.1, nose = 3, J = [];
+    var Y = function (k) { var t = k * DT; return r.air ? Math.max(0, r.y + r.vy * t - 10 * t * t) : 0; };
+    for (k = 0; k <= K; k++) { row = k * M; for (i = 0; i < M; i++) { var a = Math.abs((i - HALF) * CELL), lim = HW - 0.06; C[row + i] = a > lim ? 3000 : a > lim - 0.4 ? (a - lim + 0.4) * 1.5 : 0; } }
+    var mark = function (k, lo, hi, add, prox) {
+      var row = k * M, a = Math.ceil(lo / CELL + HALF), b = Math.floor(hi / CELL + HALF), np = prox ? Math.ceil(1 / CELL) : 0;
+      for (var i = Math.max(0, a - np); i <= Math.min(M - 1, b + np); i++) {
+        if (i >= a && i <= b) { C[row + i] += add; continue; }
+        var u = (i - HALF) * CELL, g = i < a ? lo - u : u - hi, n = 1 - g / 0.35;
+        if (g < 1) C[row + i] += prox * (1 - g) + (n > 0 ? 12 * n * n : 0);
+      }
+    };
+    W.obs.forEach(function (o) {
+      var z0 = o.z; if (z0 > 14 || z0 < -(V * K * DT + 70)) return;
+      var k, kb = 0, zb = 1e9;
+      if (o.item) {
+        if (o.got[r.kind]) return;
+        for (k = 0; k <= K; k++) { var zz = Math.abs(z0 + V * k * DT); if (zz < zb) { zb = zz; kb = k; } }
+        if (zb > 1.1 + V * DT * 0.5 || Math.abs(1 - (Y(kb) + 1)) > 1.05) return;
+        mark(kb, o.x - 0.6, o.x + 0.6, -20 * (1 - 0.3 * kb / K), 0); if (r.rec) r.rec.push({ o: o, k0: kb, k1: kb, jmp: 0, val: -20 * (1 - 0.3 * kb / K) }); return;
+      }
+      var D = DIM[o.kind], vz = o.v, hz = D[1], hx = D[0], h = D[2], xAt = null, x0 = o.x, tg, wait, sg, far;
+      if (o.kind === 'ped') { // 가까워지면 출발해 계속 건넌다
+        tg = o.go ? 0 : 1e9; var A = Math.abs(x0) / 1.6 * 0.55 + 0.2;
+        if (!o.go) for (k = 0; k <= K; k++) if (z0 + V * k * DT > -V * A - 6) { tg = k * DT; break; }
+        xAt = function (t) { return t <= tg ? x0 : x0 + o.dir * o.walk * (t - tg); }; hx += 0.25;
+      } else if (o.lc === 1) { // 깜빡이 0.9초 뒤 초속 2.6m로 옆 차선으로
+        wait = Math.max(0, 0.9 - o.blinkT); sg = Math.sign(o.tx - x0); far = Math.abs(o.tx - x0);
+        xAt = function (t) { return x0 + sg * Math.min(far, 2.6 * Math.max(0, t - wait)); }; hx += 0.15;
+      }
+      var zc = hz + 0.75 + Math.abs(z0) * 0.02, hxh = hx + 0.34, k0 = -1, k1 = -1, rel = V - vz, kz = z0 >= 0 ? -z0 / Math.max(1, rel) / DT : K + 1, zp = z0, z;
+      for (k = 0; k <= K; k++) { z = z0 + rel * k * DT; if (k && zp < 0 && z >= 0) kz = k - 1 - zp / (z - zp); zp = z; if (Math.abs(z) <= zc + Math.abs(rel) * DT * 0.5) { if (k0 < 0) k0 = k; k1 = k; } }
+      if (k0 < 0) return;
+      // 뛰어넘을 수 있나: 1 한 번 점프, 2 공중에서 한 번 더, 3 땅에서 연속 두 번
+      var need = h + 0.12, tMid = kz * DT, half2 = (hz + 0.75) / Math.max(1, rel), tIn = tMid - half2, tOut = tMid + half2, jmp = 0, tj = 0;
+      if (h <= 2.05) {
+        if (h <= 1.22) { tj = Math.max(0, tMid - 0.38, land); if (jumpY(tIn - tj) >= need && jumpY(tOut - tj) >= need) jmp = 1; }
+        if (!jmp && r.air && r.jumps < 2) { tj = Math.max(0, tMid - 0.34); var ya = r.y + r.vy * tj - 10 * tj * tj, y2 = function (t) { return t < 0 ? 0 : ya + 6.8 * t - 10 * t * t; }; if (tj < land && y2(tIn - tj) >= need && y2(tOut - tj) >= need) jmp = 2; }
+        if (!jmp && !r.air) { tj = Math.max(0, tMid - 0.72); var y3 = function (t) { return t < 0.38 ? jumpY(t) : 1.444 + 6.8 * (t - 0.38) - 10 * (t - 0.38) * (t - 0.38); }; if (y3(tIn - tj) >= need && y3(tOut - tj) >= need) jmp = 3; }
+      }
+      var jc = jmp === 1 ? 6 : 40, rows = [], kf = -1, lf = 0, hf = 0;
+      if (r.rec) r.rec.push({ o: o, k0: k0, k1: k1, jmp: jmp, val: jmp ? jc : 1000 - 5 * k0 });
+      for (k = k0; k <= k1; k++) {
+        var t = k * DT; if (t < free) continue;
+        if (Y(k) >= h + 0.06) continue;
+        z = z0 + rel * t;
+        var d0 = rel > 0.5 ? clamp((-zc - z) / rel, -DT / 2, DT / 2) : -DT / 2, d1 = rel > 0.5 ? clamp((zc - z) / rel, -DT / 2, DT / 2) : DT / 2;
+        var ua = xAt ? xAt(t + d0) : x0, ub = xAt ? xAt(t + d1) : x0, lo = Math.min(ua, ub) - hxh, hi = Math.max(ua, ub) + hxh;
+        mark(k, lo, hi, jmp ? jc : 1000 - 5 * k, 2); if (jmp) rows.push(k, lo, hi);
+        if (kf < 0) { kf = k; lf = lo; hf = hi; }
+      }
+      for (var n = 1; n <= nose && kf - n >= 0; n++) if ((kf - n) * DT >= free) mark(kf - n, lf, hf, jmp ? jc : 60, 0);
+      if (rows.length) J.push({ tj: tj, air: jmp === 2, rows: rows });
+    });
+    // 맨 끝 줄에서 지금 줄로 거꾸로: 이 칸에서 끝까지 가는 가장 싼 값
+    for (i = 0; i < M; i++) G[K * M + i] = C[K * M + i];
+    for (k = K - 1; k >= 0; k--) {
+      row = k * M; var nxt = row + M, mv = CELL * 0.5 * (1 + k * 0.03);
+      for (i = 0; i < M; i++) {
+        var b = G[nxt + i], bj = i;
+        for (var j = Math.max(0, i - RM); j <= Math.min(M - 1, i + RM); j++) { var g = G[nxt + j] + Math.abs(j - i) * mv; if (g < b - 1e-6) { b = g; bj = j; } }
+        G[row + i] = C[row + i] + b; NX[row + i] = bj;
+      }
+    }
+    var i0 = clamp(Math.round(r.u / CELL) + HALF, 0, M - 1); i = i0; U[0] = (i0 - HALF) * CELL;
+    for (k = 0; k < K; k++) { i = NX[k * M + i]; U[k + 1] = (i - HALF) * CELL; }
+    var tjBest = 9, air = false;
+    J.forEach(function (j) { var on = false; for (var n = 0; n < j.rows.length && !on; n += 3) { var c = U[j.rows[n]] / CELL + HALF; on = c > Math.ceil(j.rows[n + 1] / CELL + HALF) - 0.5 && c < Math.floor(j.rows[n + 2] / CELL + HALF) + 0.5; } if (on && j.tj < tjBest) { tjBest = j.tj; air = j.air; } });
+    r.tj = tjBest; r.cost = G[i0]; r.jumpNow = tjBest <= STEP * 0.5 && (air ? r.air && r.jumps < 2 : !r.air);
+    // 계획한 길의 속도로 조향하고, 조향 지연만큼 더 세게 명령한다
+    var want = (U[1] - U[0]) / DT + (U[0] - r.u) * 6;
+    return clamp(r.vx + (want - r.vx) / Math.min(1, STEP * 20), -VLAT, VLAT);
+  }
+
+  /* ---------- 옛 방식: 목적지 후보 15개에 점수 ---------- */
+  function planOld(r) {
+    var lo = -HW + 0.5, hi = HW - 0.5, N = 15, H = 3.2, best = r.u, bc = 1e9, jumpNow = false, cand = [];
+    for (var i = 0; i < N; i++) {
+      var x = lo + (hi - lo) * i / (N - 1), c = Math.abs(x - r.u) * 0.3 + Math.abs(x) * 0.04, hop = false;
+      for (var n = 0; n < W.obs.length; n++) {
+        var o = W.obs[n], D = DIM[o.kind], veh = o.kind === 'car' || o.kind === 'taxi' || o.kind === 'bus';
+        var z = o.z, len = (veh ? D[1] * 2 : 1) / 2 + 0.6; if (z > len + 1) continue;
+        var t = Math.max(0, -z - len) / Math.max(1, V - o.v); if (t > H) continue;
+        var ox = o.x, hx = D ? D[0] : 0.5;
+        if (o.item) { if (!o.got[r.kind] && Math.abs(x - ox) < 0.7) c -= 1.5 / (t + 0.5); continue; }
+        if (o.kind === 'ped') { var sw = o.dir * o.walk * (t + 0.4); ox += sw / 2; hx += Math.abs(sw) / 2; }
+        if (o.lc === 1) { hx += Math.abs(o.tx - ox) / 2; ox = (ox + o.tx) / 2; }
+        var gap = Math.abs(x - ox) - hx - 0.5;
+        if (gap < 0) { c += 100 + (H - t) * 20; if (t < 0.22 && D[2] < 1.3) hop = true; } else if (gap < 1.2) c += (1.2 - gap) * 6 / (t + 0.3);
+      }
+      cand.push([x, c]); if (c < bc) { bc = c; best = x; jumpNow = hop; }
+    }
+    r.cand = cand; r.best = best; r.cost = bc; r.jumpNow = jumpNow && !r.air;
+    return clamp((best - r.u) * 7, -VLAT, VLAT);
+  }
+  function plan(r) { r.target = r.kind === 'new' ? planNew(r) : planOld(r); }
+
+  /* ---------- 세상 한 걸음 ---------- */
+  function spawn() {
+    var R = W.rnd, lanes = [-3, 0, 3];
+    W.nextCar -= V * STEP; W.nextItem -= V * STEP; W.nextCone -= V * STEP;
+    if (W.nextCar <= 0) { var l = lanes[Math.floor(R() * 3)], v = 9 + R() * 6, bus = R() < 0.12; W.nextCar = 14 + R() * 20;
+      if (!W.obs.some(function (o) { return !o.item && Math.abs(o.x - l) < 1 && o.z < -85; })) W.obs.push(obs(bus ? 'bus' : 'car', l, bus ? -126 : -120, bus ? 8 : v)); }
+    if (W.nextItem <= 0) { W.nextItem = 55 + R() * 40; W.obs.push(item(R() < 0.5 ? -1.5 : 1.5, -118)); }
+    if (W.nextCone <= 0) { W.nextCone = 90 + R() * 80; var cx = R() < 0.5 ? -1.5 : 1.5; for (var q = 0; q < 3; q++) W.obs.push(obs('cone', cx + (R() - 0.5) * 0.4, -118 - q * 6, 0)); }
+  }
+  function stepRider(r) {
+    plan(r); if (r.jumpNow) { if (!r.air) { r.vy = 7.6; r.air = true; r.jumps = 1; } else if (r.jumps < 2) { r.vy = 6.8; r.jumps = 2; } }
+    r.vx += (r.target - r.vx) * Math.min(1, STEP * 20); r.u += r.vx * STEP;
+    if (r.u > HW) { r.u = HW; r.vx = Math.min(0, r.vx); } if (r.u < -HW) { r.u = -HW; r.vx = Math.max(0, r.vx); }
+    r.vy -= 20 * STEP; r.y += r.vy * STEP; if (r.y <= 0) { r.y = 0; r.vy = 0; r.air = false; r.jumps = 0; }
+    r.inv = Math.max(0, r.inv - STEP); r.flash = Math.max(0, r.flash - STEP);
+    W.obs.forEach(function (o) {
+      var dx = Math.abs(o.x - r.u);
+      if (o.item) { if (!o.got[r.kind] && Math.abs(o.z) < 1.1 && dx < 0.9 && r.y < 1.08) { o.got[r.kind] = 1; r.got++; } return; }
+      var D = DIM[o.kind];
+      if (r.inv <= 0 && Math.abs(o.z) < D[1] + 0.55 && dx < D[0] + 0.28 && r.y < D[2]) { r.hits++; r.inv = 1.5; r.flash = 0.7; if (W.log) W.log.push({ t: +W.t.toFixed(2), who: r.kind, u: +r.u.toFixed(2), vx: +r.vx.toFixed(1), y: +r.y.toFixed(2), hit: [o.kind, +o.x.toFixed(2), +o.z.toFixed(1), o.v], near: W.obs.filter(function (q) { return !q.item && q !== o && q.z > -40 && q.z < 12; }).map(function (q) { return [q.kind, +q.x.toFixed(2), +q.z.toFixed(1), q.v]; }) }); }
+    });
+  }
+  function step() {
+    var s = SCENES[scen];
+    W.t += STEP;
+    W.obs.forEach(function (o) {
+      o.z += (V - o.v) * STEP;
+      if (o.kind === 'ped') { if (!o.go && o.z > -V * (Math.abs(o.x) / 1.6 * 0.55 + 0.2) - 6) o.go = 1; if (o.go) o.x += o.dir * o.walk * STEP; }
+      if (o.lc === 1) { o.blinkT += STEP; if (o.blinkT > 0.9) { var d = o.tx - o.x, m = 2.6 * STEP; if (Math.abs(d) <= m) { o.x = o.tx; o.lc = 0; } else o.x += Math.sign(d) * m; } }
+    });
+    W.obs = W.obs.filter(function (o) { return o.z < 30; });
+    if (s.random) spawn();
+    stepRider(riders.old); stepRider(riders.neu);
+    if (W.t >= s.dur) reset(true);
+  }
+
+  /* ---------- 그리기 ---------- */
+  var cv = {}, cx = {}, css = {}, PW = 232, PH = 400, TOP = 14, BOT = 26, LEFT = 26;
+  function tok() { var st = getComputedStyle(document.documentElement), g = function (n) { return st.getPropertyValue(n).trim(); };
+    css = { surface: g('--surface'), ink: g('--ink'), ink2: g('--ink-2'), rule: g('--rule'), grid: g('--grid'), s1: g('--series-1'), s2: g('--series-2'), s3: g('--series-3'), crit: g('--critical'), neutral: g('--div-mid'), pos: g('--div-pos'), neg: g('--div-neg'), obs: g('--obstacle') }; }
+  function setup(id) { var c = document.getElementById(id), dpr = Math.min(2, window.devicePixelRatio || 1); c.width = PW * dpr; c.height = PH * dpr; c.style.width = PW + 'px'; c.style.height = PH + 'px'; var x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); cv[id] = c; cx[id] = x; }
+  var X = function (u) { return LEFT + (u + HW) / (2 * HW) * (PW - LEFT - 8); }, Yd = function (d) { return PH - BOT - d / (V * K * DT) * (PH - TOP - BOT); };
+  function mix(a, b, t) { var p = function (h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }, A = p(a), B = p(b); return 'rgb(' + A.map(function (v, i) { return Math.round(v + (B[i] - v) * t); }).join(',') + ')'; }
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function axes(g, yLabels) {
+    g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.fillStyle = css.ink2; g.textAlign = 'right'; g.textBaseline = 'middle';
+    yLabels.forEach(function (l) { g.fillText(l[1], LEFT - 5, Yd(l[0])); });
+    g.textAlign = 'center'; g.textBaseline = 'top'; [-3, 0, 3].forEach(function (u) { g.fillText((u > 0 ? '+' : '') + u, X(u), PH - BOT + 6); });
+  }
+  function drawRoad(id, r) {
+    var g = cx[id], col = r.kind === 'new' ? css.s1 : css.s2, k;
+    g.clearRect(0, 0, PW, PH); g.fillStyle = css.surface; g.fillRect(0, 0, PW, PH);
+    g.strokeStyle = css.rule; g.lineWidth = 1; g.setLineDash([]); [-HW, HW].forEach(function (u) { g.beginPath(); g.moveTo(X(u), TOP); g.lineTo(X(u), PH - BOT); g.stroke(); });
+    g.setLineDash([6, 7]); [-1.5, 1.5].forEach(function (u) { g.beginPath(); g.moveTo(X(u), TOP); g.lineTo(X(u), PH - BOT); g.stroke(); }); g.setLineDash([]);
+    axes(g, [[0, '0'], [30, '30'], [60, '60'], [90, '90m']]);
+    g.save(); g.beginPath(); g.rect(LEFT - 2, TOP, PW - LEFT, PH - TOP - BOT + 10); g.clip();
+    W.obs.forEach(function (o) {
+      var d = -o.z, px = X(o.x), py = Yd(d);
+      if (o.item) { if (o.got[r.kind]) return; g.fillStyle = css.s3; g.beginPath(); g.moveTo(px, py - 7); g.lineTo(px + 6, py); g.lineTo(px, py + 7); g.lineTo(px - 6, py); g.closePath(); g.fill(); return; }
+      var D = DIM[o.kind], w = 2 * D[0] / (2 * HW) * (PW - LEFT - 8), h = Math.max(7, 2 * D[1] / (V * K * DT) * (PH - TOP - BOT));
+      g.fillStyle = css.obs;
+      if (o.kind === 'cone') { g.beginPath(); g.moveTo(px, py - 6); g.lineTo(px + 5, py + 5); g.lineTo(px - 5, py + 5); g.closePath(); g.fill(); }
+      else if (o.kind === 'ped') { g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); }
+      else if (o.kind === 'fence') { rr(g, px - w / 2, py - 2.5, w, 5, 2); g.fill(); }
+      else { rr(g, px - w / 2, py - h / 2, w, h, 3); g.fill(); if (o.lc === 1 && Math.floor(W.t * 5) % 2 === 0) { g.fillStyle = css.s2; g.fillRect(o.tx < o.x ? px - w / 2 - 4 : px + w / 2 + 1, py - h / 2, 3, 4); } }
+    });
+    if (r.kind === 'new') { g.strokeStyle = css.surface; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); for (k = 0; k <= K; k++) { var px2 = X(k ? r.U[k] : r.u), py2 = Yd(V * k * DT); if (k) g.lineTo(px2, py2); else g.moveTo(px2, py2); } g.stroke(); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); }
+    else if (r.cand) { // 후보별 벌점 막대와 고른 목적지
+      r.cand.forEach(function (c) { var hgt = clamp(Math.log(1 + Math.max(0, c[1])) / Math.log(300), 0, 1) * 34; g.fillStyle = css.rule; g.fillRect(X(c[0]) - 4, Yd(0) - 46 - hgt, 8, hgt + 1); });
+      g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(X(r.u), Yd(0)); g.lineTo(X(r.best), Yd(0) - 46); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(X(r.best), Yd(0) - 46, 4, 0, 7); g.fill();
+    }
+    g.restore();
+    var rx = X(r.u), ry = Yd(0), sc = 1 + r.y * 0.35;
+    if (r.y > 0.02) { g.strokeStyle = css.ink2; g.lineWidth = 1; g.beginPath(); g.arc(rx, ry, 7 * sc + 3, 0, 7); g.stroke(); }
+    g.globalAlpha = r.inv > 0 && Math.floor(W.t * 12) % 2 ? 0.35 : 1; g.fillStyle = col; g.beginPath(); g.moveTo(rx, ry - 9 * sc); g.lineTo(rx + 6 * sc, ry + 6 * sc); g.lineTo(rx - 6 * sc, ry + 6 * sc); g.closePath(); g.fill(); g.globalAlpha = 1;
+    if (r.flash > 0) { g.strokeStyle = css.crit; g.lineWidth = 2; g.beginPath(); g.arc(rx, ry, 16 + (0.7 - r.flash) * 22, 0, 7); g.stroke(); g.fillStyle = css.crit; g.font = '600 12px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText('충돌', clamp(rx, LEFT + 16, PW - 22), ry - 20); }
+  }
+  function drawGrid() {
+    var g = cx.labGrid, r = riders.neu, k, i, cw = (PW - LEFT - 8) / M, ch = (PH - TOP - BOT) / (K + 1);
+    g.clearRect(0, 0, PW, PH); g.fillStyle = css.surface; g.fillRect(0, 0, PW, PH);
+    for (k = 0; k <= K; k++) for (i = 0; i < M; i++) {
+      var c = r.C[k * M + i], t = c > 0 ? clamp(Math.log(1 + c) / Math.log(1001), 0, 1) : clamp(-c / 20, 0, 1);
+      g.fillStyle = c >= 0 ? mix(css.neutral, css.pos, t) : mix(css.neutral, css.neg, t);
+      g.fillRect(LEFT + i * cw, PH - BOT - (k + 1) * ch, cw + 0.6, ch + 0.6);
+    }
+    axes(g, [[0, '지금'], [30, '1초'], [60, '2초'], [90, '3초']]);
+    g.strokeStyle = css.surface; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath();
+    for (k = 0; k <= K; k++) { var px = X(r.U[k]), py = PH - BOT - (k + 0.5) * ch; if (k) g.lineTo(px, py); else g.moveTo(px, py); }
+    g.stroke(); g.strokeStyle = css.ink; g.lineWidth = 2; g.stroke();
+  }
+  function draw() {
+    drawRoad('labOld', riders.old); drawRoad('labNew', riders.neu); drawGrid();
+    var a = document.getElementById('labOldStat'), b = document.getElementById('labNewStat'), c = document.getElementById('labPlanStat');
+    a.textContent = '충돌 ' + riders.old.hits + '회 · 배터리 ' + riders.old.got + '개'; b.textContent = '충돌 ' + riders.neu.hits + '회 · 배터리 ' + riders.neu.got + '개';
+    c.textContent = '이 길의 값 ' + (Math.round(riders.neu.cost * 10) / 10) + (riders.neu.tj < 9 ? ' · 점프까지 ' + riders.neu.tj.toFixed(2) + '초' : '');
+  }
+  function frame(now) {
+    if (!playing) return;
+    var dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt * (slow ? 0.25 : 1);
+    var n = 0; while (acc >= STEP && n++ < 12) { step(); acc -= STEP; }
+    draw(); requestAnimationFrame(frame);
+  }
+  function setPlaying(p) { playing = p; var b = document.getElementById('labPlay'); b.textContent = p ? '멈춤' : '재생'; b.setAttribute('aria-pressed', p); if (p) { last = performance.now(); requestAnimationFrame(frame); } }
+  function pick(n) { scen = n; reset(false); document.getElementById('labNote').textContent = SCENES[n].note; Array.prototype.forEach.call(document.querySelectorAll('#labScenes button'), function (b, i) { b.setAttribute('aria-pressed', i === n); }); draw(); }
+
+  function init() {
+    if (!document.getElementById('labOld')) return;
+    tok(); ['labOld', 'labNew', 'labGrid'].forEach(setup);
+    var box = document.getElementById('labScenes');
+    SCENES.forEach(function (s, i) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = s.name; b.addEventListener('click', function () { pick(i); }); box.appendChild(b); });
+    document.getElementById('labPlay').addEventListener('click', function () { setPlaying(!playing); });
+    document.getElementById('labStep').addEventListener('click', function () { setPlaying(false); for (var i = 0; i < 6; i++) step(); draw(); });
+    document.getElementById('labSlow').addEventListener('change', function (e) { slow = e.target.checked; });
+    document.getElementById('labAgain').addEventListener('click', function () { reset(false); draw(); });
+    var mq = window.matchMedia('(prefers-color-scheme: dark)'), re = function () { tok(); draw(); };
+    if (mq.addEventListener) mq.addEventListener('change', re);
+    new MutationObserver(re).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    pick(0);
+  }
+  // 시험용: 그리지 않고 장면을 돌려 결과만 본다
+  window.__lab = { scenes: SCENES, obs: obs, item: item, trace: function (n, sec, every) { scen = n; reset(false); var out = [], c = 0; for (var i = 0; i < sec / STEP; i++) { step(); if (++c % Math.round(every / STEP) === 0) out.push({ t: +W.t.toFixed(2), old: [+riders.old.u.toFixed(2), +riders.old.y.toFixed(2), riders.old.hits], neu: [+riders.neu.u.toFixed(2), +riders.neu.y.toFixed(2), riders.neu.hits], obs: W.obs.filter(function (o) { return !o.item && o.kind !== 'cone'; }).map(function (o) { return [o.kind, +o.x.toFixed(2), +o.z.toFixed(1)]; }) }); } return out; },
+    // 설명 그림용: 정해 둔 한 장면을 한 번 계획해서, 도로 위 물체와 격자·길을 함께 돌려준다 (실험실의 진행 상태는 건드리지 않는다)
+    snapshot: function () {
+      var keep = W, r = rider('new', 0), list = [
+        { o: obs('car', 0, -45, 10), label: '느린 차', sub: '초속 10m' },
+        { o: obs('car', 3, -7, 26), label: '옆 차선의 차', sub: '초속 26m' },
+        { o: obs('cone', -3, -30, 0), label: '콘', sub: '서 있음' },
+        { o: item(-1.5, -66), label: '배터리', sub: '' }];
+      W = { t: 0, obs: list.map(function (x) { return x.o; }) }; r.rec = []; planNew(r); W = keep;
+      return { start: 0, M: M, K: K, V: V, DT: DT, HW: HW, C: r.C, U: r.U, cost: r.cost, tj: r.tj, obs: list.map(function (x, n) {
+        var rec = r.rec.filter(function (q) { return q.o === x.o; })[0] || {}, D = DIM[x.o.kind] || [0.6, 0.4];
+        return { n: n + 1, x: x.o.x, z: x.o.z, v: x.o.v, hx: D[0], hz: D[1], item: !!x.o.item, label: x.label, sub: x.sub, k0: rec.k0, k1: rec.k1, jmp: rec.jmp || 0, val: rec.val }; }) };
+    },
+    run: function (n, sec, sd, log) { scen = n; if (sd) seed = sd; reset(false); if (log) W.log = log; for (var i = 0; i < sec / STEP; i++) step(); return { old: riders.old.hits, neu: riders.neu.hits, oldGot: riders.old.got, neuGot: riders.neu.got, t: W.t }; }, init: init };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+<script>
+/* 연구 노트의 그림과 그래프. 숫자는 모두 window.DATA(측정 기록에서 만든 묶음)에서 온다. */
+(function () {
+  'use strict';
+  var D = window.DATA, NS = 'http://www.w3.org/2000/svg', tip = document.getElementById('tip');
+  function S(tag, a, parent, text) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+  function H(tag, a, parent, text) { var e = document.createElement(tag); for (var k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+  function svg(id, w, h, label) { var host = document.getElementById(id); host.innerHTML = ''; return S('svg', { viewBox: '0 0 ' + w + ' ' + h, width: w, height: h, role: 'img', 'aria-label': label, style: 'display:block;max-width:none' }, host); }
+  function hover(el, text) {
+    var show = function (e) { tip.textContent = text; tip.classList.add('on'); var x = e.clientX || 0, y = e.clientY || 0, r = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(window.innerWidth - r.width - 8, x + 12)) + 'px'; tip.style.top = Math.max(8, y - r.height - 12) + 'px'; };
+    el.addEventListener('pointerenter', show); el.addEventListener('pointermove', show); el.addEventListener('pointerleave', function () { tip.classList.remove('on'); });
+  }
+  function table(id, head, rows) { var host = document.getElementById(id); host.innerHTML = ''; var t = H('table', { 'class': 'data' }, host), tr = H('tr', {}, H('thead', {}, t)), tb = H('tbody', {}, t); head.forEach(function (h, i) { H('th', i ? { 'class': 'n' } : {}, tr, h); }); rows.forEach(function (r) { var x = H('tr', {}, tb); r.forEach(function (c, i) { H('td', i ? { 'class': 'n' } : {}, x, c); }); }); }
+  function legend(id, items) { var host = document.getElementById(id); host.innerHTML = ''; items.forEach(function (it) { var li = H('li', {}, host); H('i', { 'class': it[2] || '', style: (it[2] ? 'border-color:' : 'background:') + it[1] }, li); li.appendChild(document.createTextNode(it[0])); }); }
+  var V = {}; D.versions.forEach(function (v) { V[v.id] = v; });
+  var C = { fin: 'var(--series-1)', veh: 'var(--series-2)', ped: 'var(--series-3)', obj: 'var(--series-4)', batt: 'var(--series-5)' };
+  var CN = { fin: '완주', veh: '차량과 충돌', ped: '사람·자전거·고라니와 충돌', obj: '시설물과 충돌', batt: '배터리 방전' };
+  var KIND = { car: '승용차', taxi: '택시', bus: '버스', oncoming: '마주 오는 차', bike: '자전거', walker: '보행자', pwalk: '보행자', jogger: '달리는 사람', ped: '무단횡단 보행자', pbike: '자전거', shopper: '쇼핑객', gorani: '고라니', waiting: '서 있는 사람', furn: '벤치·시설물', pole: '기둥', tree: '가로수', cone: '콘', fence: '울타리', jersey: '방호벽', planter: '화분', kiosk: '키오스크', batt: '배터리 방전' };
+  var SEG = { road: '차도', curb: '턱', walk: '인도', ramp: '경사로', deck: '육교', door: '문', mall: '실내', cross: '횡단보도', park: '공원길' };
+  var fin = D.final;
+
+  /* ---------- 글 속의 숫자 ---------- */
+  var flat = {};
+  D.versions.forEach(function (v) { for (var k in v) flat[v.id + '.' + k] = v[k]; flat[v.id + '.smashPer'] = (v.smash / Math.max(1, v.boosts)).toFixed(2); });
+  for (var k in D.old) flat['old.' + k] = D.old[k];
+  for (var k2 in D.lab) flat['lab.' + k2] = D.lab[k2];
+  for (var k4 in D.totals) flat['tot.' + k4] = D.totals[k4];
+  for (var k3 in V[fin.clear]) flat['final.' + k3] = V[fin.clear][k3];
+  flat['final.smashPer'] = flat[fin.clear + '.smashPer'];
+  function bind() { Array.prototype.forEach.call(document.querySelectorAll('[data-v]'), function (e) { var v = flat[e.getAttribute('data-v')]; e.textContent = v == null ? '?' : typeof v === 'number' ? v.toLocaleString('ko-KR') : v; }); }
+  bind();
+  Array.prototype.forEach.call(document.querySelectorAll('[data-table]'), function (b) { b.addEventListener('click', function () { var t = document.getElementById(b.getAttribute('data-table')), on = t.hidden; t.hidden = !on; b.setAttribute('aria-expanded', on); b.textContent = on ? '표 닫기' : '표로 보기'; }); });
+
+  /* ---------- 한눈에 보기 ---------- */
+  (function () {
+    var host = document.getElementById('tiles'), f = V[fin.clear], h = V[fin.held], r = V[fin.rain], s = V[fin.slow];
+    [['맑은 날 100번 중 완주', f.finished + '<small> / ' + f.runs + '</small>', '옛 방식 ' + V.v0.finished + ' / ' + V.v0.runs],
+     ['주행 거리 중간값', (f.median / 1000).toFixed(1) + '<small> km (완주)</small>', '옛 방식 ' + V.v0.median + 'm'],
+     ['처음 보는 주행 100번 중 완주', h.finished + '<small> / ' + h.runs + '</small>', '고치는 동안 보지 않은 시드'],
+     ['비 오는 날 100번 중 완주', r.finished + '<small> / ' + r.runs + '</small>', '느린 기기 조건 ' + s.finished + ' / ' + s.runs]
+    ].forEach(function (t) { var d = H('div', { 'class': 'tile' }, host); H('div', { 'class': 'lab' }, d, t[0]); H('div', { 'class': 'big' }, d).innerHTML = t[1]; H('div', { 'class': 'was' }, d, t[2]); });
+  })();
+
+  /* ---------- 재는 방법: 한 바퀴 ---------- */
+  (function () {
+    var w = 900, h = 170, g = svg('pipe', w, h, '재고 고치는 순서: 시드 고정, 화면 없이 주행, 기록 한 줄, 요약, 분류, 장면 재생, 고치기, 다시 같은 시드로');
+    var steps = [['시드 1~100', '교통을 번호로 고정'], ['화면 없이 주행', '한 바퀴 12,000걸음'], ['기록 한 줄', '결과 + 마지막 2초'], ['요약', '완주 수, 끝난 이유'], ['분류', '충돌이 일어난 방식'], ['장면 재생', '걸음 단위로 보기'], ['고치기', '한 번에 하나씩']];
+    var bw = 111, gap = 18, x0 = 6, y = 34, bh = 62;
+    S('defs', {}, g).innerHTML = '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink-2)"/></marker>';
+    steps.forEach(function (s, i) {
+      var x = x0 + i * (bw + gap);
+      S('rect', { x: x, y: y, width: bw, height: bh, rx: 8, style: 'fill:var(--surface);stroke:var(--rule)' }, g);
+      S('text', { x: x + bw / 2, y: y + 26, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 600 }, g, s[0]);
+      S('text', { x: x + bw / 2, y: y + 46, 'text-anchor': 'middle', 'font-size': 11, 'class': 'mute' }, g, s[1]);
+      if (i < steps.length - 1) S('line', { x1: x + bw + 2, y1: y + bh / 2, x2: x + bw + gap - 2, y2: y + bh / 2, style: 'stroke:var(--ink-2);stroke-width:1.5', 'marker-end': 'url(#ah)' }, g);
+    });
+    var xe = x0 + 6 * (bw + gap) + bw / 2, xs = x0 + bw / 2;
+    S('path', { d: 'M' + xe + ' ' + (y + bh + 2) + 'V' + (y + bh + 34) + 'H' + xs + 'V' + (y + bh + 4), style: 'fill:none;stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:4 4', 'marker-end': 'url(#ah)' }, g);
+    S('text', { x: (xe + xs) / 2, y: y + bh + 52, 'text-anchor': 'middle', 'font-size': 12.5, 'class': 'mute' }, g, '같은 시드 100개로 다시 재서, 고친 것이 다른 곳을 망가뜨리지 않았는지 확인');
+    S('text', { x: x0, y: 18, 'font-size': 12.5, 'class': 'mute' }, g, '마지막에는 한 번도 안 본 시드 101~200번으로 확인');
+  })();
+
+  /* ---------- 난수 나눠 쓰기 ---------- */
+  (function () {
+    var a = 12345 >>> 0, seq = []; for (var i = 0; i < 14; i++) { a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; seq.push(Math.floor(((t ^ t >>> 14) >>> 0) / 4294967296 * 100)); }
+    var A = document.getElementById('rngA'), B = document.getElementById('rngB'), btn = document.getElementById('rngBtn'), on = false;
+    function draw() {
+      A.innerHTML = ''; B.innerHTML = '';
+      var base = seq.slice(0, 12), taken = on ? seq.slice(0, 4).concat(seq.slice(6, 14)) : base;
+      taken.forEach(function (n, i) { H('span', { 'class': 'game' + (n !== base[i] ? ' changed' : '') }, A, ('0' + n).slice(-2)); });
+      if (on) { var note = H('div', { style: 'font-family:var(--sans);font-size:12.5px;color:var(--ink-2);margin-top:4px' }, A, '5번째와 6번째(' + seq[4] + ', ' + seq[5] + ')를 소리 코드가 가져감. 그 뒤로 전부 밀림'); }
+      base.forEach(function (n) { H('span', { 'class': 'game' }, B, ('0' + n).slice(-2)); });
+      if (on) H('div', { style: 'font-family:var(--sans);font-size:12.5px;color:var(--ink-2);margin-top:4px' }, B, '소리 코드는 다른 난수에서 받음. 게임이 받는 숫자는 그대로');
+    }
+    btn.addEventListener('click', function () { on = !on; btn.setAttribute('aria-pressed', on); draw(); }); draw();
+  })();
+
+  /* ---------- 옛 방식 100번이 끝난 곳 ---------- */
+  (function () {
+    var rows = D.crashes.v0, w = 900, padL = 14, padR = 14, top = 12, bin = 70, r = 4.2, pw = w - padL - padR, X = function (d) { return padL + d / 7000 * pw; };
+    var cols = {}, maxN = 0; rows.forEach(function (c) { var b = Math.floor(c[0] / bin); (cols[b] = cols[b] || []).push(c); maxN = Math.max(maxN, cols[b].length); });
+    var plotH = maxN * (2 * r + 1) + 6, h = top + plotH + 58, g = svg('strip', w, h, '옛 방식 100번의 주행이 끝난 지점. 대부분 첫 520미터 안');
+    var base = top + plotH;
+    for (var km = 0; km <= 7; km++) { S('line', { x1: X(km * 1000), y1: top, x2: X(km * 1000), y2: base, style: 'stroke:var(--grid)' }, g); S('text', { x: X(km * 1000), y: base + 46, 'text-anchor': km === 0 ? 'start' : km === 7 ? 'end' : 'middle', 'font-size': 12, 'class': 'mute' }, g, km + 'km'); }
+    D.course.forEach(function (s, i) {
+      var x1 = X(s[0]), x2 = X(s[1]), long = x2 - x1 > 46;
+      S('rect', { x: x1 + 0.5, y: base + 8, width: Math.max(1, x2 - x1 - 1), height: 18, rx: 2, style: 'fill:' + (s[2] === 'road' ? 'var(--grid)' : s[2] === 'walk' || s[2] === 'park' ? 'var(--soft)' : 'var(--rule)') }, g);
+      if (long) S('text', { x: (x1 + x2) / 2, y: base + 21, 'text-anchor': 'middle', 'font-size': 11, 'class': 'mute' }, g, SEG[s[2]]);
+    });
+    Object.keys(cols).forEach(function (b) {
+      cols[b].sort(function (p, q) { return 'veh ped obj batt'.indexOf(p[1]) - 'veh ped obj batt'.indexOf(q[1]); }).forEach(function (c, n) {
+        var dot = S('circle', { cx: X((+b + 0.5) * bin), cy: base - r - 2 - n * (2 * r + 1), r: r, style: 'fill:' + C[c[1]] + ';stroke:var(--surface);stroke-width:1' }, g);
+        hover(dot, '시드 ' + c[4] + ' · ' + c[0].toLocaleString('ko-KR') + 'm · ' + (SEG[c[3]] || c[3]) + ' · ' + (c[1] === 'batt' ? '배터리 방전' : (KIND[c[2]] || c[2]) + '와 충돌'));
+      });
+    });
+    S('line', { x1: padL, y1: base, x2: w - padR, y2: base, style: 'stroke:var(--rule)' }, g);
+    legend('stripLegend', ['veh', 'ped', 'obj', 'batt'].map(function (k) { return [CN[k], C[k]]; }));
+    var by = {}; rows.forEach(function (c) { var s = SEG[c[3]] || c[3]; by[s] = by[s] || { veh: 0, ped: 0, obj: 0, batt: 0, n: 0 }; by[s][c[1]]++; by[s].n++; });
+    table('stripTable', ['구간 종류', '끝난 횟수', '차량', '사람 등', '시설물', '배터리'], Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }).map(function (s) { return [s, by[s].n, by[s].veh, by[s].ped, by[s].obj, by[s].batt]; }));
+  })();
+
+  /* ---------- 옛 방식 충돌 방식 ---------- */
+  (function () {
+    var o = D.old, rows = [['비어 있다고 본 자리에서 부딪힘', o.free, '도착할 때 장애물이 어디 있을지를 계산하지 않음'], ['갈 곳이 없음 (15곳 모두 막힘)', o.blocked, '옆으로 피하는 것밖에 못 함'], ['가는 길에 부딪힘', o.side, '목적지만 보고 그 사이는 안 봄'], ['배터리 방전', o.batt, '배터리를 약하게만 끌어당김']];
+    var w = 660, rowH = 46, padL = 8, h = rows.length * rowH + 8, g = svg('oldCause', w, h, '옛 방식 100번이 끝난 방식별 횟수'), max = 50, bw = w - padL - 60;
+    rows.forEach(function (r, i) {
+      var y = i * rowH + 6, len = r[1] / max * bw;
+      S('text', { x: padL, y: y + 12, 'font-size': 13.5 }, g, r[0]);
+      var bar = S('path', { d: 'M' + padL + ' ' + (y + 19) + 'h' + (len - 4) + 'a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-' + (len - 4) + 'z', style: 'fill:var(--series-2)' }, g);
+      S('text', { x: padL + len + 8, y: y + 33, 'font-size': 13.5, 'font-weight': 600 }, g, r[1]);
+      hover(bar, r[0] + ': ' + r[1] + '번. ' + r[2]);
+    });
+    table('oldCauseTable', ['끝난 방식', '횟수 (100번 중)'], rows.map(function (r) { return [r[0], r[1]]; }));
+  })();
+
+  /* ---------- 시공간 격자 설명 그림 ---------- */
+  (function () {
+    var snap = window.__lab && window.__lab.snapshot ? window.__lab.snapshot() : null; if (!snap) return;
+    var w = 900, h = 432, g = svg('gridFig', w, h, '같은 상황을 도로에서 본 그림과 시공간 격자로 본 그림. 번호가 같은 물체를 가리킨다');
+    var HW = snap.HW, K = snap.K, far = snap.V * K * snap.DT, pw = 250, ph = 330, top = 56, xa = 56, xb = 416, xk = 686;
+    var Xa = function (u) { return xa + (u + HW) / (2 * HW) * pw; }, Xb = function (u) { return xb + (u + HW) / (2 * HW) * pw; };
+    var Yd = function (d) { return top + ph - d / far * ph; }, Yk = function (k) { return top + ph - (k + 0.5) / (K + 1) * ph; };
+    var badge = function (x, y, n) { S('circle', { cx: x, cy: y, r: 9, style: 'fill:var(--surface);stroke:var(--ink);stroke-width:1.25' }, g); S('text', { x: x, y: y + 4, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 600 }, g, n); };
+    S('text', { x: xa, y: 22, 'font-size': 15, 'font-weight': 600 }, g, '도로에서 본 지금');
+    S('text', { x: xa, y: 40, 'font-size': 12.5, 'class': 'mute' }, g, '세로 = 앞쪽 거리. 화살표 길이 = 속도 (나는 초속 ' + snap.V + 'm)');
+    S('text', { x: xb, y: 22, 'font-size': 15, 'font-weight': 600 }, g, '격자에서 본 앞으로 3초');
+    S('text', { x: xb, y: 40, 'font-size': 12.5, 'class': 'mute' }, g, '세로 = 시간. 한 줄 0.075초, 한 칸 11.5cm');
+    S('text', { x: xk, y: 22, 'font-size': 15, 'font-weight': 600 }, g, '같은 번호, 같은 물체');
+    S('text', { x: xk, y: 40, 'font-size': 12.5, 'class': 'mute' }, g, '내가 그 옆을 지나는 시간과 칸의 값');
+    [[xa, Xa], [xb, Xb]].forEach(function (p) {
+      S('rect', { x: p[0], y: top, width: pw, height: ph, style: 'fill:var(--surface);stroke:var(--rule)' }, g);
+      [-3, 0, 3].forEach(function (u) { if (p[0] === xb && u === 0) return; S('text', { x: p[1](u), y: top + ph + 18, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, (u > 0 ? '+' : '') + u + 'm'); });
+    });
+    [-1.5, 1.5].forEach(function (u) { S('line', { x1: Xa(u), y1: top, x2: Xa(u), y2: top + ph, style: 'stroke:var(--rule);stroke-dasharray:6 7' }, g); });
+    [0, 30, 60, 90].forEach(function (d) { S('text', { x: xa - 8, y: Yd(d) + 4, 'text-anchor': 'end', 'font-size': 11.5, 'class': 'mute' }, g, d ? d + 'm' : '0'); });
+    [0, 1, 2, 3].forEach(function (t) { S('text', { x: xb - 8, y: Yk(t / snap.DT) + 4, 'text-anchor': 'end', 'font-size': 11.5, 'class': 'mute' }, g, t ? t + '초' : '지금'); });
+    var arrow = function (x, y, v) { if (v) S('line', { x1: x, y1: y, x2: x, y2: y - v * 0.9, style: 'stroke:var(--ink-2);stroke-width:1.5', 'marker-end': 'url(#ah)' }, g); };
+    // 왼쪽: 지금의 도로
+    snap.obs.forEach(function (o) {
+      var x = Xa(o.x), y = Yd(-o.z), bw = 2 * o.hx / (2 * HW) * pw, bh = Math.max(8, 2 * o.hz / far * ph);
+      var tipA = o.label + (o.sub ? ' · ' + o.sub : '') + ' · 지금 ' + Math.round(-o.z) + 'm 앞';
+      if (o.item) { hover(S('path', { d: 'M' + x + ' ' + (y - 8) + 'l7 8l-7 8l-7-8z', style: 'fill:var(--series-3)' }, g), tipA); badge(x + 20, y, o.n); return; }
+      if (o.hz < 1) hover(S('path', { d: 'M' + x + ' ' + (y - 7) + 'l6 13h-12z', style: 'fill:var(--obstacle)' }, g), tipA);
+      else hover(S('rect', { x: x - bw / 2, y: y - bh / 2, width: bw, height: bh, rx: 3, style: 'fill:var(--obstacle)' }, g), tipA);
+      arrow(x, y - Math.max(bh / 2, 7) - 3, o.v);
+      badge(o.x > 1 ? x - bw / 2 - 14 : x + Math.max(bw / 2, 6) + 14, y, o.n);
+    });
+    var rx = Xa(snap.start), ry = Yd(0) - 4; S('path', { d: 'M' + rx + ' ' + (ry - 12) + 'l7 16h-14z', style: 'fill:var(--series-1)' }, g); arrow(rx, ry - 15, snap.V);
+    S('text', { x: rx - 12, y: ry + 2, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 600 }, g, '나');
+    // 오른쪽: 격자
+    var M = snap.M, cw = pw / M, ch = ph / (K + 1);
+    for (var k = 0; k <= K; k++) for (var i = 0; i < M; i++) {
+      var c = snap.C[k * M + i]; if (Math.abs(c) < 0.5) continue;
+      var t = c > 0 ? Math.min(1, Math.log(1 + c) / Math.log(1001)) : Math.min(1, -c / 20);
+      S('rect', { x: (xb + i * cw).toFixed(2), y: (top + ph - (k + 1) * ch).toFixed(2), width: (cw + 0.4).toFixed(2), height: (ch + 0.4).toFixed(2), style: 'fill:' + (c > 0 ? 'var(--div-pos)' : 'var(--div-neg)') + ';opacity:' + (0.12 + 0.88 * t).toFixed(2) }, g);
+    }
+    var d = ''; for (var k2 = 0; k2 <= K; k2++) d += (k2 ? 'L' : 'M') + Xb(snap.U[k2]).toFixed(1) + ' ' + Yk(k2).toFixed(1);
+    S('path', { d: d, style: 'fill:none;stroke:var(--surface);stroke-width:5;stroke-linejoin:round' }, g); S('path', { d: d, style: 'fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round' }, g);
+    S('path', { d: 'M' + Xb(snap.start) + ' ' + (top + ph + 5) + 'l6 12h-12z', style: 'fill:var(--series-1)' }, g);
+    S('text', { x: Xb(snap.start) + 11, y: top + ph + 17, 'font-size': 12, 'font-weight': 600 }, g, '나');
+    var why = { 0: '부딪힘', 1: '한 번 점프면 넘음', 2: '공중에서 한 번 더 뛰면 넘음', 3: '두 번 점프면 넘음' };
+    var say = function (o) { var rows = o.k1 - o.k0 + 1; return o.label + (o.sub ? ' (' + o.sub + ')' : '') + ': ' + (rows > 1 ? (o.k0 * snap.DT).toFixed(1) + '~' + ((o.k1 + 1) * snap.DT).toFixed(1) + '초 뒤에 나란함, ' : (o.k0 * snap.DT).toFixed(1) + '초 뒤에 지나감, ') + '칸의 값 ' + Math.round(o.val) + (o.item ? ' (먹으면 이득)' : ' (' + why[o.jmp] + ')'); };
+    snap.obs.forEach(function (o) {
+      var lo = Math.max(-HW, o.x - o.hx - (o.item ? 0.26 : 0.34)), hi = Math.min(HW, o.x + o.hx + (o.item ? 0.26 : 0.34)), mid = (o.k0 + o.k1) / 2;
+      hover(S('rect', { x: Xb(lo), y: Yk(o.k1 + 0.5), width: Xb(hi) - Xb(lo), height: Yk(o.k0 - 0.5) - Yk(o.k1 + 0.5), style: 'fill:transparent' }, g), say(o));
+      if (o.item || o.k1 - o.k0 < 3) badge(Xb(o.x), Yk(o.k0 - 2.6), o.n); else badge(Xb((lo + hi) / 2), Yk(mid), o.n);
+    });
+    // 가운데 화살표
+    var mx = (xa + pw + xb - 34) / 2, my = top + ph / 2;
+    S('text', { x: mx, y: my - 24, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, '만나는');
+    S('text', { x: mx, y: my - 10, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, '순간으로');
+    S('line', { x1: mx - 22, y1: my + 2, x2: mx + 22, y2: my + 2, style: 'stroke:var(--ink-2);stroke-width:1.5', 'marker-end': 'url(#ah)' }, g);
+    S('text', { x: mx, y: my + 22, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, '옮겨 그림');
+    // 번호 풀이
+    snap.obs.forEach(function (o, n) {
+      var y = top + 14 + n * 70, t0 = (o.k0 * snap.DT), t1 = ((o.k1 + 1) * snap.DT), rows = o.k1 - o.k0 + 1;
+      badge(xk + 9, y, o.n);
+      S('text', { x: xk + 26, y: y + 4, 'font-size': 13, 'font-weight': 600 }, g, o.label + (o.sub ? ' · ' + o.sub : ''));
+      S('text', { x: xk + 26, y: y + 22, 'font-size': 12 }, g, (rows > 1 ? t0.toFixed(1) + '~' + t1.toFixed(1) + '초 뒤 나란함 · ' + rows + '줄' : t0.toFixed(1) + '초 뒤 지나감 · 1줄'));
+      S('text', { x: xk + 26, y: y + 39, 'font-size': 12, 'class': 'mute' }, g, '값 ' + Math.round(o.val) + (o.item ? ' (먹으면 이득)' : ' (' + why[o.jmp] + ')'));
+    });
+    var ly = top + 14 + snap.obs.length * 70 + 4;
+    S('line', { x1: xk, y1: ly, x2: xk + 18, y2: ly, style: 'stroke:var(--ink);stroke-width:2' }, g); S('text', { x: xk + 26, y: ly + 4, 'font-size': 12 }, g, '고른 길 (값의 합이 가장 작음)');
+    window.__gridSnap = { obs: snap.obs.map(function (o) { return [o.n, o.k0, o.k1, o.jmp, Math.round(o.val)]; }), cost: snap.cost };
+  })();
+
+  /* ---------- 가장 싼 길 계산의 작은 예 ---------- */
+  (function () {
+    var Cc = [[0, 0, 0, 0, 0], [0, 0, 9, 9, 0], [0, 9, 9, 0, 0], [2, 0, 9, 0, 3]], R = 4, N = 5, G = [], NX = [], k, i, j;
+    G[R - 1] = Cc[R - 1].slice();
+    for (k = R - 2; k >= 0; k--) { G[k] = []; NX[k] = []; for (i = 0; i < N; i++) { var b = 1e9, bj = i; [i, i - 1, i + 1].forEach(function (q) { if (q < 0 || q >= N) return; var v = G[k + 1][q] + Math.abs(q - i); if (v < b) { b = v; bj = q; } }); G[k][i] = Cc[k][i] + b; NX[k][i] = bj; } }
+    var cw = 92, ch = 66, x0 = 96, y0 = 10, w = x0 + N * cw + 20, h = y0 + R * ch + 46, g = svg('dpFig', w, h, '5칸 4줄짜리 예: 끝에서부터 거꾸로 값을 채우고 가장 싼 길을 찾는다');
+    var X = function (c) { return x0 + c * cw; }, Y = function (r) { return y0 + (R - 1 - r) * ch; };
+    var path = [[0, 2]]; for (k = 0; k < R - 1; k++) path.push([k + 1, NX[k][path[k][1]]]);
+    var onPath = function (r, c) { return path.some(function (p) { return p[0] === r && p[1] === c; }); };
+    for (k = 0; k < R; k++) {
+      S('text', { x: x0 - 12, y: Y(k) + ch / 2 + 4, 'text-anchor': 'end', 'font-size': 12.5, 'class': 'mute' }, g, k === 0 ? '지금' : k === R - 1 ? '맨 끝 줄' : (k + 1) + '번째 줄');
+      for (i = 0; i < N; i++) {
+        var blocked = Cc[k][i] >= 9;
+        var cell = S('rect', { x: X(i) + 2, y: Y(k) + 2, width: cw - 4, height: ch - 4, rx: 6, style: 'fill:' + (blocked ? 'var(--div-pos)' : 'var(--surface)') + ';fill-opacity:' + (blocked ? 0.22 : 1) + ';stroke:' + (onPath(k, i) ? 'var(--ink)' : 'var(--rule)') + ';stroke-width:' + (onPath(k, i) ? 2 : 1) }, g);
+        hover(cell, k === R - 1 ? '맨 끝 줄: 칸 값 그대로 ' + Cc[k][i] : '칸 값 ' + Cc[k][i] + ' + 윗줄에서 가장 싼 ' + G[k + 1][NX[k][i]] + (NX[k][i] !== i ? ' + 옆으로 가는 값 1' : '') + ' = ' + G[k][i]);
+        S('text', { x: X(i) + 10, y: Y(k) + 19, 'font-size': 11, 'class': 'mute' }, g, '칸 값 ' + Cc[k][i]);
+        S('text', { x: X(i) + cw / 2, y: Y(k) + ch - 14, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 600, 'class': 'monot' }, g, G[k][i]);
+      }
+    }
+    for (k = 0; k < R - 1; k++) { var a = path[k], b2 = path[k + 1]; S('line', { x1: X(a[1]) + cw / 2 + (b2[1] - a[1]) * 14, y1: Y(a[0]) + 6, x2: X(b2[1]) + cw / 2 - (b2[1] - a[1]) * 14, y2: Y(b2[0]) + ch - 6, style: 'stroke:var(--ink);stroke-width:2', 'marker-end': 'url(#ah2)' }, g); }
+    S('defs', {}, g).innerHTML = '<marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker>';
+    S('path', { d: 'M' + (X(2) + cw / 2) + ' ' + (Y(0) + ch + 4) + 'l7 16h-14z', style: 'fill:var(--series-1)' }, g);
+    S('text', { x: X(2) + cw / 2 + 14, y: Y(0) + ch + 20, 'font-size': 12.5 }, g, '나 · 여기서 끝까지 가장 싼 값이 ' + G[0][2]);
+  })();
+
+  /* ---------- 점프 높이 ---------- */
+  (function () {
+    var w = 680, h = 318, pl = 40, pt = 16, pb = 44, cx1 = 300, bx0 = 334, slot = 38, top = 3.6;
+    var obst = [['콘', 0.8], ['방호벽', 0.85], ['울타리', 1.15], ['승용차', 1.5], ['사람', 1.8], ['키오스크', 2.4], ['버스', 3.4]], bx1 = bx0 + obst.length * slot;
+    var g = svg('jumpFig', w, h, '왼쪽은 한 번 점프와 두 번 점프의 높이 곡선, 오른쪽은 같은 눈금으로 그린 장애물 높이. 1.22m 선 아래는 한 번, 2.05m 선 아래는 두 번 점프로 넘는다');
+    var X = function (t) { return pl + t / 1.3 * (cx1 - pl); }, Y = function (y) { return h - pb - y / top * (h - pt - pb); };
+    var one = function (t) { return t <= 0 || t >= 0.76 ? 0 : 7.6 * t - 10 * t * t; }, two = function (t) { var q = t - 0.38; return q < 0 ? null : Math.max(0, 1.444 + 6.8 * q - 10 * q * q); };
+    [0, 1, 2, 3].forEach(function (y) { S('line', { x1: pl, y1: Y(y), x2: cx1, y2: Y(y), style: 'stroke:var(--grid)' }, g); S('line', { x1: bx0, y1: Y(y), x2: bx1, y2: Y(y), style: 'stroke:var(--grid)' }, g); S('text', { x: pl - 8, y: Y(y) + 4, 'text-anchor': 'end', 'font-size': 11.5, 'class': 'mute' }, g, y + (y === 3 ? 'm' : '')); });
+    [0, 0.25, 0.5, 0.75, 1, 1.25].forEach(function (t) { S('text', { x: X(t), y: Y(0) + 16, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, t); });
+    S('text', { x: (pl + cx1) / 2, y: Y(0) + 32, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, '뛴 뒤의 시간 (초)');
+    S('text', { x: pl + 6, y: pt + 10, 'font-size': 12, 'font-weight': 600 }, g, '점프 높이'); S('text', { x: bx0 + 4, y: pt + 10, 'font-size': 12, 'font-weight': 600 }, g, '장애물 높이 (같은 눈금)');
+    S('line', { x1: pl, y1: Y(0), x2: cx1, y2: Y(0), style: 'stroke:var(--rule)' }, g); S('line', { x1: bx0, y1: Y(0), x2: bx1, y2: Y(0), style: 'stroke:var(--rule)' }, g);
+    // 장애물 막대
+    obst.forEach(function (o, i) {
+      var x = bx0 + i * slot + slot / 2, y = Y(o[1]), bw = 16;
+      var bar = S('path', { d: 'M' + (x - bw / 2) + ' ' + Y(0) + 'V' + (y + 4) + 'a4 4 0 0 1 4 -4h' + (bw - 8) + 'a4 4 0 0 1 4 4V' + Y(0) + 'z', style: 'fill:var(--obstacle)' }, g);
+      S('text', { x: x, y: Y(0) + 16, 'text-anchor': 'middle', 'font-size': 11 }, g, o[0]); S('text', { x: x, y: Y(0) + 30, 'text-anchor': 'middle', 'font-size': 11, 'class': 'mute monot' }, g, o[1] + 'm');
+      hover(S('rect', { x: x - slot / 2, y: pt, width: slot, height: Y(0) - pt + 34, style: 'fill:transparent' }, g), o[0] + ' ' + o[1] + 'm: ' + (o[1] <= 1.22 ? '한 번 점프로 넘음' : o[1] <= 2.05 ? '두 번 점프로 넘음' : '못 넘음. 옆으로 피하거나 부스트로 들이받음')); bar.setAttribute('pointer-events', 'none');
+    });
+    // 넘을 수 있는 한계: 두 그림에 걸친 선
+    [[1.22, '한 번 점프'], [2.05, '두 번 점프']].forEach(function (l) {
+      S('line', { x1: pl, y1: Y(l[0]), x2: bx1 + 4, y2: Y(l[0]), style: 'stroke:var(--ink-2);stroke-width:1' }, g);
+      S('text', { x: bx1 + 10, y: Y(l[0]) - 3, 'font-size': 11.5 }, g, l[1]); S('text', { x: bx1 + 10, y: Y(l[0]) + 12, 'font-size': 11.5, 'class': 'mute' }, g, l[0] + 'm까지');
+    });
+    S('line', { x1: pl, y1: Y(1.08), x2: cx1, y2: Y(1.08), style: 'stroke:var(--series-3);stroke-width:1.5;stroke-dasharray:5 4' }, g);
+    var d1 = '', d2 = '', t;
+    for (t = 0; t <= 0.7601; t += 0.02) d1 += (d1 ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(one(t)).toFixed(1);
+    for (t = 0.38; t <= 1.2301; t += 0.02) d2 += (d2 ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(two(t)).toFixed(1);
+    S('path', { d: d2, style: 'fill:none;stroke:var(--series-4);stroke-width:2' }, g); S('path', { d: d1, style: 'fill:none;stroke:var(--series-1);stroke-width:2' }, g);
+    S('circle', { cx: X(0.38), cy: Y(1.444), r: 4, style: 'fill:var(--series-1);stroke:var(--surface);stroke-width:2' }, g); S('circle', { cx: X(0.72), cy: Y(2.6), r: 4, style: 'fill:var(--series-4);stroke:var(--surface);stroke-width:2' }, g);
+    S('text', { x: X(0.38) - 8, y: Y(1.444) - 8, 'text-anchor': 'end', 'font-size': 11.5 }, g, '1.44m'); S('text', { x: X(0.72), y: Y(2.6) - 9, 'text-anchor': 'middle', 'font-size': 11.5 }, g, '2.6m');
+    // 시간대별 높이 읽기
+    for (t = 0; t < 1.2499; t += 0.05) (function (t0) {
+      var tm = t0 + 0.025, a = one(tm), b2 = two(tm);
+      hover(S('rect', { x: X(t0), y: pt, width: X(t0 + 0.05) - X(t0), height: Y(0) - pt, style: 'fill:transparent' }, g), tm.toFixed(2) + '초: ' + (tm < 0.76 ? '한 번 점프 ' + a.toFixed(2) + 'm' : '한 번 점프는 이미 착지') + (b2 != null ? ' · 꼭대기에서 한 번 더 뛰면 ' + b2.toFixed(2) + 'm' : ''));
+    })(t);
+    legend('jumpLegend', [['한 번 점프', 'var(--series-1)', 'line'], ['꼭대기에서 한 번 더', 'var(--series-4)', 'line'], ['이 아래에서만 아이템을 먹음 (1.08m)', 'var(--series-3)', 'dash'], ['넘을 수 있는 한계', 'var(--ink-2)', 'line'], ['장애물', 'var(--obstacle)']]);
+  })();
+
+  /* ---------- 조향 지연 보정 ---------- */
+  (function () {
+    var dt = 1 / 60, DT = 0.075, CELL = 0.115, vLat = 5.8, a = Math.min(1, dt * 8), goal = 6, T = 0.9, n = Math.round(T / dt);
+    // 걸음마다 다시 계획한다: 지금 칸(U0)에서 목표 쪽으로 한 줄에 2칸(U1). 보정 없음 = 다음 칸 중심을 쫓음, 보정 있음 = 길의 기울기 + 지연 상쇄
+    function run(comp) { var u = 0, vx = 0, out = [0]; for (var i = 0; i < n; i++) { var c = Math.round(u / CELL), U0 = c * CELL, U1 = (c + Math.max(-2, Math.min(2, goal - c))) * CELL, cmd;
+      if (comp) { var want = (U1 - U0) / DT + (U0 - u) * 6; cmd = vx + (want - vx) / a; } else cmd = (U1 - u) / DT;
+      cmd = Math.max(-vLat, Math.min(vLat, cmd)); vx += (cmd - vx) * a; u += vx * dt; out.push(u); } return out; }
+    var plan = []; for (var pi = 0; pi <= n; pi++) plan.push(Math.min(goal * CELL, 2 * CELL / DT * pi * dt));
+    var A = run(false), B = run(true), w = 660, h = 280, pl = 44, pr = 96, pt = 14, pb = 36, g = svg('lagFig', w, h, '옆으로 0.69미터 옮기라는 명령에 대한 위치 반응. 보정이 없으면 늦고 지나친다');
+    var X = function (t) { return pl + t / T * (w - pl - pr); }, Y = function (y) { return h - pb - y / 0.9 * (h - pt - pb); };
+    [0, 0.2, 0.4, 0.6, 0.8].forEach(function (y) { S('line', { x1: pl, y1: Y(y), x2: w - pr, y2: Y(y), style: 'stroke:var(--grid)' }, g); S('text', { x: pl - 8, y: Y(y) + 4, 'text-anchor': 'end', 'font-size': 11.5, 'class': 'mute' }, g, y.toFixed(1) + (y === 0.8 ? 'm' : '')); });
+    [0, 0.2, 0.4, 0.6, 0.8].forEach(function (t) { S('text', { x: X(t), y: h - pb + 18, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, t.toFixed(1) + (t === 0.8 ? '초' : '')); });
+    S('line', { x1: pl, y1: Y(0), x2: w - pr, y2: Y(0), style: 'stroke:var(--rule)' }, g);
+    S('line', { x1: pl, y1: Y(goal * CELL), x2: w - pr, y2: Y(goal * CELL), style: 'stroke:var(--ink-2);stroke-width:1;stroke-dasharray:2 4' }, g); S('text', { x: w - pr + 8, y: Y(goal * CELL) - 8, 'font-size': 11.5, 'class': 'mute' }, g, '목표 0.69m');
+    function line(arr, st) { var d = ''; arr.forEach(function (y, i) { d += (i ? 'L' : 'M') + X(i * dt).toFixed(1) + ' ' + Y(y).toFixed(1); }); return S('path', { d: d, style: 'fill:none;stroke-width:2;' + st }, g); }
+    line(plan, 'stroke:var(--ink-2);stroke-dasharray:5 4'); line(A, 'stroke:var(--series-2)'); line(B, 'stroke:var(--series-1)');
+    var mxA = Math.max.apply(null, A), iA = A.indexOf(mxA);
+    S('circle', { cx: X(iA * dt), cy: Y(mxA), r: 4, style: 'fill:var(--series-2);stroke:var(--surface);stroke-width:2' }, g); S('text', { x: X(iA * dt), y: Y(mxA) - 10, 'text-anchor': 'middle', 'font-size': 11.5 }, g, '지나침 ' + Math.round((mxA - goal * CELL) * 100) + 'cm');
+    S('text', { x: w - pr + 8, y: Y(A[n]) + 16, 'font-size': 11.5 }, g, '보정 없음'); S('text', { x: w - pr + 8, y: Y(B[n]) + 4, 'font-size': 11.5 }, g, '보정 있음');
+    var cross = S('line', { x1: 0, y1: pt, x2: 0, y2: h - pb, style: 'stroke:var(--ink-2);stroke-width:1;visibility:hidden' }, g), hit = S('rect', { x: pl, y: pt, width: w - pl - pr, height: h - pt - pb, style: 'fill:transparent' }, g);
+    var mv = function (e) { var r = g.getBoundingClientRect(), t = Math.max(0, Math.min(T, ((e.clientX - r.left) / r.width * w - pl) / (w - pl - pr) * T)), i = Math.round(t / dt); cross.setAttribute('x1', X(i * dt)); cross.setAttribute('x2', X(i * dt)); cross.style.visibility = 'visible'; tip.textContent = (i * dt).toFixed(2) + '초 · 계획 ' + plan[i].toFixed(2) + 'm · 보정 없음 ' + A[i].toFixed(2) + 'm · 보정 있음 ' + B[i].toFixed(2) + 'm'; tip.classList.add('on'); var tr = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(window.innerWidth - tr.width - 8, e.clientX + 12)) + 'px'; tip.style.top = Math.max(8, e.clientY - tr.height - 12) + 'px'; };
+    hit.addEventListener('pointermove', mv); hit.addEventListener('pointerenter', mv); hit.addEventListener('pointerleave', function () { tip.classList.remove('on'); cross.style.visibility = 'hidden'; });
+    legend('lagLegend', [['계획이 기대한 위치', 'var(--ink-2)', 'dash'], ['보정 없음', 'var(--series-2)', 'line'], ['보정 있음', 'var(--series-1)', 'line']]);
+    var rows = []; for (var i = 0; i <= n; i += 6) rows.push([(i * dt).toFixed(1) + '초', plan[i].toFixed(2), A[i].toFixed(2), B[i].toFixed(2)]);
+    table('lagTable', ['시간', '계획 (m)', '보정 없음 (m)', '보정 있음 (m)'], rows);
+    var t90 = function (arr) { for (var q = 0; q < arr.length; q++) if (arr[q] >= 0.9 * goal * CELL) return q * dt; return null; };
+    window.__lag = { overA: mxA - goal * CELL, overB: Math.max.apply(null, B) - goal * CELL, a30: A[18], b30: B[18], p30: plan[18], t90A: t90(A), t90B: t90(B) };
+    flat['lag.over'] = Math.round((mxA - goal * CELL) * 100); bind();
+  })();
+
+  /* ---------- 버전마다 100번의 결과 ---------- */
+  var VER = D.story;
+  (function () {
+    var ids = VER.map(function (v) { return v.id; }), w = 900, rowH = 40, padL = 214, padR = 96, h = ids.length * rowH + 30, g = svg('verChart', w, h, '버전마다 100번의 주행 결과: 완주와 끝난 이유'), bw = w - padL - padR, keys = ['fin', 'veh', 'ped', 'obj', 'batt'];
+    [0, 25, 50, 75, 100].forEach(function (t) { var x = padL + t / 100 * bw; S('line', { x1: x, y1: 4, x2: x, y2: h - 24, style: 'stroke:var(--grid)' }, g); S('text', { x: x, y: h - 8, 'text-anchor': 'middle', 'font-size': 11.5, 'class': 'mute' }, g, t + (t === 100 ? '번' : '')); });
+    ids.forEach(function (id, r) {
+      var v = V[id], y = r * rowH + 10, x = padL, vals = { fin: v.finished, veh: v.veh, ped: v.ped, obj: v.obj, batt: v.batt + (v.other || 0) }, last = keys.filter(function (k) { return vals[k] > 0; }).pop();
+      S('text', { x: padL - 12, y: y + 15, 'text-anchor': 'end', 'font-size': 13.5 }, g, VER[r].short);
+      keys.forEach(function (k) {
+        var n = vals[k]; if (!n) return; var len = n / v.runs * bw, x1 = x + (x > padL ? 2 : 0), l = len - (x > padL ? 2 : 0), el;
+        if (k === last && l > 5) el = S('path', { d: 'M' + x1 + ' ' + y + 'h' + (l - 4) + 'a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-' + (l - 4) + 'z', style: 'fill:' + C[k] }, g); else el = S('rect', { x: x1, y: y, width: Math.max(1, l), height: 22, style: 'fill:' + C[k] }, g);
+        hover(el, VER[r].short + ' · ' + CN[k] + ' ' + n + '번'); x += len;
+      });
+      S('text', { x: padL + bw + 10, y: y + 15, 'font-size': 13.5, 'font-weight': 600 }, g, '완주 ' + v.finished);
+    });
+    legend('verLegend', keys.map(function (k) { return [CN[k], C[k]]; }));
+    table('verTable', ['버전', '완주', '차량', '사람 등', '시설물', '배터리', '점프 (주행당)', '부스트 (주행당)'], ids.map(function (id, r) { var v = V[id]; return [VER[r].short, v.finished, v.veh, v.ped, v.obj, v.batt + (v.other || 0), (v.jumps / v.runs).toFixed(1), (v.boosts / v.runs).toFixed(1)]; }));
+    var ol = document.getElementById('verlist');
+    VER.forEach(function (s) { var v = V[s.id], li = H('li', {}, ol), tag = H('div', { 'class': 'tag' }, li); tag.appendChild(document.createTextNode(s.tag)); H('b', {}, tag, v.finished + ' / ' + v.runs); var body = H('div', {}, li); H('h4', {}, body, s.title); s.text.forEach(function (p) { H('p', {}, body).innerHTML = p; }); });
+  })();
+
+  /* ---------- 기록에서 꺼낸 장면 ---------- */
+  (function () {
+    var host = document.getElementById('sceneCards');
+    legend('sceneLegend', [['부딪히는 칸', 'var(--div-pos)'], ['뛰어넘을 수 있다고 본 칸', 'var(--series-4)'], ['배터리', 'var(--series-3)'], ['그 순간 계획한 길', 'var(--ink)', 'line'], ['0.1초 전의 길', 'var(--series-1)', 'dash']]);
+    D.scenes.forEach(function (sc) {
+      var card = H('div', { 'class': 'card' }, host); H('h4', {}, card, sc.title); H('p', { 'class': 'where' }, card, sc.where);
+      var w = 270, h = 250, pl = 30, pt = 6, pb = 20, hw = sc.hw, rows = sc.rows, box = H('div', {}, card);
+      var g = S('svg', { viewBox: '0 0 ' + w + ' ' + h, width: '100%', role: 'img', 'aria-label': sc.title + ' 장면의 시공간 격자', style: 'display:block;max-width:330px' }, box);
+      var X = function (u) { return pl + (u + hw) / (2 * hw) * (w - pl - 6); }, Y = function (k) { return h - pb - k / rows * (h - pt - pb); };
+      S('rect', { x: pl, y: pt, width: w - pl - 6, height: h - pt - pb, style: 'fill:var(--surface);stroke:var(--rule)' }, g);
+      [0, 1, 2, 3].forEach(function (s) { var k = s / 0.075; if (k > rows) return; S('text', { x: pl - 5, y: Y(k) + 4, 'text-anchor': 'end', 'font-size': 10.5, 'class': 'mute' }, g, s ? s + '초' : '지금'); });
+      sc.obs.forEach(function (o) {
+        var x1 = Math.max(pl, X(o.u - o.hx - 0.34)), x2 = Math.min(w - 6, X(o.u + o.hx + 0.34)), y1 = Y(Math.min(rows, o.k1 + 1)), y2 = Y(o.k0); if (x2 <= x1 || y2 <= y1) return;
+        var r = S('rect', { x: x1, y: y1, width: x2 - x1, height: Math.max(3, y2 - y1), rx: 2, style: 'fill:' + (o.cls === 2 ? 'var(--series-4)' : 'var(--div-pos)') + ';fill-opacity:' + (o.cls === 2 ? 0.55 : 0.6) }, g);
+        hover(r, o.name + (o.cls === 2 ? ' (넘을 수 있음)' : '') + ' · ' + (o.k0 * 0.075).toFixed(2) + '~' + ((o.k1 + 1) * 0.075).toFixed(2) + '초 뒤에 나란함');
+        if (o.show && o.at === 'left') S('text', { x: pl - 5, y: (y1 + y2) / 2 + 4, 'text-anchor': 'end', 'font-size': 10.5 }, g, o.name);
+        else if (o.show) { var mid = o.lx != null ? X(o.lx) : (x1 + x2) / 2, tw = o.name.length * 10.5, an = mid - tw / 2 < pl + 2 ? 'start' : mid + tw / 2 > w - 8 ? 'end' : 'middle';
+          S('text', { x: an === 'start' ? pl + 3 : an === 'end' ? w - 9 : mid, y: y1 - 3 < pt + 10 ? y1 + 11 : y1 - 3, 'text-anchor': an, 'font-size': 10.5 }, g, o.name); }
+      });
+      (sc.items || []).forEach(function (it) { var x = X(it.u), y = Y(it.k + 0.5); S('path', { d: 'M' + x + ' ' + (y - 6) + 'l5 6l-5 6l-5-6z', style: 'fill:var(--series-3);stroke:var(--surface);stroke-width:1' }, g); if (it.name) S('text', { x: x + 8, y: y + 4, 'font-size': 10.5 }, g, it.name); });
+      sc.paths.forEach(function (p) { var d = '', col = p.alt ? 'var(--series-1)' : 'var(--ink)', pts = []; p.u.forEach(function (u, i) { var k = i * 4; if (k > rows) return; pts.push([X(u), Y(k)]); d += (d ? 'L' : 'M') + X(u).toFixed(1) + ' ' + Y(k).toFixed(1); });
+        S('path', { d: d, style: 'fill:none;stroke:var(--surface);stroke-width:4.5;stroke-linejoin:round' }, g); S('path', { d: d, style: 'fill:none;stroke:' + col + ';stroke-width:2;stroke-linejoin:round' + (p.alt ? ';stroke-dasharray:5 4' : '') }, g);
+        if (!p.alt) pts.forEach(function (q, i) { if (i) S('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 2.6, style: 'fill:' + col + ';stroke:var(--surface);stroke-width:1' }, g); }); });
+      var rx = X(sc.x), ry = Y(0); S('path', { d: 'M' + rx + ' ' + (ry - 4) + 'l5 12h-10z', style: 'fill:var(--series-1)' }, g);
+      H('p', {}, card).innerHTML = sc.note;
+    });
+  })();
+
+  /* ---------- 검증 표 ---------- */
+  (function () {
+    var t = document.getElementById('verifyTable'), rows = [[fin.clear, '맑은 날 · 시드 1~100', '고치면서 본 주행'], [fin.held, '맑은 날 · 시드 101~200', '처음 보는 주행'], [fin.rain, '비 오는 날 · 시드 1~100', '좌우 반응이 느린 조건'], [fin.slow, '한 걸음 1/30초 · 시드 1~100', '느린 기기를 흉내 낸 조건']];
+    var tr = H('tr', {}, H('thead', {}, t)); ['조건', '완주', '끝난 이유', '점프', '부스트', '들이받기'].forEach(function (x, i) { H('th', i ? { 'class': 'n' } : {}, tr, x); });
+    var tb = H('tbody', {}, t);
+    rows.forEach(function (r) { var v = V[r[0]], x = H('tr', {}, tb), why = []; if (v.veh) why.push('차량 ' + v.veh); if (v.ped) why.push('사람 등 ' + v.ped); if (v.obj) why.push('시설물 ' + v.obj); if (v.batt) why.push('배터리 ' + v.batt);
+      var c0 = H('td', { style: 'white-space:nowrap' }, x, r[1]); H('span', { style: 'display:block;font-size:13px;color:var(--ink-2)' }, c0, r[2]); var c = H('td', { 'class': 'n' }, x); H('span', { 'class': 'status ' + (v.finished === v.runs ? 'ok' : 'part') }, c, v.finished + ' / ' + v.runs);
+      H('td', { 'class': 'n' }, x, why.join(', ') || '없음'); H('td', { 'class': 'n' }, x, (v.jumps / v.runs).toFixed(1)); H('td', { 'class': 'n' }, x, (v.boosts / v.runs).toFixed(1)); H('td', { 'class': 'n' }, x, (v.smash / v.runs).toFixed(2)); });
+  })();
+})();
+
+</script>
+</body>
+</html>
