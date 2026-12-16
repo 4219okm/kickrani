@@ -2,6 +2,7 @@
 // delivery bike, water deer, pickups and obstacles.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
 import { mesh, labelMesh, C as CC, night } from './city.js';
 import * as PPL from './people.js';
@@ -17,9 +18,8 @@ const _a = V(), _b = V(), _c = V(), _d = V(), _q1 = Q(), _q2 = Q(), _q3 = Q();
 export const M = {};
 export function initActors(assets) {
   M.assets = assets;
-  M.tire = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: .85 });
-  M.rim = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: .25, metalness: 1 });
-  M.darkRim = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: .35, metalness: .9 });
+  // the wheels' tyre, dark rim, hub and spokes: [colour, roughness, metalness] (see wheel)
+  M.wheel = wheelMat([[0x151517, .85, 0], [0x2b2e33, .35, .9], [0xe8ecf0, .12, 1], [0xc9ced4, .25, 1]]);
   M.glass = new THREE.MeshPhysicalMaterial({ color: 0x0c1118, roughness: .04, metalness: .85, envMapIntensity: 1.6, clearcoat: 1 });
   M.chrome = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: .12, metalness: 1 });
   M.black = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: .55, metalness: .2 });
@@ -86,13 +86,30 @@ function rotWorld(bone, axis, ang) {
   bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_q1)); bone.updateMatrixWorld(true);
 }
 /* ---------- the scooter ---------- */
+// A wheel is one mesh of one material, so it costs one draw and one more for its shadow (four materials made it four and four).
+// Each part keeps its own look: its colour is in its vertices, its roughness and metalness in its own texel of a tiny texture
+function wheelMat(parts) {
+  const d = new Uint8Array(parts.length * 4);
+  parts.forEach(([, r, m], i) => { d[i * 4 + 1] = Math.round(r * 255); d[i * 4 + 2] = Math.round(m * 255); d[i * 4 + 3] = 255; });   // read: roughness g, metalness b
+  const t = new THREE.DataTexture(d, parts.length, 1); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, roughnessMap: t, metalnessMap: t });
+  m.userData.parts = parts; return m;
+}
 function wheel(r, w) {
   const g = new THREE.Group();
-  const k = r + ':' + w;
-  g.add(mesh(G('tire' + k, () => new THREE.CylinderGeometry(r, r, w, 28).rotateZ(Math.PI / 2)), M.tire));
-  g.add(mesh(G('drim' + k, () => new THREE.CylinderGeometry(r * .62, r * .62, w + .01, 24).rotateZ(Math.PI / 2)), M.darkRim));
-  g.add(mesh(G('hub' + k, () => new THREE.CylinderGeometry(r * .3, r * .3, w + .03, 16).rotateZ(Math.PI / 2)), M.chrome));
-  for (let i = 0; i < 5; i++) { const s = mesh(G('spoke' + k, () => new THREE.BoxGeometry(w + .02, r * .9, .02)), M.rim); s.rotation.x = i * Math.PI / 2.5; g.add(s); }
+  g.add(mesh(G('wheel' + r + ':' + w, () => {
+    const P = M.wheel.userData.parts, all = [];
+    const part = (geo, i) => {   // part i: its colour in every vertex, and every vertex on its texel
+      const n = geo.attributes.position.count, c = new THREE.Color(P[i][0]), col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+      for (let j = 0; j < n; j++) { col[j * 3] = c.r; col[j * 3 + 1] = c.g; col[j * 3 + 2] = c.b; uv[j * 2] = (i + .5) / P.length; uv[j * 2 + 1] = .5; }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); all.push(geo);
+    };
+    part(new THREE.CylinderGeometry(r, r, w, 28).rotateZ(Math.PI / 2), 0);                       // tyre
+    part(new THREE.CylinderGeometry(r * .62, r * .62, w + .01, 24).rotateZ(Math.PI / 2), 1);     // dark rim
+    part(new THREE.CylinderGeometry(r * .3, r * .3, w + .03, 16).rotateZ(Math.PI / 2), 2);       // hub
+    for (let i = 0; i < 5; i++) part(new THREE.BoxGeometry(w + .02, r * .9, .02).rotateX(i * Math.PI / 2.5), 3);   // spokes
+    const m = mergeGeometries(all); for (const x of all) x.dispose(); return m;
+  }), M.wheel));
   return g;
 }
 // The scooter is modelled outside the game (tools/props turns the model into this form) and drawn up in code if it cannot be
