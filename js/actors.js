@@ -706,7 +706,24 @@ export function jersey(asset) {
   for (let i = 0; i < 3; i++) { const b = asset.clone(); b.position.x = (i - 1) * 1.56; b.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(b); }
   return g;
 }
+// the modelled ramp (tools/props, street/ramp.env) is a wedge of its own proportions, narrower and taller than the course's: two
+// stand side by side, each squeezed to half the course's ramp (1.2 m wide, 3.2 m long, 0.55 m high), which also keeps the
+// diamond plate less stretched than one would be
+let RAMP = null;
+function rampModel() {
+  const A = M.assets.obst && M.assets.obst.ramp; if (!A) return null;
+  if (!RAMP) { let src = null; A.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null; src.geometry.userData.shared = 1;
+    src.updateWorldMatrix(true, false); const at = src.matrixWorld.clone(), ge = src.geometry; if (!ge.boundingBox) ge.computeBoundingBox();
+    const bb = ge.boundingBox.clone().applyMatrix4(at), sz = bb.getSize(new THREE.Vector3()), t = A.tex;
+    const fit = new THREE.Matrix4().makeScale(1.2 / sz.x, .55 / sz.y, 3.2 / sz.z).multiply(new THREE.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2)).multiply(at);
+    RAMP = { geo: ge, fit, mat: new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: 1 }) }; }
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) { const o = new THREE.Mesh(RAMP.geo, RAMP.mat); o.matrixAutoUpdate = false; o.matrix.makeTranslation(s * .61, 0, 0).multiply(RAMP.fit); o.castShadow = true; o.receiveShadow = true; g.add(o); }
+  return g;
+}
 export function ramp() {
+  const mo = rampModel();
+  if (mo) { const l = labelMesh('점프!', 1.4, .5, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .19; l.position.set(0, .36, .2); mo.add(l); return mo; }
   const g = new THREE.Group();
   const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(3.2, 0); s.lineTo(3.2, .55); s.lineTo(0, 0);
   const gg = G('ramp', () => new THREE.ExtrudeGeometry(s, { depth: 2.4, bevelEnabled: false }).translate(-1.6, 0, -1.2).rotateY(Math.PI / 2));

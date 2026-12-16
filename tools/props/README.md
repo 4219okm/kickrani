@@ -1,7 +1,7 @@
 # 탈것과 거리 소품 모델 만들기
 
 라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이, 거리 소품 일곱 가지(신호등, 가로등, 버스 정류장,
-공공자전거, 쓰레기통, 소화전, 볼라드), 길을 막는 라바콘과 공사 펜스, 길로 뛰어드는 고라니, 줍는 아이템 셋(커피, 배터리, 헬멧)은
+공공자전거, 쓰레기통, 소화전, 볼라드), 길을 막는 라바콘과 공사 펜스, 점프대, 길로 뛰어드는 고라니, 줍는 아이템 셋(커피, 배터리, 헬멧)은
 3D 생성 도구 **Tripo**로 만든 모델이다.
 내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차·배달 오토바이·거리 소품·장애물·고라니·아이템은 `make.sh`가 모델마다 정해 둔 설정
 (`cars/<이름>.env`, `street/<이름>.env`, `animals/<이름>.env`, `items/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
@@ -384,16 +384,18 @@ A single modern stainless steel street bollard: a simple smooth round post about
 |---|---|---|---|---|---|
 | 라바콘 | `cone` | 1천 7백 / 3천 5백 | 512 / 1024px | 256 / 512px | `street/cone.env` |
 | 공사 펜스 (1.45m 한 칸) | `barrier` | 2천 5백 / 6천 | 512 / 1024px | 256 / 512px | `street/barrier.env` |
+| 점프대 (둘이 나란히) | `ramp` | 1천 5백 / 4천 | 512 / 1024px | 256 / 512px (`_orm`: 거칠기와 금속) | `street/ramp.env` |
 | 고라니 (뼈대를 넣은 것) | `gorani` | 6천 / 1만 2천 | 512 / 1024px | 256 / 512px | `animals/gorani.env` |
 | 커피 (부스트) | `coffee` | 6천 / 6천 | 512 / 1024px | 256 / 512px | `items/coffee.env` |
 | 배터리 | `battery` | 2천 9백 / 6천 | 512 / 1024px | 256 / 512px | `items/battery.env` |
 | 헬멧 (한 번 막아 줌) | `helmet` | 3천 3백 / 6천 | 512 / 1024px | 256 / 512px | `items/helmet.env` |
 
-파일 꼴은 거리 소품과 같다. 여섯 가지 합쳐 내려받는 양은 가벼운 것 약 1.3MB, 자세한 것 약 2.5MB다.
+파일 꼴은 거리 소품과 같다. 점프대를 뺀 여섯 가지 합쳐 내려받는 양은 가벼운 것 약 1.3MB, 자세한 것 약 2.5MB이고, 점프대는 170kB / 420kB다.
 
 ```bash
 ./make.sh cone <내보낸 라바콘.glb>
 ./make.sh barrier <내보낸 펜스.glb>
+./make.sh ramp <내보낸 점프대.glb>
 ./make.sh gorani <내보낸 고라니.glb>
 ./make.sh coffee <내보낸 커피.glb>      # battery, helmet도 같다
 ```
@@ -405,6 +407,8 @@ A single modern stainless steel street bollard: a simple smooth round post about
 - **라바콘·공사 펜스**(`obstacle`) — 기하와 재질을 모두 같이 쓰고, 밤에는 반사띠처럼 전조등 빛을 자기 색으로 되비친다.
   펜스는 1.45m 한 칸짜리 모델 넷을 이어 예전과 같은 5.8m를 만든다. 칸마다 기둥 위 경광등 자리에 게임이 주황 불빛을 얹어 함께 깜빡인다.
   '공사중' 표지는 코드로 만든 펜스에만 있다.
+- **점프대**(`rampModel`) — 모델은 코스의 점프대(길이 3.2m, 너비 2.4m, 높이 0.55m)보다 좁고 높다. 그래서 둘을 나란히 놓고 하나씩 길이 3.2m,
+  너비 1.2m, 높이 0.55m로 맞춘다(한 개를 2.4m로 늘리는 것보다 무늬가 덜 늘어난다). 경사면에 게임이 '점프!' 글씨를 얹는다. 뛰어오르는 판정은 예전 그대로다.
 - **고라니**(`gorani`) — 몸과 목·머리·귀, 다리마다 뼈 둘. 게임이 이 뼈를 돌려 뛰는 동작(앞다리는 뻗었다 접고, 뒷다리는 밀고, 몸은 오르내린다)과
   서서 둘러보는 동작(숨, 고개, 이따금 귀)을 만든다. 동작 파일은 없다.
 - **아이템**(`itemModel`) — 가운데를 원점에 두어 게임이 제자리에서 돌리고 띄운다. 그늘에서도 보이게 자기 색으로 조금 빛나고,
@@ -419,6 +423,8 @@ A single modern stainless steel street bollard: a simple smooth round post about
 - **커피** — 삼각형이 6천 개 아래로 줄지 않는다(골판지 홈을 따라 텍스처 이음새가 많다). 이음새를 넘어 접게 하면(`Permissive`) 텍스처가 찢어져 쓰지 않았다.
   가벼운 것과 자세한 것은 텍스처 크기만 다르다.
 - **배터리·헬멧** — `HEIGHT`를 게임의 예전 크기(0.5m, 0.55m)에 맞췄다.
+- **점프대** — 처음 것(v1)은 경사 꼭대기에 세로 벽판이 솟아 있어(올라가다 벽에 부딪히는 꼴) 쓰지 않았다. 벽 없이 꼭대기에서 끝나는 쐐기라고
+  글에 못 박은 v2를 쓴다. 낮은 쪽이 +z(라이더 쪽)로 나와 돌리지 않는다. `ORM=1 LENGTH=3.2`.
 
 새로 생긴 설정(`build.mjs` 맨 위에도 있다):
 
@@ -433,7 +439,7 @@ A single modern stainless steel street bollard: a simple smooth round post about
 
 ### 만든 글 (장애물·고라니·아이템)
 
-모두 HD 모델(v3.5), 텍스처·PBR 켬, 그림자 빼기(delight) 켬. 2048px로 내보냈다. 면 한도는 라바콘 6만, 공사 펜스 10만, 고라니 15만, 아이템 4만 개.
+모두 HD 모델(v3.5), 텍스처·PBR 켬, 그림자 빼기(delight) 켬. 2048px로 내보냈다. 면 한도는 라바콘 6만, 공사 펜스 10만, 점프대 8만, 고라니 15만, 아이템 4만 개.
 
 라바콘:
 
@@ -450,6 +456,22 @@ A road works safety barrier as one clean realistic model standing upright, seen 
 ```
 
 빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, sign, ground, platform, pedestal, grass, cones, fence mesh, chain link, broken, bent, curved boards, person, vehicle`
+
+점프대 (쓰는 것, v2):
+
+```
+A low portable steel jump ramp for kick scooters standing on the ground, shaped as one simple solid wedge: a flat rectangular sloping top that rises in one straight line from a thin edge on the ground at the front to a straight top edge about knee high at the back, where it ends in a plain vertical back face exactly as high as that edge, with nothing standing up above the slope. Wide and long with a gentle slope. The top is grey diamond plate steel with a yellow and black hazard striped band painted across the high end of the slope, the sides are plain dark grey steel panels with a few bolts. Seen from the side it is a right triangle. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, back wall, backboard, backstop, vertical plate, raised lip, kicker lip, fence, barrier, stairs, steps, rails, handrail, curved ramp, half pipe, quarter pipe, skateboard, scooter, bicycle, person, wheels, platform, pedestal, grass, rust, dirt, multiple ramps`
+
+점프대 (쓰지 않은 것, v1):
+
+```
+A sturdy portable steel jump ramp for kick scooters and bikes standing on the ground: one simple wedge, wide and long with a gentle slope, low at the front and about knee high at the back, its top made of grey diamond plate steel with a yellow and black hazard striped band along the high back edge and down its sides. Seen from the side it is a right triangle. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, stairs, steps, rails, handrail, curved ramp, half pipe, skateboard, scooter, bicycle, person, wheels, platform, pedestal, grass, rust, dirt, multiple ramps`
 
 고라니:
 
@@ -580,7 +602,7 @@ A bright yellow urban bicycle helmet as one clean realistic 3D model, upright as
 - 거리 소품 여섯 가지도 모든 텍스처(색·노멀·거칠기·금속)를 원래 크기로(2048px는 넷으로 나눠) 봤다. 글자 같은 무늬는 가로등 헤드 아랫면과 자전거 다운튜브의 초록 띠에 있어 칠해 지웠다.
   정류장 표지('판교역 정류장'), 도착 안내판(지어낸 노선 번호), 포스터는 게임이 그 위에 그린다. 포스터는 실제 상호가 없는 지어낸 것이다.
 
-- 볼라드, 라바콘, 공사 펜스, 고라니, 아이템 셋도 모든 텍스처를 원래 크기로 봤다. 글자나 로고는 없다. 노멀 그림에는 텍스처 이음새의 선만 있다.
+- 볼라드, 라바콘, 공사 펜스, 점프대, 고라니, 아이템 셋도 모든 텍스처를 원래 크기로 봤다. 글자나 로고는 없다. 노멀 그림에는 텍스처 이음새의 선만 있다.
 
 도구는 글자를 찾아 주지 않는다. 모델을 새로 만들거나 텍스처 크기를 바꾸면(작은 무늬가 새로 보일 수 있다) 다시 확인해야 한다.
 

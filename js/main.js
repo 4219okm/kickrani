@@ -115,7 +115,7 @@ const VEH = n => MOB ? n : n + '_hd';
 const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant', 'bollard'], PROP_ORM = new Set(['bins', 'bollard']);   // the steel ones keep their metal
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
 // the obstacles and the water deer modelled the same way; the people modelled like the rider (people.js FOLK_SET)
-const OBST_N = ['cone', 'barrier'];
+const OBST_N = ['cone', 'barrier', 'ramp'], OBST_ORM = new Set(['ramp']);   // the steel ramp keeps its metal
 // the pickups too (actors.js coffeeCup, battery, helmetItem)
 const ITEM_N = ['coffee', 'battery', 'helmet'];
 let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.length + ITEM_N.length + 1 + ACT.FOLK_N.length;
@@ -143,7 +143,7 @@ const loads = [
   // the bins are steel: their maps are a vehicle's (roughness and metal in one)
   ...PROP_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.props = AS.props || {})[n] = { scene: g.scene, tex: PROP_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
   // each one missing is drawn up in code as before (actors.js)
-  ...OBST_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.obst = AS.obst || {})[n] = { scene: g.scene, tex: modelTex(VEH(n)) }, e => console.warn(n, e))),
+  ...OBST_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.obst = AS.obst || {})[n] = { scene: g.scene, tex: OBST_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
   ...ITEM_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.items = AS.items || {})[n] = { scene: g.scene, tex: modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin(VEH('gorani') + '.glb').then(g => AS.gorani = { scene: g.scene, tex: modelTex(VEH('gorani')) }, e => console.warn('gorani', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
