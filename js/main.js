@@ -372,7 +372,7 @@ function fillScenery(dz) {
   if (sg.indoor && Math.random() < dz * .12) spawnShopper(SP + rnd(0, 10));
 }
 function seedWorld() {
-  for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = [];
+  for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = []; lampFlip = 0; lastShop[-1] = lastShop[1] = '';
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
   pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
@@ -398,32 +398,131 @@ function seedWorld() {
 
 /* ================= dynamic actors ================= */
 // type: car | bus | taxi | bike | gorani | ped | cone | fence | jersey | ramp | item | walker | oncoming | waiting
-// ---- TEMP(dev): auto-drive. Toggle with T or the 자동 button. Remove this block, autoSteer() calls and #autoBtn before release.
-let auto = false, autoOverT = 0;
+// ---- TEMP(dev): auto-drive. Toggle with T or the 자동 button. Remove this block, the autoDrive() line in step() and #autoBtn before release.
+// How it steers: the next 3 seconds are laid out as a grid (time step x sideways position measured from the centre of the course).
+// Every obstacle is marked where it will be at the moment the rider reaches it, and the cheapest sideways route through the rest is taken.
+let auto = false, autoOverT = 0, autoX = null, autoId = 0, autoN = 0;
 function setAuto(v) { auto = v; const b = $('autoBtn'); if (b) { b.setAttribute('aria-pressed', v); b.textContent = L(v ? '자동 켬' : '자동 끔'); } }
-function autoSteer(cx, hw) {
-  const m = Math.min(.5, hw * .4), lo = cx - hw + m, hi = cx + hw - m, N = 15, H = 3.2; let best = P.x, bc = 1e9, jumpNow = false;
-  for (let i = 0; i < N; i++) {
-    const x = lo + (hi - lo) * i / (N - 1); let c = Math.abs(x - P.x) * .3 + Math.abs(x - cx) * .04, hop = false;
-    for (const o of dyn) {
-      if (o.dead || o.t === 'decor' || o.t === 'ramp') continue;
-      const z = o.g.position.z, len = (o.g.userData.len || 1) / 2 + .6; if (z > len + 1) continue;
-      const t = Math.max(0, -z - len) / Math.max(1, speed - (o.v || 0)); if (t > H) continue;
-      let ox = o.g.position.x, hx = (DIM[o.t] ? DIM[o.t][0] : .5);
-      if (o.t === 'item') { if (Math.abs(x - ox) < .7) c -= 1.5 / (t + .5); continue; }
-      if (o.t === 'ped' || o.t === 'gorani') { const sv = o.t === 'ped' ? (o.walk || 1.5) : 7.5, sw = (o.dir || 0) * sv * (t + .4); ox += sw / 2; hx += Math.abs(sw) / 2; }
-      if (o.lc === 1) { hx += Math.abs(o.tx - ox) / 2; ox = (ox + o.tx) / 2; }
-      const gap = Math.abs(x - ox) - hx - .5;
-      if (gap < 0) { c += 100 + (H - t) * 20; if (t < .22 && DIM[o.t] && DIM[o.t][2] < 1.3) hop = true; } else if (gap < 1.2) c += (1.2 - gap) * 6 / (t + .3);
-    }
-    for (const o of scenery) {
-      const cs = o.userData.cols; if (!cs || o.position.z > 2 || o.position.z < -Math.max(12, speed * H)) continue;
-      for (const k of cs) { const gap = Math.abs(x - o.position.x - (k.x || 0)) - k.hx - .5; if (gap < 0) c += 120; else if (gap < .8) c += (.8 - gap) * 4; }
-    }
-    if (c < bc) { bc = c; best = x; jumpNow = hop; }
+const AD = { DT: .075, K: 40, CELL: .115, S: new Float32Array(41), V: new Float32Array(41), CX: new Float32Array(41), HWK: new Float32Array(41), GY: new Float32Array(41), Y: new Float32Array(41), U: new Float32Array(41),
+  R: new Uint8Array(41), C: new Float32Array(41 * 128), G: new Float32Array(41 * 128), NX: new Uint8Array(41 * 128), J: [] };
+const jumpY = t => t <= 0 || t >= .76 ? 0 : 7.6 * t - 10 * t * t;   // height above the ground t seconds after a jump
+function autoDrive(cx, hw, vLat, dt) {
+  const { DT, K, CELL, S, V, CX, HWK, GY, Y, U, R, C, G, NX, J } = AD; autoN++;
+  // 1. the rider's own next 3 s: distance covered, speed (boost ending, slow sections), where the course centre and edges will be, height while in the air,
+  //    and how many sideways cells per time step the scooter can really hold there (narrow sections steer slower, so does rain)
+  let v = speed, s = 0, W = hw;
+  for (let k = 0; k <= K; k++) {
+    const t = k * DT, d = dist + s;
+    S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = P.air ? Math.max(0, P.y + P.vy * t - 10 * t * t) : 0;
+    W = Math.max(W, HWK[k]); R[k] = Math.max(1, Math.floor(clamp(2.2 + HWK[k] * .9, 3.6, 5.8) * (wet > .5 ? .7 : .85) * DT / CELL + .05));
+    const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : .9)); s += v * DT;
   }
-  if (jumpNow && !P.air && !P.walk) jump();
-  return best;
+  const land = P.air ? (P.vy + Math.sqrt(P.vy * P.vy + 40 * Math.max(0, P.y))) / 20 : 0;
+  const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
+  const safe = boost - .3, free = P.inv - .1, nose = wet > .5 ? 5 : 3;   // until then: boost smashes through / still untouchable; time steps of early clearance
+  const tEmpty = batt / (.85 + speed / 60);   // seconds of battery left: a pick-up further away than that will never be reached
+  // 2. what it costs to be in each cell: off the course, in or next to an obstacle, minus what a pick-up is worth
+  for (let k = 0; k <= K; k++) { const lim = HWK[k] - .06, row = k * M; for (let i = 0; i < M; i++) { const a = Math.abs((i - half) * CELL); C[row + i] = a > lim ? 3000 : a > lim - .4 ? (a - lim + .4) * 1.5 : 0; } }
+  // cells lo..hi (metres from the course centre) at time step k: add the cost; up to 1 m either side: a little, so it keeps its distance when it can,
+  // and a lot in the last 35 cm, so a gap it barely fits through is only taken when there is nothing better
+  const mark = (k, lo, hi, add, prox) => {
+    const row = k * M, a = Math.ceil(lo / CELL + half), b = Math.floor(hi / CELL + half), np = prox ? Math.ceil(1 / CELL) : 0;
+    for (let i = Math.max(0, a - np); i <= Math.min(M - 1, b + np); i++) {
+      if (i >= a && i <= b) { C[row + i] += add; continue; }
+      const u = (i - half) * CELL, g = i < a ? lo - u : u - hi, n = 1 - g / .35;
+      if (g < 1) C[row + i] += prox * (1 - g) + (n > 0 ? 12 * n * n : 0);
+    }
+  };
+  J.length = 0;
+  // one obstacle. z0: where it is now along the course (negative = ahead), vz: its own speed, hz/hx: half length/width,
+  // xAt: its sideways world position (a number, or a function of the time from now); off: given instead when it walks along the course at that offset;
+  // y0/h: bottom and height, rel: the height is measured from the rider's ground, ground: only solid at street level (trees, poles, benches)
+  const put = (ref, kind, z0, vz, hz, hx, xAt, off, y0, h, rel, ground) => {
+    const zc = hz + .75 + Math.abs(z0) * .02, hxh = hx + .34;   // contact length and width, with a margin (longer the further away it still is)
+    let k0 = -1, k1 = -1, kz = z0 >= 0 ? -z0 / Math.max(1, speed - vz) / DT : K + 1, zp = z0;
+    for (let k = 0; k <= K; k++) {
+      const z = z0 + S[k] - vz * k * DT; if (k && zp < 0 && z >= 0) kz = k - 1 - zp / (z - zp); zp = z;
+      if (Math.abs(z) <= zc + Math.abs(V[k] - vz) * DT * .5) { if (k0 < 0) k0 = k; k1 = k; }
+    }
+    if (k0 < 0) return;
+    // can it be jumped? the jump has to carry the rider over its whole length
+    const km = clamp(Math.round(kz), 0, K), top = rel ? h : y0 + h - GY[km], need = top + .12, tMid = kz * DT, half2 = (hz + .75) / Math.max(1, V[km] - vz), tIn = tMid - half2, tOut = tMid + half2;
+    // 1: one jump. 2: already in the air, jump again. 3: two jumps from the ground, the second at the top of the first (clears cars and people)
+    let jmp = 0, tj = 0;
+    if (!P.walk && top <= 2.05) {
+      if (top <= 1.22) { tj = Math.max(0, tMid - .38, land); if (jumpY(tIn - tj) >= need && jumpY(tOut - tj) >= need) jmp = 1; }
+      if (!jmp && P.air && P.jumps < 2) { tj = Math.max(0, tMid - .34); const ya = P.y + P.vy * tj - 10 * tj * tj, y2 = t => t < 0 ? 0 : ya + 6.8 * t - 10 * t * t; if (tj < land && y2(tIn - tj) >= need && y2(tOut - tj) >= need) jmp = 2; }
+      if (!jmp && !P.air) { tj = Math.max(0, tMid - .72); const y3 = t => t < .38 ? jumpY(t) : 1.444 + 6.8 * (t - .38) - 10 * (t - .38) * (t - .38); if (y3(tIn - tj) >= need && y3(tOut - tj) >= need) jmp = 3; }
+    }
+    const jc = jmp === 1 ? 6 : 40;   // a plain hop is cheap; a double jump is a last resort
+    const rows = []; let cls = 0, dbg = 0, kf = -1, lf = 0, hf = 0;
+    for (let k = k0; k <= k1; k++) {
+      const t = k * DT; if (t < free) continue;
+      if (ground && !(Math.abs(GY[k] - .16) < .5 || GY[k] < .1)) continue;
+      const tp = rel ? h : y0 + h - GY[k], bt = rel ? (ground ? -99 : 0) : y0 - GY[k];
+      if (Y[k] >= tp + .06 || Y[k] + 1.7 <= bt) continue;
+      // sideways position (from the course centre) over the part of this time step in which it is really alongside:
+      // on the slanted stretches (bridge deck, crossing, doors) the course centre moves sideways fast, so the moment matters
+      const z = z0 + S[k] - vz * t, r = V[k] - vz, d0 = r > .5 ? clamp((-zc - z) / r, -DT / 2, DT / 2) : -DT / 2, d1 = r > .5 ? clamp((zc - z) / r, -DT / 2, DT / 2) : DT / 2;
+      const at = d => (off === null ? (typeof xAt === 'function' ? xAt(t + d) : xAt) : CO.px(dist - z0 + vz * (t + d)) + off) - CO.px(dist + S[k] + V[k] * d);
+      const ua = at(d0), ub = at(d1), lo = Math.min(ua, ub) - hxh, hi = Math.max(ua, ub) + hxh;
+      if (!cls) dbg = (ua + ub) / 2; cls = t < safe ? 1 : jmp ? 2 : 3;
+      mark(k, lo, hi, cls === 1 ? 25 : cls === 2 ? jc : 1000 - 5 * k, cls === 1 ? 0 : 2); if (cls === 2) rows.push(k, lo, hi);
+      if (cls !== 1 && kf < 0) { kf = k; lf = lo; hf = hi; }
+    }
+    // be out of its way a moment before it arrives, not at the last instant (steering takes time to bite, longer in the rain);
+    // for something that can be jumped, being in its way that late simply means jumping it
+    for (let n = 1; n <= nose && kf - n >= 0; n++) if ((kf - n) * DT >= free) { mark(kf - n, lf, hf, cls === 2 ? jc : 60, 0); if (cls === 2) rows.push(kf - n, lf, hf); }
+    if (rows.length) J.push({ tj, air: jmp === 2, rows });
+    if (autoX && cls) autoX.o.push([ref._id || (ref._id = ++autoId), kind, k0, k1, +dbg.toFixed(2), +hx.toFixed(2), cls, +kz.toFixed(1)]);
+  };
+  for (const o of dyn) {
+    if (o.dead || o.t === 'decor' || o.t === 'ramp') continue;
+    const g = o.g, z0 = g.position.z; if (z0 > 14 || z0 < -(S[K] + 70)) continue;
+    if (o.t === 'item') { // worth steering to: coffee a little, a battery more the emptier the scooter is
+      if (o.got) continue;
+      let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k]); if (z < zb) { zb = z; kb = k; } }
+      if (zb > 1.1 + V[kb] * DT * .5 || Math.abs(o.y0 - (GY[kb] + Y[kb] + 1)) > 1.05 || kb * DT > tEmpty) continue;
+      const worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : .6;
+      mark(kb, o.x - CX[kb] - .6, o.x - CX[kb] + .6, -worth * (1 - .3 * kb / K), 0);   // the nearer one first: a far one may still be there later
+      if (autoX && o.kind !== 'coffee') autoX.o.push([o._id || (o._id = ++autoId), o.kind, kb, kb, +(o.x - CX[kb]).toFixed(2), .6, 0, kb]); continue;
+    }
+    const D = DIM[o.t]; if (!D) continue;
+    const veh = g.userData.len && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus' || o.t === 'oncoming'), vz = o.v || 0, x0 = g.position.x;
+    let xAt = x0, slack = 0;
+    if (o.t === 'ped' || o.t === 'gorani') { // steps out when the rider gets close, then keeps crossing
+      const ped = o.t === 'ped', sv = ped ? o.walk : 7.5, A = ped ? Math.abs(x0) / 1.6 * .55 + .2 : Math.abs(x0 - (o.cx || 0)) / 7.5 + o.off + .25, B = ped ? 6 : 0;
+      let tg = o.go ? 0 : 1e9; if (!o.go) for (let k = 0; k <= K; k++) if (z0 + S[k] > -V[k] * A - B) { tg = k * DT; break; }
+      xAt = t => t <= tg ? x0 : x0 + o.dir * sv * (t - tg); slack = .25;
+    } else if (o.lc === 1) { // taxi with its blinker on: waits, then slides over to the next lane
+      const wait = Math.max(0, .9 - o.blinkT), sg = Math.sign(o.tx - x0), far = Math.abs(o.tx - x0);
+      xAt = t => x0 + sg * Math.min(far, 2.6 * Math.max(0, t - wait)); slack = .15;
+    }
+    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, o.path ? o.off : null, g.position.y, o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : D[2], !!o.path, false);
+  }
+  for (const o of scenery) {
+    const cs = o.userData.cols; if (!cs || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
+    for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, 0, c.h, true, true);
+  }
+  // 3. the cheapest sideways route, worked out from the far end back to now (moving sideways costs a little, more the later it is left)
+  for (let i = 0; i < M; i++) G[K * M + i] = C[K * M + i];
+  for (let k = K - 1; k >= 0; k--) {
+    const row = k * M, nxt = row + M, mv = CELL * .5 * (1 + k * .03), r = R[k];
+    for (let i = 0; i < M; i++) {
+      let b = G[nxt + i], bj = i;
+      for (let j = Math.max(0, i - r); j <= Math.min(M - 1, i + r); j++) { const g = G[nxt + j] + Math.abs(j - i) * mv; if (g < b - 1e-6) { b = g; bj = j; } }
+      G[row + i] = C[row + i] + b; NX[row + i] = bj;
+    }
+  }
+  const u0 = P.x - cx, i0 = clamp(Math.round(u0 / CELL) + half, 0, M - 1); let i = i0, worst = 0; U[0] = (i0 - half) * CELL;
+  for (let k = 0; k < K; k++) { i = NX[k * M + i]; U[k + 1] = (i - half) * CELL; worst = Math.max(worst, C[(k + 1) * M + i]); }
+  // 4. act on it: jump if the route goes over something low, use the boost on a clear stretch of road, steer to the next cell
+  let tj = 9, air = false;
+  for (const j of J) { let on = false; for (let n = 0; n < j.rows.length && !on; n += 3) on = U[j.rows[n]] > j.rows[n + 1] - .01 && U[j.rows[n]] < j.rows[n + 2] + .01; if (on && j.tj < tj) { tj = j.tj; air = j.air; } }
+  if (tj <= dt * .5 && !P.walk && (air ? P.air && P.jumps < 2 : !P.air)) jump();
+  if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99)) useBoost();   // also as a way out when nothing else is left
+  if (autoX) { autoX.u0 = +u0.toFixed(2); autoX.cost = Math.round(G[i0]); autoX.worst = Math.round(worst); autoX.tj = +tj.toFixed(2); autoX.cell = R[0]; autoX.path = Array.from(U.subarray(0, K + 1)).filter((_, k) => k % 4 === 0).map(x => +x.toFixed(2)); }
+  return clamp(((NX[i0] - half) * CELL - u0) / DT, -vLat, vLat);
 }
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
 const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.6, .35, 1.35], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.8, .15, 1.15], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
@@ -545,8 +644,12 @@ function spawnObstacle() {
   if (t === 'fence') { const x = pick([-1.5, 1.5]); const g = ACT.barrierFence(); g.position.set(x, 0, SP); addDyn({ g, t: 'fence', v: 0, x }); return; }
   if (t === 'jersey' && AS.jersey) { const x = pick([-1.5, 1.5]); const g = ACT.jersey(AS.jersey); g.position.set(x, 0, SP); addDyn({ g, t: 'jersey', v: 0, x }); return; }
 }
+// returns true when a battery was due but there was no room for it here, so the caller tries again a little further on
 function spawnItems() {
   const dd = dist - SP;
+  // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
+  // (40%: a pick-up appears about 16% of battery ahead, which leaves time for a second one if the first is missed)
+  const need = batt < 40 && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
     const s = CO.segAt(dd), hw = CO.phw(dd); let o = pick([-hw * .5, 0, hw * .5]);
     if (s.kind === 'curb' || s.kind === 'door') return need;
@@ -638,22 +741,20 @@ addEventListener('keydown', e => {
   } else if (e.code === 'Space' && document.activeElement === document.body && (mode === 'title' || mode === 'over')) { e.preventDefault(); start(); }
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
 let touch = null;
 hud.addEventListener('pointerdown', e => { e.preventDefault(); hud.setPointerCapture(e.pointerId); touch = { x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
 hud.addEventListener('pointermove', e => {
   if (touch && mode === 'lobby') { LB.joy.x = clamp((e.clientX - touch.x) / 70, -1, 1); LB.joy.y = clamp(-(e.clientY - touch.y) / 70, -1, 1); return; }
   if (!touch || mode !== 'play') return;
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
-// returns true when a battery was due but there was no room for it here, so the caller tries again a little further on
   if (Math.abs(dx) > 8) touch.moved = 1;
   touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
-  // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
-  // (40%: a pick-up appears about 16% of battery ahead, which leaves time for a second one if the first is missed)
-  const need = batt < 40 && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
   if (dy > 60 && !touch.boosted) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
 hud.addEventListener('pointerup', () => { LB.joy.x = LB.joy.y = 0; if (mode === 'lobby') { touch = null; return; } if (touch && !touch.moved && performance.now() - touch.t < 300) P.walk ? setWalk(false) : jump(); touch = null; });
+hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = null; });   // the browser took the touch over: let go of the steering, no tap action
 $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
@@ -715,7 +816,9 @@ const REASON = {
   shopper: ['쇼핑객과 충돌', '백화점 1층을 킥보드로 질주한 대가.'], jogger: ['조깅하는 시민과 충돌', '화랑공원 산책로는 보행자 우선.'], pbike: ['인도 위 배달 오토바이', '인도에서 마주친 배달 오토바이.'],
   kiosk: ['매장 키오스크 충돌', '쇼핑 대신 키오스크를 들이받았다.'], planter: ['대형 화분 충돌', '백화점 조경을 박살냈다.'], oncoming: ['맞은편 차량과 정면충돌', '횡단보도는 신호를 지켜서.']
 };
+let lastHit = null;
 function crash(r, o) {
+  lastHit = { r, o };
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
   mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
@@ -731,12 +834,15 @@ function crash(r, o) {
 
 /* ================= simulation ================= */
 const _v = new THREE.Vector3();
+// cruising speed at distance d: the base pace grows with distance; off-road sections ease it instead of braking hard
+// (their cap grows with the base speed, is read far enough ahead to start slowing early, and is approached gently)
+function cruise(d, v) {
+  const base = Math.min(42, 24 + d * .003), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
+  return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
+}
 function step(dt) {
   T += dt;
-  const base = Math.min(42, 24 + dist * .003);
-  // off-road sections ease the pace instead of braking hard: the cap grows with the base speed,
-  // is read far enough ahead to start slowing early, and is approached gently
-  const cap = CO.vmaxAhead(dist, Math.max(60, speed * 3.5)), capK = cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
+  const capK = cruise(dist, speed);
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
   speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
@@ -745,7 +851,6 @@ function step(dt) {
   const pb = batt; if (!P.walk) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
   if (batt <= 0) { batt = 0; crash('batt'); return; }
-addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
   // zone & weather
   const z = zoneIdx(dist);
   if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(CITY.gantry(ZONES[z].name, ZONES[z].sub), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
@@ -758,14 +863,13 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a k
   const sg = CO.segAt(dist); P.indoor = !!sg.indoor || (!!sg.mall && P.x < CO.MALL_FRONT - .3);
   let input = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   // eased steering: input ramps in (a tap is a small nudge, holding builds up), releases quickly,
-hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = null; });   // the browser took the touch over: let go of the steering, no tap action
   // and the top lateral speed is scaled to the width of the path so narrow sections stay controllable
   P.hold = input !== 0 && input === P.steer ? (P.hold || 0) + dt : 0; P.steer = input;
   const hk = Math.min(1, P.hold / .5), ramp = .34 + .66 * hk * hk * (3 - 2 * hk);
   const vLat = P.walk ? 2.6 : clamp(2.2 + hw * .9, 3.6, 5.8);
   let targetVx = input * vLat * ramp;
   if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
-  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); if (gauge >= 1 && boost <= 0) useBoost(); targetVx = clamp((autoSteer(cx, hw) - P.x) * 7, -vLat, vLat); } // TEMP(dev)
+  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vLat, dt); } // TEMP(dev)
   P.vx += (targetVx - P.vx) * Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
@@ -803,7 +907,7 @@ hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = n
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
         if (P.shield || boost > 0) { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
         if (P.walk) { speed = Math.min(speed, .3); P.inv = .3; break; }
-        crash(c.why); return;
+        crash(c.why, { col: c, at: o }); return;
       }
     }
   }
@@ -876,7 +980,7 @@ hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = n
           P.shield = boost > 0 ? P.shield : false; P.inv = .8; o.dead = 1; o.dvy = boost > 0 ? 9 : 6; o.dvx = (ox - P.x || 1) * 4; A.SFX.block(); shake = .5; flash = .2; burst(ox, y0 + 1, oz, 40, 3);
           pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f');
         } else if (P.walk && !veh && o.t !== 'bike') { speed = Math.min(speed, .3); P.inv = .4; }
-        else { crash(o.why || o.t); return; }
+        else { crash(o.why || o.t, o); return; }
       }
       // passed it?
       if (prevZ < 0 && oz >= 0 && !o.passed) {
@@ -1250,4 +1354,17 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld };
+if (location.hash === '#dev') window.__K = { LB, addItem, crash, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; },
+  // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
+  sim(sec, dt = 1 / 60) {
+    const n = Math.round(sec / dt), xr = this._xr || (this._xr = []); let i = 0;
+    const ev = this._ev || (this._ev = { boosts: 0, smash: 0, boostT: 0, near: 0, jumps: 0 });
+    for (; i < n && mode === 'play'; i++) { const b = boost, inv0 = P.inv, cb0 = combo, air0 = P.air; lastHit = null; autoX = { o: [] }; step(dt); if (b > 0 && boost <= 0) this._bEnd = T;
+      if (boost > b) ev.boosts++; if (boost > 0) ev.boostT += dt; if (b > 0 && P.inv > inv0 + .3) ev.smash++; if (combo > cb0) ev.near++; if (!air0 && P.air) ev.jumps++;
+      xr.push({ T: +T.toFixed(3), x: +(P.x - P.cx).toFixed(2), vx: +P.vx.toFixed(2), y: +P.y.toFixed(2), sp: +speed.toFixed(1), bo: +boost.toFixed(2), inv: +P.inv.toFixed(2), hw: +CO.phw(dist).toFixed(2), ...autoX }); if (xr.length > 120) xr.shift(); autoX = null; }
+    const r = { t: +(i * dt).toFixed(2), mode, dist: Math.round(dist), T: +T.toFixed(2), sinceBoost: +(T - (this._bEnd ?? -99)).toFixed(2), seg: CO.segAt(dist).kind, ev: { ...ev, boostT: +ev.boostT.toFixed(1) }, batt: Math.round(batt), zone: ZONES[Math.max(0, zi)].name, wet: +wet.toFixed(2), speed: +speed.toFixed(1), base: +Math.min(42, 24 + dist * .003).toFixed(1) };
+    if (mode === 'over' && lastHit) { const h = lastHit, o = h.o; r.why = h.r; r.xr = xr.slice(); r.hitId = !o ? 0 : o.col ? o.col._id || 0 : o._id || 0;
+      r.hit = !o ? null : o.col ? { col: 1, x: +(o.at.position.x + (o.col.x || 0) - P.cx).toFixed(2), z: +(o.at.position.z + (o.col.z || 0)).toFixed(2), hx: o.col.hx, hz: o.col.hz, h: o.col.h, oz: +o.at.position.z.toFixed(2) }
+        : { t: o.t, x: +(o.g.position.x - P.cx).toFixed(2), z: +o.g.position.z.toFixed(2), v: +(o.v || 0).toFixed(1), lc: o.lc || 0, go: o.go || 0, tx: o.tx, dir: o.dir, path: o.path || 0, off: o.off, y: +o.g.position.y.toFixed(2) };
+      r.near = dyn.filter(q => !q.dead && DIM[q.t] && q.g.position.z > -70 && q.g.position.z < 12).map(q => [q.t, +(q.g.position.x - P.cx).toFixed(1), +q.g.position.z.toFixed(1), +(q.v || 0).toFixed(1), q.lc || 0, q.go || 0]); }
+    return r; } };
