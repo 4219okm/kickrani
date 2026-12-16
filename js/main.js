@@ -184,32 +184,50 @@ let scenery = [], far = [], dyn = [], cloudSprites = [];
 const SP = -340; // spawn distance
 // bake: merge all static meshes of a scenery group by material (+shadow flags) -> a handful of draw calls per object
 const _bm = new THREE.Matrix4(), _bi = new THREE.Matrix4();
+// one group of a geometry drawn with a material per group (a box with its own material on top), as a geometry of its own
+function groupGeo(src, gr) {
+  const I = src.index, A = Object.entries(src.attributes), map = new Map(), idx = [], out = A.map(() => []);
+  for (let j = gr.start, e = Math.min(gr.start + gr.count, I ? I.count : A[0][1].count); j < e; j++) {
+    const v = I ? I.getX(j) : j; let w = map.get(v);
+    if (w === undefined) { w = map.size; map.set(v, w); A.forEach(([, a], n) => { for (let c = 0; c < a.itemSize; c++) out[n].push(a.getComponent(v, c)); }); }
+    idx.push(w);
+  }
+  const g = new THREE.BufferGeometry(); A.forEach(([k, a], n) => g.setAttribute(k, new THREE.Float32BufferAttribute(out[n], a.itemSize))); g.setIndex(idx); return g;
+}
 function bake(o, ex) {
   if (!o.isGroup || o.userData.baked) return o;
   const skip = c => { for (let p = c; p && p !== o; p = p.parent) if (ex && ex.has(p)) return true; return false; };
   o.updateMatrixWorld(true); _bi.copy(o.matrixWorld).invert();
   const buckets = new Map(), drop = [];
   o.traverse(c => {
-    if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || Array.isArray(c.material) || c.material.transparent && c.renderOrder || skip(c)) return;
-    let g = c.geometry.clone(); g.userData = {};   // clone() shares userData with the source: a cached 'shared' flag would keep this copy alive
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && c.material.vertexColors)) g.deleteAttribute(k);
-    if (!g.attributes.normal) g.computeVertexNormals();
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    if (!g.index) { const n = g.attributes.position.count, idx = []; for (let i = 0; i < n; i++) idx.push(i); g.setIndex(idx); }
-    g.morphAttributes = {};
-    g.applyMatrix4(_bm.multiplyMatrices(_bi, c.matrixWorld));
-    const key = c.material.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '');
-    if (!buckets.has(key)) buckets.set(key, { m: c, gs: [] });
-    buckets.get(key).gs.push(g); drop.push(c);
+    if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || skip(c)) return;
+    // a material per group: three.js draws every group on its own (a box: six draws, shadow pass included), so each group is
+    // taken apart and joins the bucket of its material
+    const multi = Array.isArray(c.material), mats = multi ? c.material : [c.material];
+    if (mats.some(m => m.transparent && c.renderOrder) || multi && !c.geometry.groups.length) return;
+    const parts = multi ? c.geometry.groups.map(gr => [groupGeo(c.geometry, gr), c.material[gr.materialIndex]]) : [[c.geometry.clone(), c.material]];
+    for (const [g, mat] of parts) {
+      g.userData = {};   // clone() shares userData with the source: a cached 'shared' flag would keep this copy alive
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && mat.vertexColors)) g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      if (!g.index) { const n = g.attributes.position.count, idx = []; for (let i = 0; i < n; i++) idx.push(i); g.setIndex(idx); }
+      g.morphAttributes = {}; g.clearGroups();
+      g.applyMatrix4(_bm.multiplyMatrices(_bi, c.matrixWorld));
+      const key = mat.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '');
+      if (!buckets.has(key)) buckets.set(key, { m: c, mat, gs: [] });
+      buckets.get(key).gs.push(g);
+    }
+    drop.push(c);
   });
-  if (drop.length < 3) return o;
+  if (drop.length < 3) { for (const b of buckets.values()) for (const g of b.gs) g.dispose(); return o; }
   for (const c of drop) c.parent.remove(c);
-  for (const { m, gs } of buckets.values()) {
+  for (const { m, mat, gs } of buckets.values()) {
     const g = gs.length === 1 ? gs[0] : mergeGeometries(gs, false);
     if (!g) continue;
     g.userData.own = 1;   // made for this object only: freed with it
     if (gs.length > 1) for (const x of gs) x.dispose();
-    const mm = new THREE.Mesh(g, m.material); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow;
+    const mm = new THREE.Mesh(g, mat); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow;
     if (m.customDepthMaterial) mm.customDepthMaterial = m.customDepthMaterial;
     o.add(mm);
   }
