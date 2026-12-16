@@ -1223,6 +1223,53 @@ let HW = 800, HH = 450;
 const ctlEl = document.querySelector('.ctl'); let ctlBox = { l: 1e9, r: 0, t: 1e9, b: 0, x: 18 }, ctlN = 0;
 function ctlAt() { if (ctlN-- <= 0) { ctlN = 20; const w = ctlEl.offsetWidth, h = ctlEl.offsetHeight, t = ctlEl.offsetTop - h / 2;
   ctlBox = w > h ? { l: ctlEl.offsetLeft - 14, r: 0, t: 1e9, b: 0, x: 18 } : { l: 1e9, r: ctlEl.offsetLeft + w, t, b: t + h, x: t < 96 ? ctlEl.offsetLeft + w + 10 : 18 }; } return ctlBox; }
+/* ---------- minimap: the whole course as a route diagram in the top-right corner ----------
+   Not to scale and not a street map: the course is a made-up loop through real place names, so it is drawn as a
+   smooth closed loop whose length stands for the 7 km. Colour = what you ride on (grey road, yellow sidewalk, green park, violet mall),
+   white dots = the zones, ring = the next zone, bar = the start, lime = this lap so far. */
+const MAP = (() => {
+  const K = [[.50, .94], [.76, .90], [.93, .74], [.88, .50], [.95, .27], [.80, .08], [.55, .13], [.33, .05], [.11, .17], [.05, .42], [.16, .62], [.08, .82], [.27, .95]];
+  const pts = [], n = K.length;   // closed Catmull-Rom through K, then resampled so that equal course distance = equal length on the map
+  for (let i = 0; i < n; i++) { const [a, b, c, d] = [K[(i + n - 1) % n], K[i], K[(i + 1) % n], K[(i + 2) % n]];
+    for (let t = 0; t < 1; t += 1 / 40) { const t2 = t * t, t3 = t2 * t, f = (p0, p1, p2, p3) => .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
+      pts.push([f(a[0], b[0], c[0], d[0]), f(a[1], b[1], c[1], d[1])]); } }
+  pts.push(pts[0]); const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const STEP = 10, N = LOOP / STEP, U = new Float32Array(N + 1), V = new Float32Array(N + 1), tot = cum[cum.length - 1];
+  for (let k = 0, j = 0; k <= N; k++) { const L0 = tot * k / N; while (j < cum.length - 2 && cum[j + 1] < L0) j++; const f = (L0 - cum[j]) / (cum[j + 1] - cum[j] || 1); U[k] = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f; V[k] = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f; }
+  const col = k => { const s = CO.segAt(k * STEP + 1); return s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
+  let layer = null, key = '';
+  return {
+    box() { const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .2, 110, 176)), h = Math.round(w * .62) + 30; return { x: HW - w - 14, y: 76, w, h }; },
+    draw(r) {
+      const dpr = Math.min(2, devicePixelRatio || 1), pad = 10, iw = r.w - pad * 2, ih = r.h - pad - 30, at = k => [pad + U[k] * iw, pad + V[k] * ih];
+      if (key !== r.w + 'x' + r.h + '@' + dpr) {   // the parts that never change are drawn once per size
+        key = r.w + 'x' + r.h + '@' + dpr; layer = document.createElement('canvas'); layer.width = Math.round(r.w * dpr); layer.height = Math.round(r.h * dpr);
+        const g = layer.getContext('2d'); g.scale(dpr, dpr);
+        g.fillStyle = 'rgba(10,12,18,.58)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill();
+        g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = r.w < 140 ? 3 : 4;
+        for (let k = 0; k < N;) { const c = col(k); g.beginPath(); g.moveTo(...at(k)); let j = k; while (j < N && col(j) === c) g.lineTo(...at(++j)); g.strokeStyle = c; g.stroke(); k = j; }
+        { const [x0, y0] = at(0), [x1, y1] = at(1), [x2, y2] = at(N - 1), tx = x1 - x2, ty = y1 - y2, l = Math.hypot(tx, ty) || 1, nx = -ty / l * 6, ny = tx / l * 6;   // start line across the route
+          g.beginPath(); g.moveTo(x0 - nx, y0 - ny); g.lineTo(x0 + nx, y0 + ny); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.lineCap = 'butt'; g.stroke(); }
+      }
+      hx.drawImage(layer, r.x, r.y, r.w, r.h);
+      const m = CO.wrap(dist), k = Math.min(N, Math.floor(m / STEP)), o = (x, y) => [r.x + x, r.y + y];
+      hx.save(); hx.lineCap = 'round'; hx.lineJoin = 'round'; hx.lineWidth = r.w < 140 ? 3 : 4; hx.strokeStyle = '#a6d608';
+      hx.beginPath(); hx.moveTo(...o(...at(0))); for (let i = 1; i <= k; i++) hx.lineTo(...o(...at(i))); hx.stroke();
+      for (const z of ZONES) { const [x, y] = o(...at(Math.round(z.at / STEP))); hx.beginPath(); hx.arc(x, y, 2.6, 0, 7); hx.fillStyle = '#fff'; hx.fill(); hx.lineWidth = 1.2; hx.strokeStyle = '#0c0e13'; hx.stroke(); }
+      const nz = (zoneIdx(dist) + 1) % ZONES.length, za = ZONES[nz].at, left = Math.round(((za - m) % LOOP + LOOP) % LOOP || LOOP);
+      { const [x, y] = o(...at(Math.round(za / STEP))); hx.beginPath(); hx.arc(x, y, 5, 0, 7); hx.lineWidth = 1.5; hx.strokeStyle = '#fff'; hx.stroke(); }
+      const [x, y] = o(...at(k)), pu = 6.5 + Math.sin(T * 6) * 1.5;
+      hx.beginPath(); hx.arc(x, y, pu + 2, 0, 7); hx.fillStyle = 'rgba(166,214,8,.35)'; hx.fill();
+      hx.beginPath(); hx.arc(x, y, 4.5, 0, 7); hx.fillStyle = '#c8f25a'; hx.fill(); hx.lineWidth = 2; hx.strokeStyle = '#fff'; hx.stroke();
+      const ty = r.y + r.h - 11, big = r.w >= 150, d = left >= 1000 ? (left / 1000).toFixed(1) + 'km' : left + 'm';
+      hx.font = `700 ${big ? 12 : 11}px "Noto Sans KR",sans-serif`; const dw = hx.measureText(d).width;
+      txt(d, r.x + r.w - pad, ty, big ? 12 : 11, '#c8f25a', 'right', 700);
+      txt((big ? '다음 ' : '') + ZONES[nz].name, r.x + pad, ty, big ? 12 : 11, '#fff', 'left', 700, undefined, r.w - pad * 2 - dw - 6);
+      const lap = Math.floor(dist / LOOP) + 1; if (lap > 1) txt(lap + '바퀴째', r.x + r.w - 8, r.y + 14, 10, '#cfd5df', 'right', 700);
+      hx.restore();
+    }
+  };
+})();
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH);
   if (mode === 'title' || mode === 'load') return;
@@ -1251,6 +1298,8 @@ function drawHud(look) {
   hx.fillStyle = 'rgba(0,0,0,.45)'; rr(bx, 37, bw, 9, 5); hx.fill();
   hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
   if (P.shield) { icon('helmet', bx - 30, 46, 30); txt('헬멧 ON', bx, 66, 12, '#ffd23f', 'left', 700); }
+  const mapR = MAP.box(); hx.restore(); MAP.draw(mapR); hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
+  const mapRight = (y0, y1) => y1 > mapR.y - 6 && y0 < mapR.y + mapR.h + 6 ? mapR.x - 8 : HW - 10;   // right edge for a centred plate in that band
   // bottom-left: speedometer
   const kmh = Math.round(speed * 3.6), cy = HH - (sm ? 46 : 62), R0 = sm ? 40 : 56, cx = Math.max(sm ? 62 : 92, cb.b > cy - R0 - 6 ? cb.r + R0 + 12 : 0);
   hx.lineCap = 'round';
@@ -1273,7 +1322,7 @@ function drawHud(look) {
     const z = ZONES[zi], al = clamp(Math.min((3.2 - banner) * 4, banner * 2.5), 0, 1), fs = sm ? 20 : 24;
     hx.font = `400 ${fs}px "Black Han Sans",sans-serif`; const wn = hx.measureText(L(z.name)).width; hx.font = '700 11px "Noto Sans KR",sans-serif';
     const w0 = Math.min(HW - 20, Math.max(wn, hx.measureText(L(z.sub)).width) + 58), h = sm ? 50 : 56, yb = sm || HW / 2 - w0 / 2 < tlR ? lowY : 66, y = yb - (1 - al) * 12, tip = 15;
-    const xl = cb.t < yb + h + 4 ? cb.r + 8 : 10, w = Math.min(w0, HW - 10 - xl), x = Math.max(HW / 2 - w / 2, xl), tw = w - 17 - tip - 4;   // beside the button column where the two meet
+    const xl = cb.t < yb + h + 4 ? cb.r + 8 : 10, xr = mapRight(yb - 12, yb + h), w = Math.min(w0, xr - xl), x = clamp(HW / 2 - w / 2, xl, xr - w), tw = w - 17 - tip - 4;   // beside the button column where the two meet
     const shape = i => { hx.beginPath(); hx.moveTo(x + 9 + i, y + i); hx.lineTo(x + w - tip - i * .6, y + i); hx.lineTo(x + w - i * 1.4, y + h / 2); hx.lineTo(x + w - tip - i * .6, y + h - i); hx.lineTo(x + 9 + i, y + h - i);
       hx.quadraticCurveTo(x + i, y + h - i, x + i, y + h - 9 - i); hx.lineTo(x + i, y + 9 + i); hx.quadraticCurveTo(x + i, y + i, x + 9 + i, y + i); hx.closePath(); };
     hx.globalAlpha = al; hx.save(); hx.shadowColor = 'rgba(0,0,0,.4)'; hx.shadowBlur = 10; hx.shadowOffsetY = 3; shape(0); hx.fillStyle = '#17357e'; hx.fill(); hx.restore();
@@ -1283,7 +1332,8 @@ function drawHud(look) {
   }
   { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play') {
     const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? bannerH + 10 : sm || HW / 2 - w / 2 < tlR ? lowY : 74;
-    hx.fillStyle = 'rgba(166,214,8,.92)'; rr(HW / 2 - w / 2, y, w, 30, 15); hx.fill(); txt(t, HW / 2, y + 21, 15, '#16210a', 'center', 900); topB = y + 30; } }
+    const xr = mapRight(y, y + 30), cx = clamp(HW / 2, 8 + w / 2, xr - w / 2);
+    hx.fillStyle = 'rgba(166,214,8,.92)'; rr(cx - w / 2, y, w, 30, 15); hx.fill(); txt(t, cx, y + 21, 15, '#16210a', 'center', 900, undefined, xr - 8 - 30); topB = y + 30; } }
   if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, Math.max(HH * .36, topB + (sm ? 26 : 36)), sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif', HW - 24 - 2 * cb.r); hx.restore(); }
   pops.forEach((p, i) => { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 50 - i * 22, (sm ? 16 : 20) * p.s, p.c, 'center', 900, undefined, HW - 24 - 2 * cb.r); hx.restore(); hx.globalAlpha = 1; });
 }

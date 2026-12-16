@@ -62,13 +62,15 @@ const EN = {
   '카페 판교': 'Cafe Pangyo', '백현 로스터리': 'Baekhyeon Roastery', '카페 운중': 'Cafe Unjung', '브루잉랩': 'Brewing Lab', '모닝 카페': 'Morning Cafe',
   '빵굽는 판교': 'Pangyo Bakehouse', '베이커리 운중': 'Unjung Bakery', '밀밭 제과': 'Wheatfield Bakery',
   // buttons
-  '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost', '자동 켬': 'Auto on', '자동 끔': 'Auto off'
+  '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost', '자동 켬': 'Auto on', '자동 끔': 'Auto off',
+  // minimap
+  '다음': 'Next'
 };
 const RULES = [
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
   [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
   [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],
-  [/^(\d+)m 앞$/, (m, a) => `in ${a} m`], [/^아슬아슬! \+(\d+)$/, (m, a) => `Close call! +${a}`], [/^배터리 \+(\d+)%$/, (m, a) => `Battery +${a}%`],
+  [/^(\d+)m 앞$/, (m, a) => `in ${a} m`], [/^(\d+)바퀴째$/, (m, a) => `Lap ${a}`], [/^다음 (.+)$/, (m, a) => `Next: ${L(a)}`], [/^아슬아슬! \+(\d+)$/, (m, a) => `Close call! +${a}`], [/^배터리 \+(\d+)%$/, (m, a) => `Battery +${a}%`],
   [/^배터리 (\d+)%$/, (m, a) => `Battery ${a}%`], [/^([\d,.]+)점(?:\s+×(\d+) 콤보)?$/, (m, a, c) => `${a} pts${c ? `  ×${c} combo` : ''}`],
   [/^최고 기록 ([\d,.]+)점$/, (m, a) => `Best ${a} pts`], [/^(오전|오후) (\d+:\d+)$/, (m, p, t) => `${t} ${p === '오전' ? 'AM' : 'PM'}`],
   [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
