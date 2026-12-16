@@ -858,7 +858,9 @@ $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopP
 $('go').onclick = start; $('again').onclick = start;
 let userPause = false, bannerH = 0;
 function setPause(on) {
-  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus(); }
+  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus();
+    // how the game is running here: the quality step (the top one the best), the frame rate, the size it draws at, its draw calls
+    const c = R.domElement; $('perfLine').textContent = L(`화질 ${QUAL.length - QL}/${QUAL.length} · 초당 ${PF.fps ? Math.round(PF.fps) : '-'}프레임 · 해상도 ${c.width}×${c.height} · 드로콜 ${R.info.render.calls.toLocaleString('en-US')}회`); }
   else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } }
 }
 $('autoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setAuto(!auto); }); if (/[?&]auto\b/.test(location.search)) setAuto(true); // TEMP(dev)
@@ -1450,8 +1452,12 @@ function drawHud(look) {
 
 /* ================= quality / resize / loop ================= */
 let QL = 0, qT = 0, qN = 0;
-// [pixel ratio, sun shadows, bloom, ambient occlusion, light shafts]; occlusion needs the depth buffer as a texture: not on phones
-const QUAL = [[BASEPR, 1, 1, 1, 1], [Math.min(BASEPR, 1.35), 1, 1, 1, 1], [1, 1, 1, 0, 1], [1, 0, 1, 0, 1], [.8, 0, 1, 0, 0], [.7, 0, 0, 0, 0]];
+// the frame rate as the player sees it (frame times not clamped), over the last two seconds of riding: for the pause screen
+const PF = { t: 0, n: 0, fps: 0 };
+// [pixel ratio, sun shadows, bloom, ambient occlusion, light shafts]; occlusion needs the depth buffer as a texture: not on phones.
+// The effects go first and the sharpness last: a blurred picture is what looks worst on a phone's fine screen, and the shadows'
+// pass, its draw calls, costs a phone more than its pixels do
+const QUAL = [[BASEPR, 1, 1, 1, 1], [BASEPR, 1, 1, 0, 0], [BASEPR, 0, 1, 0, 0], [Math.min(BASEPR, 1.25), 0, 1, 0, 0], [1, 0, 0, 0, 0], [.75, 0, 0, 0, 0]];
 function setQ(l) {
   QL = l; const [pr, sh, bl, ao, ry] = QUAL[l]; R.setPixelRatio(pr); POST.bloomOn = !!bl; POST.aoOn = !!ao; POST.raysOn = !!ry;
   // shadows off: the sun keeps casting as far as the shaders know (turning castShadow off rebuilds every material's shader, a
@@ -1475,7 +1481,9 @@ const boostEl = $('boostBtn');
 function loop(now) {
   requestAnimationFrame(loop);
   { const off = mode !== 'play' || P.walk; if (boostEl.hidden !== off) boostEl.hidden = off; }   // the touch Boost button only while riding
-  const rdt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; quality(rdt);
+  const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
+  if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
+  last = now; quality(rdt);
   slow = Math.max(0, slow - rdt); const dt = rdt * (slow > 0 ? .45 : 1);
   // fixed sub-steps keep the game at real-time speed when the frame rate dips (no slow motion in heavy spots)
   if (mode === 'play') { const t0 = performance.now(); for (let rem = dt; rem > 1e-4 && mode === 'play'; rem -= .034) step(Math.min(rem, .034));
