@@ -1120,7 +1120,10 @@ function addReflections(g) {
 }
 let envTex = null, weatherK = { rain: 0, cloud: .15 }, indoorK = 0, probeT = 0;
 const _c3 = new THREE.Color(), AMBK = .5, RAYK = 1;   // AMBK: mean sky radiance as a share of the horizon colour
-const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 60, 1.4); l.visible = false; scene.add(l); return l; });
+// the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
+// given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
+// stall of seconds on a phone, on the first lap and partly on the second, until every variant was cached)
+const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 60, 1.4); scene.add(l); return l; });
 function updateLook(dt, rdt) {
   const ds = dayState(dist);
   // weather blend
@@ -1156,7 +1159,7 @@ function updateLook(dt, rdt) {
     tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.55, .3, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
-  for (const [i, l] of inLights.entries()) { l.visible = indoorK > .02; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
+  for (const [i, l] of inLights.entries()) { l.intensity = indoorK > .02 ? indoorK * 26 : 0; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= 1 - indoorK * .3;
   R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
@@ -1442,7 +1445,12 @@ let QL = 0, qT = 0, qN = 0;
 // [pixel ratio, sun shadows, bloom, ambient occlusion, light shafts]; occlusion needs the depth buffer as a texture: not on phones
 const QUAL = [[BASEPR, 1, 1, 1, 1], [Math.min(BASEPR, 1.35), 1, 1, 1, 1], [1, 1, 1, 0, 1], [1, 0, 1, 0, 1], [.8, 0, 1, 0, 0], [.7, 0, 0, 0, 0]];
 function setQ(l) {
-  QL = l; const [pr, sh, bl, ao, ry] = QUAL[l]; R.setPixelRatio(pr); sun.castShadow = !!sh; POST.bloomOn = !!bl; POST.aoOn = !!ao; POST.raysOn = !!ry;
+  QL = l; const [pr, sh, bl, ao, ry] = QUAL[l]; R.setPixelRatio(pr); POST.bloomOn = !!bl; POST.aoOn = !!ao; POST.raysOn = !!ry;
+  // shadows off: the sun keeps casting as far as the shaders know (turning castShadow off rebuilds every material's shader, a
+  // stall of seconds on a phone each time the quality crosses this step); its shadow map is just no longer drawn, nor applied, and
+  // its matrix sends every point off the map so no pixel samples it (the next shadow pass, once on again, sets the matrix anew)
+  sun.shadow.autoUpdate = !!sh; sun.shadow.intensity = sh ? 1 : 0;
+  if (!sh) sun.shadow.matrix.set(0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, 2, 0, 0, 0, 1);
   SHQ.ahead = MOB ? 85 : l === 0 ? 150 : 130;
   resize();
 }
