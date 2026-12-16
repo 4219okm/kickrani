@@ -1,12 +1,12 @@
 # 탈것과 거리 소품 모델 만들기
 
 라이더가 타는 공유 킥보드, 길 위의 택시·빨간 광역버스·승용차 여섯 종·배달 오토바이, 거리 소품 일곱 가지(신호등, 가로등, 버스 정류장,
-공공자전거, 쓰레기통, 소화전, 볼라드), 길을 막는 라바콘과 공사 펜스, 점프대, 길로 뛰어드는 고라니, 줍는 아이템 셋(커피, 배터리, 헬멧)은
-3D 생성 도구 **Tripo**로 만든 모델이다.
+공공자전거, 쓰레기통, 소화전, 볼라드), 길을 막는 라바콘과 공사 펜스, 점프대, 길로 뛰어드는 고라니, 줍는 아이템 셋(커피, 배터리, 헬멧),
+보도의 카페 테라스·배달 로봇·전기차 충전기·고양이·산책하는 강아지는 3D 생성 도구 **Tripo**로 만든 모델이다.
 내보낸 모델을 이 폴더의 `build.mjs`로 게임 형식으로 바꿔 넣는다. 승용차·배달 오토바이·거리 소품·장애물·고라니·아이템은 `make.sh`가 모델마다 정해 둔 설정
 (`cars/<이름>.env`, `street/<이름>.env`, `animals/<이름>.env`, `items/<이름>.env`)을 읽어 한 번에 바꿔 넣는다.
 모델 파일이 없거나 읽기에 실패하면 게임은 코드로 만든 예전 탈것과 소품을 대신 쓴다(`js/actors.js`, `js/city.js`).
-거리 소품은 아래 "거리 소품"에, 장애물·고라니·아이템은 "장애물·고라니·아이템"에 따로 적었다.
+거리 소품은 아래 "거리 소품"에, 장애물·고라니·아이템은 "장애물·고라니·아이템"에, 보도의 것들은 "보도의 것들"에 따로 적었다.
 
 ## 게임이 읽는 파일
 
@@ -505,6 +505,114 @@ A bright yellow urban bicycle helmet as one clean realistic 3D model, upright as
 
 빼 달라고 한 것: `text, logo, letters, numbers, sticker, brand mark, visor, goggles, head, face, mannequin, person, ground, platform, pedestal, motorcycle helmet, full face helmet, multiple helmets, broken`
 
+## 보도의 것들 (카페 테라스·배달 로봇·충전기·고양이·강아지·세워 둔 킥보드)
+
+| 모델 | 파일 이름 | 삼각형 (가벼운 것 / 자세한 것) | 색·노멀 | 거칠기 | 설정 |
+|---|---|---|---|---|---|
+| 카페 테라스 (탁자, 의자 둘, 파라솔) | `terrace` | 7천 3백 / 1만 6천 | 512 / 1024px | 256 / 512px (`_orm`: 거칠기와 금속) | `street/terrace.env` |
+| 배달 로봇 | `robot` | 4천 4백 / 8천 | 512 / 1024px | 256 / 512px (`_orm`) | `street/robot.env` |
+| 전기차 충전기 | `evcharger` | 3천 / 8천 | 512 / 1024px | 256 / 512px (`_orm`) | `street/evcharger.env` |
+| 고양이 (앉은 것) | `cat` | 4천 6백 / 8천 | 512 / 1024px | 256 / 512px | `animals/cat.env` |
+| 강아지 (뼈대를 넣은 것) | `dog` | 4천 2백 / 9천 9백 | 512 / 1024px | 256 / 512px | `animals/dog.env` |
+
+파일 꼴은 거리 소품과 같다. 다섯 가지 합쳐 내려받는 양은 가벼운 것 약 1.2MB, 자세한 것 약 2.6MB다(글자로 담은 GLB 포함).
+보도에 세워 둔 공유 킥보드는 새 모델이 아니다. 라이더가 타는 킥보드 모델(`scooter`)을 그대로 쓴다.
+
+```bash
+./make.sh terrace <내보낸 테라스.glb>      # robot, evcharger, cat, dog도 같다
+```
+
+### 게임에서
+
+- **카페 테라스**(`js/city.js` `furniture('terrace')`) — 카페 거리에서 건물 앞(x 10.35)에 놓는다. 의자 둘이 보도를 따라 마주 보게 돌리고, 조금씩(±5°) 틀어 놓는다.
+  멀면 그리지 않는다(95m, 휴대폰은 60m). 부딪힘 상자 0.55×1.05m. 파라솔이 탁자 위에 있어 뛰어넘을 수 없다('카페 테라스 충돌').
+- **세워 둔 공유 킥보드**(`kicks`) — 보도 가장자리(오른쪽 x 10.2, 왼쪽 -19.3)에 둘(휴대폰)이나 둘~셋(컴퓨터)이 0.95m 간격으로 선다.
+  앞을 차도 쪽으로 두되 하나씩 14~31° 틀고, 받침대에 기대 5~7° 기운다(`drawBatched` 항목의 다섯째 값). 휴대폰에서는 그림자를 만들지 않는다.
+  부딪힘 상자는 줄 전체에 하나(높이 1.2m, 그보다 높이 뛰면 넘는다).
+- **전기차 충전기**(`charger`) — 회사 건물 앞 등 보통 길가에 둘이 1.6m 간격으로, 화면이 보도를 보게 선다. 부딪힘 상자 0.3×1.1m, 높이 1.8m('전기차 충전기 충돌').
+- **고양이**(`cat`) — 공원·카페 거리의 잔디 가장자리(오른쪽 x 10.75, 왼쪽 -19.95)에 14%로 앉아 길을 본다. 움직이지 않고, 누구의 길에도 없어 부딪힘이 없다.
+- **배달 로봇**(`robot()`, `js/main.js` `robotAt`) — 회사·역·카페 거리에서 걷는 사람 대신 10%로 나온다. 사람보다 느리게(초속 0.9~1.2m) 걷는 띠를 따라 구르고,
+  정류장 앞에서는 사람처럼 바깥 띠로 비킨다. 앞(센서 띠, 주황 등)이 가는 쪽을 본다. 부딪히면 '배달 로봇과 충돌'.
+- **강아지**(`js/actors.js` `dog()`) — 걷는 사람의 일부(공원·하천 35%, 카페 거리 14%, 그 밖 7%)가 데리고 나온다. 사람보다 1.05m 앞에서, 건물 쪽으로 0.1m 비켜,
+  같은 빠르기로 종종걸음 친다. 게임이 뼈를 돌려 걸음을 만든다: 대각선 다리끼리(앞 왼쪽과 뒤 오른쪽, 앞 오른쪽과 뒤 왼쪽) 함께 딛고, 몸이 살짝 오르내리고,
+  꼬리를 흔들고, 고개를 천천히 돌린다. 동작 파일은 없다. 부딪히면 '산책하던 강아지'. 굴러 넘어지지 않고 놀라 펄쩍 뛰었다 내려앉는다.
+- **목줄** — 빨간 선(점 12개). 짐이 없는 손(가방 든 사람은 오른손, 아니면 왼손)에서 목걸이까지 매 프레임 다시 놓고, 둘 사이가 가까울수록 더 처진다.
+  사람이나 강아지가 부딪혔거나, 둘 중 하나가 사라졌거나, 150m보다 멀면 감춘다.
+- **걷는 띠**(`walkBand`) — 사람(한쪽 0.22m), 로봇(0.3m), 건물 쪽으로 비킨 강아지가 아무것도 뚫지 않게 정했다: 오른쪽 6.15~6.9m와 8.05~8.45m, 왼쪽 -17.2~-15m.
+  가로수(x 9.3, -18.2) 줄기는 굵기가 0.34m까지, 차도 쪽으로 0.24m까지 기울고, 횡단보도 신호등 기둥이 x 5.6(보행 신호등 5.8)에 선다.
+  예전 띠(5.7~6.9m, 8.05~8.75m, -17.5~-15m)는 끝에서 걷던 사람이 가로수 줄기나 신호등 기둥을 스쳐 지나갔다(강아지가 생기며 눈에 띄었다).
+  게임을 자동주행으로 돌리며 프레임마다 사람·강아지·로봇과 고정물의 부딪힘 상자(가로수는 그려진 줄기 굵기)를 견주어, 고친 뒤 두 판(약 3.3km, 사람 163명, 강아지 9마리, 로봇 14대)에서 겹친 적이 없음을 확인했다.
+
+### 설정과 고친 것
+
+- **카페 테라스** — `ORM=1 HEIGHT=2.45`. 6천 개를 정했지만 7천 3백 개에서 멈춘다.
+- **배달 로봇** — `ORM=1 HEIGHT=0.9`. 앞이 +z로 나와 돌리지 않는다. 3천 개를 정했지만 4천 4백 개에서 멈춘다.
+- **전기차 충전기** — `ORM=1 HEIGHT=1.75`. 화면에 작은 글자 줄 몇 개와 흰 막대가 그려져 있었다. 화면 판이 큰 삼각형 몇 개라 `PAINT`로 칠하면 판 둘레의
+  초록 테와 몸통까지 함께 칠해져, 텍스처 위 사각형을 직접 칠하는 `UVPAINT`를 새로 만들어 검게 칠했다. 거칠기·금속 그림에도 글자 줄이 있어 둘레의 값으로 채운다.
+- **고양이** — `HEIGHT=0.36`. 앉은 모습 그대로 쓴다. 3천 개를 정했지만 4천 6백 개에서 멈춘다.
+- **강아지** — 원본이 몸통 축에서 36° 돌아 나와 `TURN=36`으로 바로 세웠다(점들의 주축을 재어 찾음). Tripo 리깅은 쓰지 않고 고라니처럼 `BONES`로 뼈 14개
+  (뿌리, 엉덩이, 가슴, 목, 머리, 꼬리, 다리마다 둘)를 넣었다. 털을 따라 텍스처 이음새가 많아 `LockBorder`로는 1만 1천 개 아래로 줄지 않는다.
+  가벼운 것은 `FLAGS=Permissive ERR=.04`로 4천 2백 개까지 줄였다(자세한 것과 나란히 찍어 보아 텍스처 번짐이 없다). 자세한 것은 `HDERR=.02`로 덜 줄인다.
+- **화단** — 만들었지만 쓰지 않았다. 콘크리트 통에 검은 얼룩이 크게 번지고 회양목이 뾰족한 덩어리로 나왔다. 게임은 코드로 만든 화단을 그대로 쓴다.
+
+새로 생긴 설정(`build.mjs` 맨 위에도 있다):
+
+- `UVPAINT="u0,v0,u1,v1#rrggbb;..."` — 텍스처 위의 사각형(0~1, v는 위에서 아래로)을 그 색으로 칠한다. 노멀은 평평하게, 거칠기·금속은 사각형 바로 둘레 텍셀의 가운뎃값으로 채운다.
+  표시가 있는 판을 덮는 큰 삼각형 몇 개가 그 둘레까지 덮어 `PAINT`를 쓸 수 없는 곳(충전기 화면의 글자 줄).
+- `HDERR` — `make.sh`가 자세한 것에만 쓰는 오차 한도(없으면 `ERR`). 가벼운 것은 많이, 자세한 것은 덜 줄일 때(강아지).
+
+### 만든 글 (보도의 것들)
+
+모두 HD 모델(v3.5), 텍스처·PBR 켬, 그림자 빼기(delight) 켬. 2048px로 내보냈다. 면 한도는 테라스 10만, 화단·로봇·강아지 8만, 충전기·고양이 6만 개.
+
+카페 테라스:
+
+```
+An outdoor cafe terrace set standing on the ground as one model: a small round bistro table with a light grey stone top and a dark metal pedestal base, two matching dark metal bistro chairs with woven rattan seats and backs facing each other across the table, and a large square cafe parasol of plain cream canvas fully open above the table on a straight wooden pole through the middle of the table. About 2.5 metres tall and 2.5 metres wide. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, menu, sign, cup, plate, food, person, platform, pedestal slab, ground, floor tiles, grass, closed parasol, folded umbrella, round parasol, fringe, multiple tables, sofa, cushions, broken`
+
+배달 로봇:
+
+```
+A small six-wheeled autonomous sidewalk delivery robot standing on the ground: a compact rounded white box body about 70 cm long, 55 cm wide and 60 cm tall with a closed lid on top, a dark glossy sensor band across the front with a few small round camera lenses, a light grey bumper strip around the bottom, small orange indicator lights at the corners, six small black rubber wheels, three on each side, and a thin whip antenna with a small orange safety flag at the back. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, QR code, sticker, brand mark, watermark, screen, display, face, eyes, mouth, cartoon, toy, legs, arms, person, platform, pedestal, ground, grass, four wheels, tracks, broken`
+
+전기차 충전기:
+
+```
+A modern electric vehicle charging station for a city kerbside as one clean model standing on the ground: a slim tall rounded white post about 1.6 metres tall on a small grey base, a dark glossy front panel near the top, a thin green status light strip down its front edge, and a thick black charging cable coiled on a side hook with the charging plug resting in a holster. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no letters, no numbers, no screens with text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, screen text, sticker, QR code, car, person, platform, pedestal slab, ground, grass, broken, multiple chargers, petrol pump, fuel nozzle`
+
+고양이:
+
+```
+A domestic cat sitting upright on the ground, as one clean realistic model: an orange and white tabby with short fur, tail wrapped around its front paws, ears up, green eyes looking forward. About 30 cm tall. Realistic high quality game animal, clean smooth shapes, natural colours, soft even lighting. No text, no logos, no collar.
+```
+
+빼 달라고 한 것: `text, logo, collar, clothes, person, platform, pedestal, ground, grass, lying, standing, multiple cats, cartoon, chibi, big head, deformed`
+
+강아지:
+
+```
+A small white Maltese dog standing on all four legs in a natural neutral pose, legs straight and slightly apart, head up looking forward, tail curled up over its back. Soft fluffy white fur trimmed short and neat, round dark eyes, a small black nose, a thin red collar. About 30 cm tall at the shoulder. Realistic high quality game animal, clean smooth shapes, natural colours, soft even lighting. No text, no logos, no tags, no clothes.
+```
+
+빼 달라고 한 것: `text, logo, tag, clothes, sweater, leash, person, platform, pedestal, ground, grass, sitting, lying, running, open mouth, tongue, multiple dogs, cartoon, chibi, big head, extra legs, deformed`
+
+화단 (쓰지 않은 것):
+
+```
+A long rectangular precast concrete street planter standing on the ground: a smooth light grey concrete trough about 2.4 metres long, 0.8 metres wide and 0.6 metres tall with crisp straight edges, filled with dark soil and planted with a neat row of low rounded trimmed boxwood shrubs with small leaves. Realistic high quality game asset, clean smooth shapes, natural colours, soft even lighting. No logos, no text, no brand marks anywhere.
+```
+
+빼 달라고 한 것: `logo, text, letters, numbers, brand mark, watermark, graffiti, flowers, tree, tall plants, palm, cactus, bench, seat, person, platform, pedestal, ground, grass lawn, pots, broken, cracked, moss, dirt stains`
+
 ## 길가 풀 카드 (Poly Haven)
 
 길가·공원·언덕의 풀포기는 십자로 엇갈린 카드 두 장이다(`js/city.js` `flora`의 `tuft`). 카드 그림은 4×2칸 한 장으로, 칸마다
@@ -624,6 +732,8 @@ node grasscards.mjs <grass_medium_02.gltf> <alpha_1k.png> <dry_diff_1k.jpg> <만
   정류장 표지('판교역 정류장'), 도착 안내판(지어낸 노선 번호), 포스터는 게임이 그 위에 그린다. 포스터는 실제 상호가 없는 지어낸 것이다.
 
 - 볼라드, 라바콘, 공사 펜스, 점프대, 고라니, 아이템 셋도 모든 텍스처를 원래 크기로 봤다. 글자나 로고는 없다. 노멀 그림에는 텍스처 이음새의 선만 있다.
+- 카페 테라스, 배달 로봇, 전기차 충전기, 고양이, 강아지도 모든 텍스처를 원래 크기로 봤다. 충전기 화면의 글자 줄과 흰 막대는 `UVPAINT`로 칠해 지웠다.
+  나머지에는 글자나 로고가 없다. 파라솔은 무늬 없는 크림색 천이고, 로봇에는 글자·QR 코드·스티커가 없다.
 
 도구는 글자를 찾아 주지 않는다. 모델을 새로 만들거나 텍스처 크기를 바꾸면(작은 무늬가 새로 보일 수 있다) 다시 확인해야 한다.
 

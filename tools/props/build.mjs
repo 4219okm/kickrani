@@ -39,6 +39,7 @@
 //   SIGN=1 ROOF=1.5  a car with a sign box on its roof (a taxi): measure what stands above ROOF
 //   HEAD TAIL BLINK PLATE FPLATE LED RLED SLED GLOW   where the lamps, the plates and the signs are (see KIND=car|bus below)
 //   PAINT="x,y,z,r;x,y,z,rx,ry,rz@x,y,z;x,y,z,r#rrggbb;box:x0,y0,z0,x1,y1,z1@x,y,z"   marks to paint over (see PAINT below)
+//   UVPAINT="u0,v0,u1,v1#rrggbb;..."   marks to paint over by where they lie on the texture (see UVPAINT below)
 //   DROP="x0,y0,z0,x1,y1,z1;..."   boxes (metres, after turning and scaling, before STRETCH): the triangles whose middle is in
 //                    one are taken out (a part the model should not have)
 //   FLAT="x,y,z,rx,ry,rz[:z];..."   badges modelled in relief, to press flat into the panel round them (paint them over too);
@@ -362,6 +363,27 @@ if (PAINT.length) {
         if (best && best.c[k]) r.data.set(best.c[k], q * 3); } }
     img[k] = await sharp(r.data, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer(); }
   LOG(`painted over ${PAINT.length} marks: ${tris} triangles, ${n} texels in all maps`);
+}
+/* ---------- UVPAINT="u0,v0,u1,v1#rrggbb;...": marks painted over where they lie on the texture ---------- */
+// For a mark on a panel whose few big triangles also cover what lies round it (a screen's lines of small text: PAINT would take
+// the panel's rim and the casing round it along). The texels in the rectangle (0..1 across the texture, v down from its top) take
+// the colour, the relief there in the normal map is flattened, and in the roughness and metal map they take the middle value of the
+// texels just round the rectangle (the panel's own)
+const UVPAINT = (process.env.UVPAINT || '').split(';').filter(Boolean).map(s => { const [r, hex] = s.split('#'); return { r: r.split(',').map(Number), c: [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)) }; });
+if (UVPAINT.length) {
+  let n = 0;
+  for (const k of ['base', 'nor', 'orm']) { if (!img[k]) continue;
+    const r = await sharp(img[k]).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width: W, height: H } = r.info;
+    for (const e of UVPAINT) { const [u0, v0, u1, v1] = e.r, X0 = Math.floor(u0 * W), X1 = Math.ceil(u1 * W), Y0 = Math.floor(v0 * H), Y1 = Math.ceil(v1 * H);
+      let c = k === 'nor' ? [128, 128, 255] : e.c;
+      if (k === 'orm') {   // the middle of each channel over a ring four texels wide round the rectangle
+        const ring = [[], [], []];
+        for (let y = Math.max(0, Y0 - 4); y < Math.min(H, Y1 + 4); y++) for (let x = Math.max(0, X0 - 4); x < Math.min(W, X1 + 4); x++) { if (x >= X0 && x < X1 && y >= Y0 && y < Y1) continue; for (let j = 0; j < 3; j++) ring[j].push(r.data[(y * W + x) * 3 + j]); }
+        c = ring.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+      }
+      for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { r.data.set(c, (y * W + x) * 3); if (k === 'base') n++; } }
+    img[k] = await sharp(r.data, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer(); }
+  LOG(`painted over ${UVPAINT.length} rectangles of the texture: ${n} texels`);
 }
 /* ---------- TINT=1: where the car's paint is, so the game can give it any colour ---------- */
 // The model comes in plain light paint (white). Every texel that shows that paint (light, with hardly any colour) and lies on no

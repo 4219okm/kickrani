@@ -112,13 +112,13 @@ const vehTex = n => { const t = { map: TL(n + '_diff.jpg'), ormMap: TL(n + '_orm
 // a phone keeps the light ones
 const VEH = n => MOB ? n : n + '_hd';
 // the street props made the same way (city.js setProps); each one missing is drawn up in code as before
-const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant', 'bollard'], PROP_ORM = new Set(['bins', 'bollard']);   // the steel ones keep their metal
+const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant', 'bollard', 'terrace', 'robot', 'evcharger', 'cat'], PROP_ORM = new Set(['bins', 'bollard', 'terrace', 'robot', 'evcharger']);   // the steel ones keep their metal
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
 // the obstacles and the water deer modelled the same way; the people modelled like the rider (people.js FOLK_SET)
 const OBST_N = ['cone', 'barrier', 'ramp'], OBST_ORM = new Set(['ramp']);   // the steel ramp keeps its metal
 // the pickups too (actors.js coffeeCup, battery, helmetItem)
 const ITEM_N = ['coffee', 'battery', 'helmet'];
-let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.length + ITEM_N.length + 1 + ACT.FOLK_N.length;
+let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.length + ITEM_N.length + 2 + ACT.FOLK_N.length;
 const binProgress = () => { const f = (binDone + loadFrac * 9) / (BIN_N + 9); $('lbar').style.width = (f * 100).toFixed(0) + '%'; $('ltxt').textContent = L(`에셋 불러오는 중 ${Math.round(f * 100)}%`); };
 async function bin(name) {
   const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
@@ -146,6 +146,8 @@ const loads = [
   ...OBST_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.obst = AS.obst || {})[n] = { scene: g.scene, tex: OBST_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }, e => console.warn(n, e))),
   ...ITEM_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.items = AS.items || {})[n] = { scene: g.scene, tex: modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin(VEH('gorani') + '.glb').then(g => AS.gorani = { scene: g.scene, tex: modelTex(VEH('gorani')) }, e => console.warn('gorani', e)),
+  // the little dog some walkers take out on a lead (actors.js dog); without it they walk alone
+  gltfBin(VEH('dog') + '.glb').then(g => AS.dog = { scene: g.scene, tex: modelTex(VEH('dog')) }, e => console.warn('dog', e)),
   // the grass cards' sheet drawn from real grass (city.js setTufts); without it they keep the one drawn in code
   Promise.all(['tufts_diff.jpg', 'tufts_alpha.png'].map(n => texL.loadAsync('assets/tex/' + n))).then(([m, a]) => { for (const t of [m, a]) t.anisotropy = R.capabilities.getMaxAnisotropy(); AS.tufts = [m, a]; }, e => console.warn('tufts', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
@@ -348,11 +350,13 @@ function streetProps(z) {
   // furniture on the right walk (between lamp and trees) and the left walk
   const r = Math.random();
   if (k !== 'stream' || r < .3) {
-    const t = pick(k === 'cafe' ? ['bench', 'bin', 'planter', 'bikes', 'sign', 'bench'] : k === 'park' ? ['bench', 'bench', 'bin', 'sign'] : ['bin', 'bollards', 'planter', 'bikes', 'sign', 'hydrant', 'bench']);
-    const x = t === 'sign' || t === 'hydrant' || t === 'bollards' ? 7.5 : 10.2;
+    const t = pick(k === 'cafe' ? ['terrace', 'bench', 'terrace', 'bin', 'planter', 'kicks', 'bikes', 'sign', 'terrace'] : k === 'park' ? ['bench', 'bench', 'bin', 'sign'] : ['bin', 'bollards', 'planter', 'bikes', 'kicks', 'sign', 'hydrant', 'bench', 'kicks', 'charger']);
+    const x = t === 'sign' || t === 'hydrant' || t === 'bollards' ? 7.5 : t === 'terrace' ? 10.35 : 10.2;
     if (sideFree(1, z - 9)) { const f = CITY.furniture(t, x, 1); place(f, z - 9, f.userData.cols || COL[t]); }   // a modelled piece brings its own colliders
-    if (Math.random() < .6 && sideFree(-1, z - 2)) { const t2 = pick(['bin', 'bench', 'planter', 'sign', 'hydrant']), f = CITY.furniture(t2, t2 === 'sign' || t2 === 'hydrant' ? -14.3 : -19.3, -1); place(f, z - 2, f.userData.cols || COL[t2]); }
+    if (Math.random() < .6 && sideFree(-1, z - 2)) { const t2 = pick(['bin', 'bench', 'planter', 'sign', 'hydrant', 'kicks']), f = CITY.furniture(t2, t2 === 'sign' || t2 === 'hydrant' ? -14.3 : -19.3, -1); place(f, z - 2, f.userData.cols || COL[t2]); }
   }
+  // now and then a cat at the edge of the lawn by the park and the cafes, beyond where anyone walks
+  if ((k === 'park' || k === 'cafe') && Math.random() < .14) { const s = Math.random() < .6 ? 1 : -1; if (sideFree(s, z - 14)) place(CITY.furniture('cat', s > 0 ? 10.75 : -19.95, s), z - 14); }
   // road surface details
   if (Math.random() < .5) place(CITY.decal(CITY.C.manhole, pick([-3, 0, 3, -6, -9]) + rnd(-.6, .6), .9, .9), z - rnd(0, 15));
   if (Math.random() < .35) { const d = CITY.decal(pick(CITY.C.patches), rnd(-12, 3.5), pick([1.8, 2.6, 3.4]), pick([2, 3, 4])); d.rotation.y = rnd(0, 3); place(d, z - rnd(0, 15)); }
@@ -657,7 +661,7 @@ function autoDrive(cx, hw, vLat, dt) {
   return clamp(P.vx + (want - P.vx) / steerLag(dt, false), -vLat, vLat);
 }
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
-const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.65, .3, 1.3], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.85, .15, 1.2], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5] };
+const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.65, .3, 1.3], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.85, .15, 1.2], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5], robot: [.3, .38, .9], dog: [.12, .25, .42] };
 function bakeVehicle(g) {
   const u = g.userData, ex = new Set();
   for (const k of ['wheels', 'blink', 'head', 'tailF']) if (Array.isArray(u[k])) u[k].forEach(x => ex.add(x));
@@ -668,7 +672,7 @@ function bakeVehicle(g) {
 // who is out and about, by neighbourhood
 const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park', cafe: 'casual' })[kindAt(d)] || 'any';
 // a moving thing that leaves: take it out of the scene and free what was made for it alone (its merged meshes); shared parts stay
-const dropDyn = o => { scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
+const dropDyn = o => { o.gone = 1; scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
 function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); return o; }
 const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
@@ -692,13 +696,42 @@ function spawnTraffic(ours, z = SP, lane) {
 }
 function spawnWalker(z) {
   if (!AS.rig) return;
-  const s = Math.random() < .5 ? 1 : -1, d = dist - z;
+  const s = Math.random() < .5 ? 1 : -1, d = dist - z, k = kindAt(d);
   if (CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25)) return;
   if (CO.riding(s, d) && Math.random() < .45) return;
-  const g = ACT.person(folk(d), 'walk');
-  const x = walkBand(s); const dir = Math.random() < .5 ? 1 : -1;
+  const x = walkBand(s), dir = Math.random() < .5 ? 1 : -1;
+  // now and then a delivery robot in the office streets instead; and some walkers take a dog out
+  if ((k === 'tech' || k === 'station' || k === 'cafe') && Math.random() < .1 && robotAt(x, z, dir)) return;
+  walker(x, z, dir, folk(d), Math.random() < (k === 'park' || k === 'stream' ? .35 : k === 'cafe' ? .14 : .07));
+}
+// a person walking the pavement (dir 1: toward the rider); with a dog on a lead, it trots a step ahead of them on their line,
+// a touch toward the buildings
+function walker(x, z, dir, kind = 'any', withDog = false) {
+  const g = ACT.person(kind, 'walk'); g.position.set(x, .16, z); g.rotation.y = dir > 0 ? 0 : Math.PI;
+  const w = addDyn({ g, t: 'walker', v: -dir * rnd(1.2, 1.6), x });
+  const dg = withDog && ACT.dog();
+  if (dg) { const side = x > 0 ? .1 : -.1; dg.position.set(x + side, .16, z + dir * 1.05); dg.rotation.y = g.rotation.y; leash(addDyn({ g: dg, t: 'dog', v: w.v, x: x + side, lead: w, side }), w); }
+  return w;
+}
+// the delivery robot: rolls along the walk at a slow walking pace, its front (+z on the model) the way it goes
+function robotAt(x, z, dir) {
+  const g = CITY.robot(); if (!g) return null;
   g.position.set(x, .16, z); g.rotation.y = dir > 0 ? 0 : Math.PI;
-  addDyn({ g, t: 'walker', v: -dir * rnd(1.2, 1.6), x });
+  return addDyn({ g, t: 'robot', v: -dir * rnd(.9, 1.2), x });
+}
+// the lead from the walker's hand (the one without a bag) to the dog's collar: a slack line, laid again each frame (layLeash)
+const LEASH_M = new THREE.LineBasicMaterial({ color: 0xb3212b }), _lh = new THREE.Vector3(), _lp = new THREE.Vector3();
+function leash(o, w) {
+  const f = w.g.userData.fig; o.hand = f && f.b && (f.carry ? f.b.RightHand : f.b.LeftHand) || null; if (!o.hand) return;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12 * 3), 3)); geo.userData.own = 1;
+  const l = new THREE.Line(geo, LEASH_M); l.frustumCulled = false; o.g.add(l); o.leash = l;
+}
+function layLeash(o) {
+  const g = o.g, C = g.userData.collar, a = o.leash.geometry.attributes.position;
+  o.hand.getWorldPosition(_lh); g.updateMatrixWorld(); g.worldToLocal(_lh); _lh.y -= .05;   // in the fist, a little below the wrist
+  const sag = Math.max(.04, (1.35 - _lh.distanceTo(C)) * .45);
+  for (let i = 0; i < 12; i++) { const t = i / 11; _lp.lerpVectors(_lh, C, t); _lp.y = Math.max(.03, _lp.y - sag * Math.sin(Math.PI * t)); a.setXYZ(i, _lp.x, _lp.y, _lp.z); }
+  a.needsUpdate = true;
 }
 function spawnShopper(z) {
   if (!AS.rig) return;
@@ -751,8 +784,10 @@ function spotFree(x, z0, z1, rx, cls = 'all') {
   }
   return true;
 }
-// free bands on the sidewalks between lamp posts, signs, trees and benches
-const walkBand = s => s > 0 ? pick([rnd(5.7, 6.9), rnd(8.05, 8.75)]) : rnd(-17.5, -15);
+// free bands on the sidewalks between lamp posts, signs, trees and benches, for a body .22 to each side (a robot's .3, a dog a
+// step to the building side): clear of the crossings' signal poles (x 5.6, the walk light 5.8), the signs, hydrants and bollards
+// (7.5), and the street trees' trunks as drawn (9.3 and -18.2: up to .34 round, leaning up to .24 toward the road)
+const walkBand = s => s > 0 ? pick([rnd(6.15, 6.9), rnd(8.05, 8.45)]) : rnd(-17.2, -15);
 function spawnObstacle() {
   if (!CO.onRoad(dist - SP)) { spawnPathObstacle(dist - SP); return; }
   const k = kindAt(dist);
@@ -955,7 +990,9 @@ const REASON = {
   tree: ['가로수 충돌', '인도 위 가로수는 피해서 달리세요.'], pole: ['기둥 정면충돌', '가로등·신호등 기둥은 움직이지 않는다.'], furn: ['시설물 충돌', '벤치·볼라드도 점프로 넘을 수 있어요.'],
   pwalk: ['보행자와 충돌', '인도는 사람이 먼저예요.'], walker: ['보행자와 충돌', '인도는 사람이 먼저예요.'], waiting: ['버스 기다리던 시민과 충돌', '정류장 앞은 천천히.'],
   shopper: ['쇼핑객과 충돌', '백화점 1층을 킥보드로 질주한 대가.'], jogger: ['조깅하는 시민과 충돌', '화랑공원 산책로는 보행자 우선.'], pbike: ['인도 위 배달 오토바이', '인도에서 마주친 배달 오토바이.'],
-  kiosk: ['매장 키오스크 충돌', '쇼핑 대신 키오스크를 들이받았다.'], planter: ['대형 화분 충돌', '백화점 조경을 박살냈다.'], oncoming: ['맞은편 차량과 정면충돌', '횡단보도는 신호를 지켜서.']
+  kiosk: ['매장 키오스크 충돌', '쇼핑 대신 키오스크를 들이받았다.'], planter: ['대형 화분 충돌', '백화점 조경을 박살냈다.'], oncoming: ['맞은편 차량과 정면충돌', '횡단보도는 신호를 지켜서.'],
+  robot: ['배달 로봇과 충돌', '인도의 배달 로봇은 천천히 간다. 옆으로 앞질러 가세요.'], terrace: ['카페 테라스 충돌', '파라솔 아래 테이블은 넘을 수 없어요.'],
+  dog: ['산책하던 강아지', '목줄 맨 강아지 앞에서 급정거. 인도에서는 천천히.'], charger: ['전기차 충전기 충돌', '건물 앞 충전기는 피해서 달리세요.']
 };
 let lastHit = null;
 function crash(r, o) {
@@ -1097,8 +1134,14 @@ function step(dt) {
       o.x = g.position.x;
       if (o.go && !o.honk && Math.abs(o.x) < 5 && g.position.z > -45 && g.position.z < -10) { o.honk = 1; warnT = 1.2; warnTxt = '무단횡단 주의!'; }
     }
-    if (o.t === 'walker') {   // on the inner band ahead of a shelter: over to the outer band (behind its glass) before reaching it
-      if (o.x > 5 && o.x < 7.8 && stopZ.some(z => Math.abs(z - g.position.z) < 6.5)) o.x = 8.15 + ((g.position.z * 1.7) % .5 + .5) % .5;   // no dice: a seed keeps its street
+    if (o.t === 'dog') {   // a step ahead of its walker, on the same line; trots at their pace, on the lead while both are up
+      const w = o.lead; if (w && !w.gone && !w.dead) o.x = w.x + o.side;
+      const sx = o.x - g.position.x; if (sx && !o.dead) g.position.x += Math.abs(sx) < 1.4 * dt ? sx : Math.sign(sx) * 1.4 * dt;
+      if (Math.abs(g.position.z) < 200) g.userData.trot(Math.abs(o.v) * dt, dt);
+      if (o.leash) { const on = !!(w && !w.gone && !w.dead && !o.dead && Math.abs(g.position.z) < 150); o.leash.visible = on; if (on) layLeash(o); }
+    }
+    if (o.t === 'walker' || o.t === 'robot') {   // on the inner band ahead of a shelter: over to the outer band (behind its glass) before reaching it
+      if (o.x > 5 && o.x < 7.8 && stopZ.some(z => Math.abs(z - g.position.z) < 6.5)) o.x = 8.15 + ((g.position.z * 1.7) % .3 + .3) % .3;   // no dice: a seed keeps its street
       const sx = o.x - g.position.x; if (sx) g.position.x += Math.abs(sx) < 1.4 * dt ? sx : Math.sign(sx) * 1.4 * dt;
       if (Math.abs(g.position.z) < 200) g.userData.mixer?.update(0);
     }
@@ -1142,7 +1185,7 @@ function step(dt) {
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') A.SFX.pass(clamp(1.6 - dx / 4, .2, 1));
       }
     }
-    if (o.dead) { g.position.y += o.dvy * dt; o.dvy -= 22 * dt; g.position.x += o.dvx * dt; g.rotation.x += dt * 5; g.rotation.z += dt * 3; }
+    if (o.dead) { g.position.y += o.dvy * dt; o.dvy -= 22 * dt; g.position.x += o.dvx * dt; if (o.t === 'dog') { if (o.dvy > 3) o.dvy = 3; if (g.position.y < .16) { g.position.y = .16; o.dvy = 0; o.dvx *= .9; } } else { g.rotation.x += dt * 5; g.rotation.z += dt * 3; } }
     if (o.t === 'oncoming' && prevZ < -2 && g.position.z >= -2 && Math.abs(o.x - P.x) < 12) A.SFX.pass(.5);
     if (g.position.z > 40 || g.position.z < SP - 200 || g.position.y < -20) { dropDyn(o); dyn.splice(i, 1); }
   }
@@ -1603,7 +1646,8 @@ Promise.all(loads).then(() => {
   LB.init(envTex, { pavers }, A);
   ACT.initPeople();
   CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
-  CITY.setProps(AS.props || {}, MOB);
+  // the shared scooters parked along the walk are the rider's own model (its one mesh), drawn many at once with the furniture
+  CITY.setProps({ ...AS.props, ...AS.scooter && { kick: { scene: AS.scooter.gltf.scene, tex: { map: AS.scooter.map, normalMap: AS.scooter.normalMap, roughnessMap: AS.scooter.roughnessMap } } } }, MOB);
   if (AS.tufts) CITY.setTufts(...AS.tufts);
   rider = new ACT.Rider(); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
@@ -1611,7 +1655,7 @@ Promise.all(loads).then(() => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
+if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {
     const n = Math.round(sec / dt), xr = this._xr || (this._xr = []); let i = 0;

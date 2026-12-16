@@ -60,6 +60,10 @@ const EN = {
   '매장 키오스크 충돌': 'Hit a store kiosk', '쇼핑 대신 키오스크를 들이받았다.': 'Rammed a kiosk instead of shopping.',
   '대형 화분 충돌': 'Hit a large planter', '백화점 조경을 박살냈다.': 'So much for the landscaping.',
   '맞은편 차량과 정면충돌': 'Head-on with oncoming traffic', '횡단보도는 신호를 지켜서.': 'Mind the lights at the crossing.',
+  '배달 로봇과 충돌': 'Hit a delivery robot', '인도의 배달 로봇은 천천히 간다. 옆으로 앞질러 가세요.': 'Sidewalk delivery robots are slow. Pass them on the side.',
+  '카페 테라스 충돌': 'Hit a cafe terrace', '파라솔 아래 테이블은 넘을 수 없어요.': 'No jumping a table under a parasol.',
+  '산책하던 강아지': 'A dog out for a walk', '목줄 맨 강아지 앞에서 급정거. 인도에서는 천천히.': 'Slammed on the brakes for a dog on a lead. Easy on the sidewalk.',
+  '전기차 충전기 충돌': 'Hit an EV charger', '건물 앞 충전기는 피해서 달리세요.': 'Steer around the chargers by the buildings.',
   '사고 발생!': 'Crash!', '최고 기록 갱신!': 'New best!',
   // buildings
   'R&D센터': 'R&D Center', '게임 스튜디오': 'Game Studio', 'IT 캠퍼스': 'IT Campus', 'AI 연구소': 'AI Lab', '스타트업 허브': 'Startup Hub',

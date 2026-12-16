@@ -587,26 +587,50 @@ function codeBike() {
   return g;
 }
 
+/* ---------- a small dog out on its lead (animals/dog.env) ---------- */
+/* On the skeleton laid in by hand like the deer's: it stands along x, its front to +x. Here it is turned to face +z like the people.
+   trot(d, dt) moves it on by d metres: the legs swing in diagonal pairs (the left fore with the right hind), each lower leg folding
+   as it comes through, its back bobbing a little; the tail wags all the while */
+export function dog() {
+  const D = riggedModel('dog'); if (!D) return null;
+  const g = new THREE.Group(); g.userData.kind = 'dog'; D.root.rotation.y = -Math.PI / 2; g.add(D.root); g.add(blob(.26, .5));
+  const b = D.b, T = Math.PI * 2, y0 = b.root.position.y; let ph = Math.random(), t = Math.random() * 9;
+  const leg = (u, l, p, fore) => { const s = Math.sin(p), c = Math.cos(p); u.rotation.z = s * .42; l.rotation.z = fore ? -Math.max(0, c) * .75 : Math.max(0, c) * .45; };
+  g.userData.trot = (d, dt) => {
+    ph = (ph + d / .3) % 1; t += dt; const a = ph * T;   // a stride every 0.3 m: a small dog's quick trot at a walker's pace
+    leg(b.FLu, b.FLl, a, 1); leg(b.HRu, b.HRl, a, 0); leg(b.FRu, b.FRl, a + Math.PI, 1); leg(b.HLu, b.HLl, a + Math.PI, 0);
+    b.root.position.y = y0 + Math.abs(Math.sin(a)) * .007;
+    b.tail.rotation.x = Math.sin(t * 9) * .45; b.neck.rotation.y = Math.sin(t * .7) * .18; b.head.rotation.z = Math.sin(a * 2) * .04;
+  };
+  g.userData.trot(0, 0);
+  g.userData.collar = new THREE.Vector3(0, .23, .13);   // where the lead clips on, in the group's frame
+  g.userData.free = () => D.mesh.skeleton.dispose();
+  return g;
+}
+
 /* ---------- water deer (고라니) ---------- */
 /* The modelled deer (tools/props, animals/gorani.env): one skinned mesh on a skeleton laid in by hand, every bone at rest lined up
    with the world. It stands along x, its front to +x, its head turned to its left (-z): it looks at whoever is on that side.
    run(a) bounds it: a is the game's hop phase, one bound for every half turn of a * .9 (the hop's height is |sin(a * .9)|):
    stretched out at the top of the leap, gathered under it at take-off and landing */
-let DEER = null;
-function deerModel() {
-  const A = M.assets.gorani; if (!A || !A.scene) return null;
-  if (!DEER) {
+// an animal modelled on a skeleton laid in by hand (tools/props animals/): each one its own bones, the mesh and material shared
+const RIGGED = {};
+function riggedModel(k) {
+  const A = M.assets[k]; if (!A || !A.scene) return null;
+  let R = RIGGED[k];
+  if (!R) {
     let src = null; A.scene.traverse(o => { if (o.isSkinnedMesh) src = o; }); if (!src) return null;
     // the bounds in metres, from the skinned mesh at rest (its raw positions are stored squeezed), with room for the legs' swing
-    src.geometry.userData.shared = 1; A.scene.updateMatrixWorld(true); src.computeBoundingSphere(); const sphere = src.boundingSphere.clone(); sphere.radius += .3;
-    DEER = { src, sphere, mat: new THREE.MeshStandardMaterial({ ...A.tex, roughness: 1, metalness: 0 }) };
+    src.geometry.userData.shared = 1; A.scene.updateMatrixWorld(true); src.computeBoundingSphere(); const sphere = src.boundingSphere.clone(); sphere.radius += Math.min(.3, sphere.radius * .5);
+    R = RIGGED[k] = { src, sphere, mat: new THREE.MeshStandardMaterial({ ...A.tex, roughness: 1, metalness: 0 }) };
   }
   const b = {}, rec = o => { if (o.isMesh) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name] = c; return c; };
-  const root = rec(A.scene), m = new THREE.SkinnedMesh(DEER.src.geometry, DEER.mat); m.castShadow = true; root.add(m);
-  m.bind(new THREE.Skeleton(DEER.src.skeleton.bones.map(x => b[x.name]), DEER.src.skeleton.boneInverses), new THREE.Matrix4());
-  m.boundingSphere = DEER.sphere.clone();
+  const root = rec(A.scene), m = new THREE.SkinnedMesh(R.src.geometry, R.mat); m.castShadow = true; root.add(m);
+  m.bind(new THREE.Skeleton(R.src.skeleton.bones.map(x => b[x.name]), R.src.skeleton.boneInverses), new THREE.Matrix4());
+  m.boundingSphere = R.sphere.clone();
   return { root, b, mesh: m };
 }
+const deerModel = () => riggedModel('gorani');
 // the legs stand as modelled, one of each pair a step ahead: these bring each pair together, so the two swing as one
 const LEAN = { FLu: .03, FRu: -.03, HLu: .1, HRu: -.1 };
 export function gorani() {

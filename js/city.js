@@ -285,7 +285,7 @@ export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron gra
    used to cost two or three and two more for its shadow, and each light three to six */
 export const batchLayer = new THREE.Group();   // goes into the street scene
 const TB = {}, _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tc = new THREE.Vector3(), _ty = new THREE.Vector3(0, 1, 0);
-const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4(), _tp = new THREE.Vector3();
+const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4(), _tp = new THREE.Vector3(), _te = new THREE.Euler();
 // o: cast, recv (shadows), depth (the shadow's own material), order (renderOrder)
 function batch(k, geo, mat, o = {}) {
   let b = TB[k];
@@ -339,7 +339,8 @@ export function drawBatched(list, cam, sun) {
       _tsp.center.set(p.x + q.c[0], p.y + q.c[1], p.z + q.c[2]); _tsp.radius = q.r;
       if (_tsp.center.distanceTo(_tc) > q.far || !seen()) continue;
       const b = batch('prop' + q.k, M.geo, M.mat, { cast: M.cast, recv: 1 });
-      for (const [x, y, z, ry] of q.items) add(b, _tm.compose(_tp.set(p.x + x, p.y + y, p.z + z), _tq.setFromAxisAngle(_ty, ry), _ts.set(1, 1, 1)));
+      // an item's fifth number leans it over to its left about its own length (a scooter on its stand)
+      for (const [x, y, z, ry, lean] of q.items) add(b, _tm.compose(_tp.set(p.x + x, p.y + y, p.z + z), lean ? _tq.setFromEuler(_te.set(0, ry, lean, 'YXZ')) : _tq.setFromAxisAngle(_ty, ry), _ts.set(1, 1, 1)));
     }
   }
   for (const k in TB) {
@@ -391,7 +392,7 @@ function mirrorX(src) {
   g.computeBoundingSphere(); return g;
 }
 // src: name -> { scene, tex: { map, normalMap, roughnessMap } or { map, normalMap, ormMap } (roughness green, metal blue) };
-// mob: on a phone the bikes cast no shadow (four of them are the most triangles of anything on the pavement)
+// mob: on a phone the bikes and the parked scooters cast no shadow (they are the most triangles of anything on the pavement)
 export function setProps(src, mob) {
   PROPS.mob = !!mob;
   for (const k in src) {
@@ -402,12 +403,18 @@ export function setProps(src, mob) {
     const mat = new THREE.MeshStandardMaterial({ map: t.map || null, normalMap: t.normalMap || null, roughnessMap: orm || t.roughnessMap || null, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0 });
     if (k === 'bins') { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; }   // the slots open onto an inside the model left out
     if (k === 'hydrant') { mat.roughnessMap = null; mat.roughness = .42; }   // its paint came out as a mirror
-    PROPS[k] = { geo, mat, cast: k !== 'pubbike' || !mob };
+    PROPS[k] = { geo, mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
   }
   for (const d in LAMPS) delete LAMPS[d];   // the lights take the model from now on
 }
 /* The grass cards' sheet drawn from real grass (tools/props/grasscards.mjs: Poly Haven's grass_medium_02, CC0): the colour and,
    apart, the shape of the leaves. Until it is here (or if it cannot be had) the cards wear the sheet drawn in code */
+// the delivery robot (street/robot.env) that rolls along the walk: one mesh of its model, its front (sensor band, lamps) to +z
+export function robot() {
+  const M = PROPS.robot; if (!M) return null;
+  const g = new THREE.Group(), m = new THREE.Mesh(M.geo, M.mat); m.castShadow = !PROPS.mob; m.receiveShadow = true; g.add(m); g.userData.h = .9;
+  return g;
+}
 export function setTufts(map, alpha) {
   const old = C.tuft.map; map.colorSpace = THREE.SRGBColorSpace;
   C.tuft.map = map; C.tuft.alphaMap = alpha; C.tuft.needsUpdate = true; C.tuftSize.value.set(map.image.width, map.image.height); old.dispose();
@@ -816,6 +823,24 @@ export function furniture(type, x, face = 1) {
   if (type === 'bikes' && PROPS.pubbike) {   // four shared bikes in a rack, fronts (-z on the model) toward the walk, all of them on the paving
     g.userData.prop = { k: 'pubbike', items: [0, 1, 2, 3].map(i => [-face * .27, y, (i - 1.5) * .72, face * Math.PI / 2 + (i % 2 ? .05 : -.04)]), c: [-face * .27, .72, 0], r: 1.9, far: PROPS.mob ? 60 : 95 };
     g.userData.cols = [{ x: -face * .27, hx: .9, hz: 1.42, h: 1.1, why: 'furn' }]; return g;
+  }
+  if (type === 'terrace' && PROPS.terrace) {   // a cafe table under its parasol: its two chairs (to either side along x on the model) turned to sit along the walk
+    g.userData.prop = { k: 'terrace', items: [[0, y, 0, (Math.random() < .5 ? 1 : -1) * Math.PI / 2 + (Math.random() - .5) * .16]], c: [0, 1.2, 0], r: 1.9, far: PROPS.mob ? 60 : 95 };
+    g.userData.cols = [{ hx: .55, hz: 1.05, h: 99, why: 'terrace' }]; return g;   // no jumping it: the parasol is over the table
+  }
+  if (type === 'kicks' && PROPS.kick) {   // shared kick scooters left on their stands at the edge of the walk, fronts (-z on the model) roughly to the road, each leaning on its stand
+    const n = PROPS.mob ? 2 : 2 + (Math.random() < .5), items = [];
+    for (let i = 0; i < n; i++) items.push([(Math.random() - .5) * .24, y, (i - (n - 1) / 2) * .95, face * Math.PI / 2 + (Math.random() < .5 ? 1 : -1) * (.25 + Math.random() * .3), .08 + Math.random() * .05]);
+    g.userData.prop = { k: 'kick', items, c: [0, .6, 0], r: 1.6, far: PROPS.mob ? 45 : 80 };
+    g.userData.cols = [{ hx: .55, hz: n * .48 + .3, h: 1.2, why: 'furn' }]; return g;
+  }
+  if (type === 'charger' && PROPS.evcharger) {   // two charging posts for electric cars in front of an office, screens (+x on the model) to the street
+    g.userData.prop = { k: 'evcharger', items: [-.8, .8].map(z => [0, y, z, (face > 0 ? Math.PI : 0) + (Math.random() - .5) * .1]), c: [0, .9, 0], r: 1.5, far: PROPS.mob ? 60 : 90 };
+    g.userData.cols = [{ hx: .3, hz: 1.1, h: 1.8, why: 'charger' }]; return g;
+  }
+  if (type === 'cat' && PROPS.cat) {   // a cat sitting at the edge of the lawn, out of everyone's way, watching the street (its face is +x on the model)
+    g.userData.prop = { k: 'cat', items: [[0, y, 0, (face > 0 ? Math.PI : 0) + (Math.random() - .5) * 1.4]], c: [0, .2, 0], r: .35, far: PROPS.mob ? 40 : 60 };
+    return g;
   }
   if (type === 'bollards' && PROPS.bollard) {   // five steel posts in a line along the kerb (the course's collider for the row stays)
     g.userData.prop = { k: 'bollard', items: [0, 1, 2, 3, 4].map(i => [0, y, (i - 2) * 1.5, i * 1.3]), c: [0, .5, 0], r: 3.2, far: PROPS.mob ? 60 : 85 }; return g;
