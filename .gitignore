@@ -5,3 +5,5 @@ assets/ph/
 node_modules/
 .DS_Store
 *.log
+# OSM map cache (do not commit)
+tools/map/cache/
