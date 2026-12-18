@@ -260,7 +260,33 @@ function bake(o, ex) {
   o.userData.baked = 1; if (!ex) o.userData.own = 1;
   return o;
 }
-function place(o, z, cols) { if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); o.position.z = z; if (cols) o.userData.cols = cols; scene.add(o); scenery.push(o); return o; }
+/* ---------- warming: what is set up 340 m ahead is made ready for the GPU before it comes into view ----------
+   A texture is sent to the GPU the first time it is drawn, a material's shader built the first time it is drawn: on a phone each
+   costs 10-300 ms, and the first few hundred metres brought ~170 textures (some 1024x1024, six in one frame) and 16 shaders, so the
+   ride stuttered from the start. Now each new object's textures are queued and sent a few each frame (a 3 ms budget), and a new
+   material's shader is started at once with compileAsync (built in parallel where the browser can), while the object is still far off. */
+const warmTex = [], seenTex = new WeakSet(), seenMat = new WeakSet();
+let warmNew = false;
+function warm(o) {
+  o.traverse(c => {
+    const ms = c.material ? (Array.isArray(c.material) ? c.material : [c.material]) : null; if (!ms) return;
+    for (const m of ms) {
+      if (seenMat.has(m)) continue; seenMat.add(m); warmNew = true;
+      for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !seenTex.has(t)) { seenTex.add(t); warmTex.push(t); } }
+    }
+  });
+}
+// shaders are built for where they will draw: the street is drawn into the post-processing target (gfx.js), not the screen,
+// and the program differs between the two (colour space, tone mapping)
+function compileFor(sc) { const prev = R.getRenderTarget(); R.setRenderTarget(POST.sceneRT); const p = R.compileAsync(sc, cam, scene).catch(() => { }); R.setRenderTarget(prev); return p; }
+let batchN = 0;
+function warmTick() {
+  if (CITY.batchLayer.children.length !== batchN) { batchN = CITY.batchLayer.children.length; warm(CITY.batchLayer); }
+  if (warmNew) { warmNew = false; compileFor(scene); }
+  const t0 = performance.now();
+  while (warmTex.length && performance.now() - t0 < 3) { const t = warmTex.shift(); if (t.image || t.isDataTexture) R.initTexture(t); }
+}
+function place(o, z, cols) { if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); o.position.z = z; if (cols) o.userData.cols = cols; scene.add(o); scenery.push(o); warm(o); return o; }
 // static colliders (local to the object): hx/hz half extents, h = height (jumpable if low), why = crash reason
 const COL = {
   tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .3, hz: .3, h: 99, why: 'pole' }],
@@ -271,7 +297,7 @@ const COL = {
 // keep street furniture off where the course crosses a sidewalk (curb cuts, bridge ramps, mall entrance)
 function clearOfSets(d, r = 45) { for (let k = -r; k <= r; k += 10) { const s = CO.segAt(d + k); if (s.bridge || s.cross || s.kind === 'door') return false; } return true; }
 function sideFree(s, z) { return !CO.blocked(s, dist - z); }
-function dispose(o) { scene.remove(o); if (o.userData.knoll) { const i = knolls.indexOf(o); if (i >= 0) knolls.splice(i, 1); } if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
+function dispose(o) { scene.remove(o); if (o.userData.reuse) return; if (o.userData.knoll) { const i = knolls.indexOf(o); if (i >= 0) knolls.splice(i, 1); } if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
 const side = { '-1': 0, '1': 0 }; let propNext = 0, lampFlip = 0, decoNext = 0, farNext = 0, treeNext = 0;
 const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '판교 타워', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
 const SHOPMIX = ['cafe', 'cafe', 'cafe', 'bakery', 'bakery', 'books', 'flowers', 'store', 'ramen', 'ramen'], lastShop = { '-1': '', '1': '' };
@@ -384,10 +410,10 @@ function roadDeco(z) {
   decoNext = rnd(200, 280);
 }
 // set pieces along the course (bridge, department store, park path, crossing), spawned as they come into range
-const PIECES = [];
+const PIECES = []; let MALL_G = null;   // the department store, built once (at load) and placed again each lap
 {
   PIECES.push({ d: CO.SEGS.find(s => s.bridge).d0 - 2, make: CO.bridge });
-  PIECES.push({ d: CO.MALL.b0 - 24, make: CO.mallPiece });
+  PIECES.push({ d: CO.MALL.b0 - 24, make: () => MALL_G || (MALL_G = CO.mallPiece(), MALL_G.g.userData.reuse = 1, MALL_G) });
   const pk = CO.SEGS.filter(s => s.park), a0 = pk[0].d0, a1 = pk[pk.length - 1].d1;
   for (let d = a0; d < a1; d += 150) { const a = d, b = Math.min(d + 150, a1); PIECES.push({ d: a, make: () => CO.parkChunk(a, b) }); }
   PIECES.push({ d: POND.d - 30, make: () => CO.pondPiece(POND.d) });
@@ -403,7 +429,7 @@ function spawnPieces(back = 0) {
     if (abs > dist - SP + 40) break;
     const o = p.make(); const g = o.g;
     if (abs + (g.userData.span || 0) + 30 >= dist - back) {
-      const keep = new Set(g.userData.keep || []); bake(g, keep.size ? keep : null); g.userData.own = 1;
+      if (!g.userData.baked) { const keep = new Set(g.userData.keep || []); bake(g, keep.size ? keep : null); g.userData.own = 1; if (g.userData.reuse) g.userData.baked = 1; }
       place(g, -(o.d0 + pieceLoop * LOOP - dist), o.cols);
     }
     if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; }
@@ -677,7 +703,7 @@ function bakeVehicle(g) {
 const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park', cafe: 'casual' })[kindAt(d)] || 'any';
 // a moving thing that leaves: take it out of the scene and free what was made for it alone (its merged meshes); shared parts stay
 const dropDyn = o => { o.gone = 1; scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
-function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); return o; }
+function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); warm(o.g); return o; }
 const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
@@ -1629,6 +1655,7 @@ function loop(now) {
   if (rider) rider.scooter.userData.screen.material.map && 0;
   A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play');
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
+  warmTick();
   CITY.drawBatched(scenery, cam, sun.shadow.autoUpdate ? sun : null);
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -1645,7 +1672,7 @@ cloudSprites = CITY.clouds(scene);
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);
 requestAnimationFrame(loop);
-Promise.all(loads).then(() => {
+Promise.all(loads).then(async () => {
   AS.hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(R); envTex = pm.fromEquirectangular(AS.hdr).texture; AS.hdr.dispose(); pm.dispose();   // the lobbies' ambient light; the street uses the sky probe
   LB.init(envTex, { pavers }, A);
@@ -1659,6 +1686,23 @@ Promise.all(loads).then(() => {
   rider = new ACT.Rider(); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
   seedWorld();
+  // the first lap's cast, one of each, set up now behind the loading bar so their shaders and textures are ready before the ride
+  const cast = new THREE.Group(); cast.position.set(0, -200, -2000);
+  const each = [() => ACT.car({ taxi: true }), () => ACT.bus(), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
+    () => ACT.coffeeCup(), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
+  for (const f of each) { try { cast.add(f()); } catch (e) { } }
+  MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g);
+  scene.add(cast);
+  // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
+  // kind comes into view (city.js), each a shader of its own; set up here, they are ready when the ride gets there
+  const jobs = [];
+  for (const d of [0, 400, 800, 1200, 1600]) {
+    dist = d; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); jobs.push(compileFor(scene));
+  }
+  dist = 0; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
+  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
+  for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
+  scene.remove(cast); cast.remove(MALL_G.g); MALL_G.g.position.set(0, 0, 0);
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
