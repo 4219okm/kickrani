@@ -1,0 +1,26 @@
+// The hand-off on a mission: the ring the rider rides through, and the customer waiting by a post at the kerb.
+import * as THREE from 'three';
+import * as ACT from './actors.js';
+
+const ringMat = new THREE.MeshBasicMaterial({ color: 0x9dff3a, transparent: true, opacity: .95, toneMapped: false });
+const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, toneMapped: false });
+const beamMat = new THREE.MeshBasicMaterial({ color: 0x9dff3a, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+const postMat = new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: .5 }), bandMat = new THREE.MeshStandardMaterial({ color: 0x9dff3a, roughness: .4, emissive: 0x3a6a10 });
+const ringGeo = new THREE.TorusGeometry(.8, .085, 10, 48), coreGeo = new THREE.TorusGeometry(.25, .025, 6, 32);
+const beamGeo = new THREE.CylinderGeometry(.8, .8, 9, 32, 1, true), postGeo = new THREE.CylinderGeometry(.07, .08, 1.1, 12), bandGeo = new THREE.CylinderGeometry(.085, .085, .18, 12);
+for (const g of [ringGeo, coreGeo, beamGeo, postGeo, bandGeo]) g.userData.shared = 1;
+
+// ring 1.6 m across, standing across the lane at riding height, a 9 m light pillar over it; the small inner ring marks PERFECT
+export function makeRing() {
+  const g = new THREE.Group(), r = new THREE.Mesh(ringGeo, ringMat), c = new THREE.Mesh(coreGeo, coreMat), b = new THREE.Mesh(beamGeo, beamMat);
+  r.position.y = c.position.y = 1.05; b.position.y = 4.5; g.add(r, c, b);
+  g.userData.pulse = t => { const k = 1 + Math.sin(t * 6) * .05; r.scale.setScalar(k); b.material.opacity = .28 + .08 * Math.sin(t * 3); };
+  g.userData.ring = r; return g;
+}
+// a post at the kerb with a band of the ring's colour, and the customer waiting beside it on the sidewalk (side: which side of the road)
+export function makePost(side) {
+  const g = new THREE.Group(), p = new THREE.Mesh(postGeo, postMat), band = new THREE.Mesh(bandGeo, bandMat);
+  p.position.y = .55; band.position.y = .95; g.add(p, band);
+  const c = ACT.person('office', 'idle'); c.position.set(side * .9, 0, .3); c.rotation.y = -side * Math.PI / 2; g.add(c);   // faces the road
+  g.userData.customer = c; return g;
+}

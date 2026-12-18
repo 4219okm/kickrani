@@ -11,6 +11,9 @@ import * as ACT from './actors.js';
 import * as CO from './course.js';
 import { isPerson, launchable, nearMissCounts } from './rules.js';
 import { sim, hashSeed } from './rng.js';
+import * as MS from './mission.js';
+import { byId } from './missions.js';
+import * as HO from './handoff.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
@@ -598,6 +601,10 @@ function autoDrive(cx, hw, vLat, dt) {
     }
   };
   J.length = 0;
+  if (run && hand && !hand.judged) { // a mission's ring: right through the middle of it
+    const z0 = hand.ring.position.z; let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k]); if (z < zb) { zb = z; kb = k; } }
+    if (zb < 2 + V[kb] * DT) mark(kb, hand.x - CX[kb] - .15, hand.x - CX[kb] + .15, -40, 0);
+  }
   // one obstacle. z0: where it is now along the course (negative = ahead), vz: its own speed, hz/hx: half length/width,
   // xAt: its sideways world position (a number, or a function of the time from now); off: given instead when it walks along the course at that offset;
   // y0/h: bottom and height, rel: the height is measured from the rider's ground, ground: only solid at street level (trees, poles, benches)
@@ -995,7 +1002,7 @@ function jump() {
 }
 // get off and push the scooter by hand (down key), get back on (down again / jump)
 function setWalk(on) {
-  if (mode !== 'play' || on === P.walk || on && P.air) return;
+  if (mode !== 'play' || on === P.walk || on && P.air || on && run) return;
   if (!on) P.inv = Math.max(P.inv, 1.4);
   P.walk = on; A.SFX.land(); shake = Math.max(shake, .12);
   if (on) { boost = 0; pop(MOB ? '내려서 걷기 · 인도 쪽 건물 앞에서 버튼으로 입장' : '내려서 걷기 · 인도 쪽 건물 앞에서 E로 입장', '#c8f25a', .9); }
@@ -1004,7 +1011,7 @@ function setWalk(on) {
 // walk in through the doors of the building next to you (and back out to the street)
 const fade = (on, ms = 380) => new Promise(r => { const f = $('fade'); f.style.transition = `opacity ${ms}ms`; f.style.opacity = on ? 1 : 0; setTimeout(r, ms); });
 async function enterLobby() {
-  if (mode !== 'play' || !lobbyNear || lobbyBusy || !rider) return;
+  if (mode !== 'play' || !lobbyNear || lobbyBusy || !rider || run) return;
   const L = lobbyNear; lobbyBusy = true; mode = 'pause'; $('lobbyBtn').hidden = true; await fade(1);
   LB.enter(L, rider); viewScene = LB.scene; mode = 'lobby'; lobbyBusy = false;
   pops = [];   // the street's lines stay outside
@@ -1019,12 +1026,14 @@ function useBoost() { if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) r
 // a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
 function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2 }); if (pops.length > 4) pops.shift(); }
 
-function start() {
+function start(d0) {
   if (mode === 'load') return;
+  if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
+  run = null; dropHand(); if (todSet) { window.__tod = undefined; todSet = false; }
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
-  dist = 0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
-  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); camGY = 0;
+  dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
+  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; $('start').hidden = true; $('over').hidden = true; last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -1073,6 +1082,7 @@ function crash(r, o) {
   lastHit = { r, o };
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
+  if (run && run.state === 'run') { if (inStep) run.fallPending = run.fallPending || r; else doFall(); return; }   // on a mission a crash is a fall
   mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
   const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
@@ -1095,15 +1105,74 @@ function cruise(d, v) {
   const base = Math.min(42, 24 + d * .003), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
   return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
 }
+/* ---------- missions: a ride with a start, an end and customers to hand laptops to (js/missions.js) ----------
+   run is the mission being ridden (null on the classic ride). A crash is a fall, not the end: 60 m back, +3 s. No battery, no walking, no lobbies */
+let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false;
+function startMission(id) {
+  const def = byId(id); if (!def || mode === 'load') return;
+  sim.seed(def.seed); start(def.d0);
+  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = id; starts++;
+  window.__tod = def.tod; todSet = true; weather = def.weather; weatherK.rain = weather === 'rain' ? 1 : 0; wet = weatherK.rain;
+}
+function retryMission() {
+  if (!runId || retryBusy) return;   // pressed again before the new ride got going: one ride only
+  retryBusy = true; startMission(runId); camIntro = CAM_IN;   // a retry skips the opening swoop
+}
+function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); hand = null; } }
+function setHand(D) {
+  const ring = HO.makeRing(), post = HO.makePost(1), e = CO.px(D) + CO.phw(D);
+  hand = { D, ring, post, x: e - .8, judged: false };
+  ring.position.set(hand.x, CO.py(D), dist - D); post.position.set(e + .35, CO.py(D) + .16, dist - D);
+  scene.add(ring, post); warm(ring); warm(post);
+}
+function doFall() {
+  const def = run.def; MS.fall(run);
+  dist = Math.max(def.d0, dist - 60); sim.seed(hashSeed(def.seed, Math.floor((dist - def.d0) / 100)));
+  speed = 18; boost = 0; combo = 0; comboT = 0;
+  Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0 }); camGY = P.gy;
+  dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
+  shake = .6; A.SFX.crash(); pop('넘어짐 +3초', '#ff5a6e');
+  const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
+}
+function finishMission() {
+  run.res = MS.finish(run); dropHand(); mode = 'over'; A.musicStop(); A.SFX.best();
+  const MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' };
+  $('why').textContent = L('배달 완료!'); $('why2').textContent = L(run.res.medal ? MED[run.res.medal] : '메달 없음');
+  $('res').textContent = run.res.time.toFixed(2) + L('초'); $('best').textContent = '';
+  setTimeout(() => { if (mode === 'over') { $('over').hidden = false; $('again').focus(); } }, 900);
+}
+// once a step on a mission: the clock, a fall from the step before, the ring ahead and its hand-off, the end
+function missionStep(dt) {
+  if (run.fallPending) { run.fallPending = null; doFall(); }
+  if (run.t > .2) retryBusy = false;
+  MS.tick(run, dt);
+  if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
+  if (hand) {
+    const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
+    if (!hand.judged && z >= 0) {
+      hand.judged = true; const gr = MS.judge(P.x - hand.x); MS.handoff(run, gr);
+      if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); pop('PERFECT!', '#9dff3a', 1.25); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); }
+      else if (gr === 'GOOD') { A.SFX.coffee(); pop('GOOD', '#7ff0ff', 1.1); }
+      else if (gr === 'SLOPPY') { A.SFX.coffee(); pop('SLOPPY', '#ffd23f'); }
+      else { A.SFX.low(); run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
+    }
+    if (z > 20) dropHand();
+  }
+  if (run.state === 'run' && run.next >= run.hs.length && dist >= run.def.d1) { finishMission(); return true; }
+}
 function step(dt) {
+  inStep = true; try { stepIn(dt); } finally { inStep = false; }
+}
+function stepIn(dt) {
   T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
+  if (run && missionStep(dt)) return;
   const capK = cruise(dist, speed);
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
   speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
   const dz = speed * dt; dist += dz; score += dz * (1 + combo * .1);
-  const pb = batt; if (!P.walk) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));
+  const pb = batt; if (!P.walk && !run) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
   if (batt <= 0) { batt = 0; crash('batt'); return; }
   // zone & weather
@@ -1111,7 +1180,7 @@ function step(dt) {
   if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(CITY.gantry(ZONES[z].name, ZONES[z].sub), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   banner = Math.max(0, banner - dt); warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
-  if (weatherNext <= 0) { weather = pick(['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
+  if (weatherNext <= 0 && !run) { weather = pick(['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
   // steering within the course: carry the rider along the path's lateral shifts, clamp to its width
   const cx = CO.px(dist), hw = CO.phw(dist);
   P.x += cx - P.cx; P.cx = cx; P.gy = CO.py(dist);
@@ -1803,7 +1872,7 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, get run() { return run; }, get starts() { return starts; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   hud: hudLog, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around

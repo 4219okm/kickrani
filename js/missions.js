@@ -3,8 +3,8 @@
 export const MISSIONS = [
   { id: '1-1', zone: 'pangyo', seed: 1101,
     name: { ko: '노트북 배달', en: 'Laptop Run' },
-    brief: { ko: '판교역로 정류장 손님 세 명에게 노트북을 건네세요. 링 한가운데를 지나면 PERFECT!', en: 'Hand laptops to three customers at the Pangyoyeok-ro stops. Ride through the middle of the ring for a PERFECT!' },
-    d0: 0, d1: 1800, handoffs: [500, 1000, 1500], tod: .12, weather: 'clear', traffic: 1, clock: null,
+    brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 링 한가운데를 지나면 PERFECT!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a PERFECT!' },
+    d0: 2280, d1: 4080, handoffs: [2700, 3200, 3700],   // 동판교로: the long straight road between the cafe street and the stream trail tod: .12, weather: 'clear', traffic: 1, clock: null,
     medals: { dev: 50, gold: 55, silver: 65, bronze: 80 } }
 ];
 export const byId = id => MISSIONS.find(m => m.id === id);
