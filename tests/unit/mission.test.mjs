@@ -34,3 +34,9 @@ test('missionDefsValid', () => {
     assert.ok(m.name.ko && m.name.en && m.brief.ko && m.brief.en, m.id + ' names');
   }
 });
+test('missionsCarryTimeAndWeather', () => {
+  for (const m of MISSIONS) {
+    assert.equal(typeof m.tod, 'number', m.id + ' tod'); assert.equal(typeof m.weather, 'string', m.id + ' weather');
+    assert.ok('clock' in m && 'traffic' in m, m.id + ' clock/traffic');
+  }
+});
