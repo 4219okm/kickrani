@@ -7,3 +7,4 @@ node_modules/
 *.log
 # OSM map cache (do not commit)
 tools/map/cache/
+dist/
