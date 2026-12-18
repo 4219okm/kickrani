@@ -16,6 +16,8 @@ import { byId, MISSIONS } from './missions.js';
 import { makeSave } from './save.js';
 import { packSamples, sampleAt, STEP as GSTEP } from './ghost.js';
 import * as HO from './handoff.js';
+import { createFeatures } from './mfeat.js';
+import { makeBadges } from './badges.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
@@ -604,9 +606,10 @@ function autoDrive(cx, hw, vLat, dt) {
   };
   J.length = 0;
   if (run && hand && !hand.judged) { // a mission's ring: right through the middle of it
-    const z0 = hand.ring.position.z; let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k]); if (z < zb) { zb = z; kb = k; } }
+    const z0 = hand.ring.position.z, hv = hand.v || 0; let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k] - hv * k * DT); if (z < zb) { zb = z; kb = k; } }
     if (zb < 2 + V[kb] * DT) mark(kb, hand.x - CX[kb] - .15, hand.x - CX[kb] + .15, -40, 0);
   }
+  if (run) MFX.auto(mark, S, K, DT, CX, hand);   // golden cups; on zone 1's later missions, the lane leading to the ring
   // one obstacle. z0: where it is now along the course (negative = ahead), vz: its own speed, hz/hx: half length/width,
   // xAt: its sideways world position (a number, or a function of the time from now); off: given instead when it walks along the course at that offset;
   // y0/h: bottom and height, rel: the height is measured from the rider's ground, ground: only solid at street level (trees, poles, benches)
@@ -1033,7 +1036,7 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 function start(d0) {
   if (mode === 'load') return;
   if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
-  run = null; dropHand(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
+  run = null; dropHand(); MFX.end(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
@@ -1113,10 +1116,12 @@ function cruise(d, v) {
    run is the mission being ridden (null on the classic ride). A crash is a fall, not the end: 60 m back, +3 s. No battery, no walking, no lobbies */
 let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false;
 let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
+// zone 1's set pieces (js/mfeat.js): stop buses, ramps over a bus, golden cups, the shuttle and its moving ring, the rush clock
+const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; } });
 function startMission(id) {
   const def = byId(id); if (!def || mode === 'load') return;
   sim.seed(def.seed); start(def.d0);
-  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = id; starts++;
+  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = id; starts++; MFX.begin(def, run);
   ghostRec = []; ghostData = SV.ghost(id);
   if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
   if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
@@ -1144,7 +1149,8 @@ function doFall() {
 }
 function finishMission() {
   const res = run.res = MS.finish(run), id = runId; dropHand(); mode = 'over'; A.musicStop();
-  const { newBest } = SV.record(id, res.time, res.medal); res.newBest = newBest; if (newBest || res.medal) A.SFX.best();
+  const { newBest } = res.failed ? { newBest: false } : SV.record(id, res.time, res.medal); res.newBest = newBest; if (newBest || res.medal) A.SFX.best(); else if (res.failed) A.SFX.over();
+  if (res.badge) BD.set(id);
   if (newBest) SV.setGhost(id, packSamples(ghostRec));
   if (ghost) ghost.visible = false;
   setTimeout(() => { if (mode === 'over' && run && run.res === res) showResult(res); }, 900);
@@ -1153,25 +1159,32 @@ function finishMission() {
 const SV = makeSave(), MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' }, TIER = ['bronze', 'silver', 'gold', 'dev'];
 const secs = t => LANG === 'en' ? `${t.toFixed(1)} s` : `${t.toFixed(1)}초`;
 const ZONE_NAME = { pangyo: '판교역', tancheon: '탄천' };
+// a mission opens once the one before it in its zone is done (it has a time); the dev page (#dev) opens them all
+const BD = makeBadges(); let devOpen = location.hash === '#dev';
+const canPlay = m => { const zl = MISSIONS.filter(q => q.zone === m.zone); return MS.isUnlocked(zl, zl.indexOf(m), id => SV.get(id).best != null, devOpen); };
 function renderList() {
   const box = $('mList'); box.textContent = ''; let zone = '';
   for (const m of MISSIONS) {
     if (m.zone !== zone) { zone = m.zone; const h = document.createElement('div'); h.className = 'zone'; h.textContent = L(ZONE_NAME[zone] || zone); box.append(h); }
     const r = SV.get(m.id), b = document.createElement('button'); b.className = 'mrow';
     const sp = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; };
-    b.append(sp('id', m.id), sp('nm', m.name[LANG] || m.name.ko), sp('bt', r.best != null ? secs(r.best) : L('기록 없음')), sp('med' + (r.medal ? ' ' + r.medal : ''), ''));
-    b.onclick = () => { $('missions').hidden = true; startMission(m.id); };
+    const open = canPlay(m), bd = BD.has(m.id) && sp('badge', '★'); if (bd) bd.title = L('황금 컵 배지');
+    b.append(sp('id', m.id === 'boss' ? L('보스') : m.id), sp('nm', m.name[LANG] || m.name.ko), ...(bd ? [bd] : []), sp('bt', !open ? L('잠김') : r.best != null ? secs(r.best) : L('기록 없음')), sp('med' + (r.medal ? ' ' + r.medal : ''), ''));
+    if (!open) { b.disabled = true; b.classList.add('lock'); }
+    b.onclick = () => { if (!canPlay(m)) return; $('missions').hidden = true; startMission(m.id); };
     box.append(b);
   }
 }
 function openList() { renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result']) $(k).hidden = true; $('missions').hidden = false; $('mList').querySelector('button')?.focus(); }
-const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id); return MISSIONS[i + 1] || null; };
+const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id), n = MISSIONS[i + 1]; return n && canPlay(n) ? n : null; };
 function showResult(res) {
   const def = run.def, m = def.medals, k = res.medal ? TIER.indexOf(res.medal) : -1, up = TIER[k + 1];
+  $('rTitle').textContent = L(res.failed === 'clock' ? '시간 초과!' : res.failed === 'cups' ? '황금 컵이 모자라요' : '배달 완료!'); $('result').classList.toggle('fail', !!res.failed);
   $('rTime').textContent = secs(res.time);
-  $('rMedal').textContent = L(res.medal ? MED[res.medal] : '메달 없음') + (res.newBest ? ' · NEW BEST' : '');
-  $('rNext').textContent = up ? (LANG === 'en' ? `${L(MED[up])} in ${(res.time - m[up]).toFixed(1)} s` : `${MED[up]}까지 ${(res.time - m[up]).toFixed(1)}초`) : '';
-  const g = res.grades; $('rGrades').textContent = `PERFECT ${g.PERFECT} · GOOD ${g.GOOD} · SLOPPY ${g.SLOPPY} · MISS ${g.MISS} · ${L('넘어짐')} ${res.falls}`;
+  $('rMedal').textContent = res.failed ? L('실패 · 다시 도전하세요') : L(res.medal ? MED[res.medal] : '메달 없음') + (res.newBest ? ' · NEW BEST' : '');
+  $('rNext').textContent = res.failed ? '' : up ? (LANG === 'en' ? `${L(MED[up])} in ${(res.time - m[up]).toFixed(1)} s` : `${MED[up]}까지 ${(res.time - m[up]).toFixed(1)}초`) : '';
+  const g = res.grades; $('rGrades').textContent = `PERFECT ${g.PERFECT} · GOOD ${g.GOOD} · SLOPPY ${g.SLOPPY} · MISS ${g.MISS} · ${L('넘어짐')} ${res.falls}`
+    + (def.cups ? ` · ${L('황금 컵')} ${res.cups}/${def.cups.at.length}` : def.ramps ? ` · ${L('묘기')} ${res.tricks}` : '') + (res.badge ? ` · ★ ${L('배지 획득')}` : '');
   $('rNextMission').hidden = !nextOf(runId);
   if (MOB) { $('rAgain').textContent = L('다시'); $('rNextMission').textContent = L('다음 임무'); $('rList').textContent = L('목록'); }   // a phone has buttons, no keys
   $('over').hidden = true; $('result').hidden = false; document.body.classList.add('menu'); $('rAgain').focus();
@@ -1189,19 +1202,21 @@ $('rAgain').onclick = () => resultKey('KeyR'); $('rNextMission').onclick = () =>
 function missionStep(dt) {
   if (run.fallPending) { run.fallPending = null; doFall(); }
   if (run.t > .2) retryBusy = false;
-  MS.tick(run, dt);
+  MS.tick(run, dt); if (run.state === 'fail') { finishMission(); return true; }   // a clock ran out (1-5)
+  MFX.step(dt);
   if (run.t >= ghostRec.length * GSTEP) ghostRec.push({ t: run.t, d: dist, x: P.x, y: P.gy + P.y });
   if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - g.d) < 150;
     if (g) ghost.position.set(g.x, g.y, dist - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
   if (hand) {
+    if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {
       hand.judged = true; const gr = MS.judge(P.x - hand.x); MS.handoff(run, gr);
       if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); pop('PERFECT!', '#9dff3a', 1.25); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); }
       else if (gr === 'GOOD') { A.SFX.coffee(); pop('GOOD', '#7ff0ff', 1.1); }
       else if (gr === 'SLOPPY') { A.SFX.coffee(); pop('SLOPPY', '#ffd23f'); }
-      else { A.SFX.low(); run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
+      else { A.SFX.low(); if (!MFX.miss()) { run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); } }
     }
     if (z > 20) dropHand();
   }
@@ -1284,7 +1299,7 @@ function stepIn(dt) {
     }
   }
   // spawning
-  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25); }
+  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : 1); }
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(.6, 2.2); }
   // dynamic actors
@@ -1385,7 +1400,7 @@ function stepIn(dt) {
     if (g.position.z > 40 || g.position.z < SP - 200 || g.position.y < -20) { dropDyn(o); dyn.splice(i, 1); }
   }
   // spawn same-direction traffic from far ahead to keep the road busy
-  nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90); }
+  nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90) / (run ? MFX.traffic() : 1); }
   // a building entrance in front of you while walking on the sidewalk
   lobbyNear = null;
   if (P.walk && !P.indoor && (P.x > 8.8 || P.x < -18)) {
@@ -1935,3 +1950,5 @@ if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB
         : { t: o.t, x: +(o.g.position.x - P.cx).toFixed(2), z: +o.g.position.z.toFixed(2), v: +(o.v || 0).toFixed(1), lc: o.lc || 0, go: o.go || 0, tx: o.tx, dir: o.dir, path: o.path || 0, off: o.off, y: +o.g.position.y.toFixed(2) };
       r.near = dyn.filter(q => !q.dead && DIM[q.t] && q.g.position.z > -70 && q.g.position.z < 12).map(q => [q.t, +(q.g.position.x - P.cx).toFixed(1), +q.g.position.z.toFixed(1), +(q.v || 0).toFixed(1), q.lc || 0, q.go || 0]); }
     return r; } };
+// dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
+if (window.__K) Object.assign(window.__K, { MFX, BD, renderList, setDevOpen(v) { devOpen = v; } });
