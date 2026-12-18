@@ -3,6 +3,7 @@
    Pure: no three.js, tested in Node. The look (colours of light and haze) follows the sun's height; a preset may tint it.
    Game frame: the road runs toward -z, +x is to the right, +y up. Azimuths are degrees from north, clockwise. */
 import { MAP, LEN } from './pangyo.js';
+import { MAP as TMAP, LEN as TLEN } from './tancheon.js';
 
 export const PANGYO = { lat: 37.394, lon: 127.111 };   // 판교역
 const RAD = Math.PI / 180, DEG = 180 / Math.PI;
@@ -59,16 +60,19 @@ export function toGame(az, el, heading) {
 // Ruling: the mean direction over 400 m either side, nearer counting more. The corridor is straightened, so the sky has to turn
 // when the real road turns; taken corner by corner, the sun would swing half round the sky in seconds (the route doubles back
 // on itself at the end of the cafe street, just where 1-1 starts). Over 800 m only the big turns move it, and slowly.
-const HSTEP = LEN / MAP.p.length;
-const HEAD = (() => {
-  const p = MAP.p, n = p.length, out = new Float32Array(n);
-  const seg = i => { const a = p[((i % n) + n) % n], b = p[(((i + 1) % n) + n) % n]; return [b[0] - a[0], a[1] - b[1]]; };   // east, north (the map's y runs south)
-  for (let i = 0; i < n; i++) { let e = 0, nn = 0; for (let k = -20; k < 20; k++) { const [x, y] = seg(i + k), l = Math.hypot(x, y) || 1, w = 20.5 - Math.abs(k + .5); e += x / l * w; nn += y / l * w; } out[i] = norm(Math.atan2(e, nn) * DEG); }
-  return out;
-})();
-export function headingAt(d) {
-  const n = HEAD.length, f = (((d % LEN) + LEN) % LEN) / HSTEP, i = Math.floor(f), t = f - i;
-  const a = HEAD[i % n], b = HEAD[(i + 1) % n], dd = ((b - a + 540) % 360) - 180;
+// loop: the 판교 course closes on itself; the 탄천 trail has two ends, so its first and last steps hold at the ends.
+function headTable(map, len, loop) {
+  const p = map.p, n = p.length, out = new Float32Array(n), at = i => loop ? p[((i % n) + n) % n] : p[Math.max(0, Math.min(n - 1, i))];
+  const seg = i => { const a = at(i), b = at(i + 1); return [b[0] - a[0], a[1] - b[1]]; };   // east, north (the map's y runs south)
+  for (let i = 0; i < n; i++) { let e = 0, nn = 0; for (let k = -20; k < 20; k++) { const [x, y] = seg(i + k), l = Math.hypot(x, y) || 1, w = 20.5 - Math.abs(k + .5); if (x || y) { e += x / l * w; nn += y / l * w; } } out[i] = norm(Math.atan2(e, nn) * DEG); }
+  return { out, len, step: len / n, loop };
+}
+const HEADS = { pangyo: headTable(MAP, LEN, true), tancheon: headTable(TMAP, TLEN, false) };
+export function headingAt(d, course = 'pangyo') {
+  const H = HEADS[course] || HEADS.pangyo, n = H.out.length;
+  let f = (H.loop ? (((d % H.len) + H.len) % H.len) : Math.max(0, Math.min(H.len, d))) / H.step, i = Math.floor(f), t = f - i;
+  if (!H.loop && i >= n - 1) { i = n - 1; t = 0; }
+  const a = H.out[i % n], b = H.out[(i + 1) % n], dd = ((b - a + 540) % 360) - 180;
   return norm(a + dd * t);
 }
 

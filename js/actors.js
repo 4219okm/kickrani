@@ -806,3 +806,35 @@ export function helmetItem() {
   const glow = new THREE.Sprite(MAT1('hglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffe070, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.8, 1.8, 1); g.add(glow);
   return g;
 }
+
+/* ---------- a cyclist on the shared-bike model (city.js PROPS.pubbike): the 탄천 trail's riders ----------
+   A person, never a vehicle: never launched, no near-miss points (rules.js). The bike's front is -z on the model; the rider sits
+   over its rear wheel with hands on the bar and feet on the pedals, the same way the delivery rider sits his bike */
+export function cyclist(kind = 'casual', pubbike) {
+  const g = new THREE.Group(); g.userData.kind = 'cyclist';
+  if (pubbike) { const b = new THREE.Mesh(pubbike.geo, pubbike.mat); b.castShadow = true; b.receiveShadow = true; g.add(b); }
+  else { g.add(mesh(G('cyfr', () => new THREE.BoxGeometry(.06, .5, 1.1)), M.black, 0, .55, 0)); for (const z of [-.55, .55]) { const w = wheel(.33, .04); w.position.set(0, .33, z); g.add(w); } }
+  const S = { hip: [.98, .3], foot: [.12, .32, -.02], toe: [.12, .3, -.18], hand: [.27, 1.03, -.5], fing: [.31, 1.02, -.56], lean: -.35 };
+  const f = PPL.figure(kind), m = f.root, b = f.b, sc = f.model ? f.tall : .95; m.scale.setScalar(sc); g.add(m); g.userData.rider = m;
+  const rest = {}; for (const k in b) rest[k] = b[k].quaternion.clone();
+  g.userData.free = () => f.mesh.skeleton.dispose();
+  let ph = Math.random() * 6.28;
+  g.userData.pedal = dt => {   // the legs turn the cranks as it rides
+    ph += dt * 7;
+    for (const k in rest) b[k].quaternion.copy(rest[k]);
+    m.position.set(0, S.hip[0] - PPL.HIP * sc, S.hip[1]); m.rotation.y = Math.PI; g.updateMatrixWorld(true);
+    const Wp = p => g.localToWorld(p), [fx, fy, fz] = S.foot, [hx, hy, hz] = S.hand, [nx, ny, nz] = S.fing;
+    const right = V().set(1, 0, 0).applyQuaternion(g.getWorldQuaternion(Q()));
+    for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, S.lean);
+    rotWorld(b.Neck, right, .45);
+    const cr = .17, ly = Math.sin(ph) * cr, lz = Math.cos(ph) * cr;
+    twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, Wp(V(-fx, fy + ly, fz + lz)), Wp(V(-.4, 1.2, -1.6)));
+    twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, Wp(V(fx, fy - ly, fz - lz)), Wp(V(.4, 1.2, -1.6)));
+    twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, Wp(V(-hx, hy, hz)), Wp(V(-.9, .7, .2)));
+    twoBone(b.RightArm, b.RightForeArm, b.RightHand, Wp(V(hx, hy, hz)), Wp(V(.9, .7, .2)));
+    aim(b.LeftHand, b.LeftHandMiddle1, Wp(V(-nx, ny, nz))); aim(b.RightHand, b.RightHandMiddle1, Wp(V(nx, ny, nz)));
+  };
+  g.userData.pedal(0);
+  g.add(blob(.6, 1.8)); g.userData.h = 1.75;
+  return g;
+}

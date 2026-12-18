@@ -6,6 +6,7 @@ import { C, mesh, labelMesh, night, furniture, MODELS, scanned } from './city.js
 import * as HERO from './hero.js';
 
 import { LEN, LEGS } from './pangyo.js';
+import * as TC from './tancheon.js';
 
 // one lap = the real loop drawn from OpenStreetMap (tools/map): 판교역로 -> 카페거리 -> 동판교로 -> 운중천 -> 테크노밸리
 export const LOOP = LEN;
@@ -70,29 +71,59 @@ export const ZONES = [
   { name: '판교로', sub: '테크노밸리 북쪽 대로', at: LEGS.find(l => l.name === '판교로').d0, kind: 'tech' },
   { name: '판교역로 북', sub: '운중천 다리 건너 출발점으로', at: LEGS.find(l => l.name === '판교역로 북').d0, kind: 'tech' }
 ];
+function ZONES_P() { return ZONES.slice(); }
 
 /* ---------------- path sampling (1 m tables) ---------------- */
-const N = LOOP, AX = new Float32Array(N + 2), AY = new Float32Array(N + 2), AH0 = new Float32Array(N + 2), AH = new Float32Array(N + 2), AI = new Uint8Array(N + 2);
-SEGS.forEach((s, k) => {
-  for (let i = s.d0; i < s.d1; i++) {
-    const t = (i - s.d0) / (s.d1 - s.d0), e = smooth(t);
-    let x = s.x0 + (s.x1 - s.x0) * e;
-    if (s.wig) { const q = i - s.d0, env = Math.min(1, q / 80, (s.d1 - i) / 80); x += (7 * Math.sin(q / 42) + 2.5 * Math.sin(q / 17 + 1)) * env; }
-    AX[i] = x; AY[i] = s.y0 + (s.y1 - s.y0) * e; AH0[i] = s.hw; AI[i] = k;
-  }
-});
-for (let i = 0; i < N; i++) { let a = 0; for (let k = -12; k <= 12; k++) a += AH0[(i + k + N) % N]; AH[i] = a / 25; }
-for (const A of [AX, AY, AH]) { A[N] = A[0]; A[N + 1] = A[1]; } AI[N] = AI[0]; AI[N + 1] = AI[1];
-export const wrap = d => ((d % N) + N) % N;
-const sampler = A => d => { const m = wrap(d), i = Math.floor(m), f = m - i; return A[i] + (A[i + 1] - A[i]) * f; };
-export const px = sampler(AX), py = sampler(AY), phw = sampler(AH);
-export const segAt = d => SEGS[AI[Math.floor(wrap(d))]];
+// one table set per corridor: the 판교 loop (built now) and the 탄천 trail (built the first time it is ridden, setCourse)
+function tables(segs, N, xAt) {
+  const AX = new Float32Array(N + 2), AY = new Float32Array(N + 2), AH0 = new Float32Array(N + 2), AH = new Float32Array(N + 2), AI = new Uint8Array(N + 2);
+  segs.forEach((s, k) => {
+    for (let i = s.d0; i < s.d1; i++) {
+      const t = (i - s.d0) / (s.d1 - s.d0), e = smooth(t);
+      let x = s.x0 + (s.x1 - s.x0) * e;
+      if (s.wig) { const q = i - s.d0, env = Math.min(1, q / 80, (s.d1 - i) / 80); x += (7 * Math.sin(q / 42) + 2.5 * Math.sin(q / 17 + 1)) * env; }
+      if (xAt) x += xAt(i);
+      AX[i] = x; AY[i] = s.y0 + (s.y1 - s.y0) * e; AH0[i] = s.hw; AI[i] = k;
+    }
+  });
+  for (let i = 0; i < N; i++) { let a = 0; for (let k = -12; k <= 12; k++) a += AH0[(i + k + N) % N]; AH[i] = a / 25; }
+  for (const A of [AX, AY, AH]) { A[N] = A[0]; A[N + 1] = A[1]; } AI[N] = AI[0]; AI[N + 1] = AI[1];
+  return { N, AX, AY, AH, AI, segs };
+}
+const PT = tables(SEGS, LOOP); let T = PT;
+export const wrap = d => ((d % T.N) + T.N) % T.N;
+const sampler = k => d => { const A = T[k], m = wrap(d), i = Math.floor(m), f = m - i; return A[i] + (A[i + 1] - A[i]) * f; };
+export const px = sampler('AX'), py = sampler('AY'), phw = sampler('AH');
+export const segAt = d => T.segs[T.AI[Math.floor(wrap(d))]];
+/* ---------------- the 탄천 trail (js/tancheon.js): a straight bike path along the bank, its real sway kept small ---------------- */
+// kind 'trail': no road, no sidewalks. Where the 운중천 runs in across the bank the trail crosses it (stones: only on the stepping-stone mission)
+export const TAN = { LEN: TC.LEN, W: TC.WATER, HW: 2.4 };
+let TT = null; const PZ = ZONES_P();
+function tanTables() {
+  const segs = [{ d0: 0, d1: TC.LEN + 1, kind: 'trail', x0: 0, y0: 0, x1: 0, y1: 0, hw: TAN.HW, vmax: 99, trail: 1 }];
+  const w = TC.WOBBLE, xAt = i => { const f = i / 20, j = Math.min(w.length - 2, Math.floor(f)), u = Math.min(1, f - j); return w[j] + (w[j + 1] - w[j]) * u; };
+  return tables(segs, TC.LEN + 1, i => -TAN.W * xAt(i));
+}
+const TZONES = (() => {
+  const z = [{ name: '탄천 산책로', sub: '백현교에서 사송교까지 · 자전거길', at: 0, kind: 'river' }];
+  for (const [a, , kind, name] of TC.BRIDGES) if (name) z.push({ name, sub: kind === 'road' ? '머리 위 다리 · 부스트 체인' : '보행교', at: Math.max(0, Math.round(a) - 60), kind: 'river' });
+  for (const [d, name] of TC.CONF) if (name === '운중천') z.push({ name: '운중천 합류부', sub: '운중천이 탄천으로', at: d - 80, kind: 'river' });
+  return z.sort((a, b) => a.at - b.at).slice(0, 12);
+})();
+export let COURSE = 'pangyo';
+// switch the corridor everything samples: 'pangyo' (the loop) or 'tancheon' (the trail). ZONES keeps its identity, its entries swap
+export function setCourse(k) {
+  if (k === COURSE) return;
+  COURSE = k;
+  if (k === 'tancheon') { T = TT || (TT = tanTables()); ZONES.length = 0; ZONES.push(...TZONES); }
+  else { T = PT; ZONES.length = 0; ZONES.push(...PZ); }
+}
 export const slopeX = d => (px(d + 1.5) - px(d - 1.5)) / 3;
 export const slopeY = d => (py(d + 1.5) - py(d - 1.5)) / 3;
 export function vmaxAhead(d, span = 40) { let v = 99; for (let k = 0; k <= span; k += 6) v = Math.min(v, segAt(d + k).vmax); return v; }
 export function hintAt(d) {
   const s = segAt(d), m = wrap(d);
-  for (let k = 10; k <= 170; k += 10) { const t = segAt(d + k); if (t !== s && t.hint) return { txt: t.hint, m: Math.max(0, Math.round(((t.d0 - m) % N + N) % N)) }; }
+  for (let k = 10; k <= 170; k += 10) { const t = segAt(d + k); if (t !== s && t.hint) return { txt: t.hint, m: Math.max(0, Math.round(((t.d0 - m) % T.N + T.N) % T.N)) }; }
   return null;
 }
 // oncoming cars spawned now would meet the player within ~380 m: none if a crossing is coming

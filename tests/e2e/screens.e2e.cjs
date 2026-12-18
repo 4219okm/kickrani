@@ -7,10 +7,10 @@ const finish = p => p.evaluate(() => { __K.setAuto(true); __K.startMission('1-1'
 const reopen = async (p, q) => { const u = 'http://kick.test/index.html?' + q + '#dev'; if (p.url() === u) await p.reload(); else await p.goto(u); await p.waitForFunction(() => !document.getElementById('startPanel').hidden, null, { timeout: 240000 }); };
 
 test('listShowsMission: the Missions button lists mission 1-1, in English with ?lang=en', () => withGame(async (p, errors) => {
-  await p.click('#missionsBtn');
+  await p.click('#missionsBtn'); await p.click('#zPangyo');   // the zone screen first (spec 7.7)
   await p.waitForSelector('#missions', { state: 'visible' });
   assert.match(await p.textContent('#missions'), /노트북 배달/);
-  await reopen(p, 'lang=en'); await p.click('#missionsBtn');
+  await reopen(p, 'lang=en'); await p.click('#missionsBtn'); await p.click('#zPangyo');
   assert.match(await p.textContent('#missions'), /Laptop Run/);
   assert.deepEqual(errors, []);
 }));
@@ -29,6 +29,6 @@ test('retryMashStartsOneRun: R pressed five times on the result screen starts on
 }));
 test('bestPersists: after a reload the list shows the best time', () => withGame(async p => {
   await finish(p); await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
-  await reopen(p, 'lang=ko'); await p.click('#missionsBtn');
+  await reopen(p, 'lang=ko'); await p.click('#missionsBtn'); await p.click('#zPangyo');
   assert.match(await p.textContent('#missions'), /\d+\.\d초/);
 }));

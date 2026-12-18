@@ -90,3 +90,8 @@ test('ridge: the hills round Pangyo, highest where the real peaks stand', async 
   for (let a = 0; a < 360; a += 3) { const r = ridgeAt(a); assert.ok(r.el > 0 && r.el < 5.5 && r.km > 2 && r.km < 15, a + ' ' + JSON.stringify(r)); }
   assert.ok(cg.km > 6 && cg.km < 9 && nh.km > 9 && yj.km < 6, 'distances');
 });
+test('headingFollowsTheTancheonTrail: on the trail the sky turns with the trail (백현교 to 사송교 runs north), not the 판교 loop', async () => {
+  const { headingAt } = await import('../../js/sky.js');
+  for (const d of [1000, 2500, 4000]) { const h = headingAt(d, 'tancheon'); assert.ok(h > 300 || h < 60, d + ': ' + h); }
+  assert.ok(Number.isFinite(headingAt(5013, 'tancheon')) && Number.isFinite(headingAt(-50, 'tancheon')));
+});
