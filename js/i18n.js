@@ -10,6 +10,10 @@ const EN = {
   // missions: the list and the result
   '기록 없음': 'No time yet', '메달 없음': 'No medal', '넘어짐': 'Falls', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
   '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', 'PERFECT!': 'PERFECT!', '넘어짐 +3초': 'Fall +3 s', 'MISS · 손님이 다음 정류장으로': 'MISS · the customer walks on to the next stop',
+  // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
+  '묘기! -2초': 'Trick! -2 s', '황금 컵 -1초': 'Golden cup -1 s', 'MISS · 셔틀이 앞서 갑니다': 'MISS · the shuttle pulls ahead', '황금 컵 배지': 'Golden cup badge',
+  '보스': 'Boss', '잠김': 'Locked', '시간 초과!': 'Out of time!', '황금 컵이 모자라요': 'Not enough golden cups', '실패 · 다시 도전하세요': 'Failed · try again',
+  '황금 컵': 'Golden cups', '묘기': 'Tricks', '배지 획득': 'Badge earned',
   // zones
   '판교역': 'Pangyo Station', '판교역로 160': '160 Pangyoyeok-ro', '신분당선': 'Shinbundang Line', '경강선': 'Gyeonggang Line',
   '판교역로 인도': 'Pangyoyeok-ro Sidewalk', '보행자와 가로수 사이로 질주': 'Weave between walkers and street trees',

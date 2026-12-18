@@ -75,6 +75,9 @@ button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px 
 .mrow:hover,.mrow:focus-visible{background:rgba(166,214,8,.25)}.mrow .id{opacity:.6;font-size:13px;min-width:28px}.mrow .nm{flex:1}.mrow .bt{font-size:14px;font-variant-numeric:tabular-nums;opacity:.9}
 .med{display:inline-block;width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);vertical-align:-2px}
 .med.bronze{background:#c9874a}.med.silver{background:#d7dde6}.med.gold{background:#ffd23f}.med.dev{background:#9dff3a;box-shadow:0 0 8px #9dff3a}
+.mrow.lock{opacity:.45;cursor:default}.mrow .badge{color:#ffc83a;font-size:15px;text-shadow:0 0 6px rgba(255,200,58,.7)}
+#result.fail #rTitle{color:#ff5a6e}
+#mClock{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:10px;background:rgba(10,12,18,.6);color:#fff;font:900 26px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;z-index:5;pointer-events:none}#mClock.low{color:#ff5a6e}body.menu #mClock{display:none}
 #rMedal{font-size:18px;font-weight:900}#rNext{opacity:.85}.grades{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
 #start{background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
 #start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
@@ -113,6 +116,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <button id="photoBtn" aria-label="사진" data-en="Photo" data-en-label="Photo" hidden>사진</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
 <div id="fade"></div>
+<div id="mClock" hidden></div>
 <div class="ctl"><button id="autoBtn" data-ic="A" aria-pressed="false" data-en="Auto">자동 끔</button><button id="pauseBtn" data-ic="❚❚" aria-label="일시정지" data-en="Pause" data-en-label="Pause">일시정지</button><button id="bm" data-ic="♪" aria-pressed="true">음악 켬</button><button id="bs" data-ic="🔊" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-ic="⛶" data-en="Fullscreen">전체화면</button></div>
 <div class="ov" id="start"><div class="pn">
 <h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
