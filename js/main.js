@@ -924,6 +924,14 @@ spray.geometry.setAttribute('position', new THREE.BufferAttribute(sprPos, 3)); s
 /* ================= game state ================= */
 let mode = 'load', dist = 0, speed = 24, batt = 100, coffee = 0, score = 0, T = 0, zi = -1, banner = 0;
 let boost = 0, gauge = 0, combo = 0, comboT = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', pops = [];
+// a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
+let fly = [], edge = 0, edgeC = '#fff', tags = [];
+const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
+const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
+function gotItem(k, g, c) {
+  const v = g.getWorldPosition(_vf).project(cam);
+  fly.push({ k, x: (v.x * .5 + .5) * HW, y: (-v.y * .5 + .5) * HH, t: 0 }); edge = k === 'coffee' ? Math.max(edge, .3) : 1; edgeC = c;
+}
 let fullNoted = false;   // the "boost ready" line has been shown for this fill of the gauge
 let weather = 'clear', wet = 0, rainAmt = 0, cloudAmt = .2, weatherNext = 900, thunderT = 0;
 let nextObs = 0, nextItem = 0, nextOncoming = 0, nextOurs = 0;
@@ -1013,6 +1021,8 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 
 function start() {
   if (mode === 'load') return;
+  if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
+  fly.length = 0; edge = 0;
   dist = 0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
   weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); camGY = 0;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
@@ -1034,6 +1044,31 @@ const REASON = {
 let lastHit = null;
 const hitLog = [];   // dev only (#dev): each hit on a moving thing, {t, launched, fell}
 const spawnLog = location.hash === '#dev' ? [] : null;   // dev only: each moving thing as it is set out, [t, x*10, dist]
+// the crash as the player sees it: the rider is thrown forward over the bars in one somersault, the first part in slow motion;
+// the scooter skids on and tips over. Purely for show: it runs after the ride has ended, on its own clock
+let cine = null; const cineG = new THREE.Group(), _hip = new THREE.Vector3();
+function crashCine() {
+  if (!rider) return;
+  rider.root.updateMatrixWorld(true); rider.b.Hips.getWorldPosition(_hip);
+  cineG.position.copy(_hip); cineG.rotation.set(0, 0, 0); rider.root.parent.add(cineG); cineG.attach(rider.model);
+  const side = P.vx > .5 ? 1 : P.vx < -.5 ? -1 : fxRnd(0, 1) < .5 ? -1 : 1;
+  cine = { t: 0, real: 0, rot: 0, side, vx: clamp(P.vx * .3, -3, 3), vy: Math.max(7.5, P.vy + 5), vz: -Math.min(13, 4 + speed * .22), sv: -Math.min(10, speed * .35), hy: _hip.y - P.gy };
+}
+// how fast the crash plays against real time: slow for the flight, back to normal for the landing
+const cineK = real => real < .8 ? .3 : real < 1.4 ? lerp(.3, 1, (real - .8) / .6) : 1;
+function updateCrash(rdt) {
+  if (!cine) return rdt;
+  const c = cine, g = cineG, dt = rdt * cineK(c.real); c.real += rdt; c.t += dt;
+  const p = clamp(c.t / 1.05, 0, 1), floor = P.gy + lerp(Math.min(.95, c.hy), .2, smooth(p));
+  c.vy -= 20 * dt; g.position.x += c.vx * dt; g.position.y += c.vy * dt; g.position.z += c.vz * dt;
+  if (g.position.y <= floor) { g.position.y = floor; c.vy = c.vy < -3 ? -c.vy * .22 : 0; const f = 1 - Math.min(1, 3.5 * dt); c.vx *= f; c.vz *= f; }
+  c.rot = -2.5 * Math.PI * (1 - Math.pow(1 - p, 2.2));   // forward over the head, once, and down flat on the front
+  g.rotation.set(c.rot, 0, c.side * .3 * p);
+  const r = rider.root; r.position.z += c.sv * dt; c.sv *= 1 - Math.min(1, 2.2 * dt);
+  r.position.y += (P.gy - r.position.y) * Math.min(1, dt * 8); r.rotation.x *= 1 - Math.min(1, dt * 6);
+  r.rotation.z += (c.side * 1.45 - r.rotation.z) * Math.min(1, dt * 5);
+  return dt;
+}
 function crash(r, o) {
   lastHit = { r, o };
   $('lobbyBtn').hidden = true;
@@ -1046,7 +1081,8 @@ function crash(r, o) {
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
   $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
   $('best').textContent = L(nb ? '최고 기록 갱신!' : `최고 기록 ${best.toLocaleString()}점`);
-  setTimeout(() => { $('over').hidden = false; $('again').focus(); }, 1100);
+  if (r !== 'batt') crashCine();
+  setTimeout(() => { if (mode === 'over') { $('over').hidden = false; $('again').focus(); } }, r === 'batt' ? 1100 : 2100);
 }
 
 /* ================= simulation ================= */
@@ -1189,9 +1225,9 @@ function step(dt) {
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
-        if (o.kind === 'coffee') { coffee++; score += 10 * (1 + combo * .1); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); }
-        if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); pop('배터리 +35%', '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
-        if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); pop('헬멧 착용', '#ffd23f'); }
+        if (o.kind === 'coffee') { coffee++; score += 10 * (1 + combo * .1); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
+        if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
+        if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
     }
     if (o.t === 'ramp') {
@@ -1392,7 +1428,7 @@ function updateParticles(dt) {
 }
 
 function updatePlayerVisual(dt, look) {
-  if (!rider) return;
+  if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root;
   r.position.set(P.x, P.gy + P.y, 0); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - P.vx * .01; P.yaw += (yawT - P.yaw) * Math.min(1, dt * 8);
@@ -1430,11 +1466,13 @@ function updateCamera(dt, rdt) {
   }
   if (mode === 'title') { const a = T * .15; want.set(P.x + Math.sin(a) * 4.5, P.gy + 1.7, 4.6 + Math.cos(a) * 1.2); look.set(P.x, P.gy + 1.1, 0); }
   if (mode === 'over') { // slow orbit around the crash
-    if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 5.5 + Math.min(2, camCrashT);
-    want.set(P.x + Math.sin(a) * r, P.gy + 2.2 + Math.min(1.5, camCrashT * .6), Math.cos(a) * r); look.set(P.x, P.gy + .8, 0); fovT = 55;
+    if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 4.6 + Math.min(1.4, camCrashT * .7);
+    // follows the rider through the air, and keeps them in the upper half of the picture: the result panel sits in the lower half
+    const fx = cine ? cineG.position.x : P.x, fz = cine ? cineG.position.z : 0, fy = (cine ? Math.max(P.gy + .5, cineG.position.y) : P.gy + .8) - (cam.aspect < 1 ? 1.3 : .8);
+    want.set(fx + Math.sin(a) * r, P.gy + 1.9 + Math.min(1.2, camCrashT * .5), fz + Math.cos(a) * r); look.set(fx, fy, cine ? cineG.position.z : 0); fovT = 58;
   } else camCrashT = -1;
   // narrow (portrait) screens keep the same horizontal view as a 3:2 screen
-  const fovF = cam.aspect < 1.5 ? Math.min(104, 2 * Math.atan(Math.tan(fovT * Math.PI / 360) * 1.5 / cam.aspect) * 180 / Math.PI) : fovT;
+  const fovF = cam.aspect < 1.5 && mode !== 'over' ? Math.min(104, 2 * Math.atan(Math.tan(fovT * Math.PI / 360) * 1.5 / cam.aspect) * 180 / Math.PI) : fovT;
   cam.fov += (fovF - cam.fov) * k(mode === 'play' && camIntro < CAM_IN ? 20 : 3.5); cam.updateProjectionMatrix();
   const snap = mode === 'play' && camIntro < CAM_IN;
   camPos.x += (want.x - camPos.x) * (snap ? 1 : k(6)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.air ? 3 : 6)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
@@ -1547,6 +1585,7 @@ function drawHud(look) {
   txt('배터리 ' + Math.ceil(batt) + '%', bx, 30, 12, batt < 20 && Math.sin(T * 12) > 0 ? '#ff5a6e' : '#fff', 'left', 700);
   hx.fillStyle = 'rgba(0,0,0,.45)'; rr(bx, 37, bw, 9, 5); hx.fill();
   hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
+  hudT.batt = [bx + bw * batt / 100, 41]; hudT.helmet = [bx - 15, 61];
   if (P.shield) { icon('helmet', bx - 30, 46, 30); txt('헬멧 ON', bx, 66, 12, '#ffd23f', 'left', 700); }
   const mapR = MAP.box(); hx.restore(); MAP.draw(mapR); hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
   const mapRight = (y0, y1) => y1 > mapR.y - 6 && y0 < mapR.y + mapR.h + 6 ? mapR.x - 8 : HW - 10;   // right edge for a centred plate in that band
@@ -1561,14 +1600,14 @@ function drawHud(look) {
   txt('km/h', cx, cy + (sm ? 24 : 32), 11, '#cfd5df', 'center', 700);
   // bottom-center: boost gauge
   const gl = cx + R0 + 44, gr = Math.min(cb.l, HW - 8), gw = clamp(Math.min(260, HW * .36), 60, Math.max(60, gr - gl)), gx = clamp(HW / 2 - gw / 2, Math.min(gl, gr - gw), gr - gw), gy = HH - 34;
-  icon('coffee', gx - 32, gy - 13, 30);
+  icon('coffee', gx - 32, gy - 13, 30); hudT.coffee = [gx + gw * Math.min(1, gauge), gy + 5];
   hx.fillStyle = 'rgba(0,0,0,.45)'; rr(gx, gy, gw, 10, 5); hx.fill();
   hx.fillStyle = boost > 0 ? '#ff9f1a' : gauge >= 1 ? (Math.sin(T * 10) > 0 ? '#ffd23f' : '#fff2a8') : '#ffd23f'; rr(gx, gy, gw * (boost > 0 ? boost / 4.5 : gauge), 10, 5); hx.fill();
   txt(boost > 0 ? '부스트!' : gauge >= 1 ? (MOB ? '부스트 준비 · 부스트 버튼' : '부스트 준비 · Shift') : '부스트 게이지', gx + gw / 2, gy - 6, 12, '#fff', 'center', 700);
   hx.restore();
   // zone banner: a road-name plate (navy, white keyline, pointed in the direction of travel)
   let topB = 0;   // bottom of whatever is stacked under the top edge this frame
-  if (banner > 0 && zi >= 0 && mode !== 'over') {
+  if (banner > 0 && zi >= 0 && mode !== 'over' && !(warnT > 0)) {   // a warning takes the banner's place
     const z = ZONES[zi], al = clamp(Math.min((3.2 - banner) * 4, banner * 2.5), 0, 1), fs = sm ? 20 : 24;
     hx.font = `400 ${fs}px "Black Han Sans",sans-serif`; const wn = hx.measureText(L(z.name)).width; hx.font = '700 11px "Noto Sans KR",sans-serif';
     const w0 = Math.min(HW - 20, Math.max(wn, hx.measureText(L(z.sub)).width) + 58), h = sm ? 50 : 56, yb = sm || HW / 2 - w0 / 2 < tlR ? lowY : 66, y = yb - (1 - al) * 12, tip = 15;
@@ -1580,14 +1619,50 @@ function drawHud(look) {
     txt(z.name, x + 17, y + (sm ? 25 : 28), fs, '#fff', 'left', 400, '"Black Han Sans",sans-serif', tw); txt(z.sub, x + 17, y + h - 11, 11, '#cdd9ff', 'left', 700, undefined, tw); hx.globalAlpha = 1;
     bannerH = topB = y + h;
   }
-  { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play') {
+  { const h = CO.hintAt(dist); if (h && h.m < 160 && mode === 'play' && !(warnT > 0)) {
     const t = L(`${h.m}m 앞 · ${h.txt}`); hx.font = '900 15px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 30, y = banner > 0 ? bannerH + 10 : sm || HW / 2 - w / 2 < tlR ? lowY : 74;
     const xr = mapRight(y, y + 30), cx = clamp(HW / 2, 8 + w / 2, xr - w / 2);
     hx.fillStyle = 'rgba(166,214,8,.92)'; rr(cx - w / 2, y, w, 30, 15); hx.fill(); txt(t, cx, y + 21, 15, '#16210a', 'center', 900, undefined, xr - 8 - 30); topB = y + 30; } }
   if (mode === 'pause') return;   // the pause screen stands alone: no warnings or score lines behind it
-  if (warnT > 0 && Math.sin(T * 18) > -.3) { hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 10; txt(warnTxt, HW / 2, Math.max(HH * .36, topB + (sm ? 26 : 36)), sm ? 24 : 34, '#ff3d5a', 'center', 400, '"Black Han Sans",sans-serif', HW - 24 - 2 * cb.r); hx.restore(); }
-  { const lh = (sm ? 16 : 20) * 1.3;
-    for (const p of pops) { hx.globalAlpha = clamp(p.l * 1.5, 0, 1); hx.save(); hx.shadowColor = 'rgba(0,0,0,.6)'; hx.shadowBlur = 8; txt(p.t, HW / 2, HH * .58 - (1.2 - p.l) * 14 - (p.y || 0) * lh, (sm ? 16 : 20) * p.s, p.c, 'center', 900, undefined, HW - 24 - 2 * cb.r); hx.restore(); hx.globalAlpha = 1; } }
+  // warnings: a red plate at the top, where the zone banner sits; notices: a short feed down the left side, under the score.
+  // The middle of the screen stays clear for the road ahead
+  let warnB = 0;
+  if (warnT > 0) {
+    const fs = sm ? 18 : 24, h = sm ? 34 : 42; hx.font = `400 ${fs}px "Black Han Sans",sans-serif`;
+    const w = Math.min(HW - 20, hx.measureText(L(warnTxt)).width + 36), y = sm || HW / 2 - w / 2 < tlR ? lowY : 66, xr = mapRight(y, y + h), cx = clamp(HW / 2, 10 + w / 2, xr - w / 2);
+    hx.globalAlpha = .8 + .2 * Math.sin(T * 18); hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 10; hx.fillStyle = '#d8263f'; rr(cx - w / 2, y, w, h, 9); hx.fill(); hx.restore();
+    hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.5; rr(cx - w / 2 + 3, y + 3, w - 6, h - 6, 7); hx.stroke();
+    txt(warnTxt, cx, y + h / 2 + fs * .36, fs, '#fff', 'center', 400, '"Black Han Sans",sans-serif', w - 20); hx.globalAlpha = 1; warnB = y + h;
+    hudLog?.push({ k: 'warn', x0: cx - w / 2, x1: cx + w / 2, y: y + h / 2 });
+  }
+  { const lh = sm ? 24 : 28, fs0 = sm ? 13 : 15, y0 = Math.max(sm ? Math.max(lowY, topB) : lowY, sm ? warnB : 0) + 8;
+    const xl = cb.b > y0 && cb.t < y0 + 4 * lh ? cb.r + 10 : 18;
+    for (const p of pops) {
+      const fs = fs0 * Math.min(1.2, p.s), y = y0 + (p.y || 0) * lh, sl = smooth(Math.min(1, (1.2 - p.l) * 8)), x = xl - (1 - sl) * 24;
+      hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; const w = Math.min(hx.measureText(L(p.t)).width, HW * .55);
+      hx.globalAlpha = clamp(p.l * 1.5, 0, 1) * sl; hx.fillStyle = 'rgba(8,12,22,.55)'; rr(x - 9, y, w + 18, lh - 5, (lh - 5) / 2); hx.fill();
+      txt(p.t, x, y + (lh - 5) / 2 + fs * .36, fs, p.c, 'left', 900, undefined, HW * .55); hx.globalAlpha = 1;
+      hudLog?.push({ k: 'pop', x0: x - 9, x1: x + w + 9, y: y + lh / 2 });
+    } }
+  if (hudLog && hudLog.length > 200) hudLog.splice(0, 100);
+  // pick-ups: a glow round the edge of the screen, the icon flying to its gauge, a ring where it lands
+  if (edge > 0) {
+    const g = hx.createRadialGradient(HW / 2, HH / 2, Math.min(HW, HH) * .38, HW / 2, HH / 2, Math.hypot(HW, HH) * .56);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, edgeC); hx.globalAlpha = edge * .45; hx.fillStyle = g; hx.fillRect(0, 0, HW, HH); hx.globalAlpha = 1;
+    edge = Math.max(0, edge - 1 / 60 * 2.4);
+  }
+  for (const f of fly) {
+    f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = lerp(34, 18, u);
+    icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - Math.sin(u * Math.PI) * 50 - z / 2, z);
+    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: '+35%', x: tx2, y: ty2 + 22, l: 1, c: '#c8f25a' }); }
+  }
+  if (fly.length) fly = fly.filter(f => !f.done);
+  for (const k in pulse) if (pulse[k] > 0) {
+    const [x, y] = hudT[k], q = pulse[k]; hx.globalAlpha = q; hx.strokeStyle = k === 'batt' ? '#c8f25a' : '#ffd23f'; hx.lineWidth = 3;
+    hx.beginPath(); hx.arc(x, y, 8 + (1 - q) * 18, 0, 7); hx.stroke(); hx.globalAlpha = 1; pulse[k] = Math.max(0, q - 1 / 60 * 2.5);
+  }
+  for (const t of tags) { hx.globalAlpha = clamp(t.l * 2, 0, 1); txt(t.t, t.x, t.y - (1 - t.l) * 10, 13, t.c, 'right', 900); hx.globalAlpha = 1; t.l -= 1 / 60; }
+  if (tags.length) tags = tags.filter(t => t.l > 0);
 }
 
 /* ================= quality / resize / loop ================= */
@@ -1654,12 +1729,13 @@ function loop(now) {
     R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
   if (auto && mode === 'over') { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
-  if (mode === 'over') { for (const o of dyn) { if (o.dead) { o.g.position.y += o.dvy * rdt; o.dvy -= 22 * rdt; } } }
+  const odt = mode === 'over' ? updateCrash(rdt) : rdt;   // the crash plays in slow motion: everything moving in it on that clock
+  if (mode === 'over') { for (const o of dyn) { if (o.dead) { o.g.position.y += o.dvy * odt; o.dvy -= 22 * odt; } } }
   const look = updateLook(dt, rdt);
-  updateParticles(mode === 'play' ? dt : rdt * .2);
+  updateParticles(mode === 'play' ? dt : mode === 'over' && cine ? odt * .6 : rdt * .2);
   updatePlayerVisual(mode === 'play' ? dt : rdt, look);
-  updateCamera(dt, rdt);
-  if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(rdt);
+  updateCamera(dt, odt);
+  if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(odt);
   FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 24) / 26, 0, 1) * .32 + (boost > 0 ? .5 : 0) : 0;
   FX.uniforms.ca.value = boost > 0 ? .6 : 0;
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
@@ -1727,7 +1803,8 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, get combo() { return combo; }, get score() { return score; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  hud: hudLog, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {
