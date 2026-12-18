@@ -644,7 +644,7 @@ function autoDrive(cx, hw, vLat, dt) {
       const z = z0 + S[k] - vz * t, r = V[k] - vz, d0 = r > .5 ? clamp((-zc - z) / r, -DT / 2, DT / 2) : -DT / 2, d1 = r > .5 ? clamp((zc - z) / r, -DT / 2, DT / 2) : DT / 2;
       const at = d => (off === null ? (typeof xAt === 'function' ? xAt(t + d) : xAt) : CO.px(dist - z0 + vz * (t + d)) + off) - CO.px(dist + S[k] + V[k] * d);
       const ua = at(d0), ub = at(d1), lo = Math.min(ua, ub) - hxh, hi = Math.max(ua, ub) + hxh;
-      if (!cls) dbg = (ua + ub) / 2; cls = t < (launchable(kind) ? safe : -1) ? 1 : jmp ? 2 : 3;   // boost carries it through things, never through people
+      if (!cls) dbg = (ua + ub) / 2; cls = t < (launchable(kind) && kind !== 'water' ? safe : -1) ? 1 : jmp ? 2 : 3;   // boost carries it through things, never through people
       mark(k, lo, hi, cls === 1 ? 25 : cls === 2 ? jc : 1000 - 5 * k, cls === 1 ? 0 : 2); if (cls === 2) rows.push(k, lo, hi);
       if (cls !== 1 && kf < 0) { kf = k; lf = lo; hf = hi; }
     }
@@ -1326,7 +1326,7 @@ function stepIn(dt) {
       const cs = o.userData.cols; if (!cs || o.position.z < -9 || o.position.z > 9) continue;
       for (const c of cs) {
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
-        if (P.shield || boost > 0) { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
+        if ((P.shield || boost > 0) && c.why !== 'water') { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
         if (P.walk) { speed = Math.min(speed, .3); P.inv = .3; break; }
         crash(c.why, { col: c, at: o }); return;
       }
