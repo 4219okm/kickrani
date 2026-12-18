@@ -417,20 +417,6 @@ export function flare() {
   });
 }
 
-export function cloud(seed) {
-  const r = rng(seed);
-  return canvasTex(512, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) {
-      const x = w * (.15 + r() * .7), y = h * (.45 + (r() - .5) * .35), rad = 20 + r() * 60;
-      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-      const b = 235 + r() * 20;
-      gr.addColorStop(0, `rgba(${b},${b},${b + 5},.35)`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
-    }
-  });
-}
-
 // Gyeonggi red express bus livery (one side, 12 m)
 export function busSide(route) {
   const t = canvasTex(1024, 256, (g, w, h) => {

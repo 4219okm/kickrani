@@ -89,7 +89,7 @@ export const PRESETS = {
   'cherry-morning': { at: '2027-04-06T07:50', weather: 'clear', overcast: .18, rain: 0, low: .2, high: .4, fog: [90, 620], turb: 3.2, ray: 2.4,
     tint: ['#e4d6d4', .4], name: { ko: '벚꽃 아침', en: 'Cherry-blossom morning' } },
   'morning-fog': { at: '2026-11-05T07:35', weather: 'cloudy', overcast: .78, rain: 0, low: 0, high: .1, fog: [12, 190], turb: 6, ray: 1.6, wet: .2,
-    tint: ['#d2d6da', .9], name: { ko: '아침 안개', en: 'Morning fog' } },
+    tint: ['#d2d6da', .9], sunTint: ['#ffeedd', .6], name: { ko: '아침 안개', en: 'Morning fog' } },
   'monsoon-drizzle': { at: '2027-07-08T14:10', weather: 'rain', overcast: 1, rain: .45, low: 1, high: 0, fog: [40, 330], turb: 10, ray: 1.4, wet: 1,
     name: { ko: '장마 이슬비', en: 'Monsoon drizzle' } },
   'city-night': { at: '2026-12-26T22:10', weather: 'clear', overcast: .1, rain: 0, low: .18, high: .1, fog: [100, 650], turb: 1.6, ray: 3, stars: .18,

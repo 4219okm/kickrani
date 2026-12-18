@@ -130,7 +130,6 @@ export function initCity(aniso) {
   C.posters = Array.from({ length: TX.POSTER_N }, (_, i) => lit(TX.poster(i), .35));
   C.bigAd = lit(TX.billboard(), .45);
   C.ads = C.posters;
-  C.cloudMats = [1, 2, 3, 4].map(s => new THREE.SpriteMaterial({ map: TX.cloud(s * 31), transparent: true, depthWrite: false, fog: false, opacity: .9 }));
   C.water = new THREE.MeshStandardMaterial({ color: 0x34586a, roughness: .05, metalness: .2, envMapIntensity: 1.2 });
   C.reed = std(0x8b9558, { roughness: .9 });
   C.grassTuft = leafy(TX.foliage(321, 84, 5, -6));
@@ -794,17 +793,6 @@ export function reeds(x) {
   const g = new THREE.Group();
   for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(crown(9), C.grassTuft); c.scale.set(.35, .45, .35); c.position.set(x + rnd(-1, 1), .5, rnd(-3, 3)); g.add(c); }
   return g;
-}
-export function clouds(scene) {
-  const arr = [];
-  for (let i = 0; i < 16; i++) {
-    const s = new THREE.Sprite(C.cloudMats[i % 4].clone());
-    const a = rnd(-1.2, 1.2), dist = rnd(500, 800);
-    s.position.set(Math.sin(a) * dist, rnd(90, 220), -Math.cos(a) * dist);
-    s.scale.set(rnd(260, 480), rnd(90, 150), 1); s.renderOrder = -1;
-    scene.add(s); arr.push(s);
-  }
-  return arr;
 }
 // distant skyline layer (moves slower for parallax)
 export function farTower(side) {

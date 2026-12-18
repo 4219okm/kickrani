@@ -1,0 +1,44 @@
+// The fixed skies (js/sky.js): every preset applies without an error and gives its own sky colour; a mission brings its sky,
+// the classic ride goes back to the day that turns over one lap.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { withGame } = require('./lib.cjs');
+
+const IDS = ['oct-clear', 'late-summer-evening', 'winter-sunset', 'equinox-gold', 'cherry-morning', 'morning-fog', 'monsoon-drizzle', 'city-night'];
+
+// the mean colour of the upper half of the next drawn frame, with the camera turned up to the sky
+const grab = () => new Promise(res => {
+  const P = __K.POST, R = __K.R;
+  if (!P._grab) { const r = P.render.bind(P); P.render = (s, c) => { if (P._want) c.rotateX(.5); r(s, c); if (P._want) { const w = P._want; P._want = null; w(); } }; P._grab = 1; }
+  let n = 0;
+  P._want = function again() {
+    if (++n < 3) { P._want = again; return; }   // let a frame or two settle
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 36; const g = cv.getContext('2d');
+    g.drawImage(R.domElement, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 18).data; let r = 0, gg = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+    const k = d.length / 4; res([r / k, gg / k, b / k].map(Math.round));
+  };
+});
+
+test('eachPresetApplies: every sky preset applies without page errors and gives a different sky colour', () => withGame(async (p, errors) => {
+  const cols = {};
+  for (const id of IDS) {
+    const ok = await p.evaluate(id => { __K.startMission('1-1'); __K.setSky(id); __K.P.inv = 999; __K.sim(.5); return !!__K.sky && __K.sky === __K.SKY.PRESETS[id]; }, id);
+    assert.ok(ok, id);
+    cols[id] = await p.evaluate(grab);
+  }
+  for (const id of IDS) assert.ok(cols[id].some(v => v > 12) && cols[id].some(v => v < 250), id + ' ' + cols[id]);   // a picture, not a blank
+  for (let i = 0; i < IDS.length; i++) for (let j = i + 1; j < IDS.length; j++) {
+    const a = cols[IDS[i]], b = cols[IDS[j]], dd = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    assert.ok(dd > 8, `${IDS[i]} and ${IDS[j]} look the same: ${JSON.stringify(cols)}`);
+  }
+  assert.deepEqual(errors, []);
+}));
+test('missionBringsItsSky: 1-1 rides under the clear October sky; the classic ride has none and its day turns again', () => withGame(async (p, errors) => {
+  const r = await p.evaluate(() => {
+    __K.startMission('1-1'); __K.sim(.2); const m = __K.sky && __K.sky.at;
+    __K.start(); __K.sim(.2); return { m, classic: __K.sky, oct: __K.SKY.PRESETS['oct-clear'].at };
+  });
+  assert.equal(r.m, r.oct); assert.equal(r.classic, null);
+  assert.deepEqual(errors, []);
+}));
