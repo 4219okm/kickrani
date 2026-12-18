@@ -10,6 +10,7 @@ import * as HERO from './hero.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
 import { isPerson, launchable, nearMissCounts } from './rules.js';
+import { sim, hashSeed } from './rng.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
@@ -18,8 +19,12 @@ import { L, LANG, setLang, applyDom } from './i18n.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
 const $ = id => document.getElementById(id);
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[Math.floor(Math.random() * a.length)];
+// the game's logic draws from the seeded stream (js/rng.js): a seed gives the same traffic. Picture-only effects draw from fx*,
+// which use Math.random: they run per frame, and on the seeded stream a different frame rate would shift every spawn after them
+const rnd = (a, b) => a + sim.rand() * (b - a);
+const pick = a => a[Math.floor(sim.rand() * a.length)];
+const fxRnd = (a, b) => a + Math.random() * (b - a);
+const fxPick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
@@ -84,7 +89,7 @@ const SU = sky.material.uniforms; SU.mieCoefficient.value = .004; SU.mieDirectio
 const sunDir = new THREE.Vector3();
 const stars = (() => {
   const g = new THREE.BufferGeometry(), p = [];
-  for (let i = 0; i < 1500; i++) { const a = rnd(0, 6.28), e = Math.asin(rnd(.05, 1)), r = 1500; p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+  for (let i = 0; i < 1500; i++) { const a = fxRnd(0, 6.28), e = Math.asin(fxRnd(.05, 1)), r = 1500; p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   const s = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   s.renderOrder = -2; scene.add(s); return s;
@@ -308,7 +313,7 @@ function sceneryAt(s, z) {
   if (k === 'station' || k === 'tech') { // the real buildings come from the map (spawnReal); street trees and hedges fill the open lots
     if (realBusy(s, d, d + 16)) return 8;
     for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2), t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
-    if (Math.random() < .3 && sideFree(s, z - 8)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
+    if (sim.rand() < .3 && sideFree(s, z - 8)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
     return 16;
   }
   if (k === 'park') {
@@ -324,11 +329,11 @@ function sceneryAt(s, z) {
       const t = place(CITY.tree(x, rnd(1.1, 1.7), undefined, s < 0 || Math.abs(x - CO.px(td)) > 20, false), tz);
       t.userData.lawn = 1; t.position.y = footY(x, tz);
     }
-    if (Math.random() < .3) knollAt(s, z - 15); return rnd(7, 11);
+    if (sim.rand() < .3) knollAt(s, z - 15); return rnd(7, 11);
   }
   if (k === 'stream') {
-    if (s < 0) { place(CITY.water(-30, 26), z - 13); place(CITY.reeds(-22.5), z - 6); place(CITY.reeds(-37.5), z - 18); if (Math.random() < .35) knollAt(-1, z - 13, 44); return 26; }
-    place(CITY.tree(rnd(13, 20), 1.3), z); if (Math.random() < .5) { const w = rnd(10, 14), dd = rnd(10, 14); place(CITY.building({ side: s, w, h: rnd(12, 22), d: dd, mat: CITY.FAC[6] }), z - 4 - dd / 2); return dd + 5; } return rnd(6, 10);
+    if (s < 0) { place(CITY.water(-30, 26), z - 13); place(CITY.reeds(-22.5), z - 6); place(CITY.reeds(-37.5), z - 18); if (sim.rand() < .35) knollAt(-1, z - 13, 44); return 26; }
+    place(CITY.tree(rnd(13, 20), 1.3), z); if (sim.rand() < .5) { const w = rnd(10, 14), dd = rnd(10, 14); place(CITY.building({ side: s, w, h: rnd(12, 22), d: dd, mat: CITY.FAC[6] }), z - 4 - dd / 2); return dd + 5; } return rnd(6, 10);
   }
   if (k === 'cafe') { // a row of shop houses, never two of a kind side by side
     let type = pick(SHOPMIX); for (let n = 0; n < 4 && type === lastShop[s]; n++) type = pick(SHOPMIX); lastShop[s] = type;
@@ -379,22 +384,22 @@ function knollAt(s, z, inner = 27) {
 function streetProps(z) {
   const k = kindAt(dist - z);
   // furniture on the right walk (between lamp and trees) and the left walk
-  const r = Math.random();
+  const r = sim.rand();
   if (k !== 'stream' || r < .3) {
     const t = pick(k === 'cafe' ? ['terrace', 'bench', 'terrace', 'bin', 'planter', 'kicks', 'bikes', 'sign', 'terrace'] : k === 'park' ? ['bench', 'bench', 'bin', 'sign'] : ['bin', 'bollards', 'planter', 'bikes', 'kicks', 'sign', 'hydrant', 'bench', 'kicks', 'charger']);
     const x = t === 'sign' || t === 'hydrant' || t === 'bollards' ? 7.5 : t === 'terrace' ? 10.35 : 10.2;
     if (sideFree(1, z - 9)) { const f = CITY.furniture(t, x, 1); place(f, z - 9, f.userData.cols || COL[t]); }   // a modelled piece brings its own colliders
-    if (Math.random() < .6 && sideFree(-1, z - 2)) { const t2 = pick(['bin', 'bench', 'planter', 'sign', 'hydrant', 'kicks']), f = CITY.furniture(t2, t2 === 'sign' || t2 === 'hydrant' ? -14.3 : -19.3, -1); place(f, z - 2, f.userData.cols || COL[t2]); }
+    if (sim.rand() < .6 && sideFree(-1, z - 2)) { const t2 = pick(['bin', 'bench', 'planter', 'sign', 'hydrant', 'kicks']), f = CITY.furniture(t2, t2 === 'sign' || t2 === 'hydrant' ? -14.3 : -19.3, -1); place(f, z - 2, f.userData.cols || COL[t2]); }
   }
   // now and then a cat at the edge of the lawn by the park and the cafes, beyond where anyone walks
-  if ((k === 'park' || k === 'cafe') && Math.random() < .14) { const s = Math.random() < .6 ? 1 : -1; if (sideFree(s, z - 14)) place(CITY.furniture('cat', s > 0 ? 10.75 : -19.95, s), z - 14); }
+  if ((k === 'park' || k === 'cafe') && sim.rand() < .14) { const s = sim.rand() < .6 ? 1 : -1; if (sideFree(s, z - 14)) place(CITY.furniture('cat', s > 0 ? 10.75 : -19.95, s), z - 14); }
   // road surface details
-  if (Math.random() < .5) place(CITY.decal(CITY.C.manhole, pick([-3, 0, 3, -6, -9]) + rnd(-.6, .6), .9, .9), z - rnd(0, 15));
-  if (Math.random() < .35) { const d = CITY.decal(pick(CITY.C.patches), rnd(-12, 3.5), pick([1.8, 2.6, 3.4]), pick([2, 3, 4])); d.rotation.y = rnd(0, 3); place(d, z - rnd(0, 15)); }
+  if (sim.rand() < .5) place(CITY.decal(CITY.C.manhole, pick([-3, 0, 3, -6, -9]) + rnd(-.6, .6), .9, .9), z - rnd(0, 15));
+  if (sim.rand() < .35) { const d = CITY.decal(pick(CITY.C.patches), rnd(-12, 3.5), pick([1.8, 2.6, 3.4]), pick([2, 3, 4])); d.rotation.y = rnd(0, 3); place(d, z - rnd(0, 15)); }
   { const gr = CITY.decal(CITY.C.grate, 4.15, .5, .9); gr.position.y = .02; place(gr, z - 6); }
   lampFlip ^= 1;
   if (lampFlip) { if (sideFree(1, z)) place(CITY.streetLight(5.05, -1), z, COL.lamp); if (sideFree(-1, z - 15)) place(CITY.streetLight(-14.05, 1), z - 15, COL.lamp); }
-  if (k !== 'stream' || Math.random() < .4) { if (sideFree(1, z - 4) && CO.lotFree(1, dist - z + 4 - 7, dist - z + 4 + 7)) place(CITY.tree(9.3, rnd(.9, 1.1)), z - 4, COL.tree); if (sideFree(-1, z - 10)) place(CITY.tree(-18.2, rnd(.9, 1.1)), z - 10, COL.tree); }
+  if (k !== 'stream' || sim.rand() < .4) { if (sideFree(1, z - 4) && CO.lotFree(1, dist - z + 4 - 7, dist - z + 4 + 7)) place(CITY.tree(9.3, rnd(.9, 1.1)), z - 4, COL.tree); if (sideFree(-1, z - 10)) place(CITY.tree(-18.2, rnd(.9, 1.1)), z - 10, COL.tree); }
 }
 const XCOL = [{ x: 5.6, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: 5.4, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }, { x: -14.4, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: -14.2, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }];
 function roadDeco(z) {
@@ -403,11 +408,11 @@ function roadDeco(z) {
   place(CITY.crossing(), z, XCOL);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.diamond, x, 1.4, 3.4), z + 30);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.arrow, x, 1.4, 3.4), z + 14);
-  if (Math.random() < .6 && !CO.riding(1, d - 45) && !CO.riding(1, d - 15) && !CO.riding(1, d - 75)) {
+  if (sim.rand() < .6 && !CO.riding(1, d - 45) && !CO.riding(1, d - 15) && !CO.riding(1, d - 75)) {
     for (let i = scenery.length - 1; i >= 0; i--) { const o = scenery[i]; if (o.userData.cols && o.position.x > 4.8 && o.position.x < 9.9 && Math.abs(o.position.z - (z + 45)) < 5.5) { dispose(o); scenery.splice(i, 1); } }
     place(CITY.busStop(), z + 45); spawnWaiting(z + 45);
   }
-  if (Math.random() < .55) spawnCrosser(z);
+  if (sim.rand() < .55) spawnCrosser(z);
   decoNext = rnd(200, 280);
 }
 // set pieces along the course (bridge, department store, park path, crossing), spawned as they come into range
@@ -529,9 +534,9 @@ function fillScenery(dz) {
   spawnPieces(); spawnReal();
   while (floraQ * FQ < dist - FSP) floraAt(floraQ++);
   const dd = dist - SP, sg = CO.segAt(dd);
-  { const k = kindAt(dd); const dens = k === 'cafe' ? .09 : k === 'station' || k === 'tech' ? .06 : k === 'park' ? .04 : .015; if (Math.random() < dz * dens) spawnWalker(SP + rnd(0, 20)); }
+  { const k = kindAt(dd); const dens = k === 'cafe' ? .09 : k === 'station' || k === 'tech' ? .06 : k === 'park' ? .04 : .015; if (sim.rand() < dz * dens) spawnWalker(SP + rnd(0, 20)); }
   // shoppers browsing along the shopfronts inside the department store
-  if (sg.indoor && Math.random() < dz * .12) spawnShopper(SP + rnd(0, 10));
+  if (sg.indoor && sim.rand() < dz * .12) spawnShopper(SP + rnd(0, 10));
 }
 function seedWorld() {
   for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = []; lampFlip = 0; lastShop[-1] = lastShop[1] = '';
@@ -704,13 +709,13 @@ function bakeVehicle(g) {
 const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park', cafe: 'casual' })[kindAt(d)] || 'any';
 // a moving thing that leaves: take it out of the scene and free what was made for it alone (its merged meshes); shared parts stay
 const dropDyn = o => { o.gone = 1; scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
-function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); warm(o.g); return o; }
+function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); scene.add(o.g); dyn.push(o); warm(o.g); if (spawnLog) spawnLog.push([o.t, Math.round(o.g.position.x * 10), Math.round(dist)]); return o; }
 const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
-    const isBus = Math.random() < .14, isTaxi = !isBus && Math.random() < .25;
+    const isBus = sim.rand() < .14, isTaxi = !isBus && sim.rand() < .25;
     const g = isBus ? ACT.bus() : ACT.car({ taxi: isTaxi, color: isTaxi ? 0xe8e4dc : undefined });
     let l = lane ?? pick(LANES);
     if (lane === undefined && !spotFree(l, z - 10, z + 10, 1.2)) { l = LANES.find(x => spotFree(x, z - 10, z + 10, 1.2)); if (l === undefined) return null; }
@@ -719,7 +724,7 @@ function spawnTraffic(ours, z = SP, lane) {
     g.position.set(l, 0, z);
     return addDyn({ g, t: isBus ? 'bus' : isTaxi ? 'taxi' : 'car', v: isBus ? rnd(7, 10) : rnd(9, 15), x: l, tx: l, lc: 0 });
   }
-  const isBus = Math.random() < .2;
+  const isBus = sim.rand() < .2;
   if (CO.crossNear(dist)) return null;
   const g = isBus ? ACT.bus() : ACT.car({});
   g.rotation.y = Math.PI; const l = pick([-6, -9, -12]); g.position.set(l, 0, z);
@@ -727,13 +732,13 @@ function spawnTraffic(ours, z = SP, lane) {
 }
 function spawnWalker(z) {
   if (!AS.rig) return;
-  const s = Math.random() < .5 ? 1 : -1, d = dist - z, k = kindAt(d);
+  const s = sim.rand() < .5 ? 1 : -1, d = dist - z, k = kindAt(d);
   if (CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25)) return;
-  if (CO.riding(s, d) && Math.random() < .45) return;
-  const x = walkBand(s), dir = Math.random() < .5 ? 1 : -1;
+  if (CO.riding(s, d) && sim.rand() < .45) return;
+  const x = walkBand(s), dir = sim.rand() < .5 ? 1 : -1;
   // now and then a delivery robot in the office streets instead; and some walkers take a dog out
-  if ((k === 'tech' || k === 'station' || k === 'cafe') && Math.random() < .1 && robotAt(x, z, dir)) return;
-  walker(x, z, dir, folk(d), Math.random() < (k === 'park' || k === 'stream' ? .35 : k === 'cafe' ? .14 : .07));
+  if ((k === 'tech' || k === 'station' || k === 'cafe') && sim.rand() < .1 && robotAt(x, z, dir)) return;
+  walker(x, z, dir, folk(d), sim.rand() < (k === 'park' || k === 'stream' ? .35 : k === 'cafe' ? .14 : .07));
 }
 // a person walking the pavement (dir 1: toward the rider); with a dog on a lead, it trots a step ahead of them on their line,
 // a touch toward the buildings
@@ -773,12 +778,12 @@ function spawnShopper(z) {
 // obstacles on the course when it leaves the road: walkers, joggers, shoppers, kiosks, delivery bikes on the sidewalk
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.px(dd), hw = CO.phw(dd), y = CO.py(dd);
-  if (s.bridge && Math.random() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
+  if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   const pool = s.indoor ? ['shopper', 'shopper', 'kiosk', 'planter', 'shopper', 'kiosk'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
   const t = pick(pool);
   if ((t === 'pwalk' || t === 'shopper' || t === 'jogger') && AS.rig) {
-    const jog = t === 'jogger', o = off(), toward = Math.random() < .6;
+    const jog = t === 'jogger', o = off(), toward = sim.rand() < .6;
     const g = ACT.person(jog ? 'jog' : s.indoor ? 'casual' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, SP);
     const face = toward ? 0 : Math.PI; g.rotation.y = face;
     addDyn({ g, t: 'pwalk', why: s.indoor ? 'shopper' : jog ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
@@ -788,11 +793,11 @@ function spawnPathObstacle(dd) {
   if ((t === 'kiosk' || t === 'planter' || t === 'cone') && !spotFree(cx, SP - 10, SP + 6, hw)) return;
   if (t === 'kiosk' || t === 'planter') { const o = off(); const g = t === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(cx + o, y, SP); g.rotation.y = rnd(-.3, .3); addDyn({ g, t, v: 0, x: cx + o }); return; }
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.px(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), SP - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
-  if (t === 'gorani') { const g = ACT.gorani(); const sd = Math.random() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, SP); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
+  if (t === 'gorani') { const g = ACT.gorani(); const sd = sim.rand() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, SP); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
 }
 function spawnWaiting(z) {
   if (!AS.rig) return;
-  for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i++) {
+  for (let i = 0; i < 1 + Math.floor(sim.rand() * 3); i++) {
     const g = ACT.person(folk(dist - z), 'idle');
     g.position.set(rnd(6.05, 6.5), .16, z + rnd(-2, 2)); g.rotation.y = -Math.PI / 2 + rnd(-.5, .5);   // under the shelter's roof, in front of its bench
     addDyn({ g, t: 'waiting', v: 0, x: g.position.x });
@@ -800,7 +805,7 @@ function spawnWaiting(z) {
 }
 function spawnCrosser(z) {
   if (!AS.rig) return;
-  const g = ACT.person(folk(dist - z), 'idle'); const s = Math.random() < .5 ? 1 : -1;
+  const g = ACT.person(folk(dist - z), 'idle'); const s = sim.rand() < .5 ? 1 : -1;
   g.position.set(s > 0 ? 7 : -15, .16, z + rnd(-2, 2)); g.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
   addDyn({ g, t: 'ped', v: 0, x: g.position.x, dir: -s, walk: 1.5, go: 0 });
 }
@@ -836,10 +841,10 @@ function spawnObstacle() {
   if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, SP, l); if (o && t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
   if (t === 'bike') { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(l, 0, SP); addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); return; }
   // the modelled deer looks to its left: mirrored when it comes from the left, so that it always looks at the rider
-  if (t === 'gorani') { const g = ACT.gorani(); const s = Math.random() < .5 ? 1 : -1; g.position.set(s > 0 ? 12 : -16, 0, SP); g.rotation.y = s > 0 ? Math.PI : 0; if (g.userData.mirror && s < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); return; }
+  if (t === 'gorani') { const g = ACT.gorani(); const s = sim.rand() < .5 ? 1 : -1; g.position.set(s > 0 ? 12 : -16, 0, SP); g.rotation.y = s > 0 ? Math.PI : 0; if (g.userData.mirror && s < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); return; }
   if (t === 'ped') { spawnCrosser(SP); dyn[dyn.length - 1].jay = 1; return; }
   if (t === 'cone') {
-    const ls = LANES.filter(x => spotFree(x, SP - 8, SP + 3, 1)).sort(() => Math.random() - .5).slice(0, dist > 600 && Math.random() < .5 ? 2 : 1);
+    const ls = LANES.filter(x => spotFree(x, SP - 8, SP + 3, 1)).sort(() => sim.rand() - .5).slice(0, dist > 600 && sim.rand() < .5 ? 2 : 1);
     for (const ln of ls) for (let i = 0; i < 3; i++) { const g = ACT.cone(); g.position.set(ln + rnd(-.6, .6), 0, SP - i * 2.2); addDyn({ g, t: 'cone', v: 0, x: g.position.x }); }
     return;
   }
@@ -858,11 +863,11 @@ function spawnItems() {
     if (s.kind === 'curb' || s.kind === 'door') return need;
     if (s.onR) o = pick([6.3, 8.4]) - CO.px(dd); if (s.onL) o = pick([-17.2, -15.4]) - CO.px(dd);
     if (!spotFree(CO.px(dd) + o, SP - 18, SP + 3, .8, 'static')) return need;
-    if (need || batt < 45 && Math.random() < .5) { addItem('batt', CO.px(dd) + o, CO.py(dd) + 1, SP); return; }
+    if (need || batt < 45 && sim.rand() < .5) { addItem('batt', CO.px(dd) + o, CO.py(dd) + 1, SP); return; }
     for (let i = 0; i < 6; i++) { const d = dd + i * 3; addItem('coffee', CO.px(d) + o, CO.py(d) + .9, SP - i * 3); }
     return;
   }
-  const r = Math.random(); let l = pick(LANES);
+  const r = sim.rand(); let l = pick(LANES);
   if (!need && r < .12 && dist > 200 && spotFree(l, SP - 30, SP + 6, 1.4)) { // ramp with an arc of coffee in the air
     const g = ACT.ramp(); g.position.set(l, 0, SP); addDyn({ g, t: 'ramp', v: 0, x: l });
     for (let i = 0; i < 7; i++) addItem('coffee', l, 1.6 + Math.sin(i / 6 * Math.PI) * 2.6, SP - 6 - i * 3.2);
@@ -870,7 +875,7 @@ function spawnItems() {
   }
   l = pick([-1.5, 1.5]); if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) { l = -l; if (!spotFree(l, SP - 18, SP + 3, .9, 'static')) return need; }
   const t = need || batt < 45 && r < .5 ? 'batt' : r < .2 && !P.shield ? 'helmet' : r < .32 ? 'batt' : 'coffee';
-  if (t === 'coffee') { const arc = Math.random() < .3; for (let i = 0; i < 6; i++) addItem('coffee', l, arc ? .9 + Math.sin(i / 5 * Math.PI) * 1.6 : .9, SP - i * 3); return; }
+  if (t === 'coffee') { const arc = sim.rand() < .3; for (let i = 0; i < 6; i++) addItem('coffee', l, arc ? .9 + Math.sin(i / 5 * Math.PI) * 1.6 : .9, SP - i * 3); return; }
   addItem(t, l, 1, SP);
 }
 const ITEM_COL = { coffee: 0xffc45a, batt: 0x7dff5a, helmet: 0x5ad8ff };
@@ -891,7 +896,7 @@ function addItem(type, x, y, z) {
   if (big) { const beam = new THREE.Mesh(beamGeo, itemBeam[type]); beam.position.y = 1.6; g.add(beam); const b2 = beam.clone(); b2.rotation.y = Math.PI / 2; g.add(b2); }
   const ring = new THREE.Mesh(ringGeo, itemRing[type]); ring.position.y = -y + CO.py(dist - z) + .05; ring.scale.setScalar(big ? 1.5 : .8); ring.renderOrder = 2; g.add(ring);
   g.userData.fx = { halo, ring, s: big ? 2.6 : 1.5, rs: big ? 1.5 : .8 };
-  g.position.set(x, y, z); addDyn({ g, t: 'item', kind: type, v: 0, x, y0: y, a: Math.random() * 6 });
+  g.position.set(x, y, z); addDyn({ g, t: 'item', kind: type, v: 0, x, y0: y, a: sim.rand() * 6 });
 }
 
 /* ================= particles: speed lines, rain, sparks ================= */
@@ -910,7 +915,7 @@ const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDo
 sparks.frustumCulled = false; scene.add(sparks); let spkI = 0;
 function burst(x, y, z, n, spread, col) {
   sparks.material.color.set(col || 0xffc070);
-  for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = rnd(-1, 1) * spread; spkVel[k * 3 + 1] = rnd(.5, 2) * spread; spkVel[k * 3 + 2] = rnd(0, 2) * spread; spkLife[k] = rnd(.3, .7); }
+  for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread; spkLife[k] = fxRnd(.3, .7); }
 }
 const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .09, transparent: true, opacity: .45, depthWrite: false }));
 const SPR = 300, sprPos = new Float32Array(SPR * 3), sprVel = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR); let sprI = 0;
@@ -1011,7 +1016,7 @@ function start() {
   dist = 0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
   weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); camGY = 0;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
-  mode = 'play'; camIntro = 0; camLagX = 0; camVX = 0; $('start').hidden = true; $('over').hidden = true; last = performance.now();
+  mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; $('start').hidden = true; $('over').hidden = true; last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
 }
 const REASON = {
@@ -1028,6 +1033,7 @@ const REASON = {
 };
 let lastHit = null;
 const hitLog = [];   // dev only (#dev): each hit on a moving thing, {t, launched, fell}
+const spawnLog = location.hash === '#dev' ? [] : null;   // dev only: each moving thing as it is set out, [t, x*10, dist]
 function crash(r, o) {
   lastHit = { r, o };
   $('lobbyBtn').hidden = true;
@@ -1054,7 +1060,7 @@ function cruise(d, v) {
   return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
 }
 function step(dt) {
-  T += dt;
+  T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
   const capK = cruise(dist, speed);
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
@@ -1140,7 +1146,7 @@ function step(dt) {
     if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
     if (g.userData.mixer) { const vis = g.position.z > -170; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
-    if (o.t === 'taxi' && !o.lc && g.position.z > -90 && g.position.z < -30 && Math.random() < dt * .8) { // sudden lane change with blinker
+    if (o.t === 'taxi' && !o.lc && g.position.z > -90 && g.position.z < -30 && sim.rand() < dt * .8) { // sudden lane change with blinker
       const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
       if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
@@ -1350,7 +1356,7 @@ function updateLook(dt, rdt) {
   // clouds
   for (const c of cloudSprites) { c.material.opacity = (.25 + cl * .75) * (1 - nightK * .7); c.material.color.copy(tmpC1.setHex(ds.sunCol).lerp(tmpC2.set(nightK > .5 ? '#2a3040' : '#ffffff'), .6).multiplyScalar(lerp(1, .6, cl))); }
   // thunder in heavy rain
-  if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = rnd(9, 20); flash = .9; A.SFX.thunder(); } }
+  if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .9; A.SFX.thunder(); } }
   return { lampOn, nightK };
 }
 
@@ -1360,7 +1366,7 @@ function updateParticles(dt) {
   speedLines.material.opacity = sl;
   const mtx = new THREE.Matrix4();
   for (let i = 0; i < SL_N; i++) {
-    const d = slData[i]; d.z += (speed * 2.4) * dt; if (d.z > 12) { d.z = rnd(-100, -60); d.x = P.x + rnd(-14, 14); d.y = P.gy + rnd(.3, 8); if (Math.abs(d.x - P.x) < 2.2 && d.y - P.gy < 2.6) d.x += 4 * Math.sign(d.x - P.x || 1); }
+    const d = slData[i]; d.z += (speed * 2.4) * dt; if (d.z > 12) { d.z = fxRnd(-100, -60); d.x = P.x + fxRnd(-14, 14); d.y = P.gy + fxRnd(.3, 8); if (Math.abs(d.x - P.x) < 2.2 && d.y - P.gy < 2.6) d.x += 4 * Math.sign(d.x - P.x || 1); }
     mtx.makeRotationX(-Math.PI / 2); mtx.setPosition(d.x, d.y, d.z); speedLines.setMatrixAt(i, mtx);
   }
   speedLines.instanceMatrix.needsUpdate = true; speedLines.visible = sl > .01;
@@ -1371,7 +1377,7 @@ function updateParticles(dt) {
     const s = new THREE.Vector3(1, 1 + speed * .02, 1);
     for (let i = 0; i < RN; i++) {
       const d = rnData[i]; d.y -= d.v * dt; d.z += speed * .6 * dt;
-      if (d.y < P.gy - 8 || d.z > 14) { d.y = P.gy + rnd(8, 22); d.z = rnd(-60, 8); d.x = P.x + rnd(-22, 22); }
+      if (d.y < P.gy - 8 || d.z > 14) { d.y = P.gy + fxRnd(8, 22); d.z = fxRnd(-60, 8); d.x = P.x + fxRnd(-22, 22); }
       mtx.compose(_v.set(d.x, d.y, d.z), q, s); rain.setMatrixAt(i, mtx);
     }
     rain.instanceMatrix.needsUpdate = true;
@@ -1380,7 +1386,7 @@ function updateParticles(dt) {
   for (let i = 0; i < SPK; i++) { if (spkLife[i] <= 0) { spkPos[i * 3 + 1] = -99; continue; } spkLife[i] -= dt; spkVel[i * 3 + 1] -= 9 * dt; spkPos[i * 3] += spkVel[i * 3] * dt; spkPos[i * 3 + 1] += spkVel[i * 3 + 1] * dt; spkPos[i * 3 + 2] += (spkVel[i * 3 + 2] + (mode === 'play' ? speed : 0)) * dt; }
   sparkGeo.attributes.position.needsUpdate = true;
   // wheel spray on wet road
-  if (wet > .4 && mode === 'play' && !P.air && !P.indoor) for (let k = 0; k < 4; k++) { const i = sprI++ % SPR; sprPos[i * 3] = P.x + rnd(-.1, .1); sprPos[i * 3 + 1] = P.gy + .15; sprPos[i * 3 + 2] = .7; sprVel[i * 3] = rnd(-1, 1); sprVel[i * 3 + 1] = rnd(1, 2.5); sprVel[i * 3 + 2] = rnd(3, 7); sprLife[i] = rnd(.3, .6); }
+  if (wet > .4 && mode === 'play' && !P.air && !P.indoor) for (let k = 0; k < 4; k++) { const i = sprI++ % SPR; sprPos[i * 3] = P.x + fxRnd(-.1, .1); sprPos[i * 3 + 1] = P.gy + .15; sprPos[i * 3 + 2] = .7; sprVel[i * 3] = fxRnd(-1, 1); sprVel[i * 3 + 1] = fxRnd(1, 2.5); sprVel[i * 3 + 2] = fxRnd(3, 7); sprLife[i] = fxRnd(.3, .6); }
   for (let i = 0; i < SPR; i++) { if (sprLife[i] <= 0) { sprPos[i * 3 + 1] = -99; continue; } sprLife[i] -= dt; sprVel[i * 3 + 1] -= 9 * dt; sprPos[i * 3] += sprVel[i * 3] * dt; sprPos[i * 3 + 1] += sprVel[i * 3 + 1] * dt; sprPos[i * 3 + 2] += sprVel[i * 3 + 2] * dt; }
   spray.geometry.attributes.position.needsUpdate = true; spray.visible = wet > .3;
 }
@@ -1436,7 +1442,7 @@ function updateCamera(dt, rdt) {
   const play = mode === 'play';
   const vib = play && !P.air ? .004 + speed * .00028 + bo * .012 : 0, sh = shake * shake * .35, dr = play ? .05 + sp * .05 : .02;
   const dx = Math.sin(T * .7) * dr + Math.sin(T * 1.9) * dr * .4, dy = Math.sin(T * 1.1 + 1) * dr * .6;
-  cam.position.set(camPos.x + dx + rnd(-1, 1) * (vib + sh), camPos.y + dy + rnd(-1, 1) * (vib + sh), camPos.z);
+  cam.position.set(camPos.x + dx + fxRnd(-1, 1) * (vib + sh), camPos.y + dy + fxRnd(-1, 1) * (vib + sh), camPos.z);
   cam.lookAt(look);
   // yaw into the turn and roll with the lean (banking like a bike cam)
   camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .4 - P.vx * .0025 : 0) - camRoll) * k(5);
@@ -1617,6 +1623,14 @@ function resize() {
   const dpr = Math.min(2, devicePixelRatio || 1); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr); hx.setTransform(dpr, 0, 0, dpr, 0, 0); HW = w; HH = h; ctlN = 0;
 }
 new ResizeObserver(resize).observe(box);
+// The game runs in fixed steps of 1/60 s whatever the frame rate, so a seed gives the same ride on a 30, 60 or 144 Hz screen.
+// Each frame's real time (slowed during slow motion) goes into an accumulator; at most 8 steps a frame, the rest of a long stall is dropped
+const FIXED = 1 / 60; let acc = 0;
+function advance(dt) {
+  acc += dt; let n = 0;
+  while (acc >= FIXED && mode === 'play' && n < 8) { step(FIXED); acc -= FIXED; n++; }
+  if (n === 8) acc = 0;
+}
 let last = performance.now();
 const boostEl = $('boostBtn');
 function loop(now) {
@@ -1625,9 +1639,8 @@ function loop(now) {
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
-  slow = Math.max(0, slow - rdt); const dt = rdt * (slow > 0 ? .45 : 1);
-  // fixed sub-steps keep the game at real-time speed when the frame rate dips (no slow motion in heavy spots)
-  if (mode === 'play') { const t0 = performance.now(); for (let rem = dt; rem > 1e-4 && mode === 'play'; rem -= .034) step(Math.min(rem, .034));
+  const dt = rdt * (slow > 0 ? .45 : 1);
+  if (mode === 'play') { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
   CITY.C.wind.value = T;
@@ -1712,7 +1725,9 @@ Promise.all(loads).then(async () => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, get combo() { return combo; }, get score() { return score; },
+if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+  fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {

@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
 import { mesh, labelMesh, C as CC, night } from './city.js';
 import * as PPL from './people.js';
+import { sim } from './rng.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -415,7 +416,8 @@ const COATS = {
   truck: { white: 52, blue: 32, silver: 16 },
   van: { white: 40, silver: 18, black: 18, grey: 12, navy: 8, beige: 4 }
 };
-const wpick = w => { let s = 0; for (const k in w) s += w[k]; let r = Math.random() * s; for (const k in w) if ((r -= w[k]) < 0) return k; return Object.keys(w)[0]; };
+const wpick = w => { let s = 0; for (const k in w) s += w[k]; let r = sim.rand() * s;   // seeded: the model sets the car's length and width (collisions)
+  for (const k in w) if ((r -= w[k]) < 0) return k; return Object.keys(w)[0]; };
 function paintMat(a, kind, coat, white = [1, 1, 1]) {
   return MAT1('model' + kind + '_' + coat, () => {
     const [hex, metal, rough] = PAINTS[coat], c = new THREE.Color(hex);

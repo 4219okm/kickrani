@@ -52,7 +52,7 @@ exports.seeding = () => {
 
 // 페이지 안에서 실행되는 함수. 시드를 고정하고 자동주행을 켠 새 판을 시작한다.
 exports.begin = ([seed, weather]) => {
-  __seed(seed);
+  __seed(seed); if (__K.seed) __K.seed(seed);   // the game's own seeded stream (js/rng.js); __seed still fixes the rest (Math.random)
   __K._xr = []; __K._ev = null; __K._bEnd = undefined;   // 지난 판의 걸음 기록과 횟수 세기를 비운다
   __K.start(); __K.setAuto(true); __K.set({ weather: weather || 'clear' });
 };

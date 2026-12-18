@@ -30,7 +30,7 @@ const opt = process.env.OPT ? JSON.parse(process.env.OPT) : null, every = +(proc
     await p.evaluate(seeding);
     await p.evaluate(() => {
       window.__trial = (seed, maxDist, dt, opt) => {
-        __seed(seed);
+        __seed(seed); if (__K.seed) __K.seed(seed);   // the game's own seeded stream (js/rng.js) decides the traffic now
         __K._xr = []; __K._ev = null; __K._bEnd = undefined;
         __K.start(); __K.setAuto(true); __K.set({ weather: opt && opt.weather || 'clear' });
         let r, g = 0; const t0 = performance.now();
