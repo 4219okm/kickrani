@@ -57,3 +57,22 @@ test('classicFromButton: "ride again" on the result panel starts the classic rid
   assert.ok(Number.isFinite(r.d) && r.d > 10 && r.d < 120, 'dist ' + r.d);
   assert.deepEqual(errors, []);
 }));
+test('ghostAppearsOnSecondRun: after one finished ride, the next ride has the best run riding along', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    __K.setAuto(true); __K.startMission('1-1'); __K.sim(150); const done = __K.run.state;
+    __K.startMission('1-1'); __K.sim(2); const g = __K.ghost;
+    return { done, vis: !!g && g.visible, z: g ? g.position.z : null, inScene: !!g && !!g.parent };
+  });
+  assert.equal(r.done, 'done');
+  assert.ok(r.vis && r.inScene, JSON.stringify(r));
+  assert.ok(Math.abs(r.z) < 40, 'z ' + r.z);
+}));
+test('restartFreesFarTowers: a new ride gives back the shapes of the last ride\'s distant towers', () => withGame(async p => {
+  await p.evaluate(() => __K.start()); await p.waitForTimeout(500);   // drawn at least once
+  const r = await p.evaluate(() => {
+    const gs = __K.far.map(f => f.geometry); for (const g of gs) g.addEventListener('dispose', () => g._gone = 1);
+    __K.startMission('1-1');
+    return { n: gs.length, freed: gs.filter(g => g._gone).length };
+  });
+  assert.ok(r.n > 10); assert.equal(r.freed, r.n);
+}));

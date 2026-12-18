@@ -24,3 +24,15 @@ export function makePost(side) {
   const c = ACT.person('office', 'idle'); c.position.set(side * .9, 0, .3); c.rotation.y = -side * Math.PI / 2; g.add(c);   // faces the road
   g.userData.customer = c; return g;
 }
+// the best run's ghost: a see-through copy of the rider and scooter (as they stand when it is made), never casting a shadow
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+export function makeGhost(riderRoot) {
+  const g = cloneSkinned(riderRoot), mats = new Map();
+  g.traverse(o => {
+    o.castShadow = o.receiveShadow = false; if (o.isLight) o.visible = false;
+    if (!o.material) return;
+    const one = m => { if (!mats.has(m)) { const c = m.clone(); c.transparent = true; c.opacity = .35; c.depthWrite = false; if (c.emissive) c.emissive.setHex(0x3a6a10); mats.set(m, c); } return mats.get(m); };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+  g.userData.ghost = 1; return g;
+}

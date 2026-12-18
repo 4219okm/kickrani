@@ -5,6 +5,6 @@ export const MISSIONS = [
     name: { ko: '노트북 배달', en: 'Laptop Run' },
     brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 링 한가운데를 지나면 PERFECT!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a PERFECT!' },
     d0: 2280, d1: 4080, handoffs: [2700, 3200, 3700],   // 동판교로: the long straight road between the cafe street and the stream trail tod: .12, weather: 'clear', traffic: 1, clock: null,
-    medals: { dev: 50, gold: 55, silver: 65, bronze: 80 } }
+    medals: { dev: 42.1, gold: 45.6, silver: 52.1, bronze: 60.8 } }   // node tools/medals.cjs 1-1 (bot 43.45 s)
 ];
 export const byId = id => MISSIONS.find(m => m.id === id);

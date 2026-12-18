@@ -14,6 +14,7 @@ import { sim, hashSeed } from './rng.js';
 import * as MS from './mission.js';
 import { byId, MISSIONS } from './missions.js';
 import { makeSave } from './save.js';
+import { packSamples, sampleAt, STEP as GSTEP } from './ghost.js';
 import * as HO from './handoff.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
@@ -558,7 +559,7 @@ function seedWorld() {
     place(CITY.gantry('판교역로', '판교역 · 판교 백화점 직진'), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
   }
   decoNext = 230;
-  for (const f of far) scene.remove(f); far = [];
+  for (const f of far) { scene.remove(f); f.geometry.dispose(); } far = [];   // each tower has its own box (its material is shared)
   for (let z = -900; z < 0; z += rnd(25, 60)) for (const s of [-1, 1]) { const t = CITY.farTower(s); t.position.z = z; scene.add(t); far.push(t); }
   for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - (CO.wrap(dist) < 60 ? 90 : 30)); }
   for (let i = 0; i < 16; i++) spawnWalker(-i * 18 - 6);
@@ -1032,7 +1033,7 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 function start(d0) {
   if (mode === 'load') return;
   if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
-  run = null; dropHand(); if (todSet) { window.__tod = undefined; todSet = false; }
+  run = null; dropHand(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
@@ -1111,10 +1112,14 @@ function cruise(d, v) {
 /* ---------- missions: a ride with a start, an end and customers to hand laptops to (js/missions.js) ----------
    run is the mission being ridden (null on the classic ride). A crash is a fall, not the end: 60 m back, +3 s. No battery, no walking, no lobbies */
 let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false;
+let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
 function startMission(id) {
   const def = byId(id); if (!def || mode === 'load') return;
   sim.seed(def.seed); start(def.d0);
   run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = id; starts++;
+  ghostRec = []; ghostData = SV.ghost(id);
+  if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
+  if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
   window.__tod = def.tod; todSet = true; weather = def.weather; weatherK.rain = weather === 'rain' ? 1 : 0; wet = weatherK.rain;
 }
 function retryMission() {
@@ -1140,6 +1145,8 @@ function doFall() {
 function finishMission() {
   const res = run.res = MS.finish(run), id = runId; dropHand(); mode = 'over'; A.musicStop();
   const { newBest } = SV.record(id, res.time, res.medal); res.newBest = newBest; if (newBest || res.medal) A.SFX.best();
+  if (newBest) SV.setGhost(id, packSamples(ghostRec));
+  if (ghost) ghost.visible = false;
   setTimeout(() => { if (mode === 'over' && run && run.res === res) showResult(res); }, 900);
 }
 /* ---------- the screens around a mission: the list, the result ---------- */
@@ -1183,6 +1190,9 @@ function missionStep(dt) {
   if (run.fallPending) { run.fallPending = null; doFall(); }
   if (run.t > .2) retryBusy = false;
   MS.tick(run, dt);
+  if (run.t >= ghostRec.length * GSTEP) ghostRec.push({ t: run.t, d: dist, x: P.x, y: P.gy + P.y });
+  if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - g.d) < 150;
+    if (g) ghost.position.set(g.x, g.y, dist - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
   if (hand) {
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
@@ -1909,7 +1919,7 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, get run() { return run; }, get starts() { return starts; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, get run() { return run; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   hud: hudLog, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
