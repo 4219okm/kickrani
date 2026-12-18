@@ -13,3 +13,9 @@ test('saveSurvivesThrowingStorage', () => {
 });
 test('corruptJson', () => { const st = mem(); st.setItem('kickrani-save1', '{'); assert.deepEqual(makeSave(st).get('1-1'), { best: null, medal: null }); });
 test('persists across instances', () => { const st = mem(); makeSave(st).record('1-1', 52, 'gold'); makeSave(st).setGhost('1-1', [5, 6]); const s = makeSave(st); assert.equal(s.get('1-1').best, 52); assert.deepEqual(s.ghost('1-1'), [5, 6]); });
+test('saveSurvivesThrowingStorageGetter', () => {
+  const d = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try { const s = makeSave(); assert.deepEqual(s.get('1-1'), { best: null, medal: null }); s.record('1-1', 50, 'gold'); }
+  finally { if (d) Object.defineProperty(globalThis, 'localStorage', d); else delete globalThis.localStorage; }
+});

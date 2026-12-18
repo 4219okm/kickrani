@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADE, judge, createRun, tick, handoff, fall, score, medalFor, finish } from '../../js/mission.js';
+import { GRADE, judge, createRun, tick, handoff, fall, score, medalFor, finish, medalTimes as MT } from '../../js/mission.js';
 import { MISSIONS, byId } from '../../js/missions.js';
 
 const DEF = { id: 't', medals: { dev: 50, gold: 55, silver: 65, bronze: 80 }, clock: null };
@@ -39,4 +39,8 @@ test('missionsCarryTimeAndWeather', () => {
     assert.equal(typeof m.tod, 'number', m.id + ' tod'); assert.equal(typeof m.weather, 'string', m.id + ' weather');
     assert.ok('clock' in m && 'traffic' in m, m.id + ' clock/traffic');
   }
+});
+test('medalTimesFromBot: the developer medal is the bot ride with every ring a PERFECT, never faster than that', () => {
+  assert.deepEqual(MT(43.45, 0), { dev: 43.5, gold: 45.6, silver: 52.1, bronze: 60.8 });   // the bot already got them all
+  assert.deepEqual(MT(50, 2), { dev: 49, gold: 52.5, silver: 60, bronze: 70 });          // two rings short of PERFECT
 });

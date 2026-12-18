@@ -2,7 +2,8 @@
    A store that throws (private browsing) or holds broken JSON is treated as empty; the game goes on, only nothing is kept. */
 const KEY = 'kickrani-save1', GKEY = id => 'kickrani-ghost1-' + id;
 const RANK = { bronze: 1, silver: 2, gold: 3, dev: 4 };
-export function makeSave(store = globalThis.localStorage) {
+export function makeSave(store) {
+  if (store === undefined) { try { store = globalThis.localStorage; } catch (e) { store = null; } }   // reading localStorage itself throws where site data is blocked
   const read = k => { try { const v = store && store.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const write = (k, v) => { try { store && store.setItem(k, JSON.stringify(v)); } catch (e) { } };
   let data = read(KEY); if (!data || typeof data !== 'object' || !data.m) data = { v: 1, m: {} };

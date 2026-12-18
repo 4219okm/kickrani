@@ -966,7 +966,7 @@ addEventListener('keydown', e => {
     if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat) setWalk(!P.walk);
     if (['ShiftLeft', 'ShiftRight', 'KeyB'].includes(e.code)) { e.preventDefault(); useBoost(); }
     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS'].includes(e.code)) e.preventDefault();
-  } else if (e.code === 'Space' && document.activeElement === document.body && (mode === 'title' || mode === 'over')) { e.preventDefault(); start(); }
+  } else if (e.code === 'Space' && document.activeElement === document.body && (mode === 'title' || mode === 'over')) { e.preventDefault(); if (!e.repeat && !run) start(); }   // a mission's end waits for its result screen
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
@@ -986,7 +986,7 @@ hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = n
 $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
-$('go').onclick = start; $('again').onclick = start;
+$('go').onclick = () => { if (!run) start(); }; $('again').onclick = () => { if (!run) start(); };   // a focused start button must not end a mission's result
 let userPause = false, bannerH = 0;
 function setPause(on) {
   if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus();
@@ -1201,7 +1201,8 @@ function missionStep(dt) {
       if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); pop('PERFECT!', '#9dff3a', 1.25); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); }
       else if (gr === 'GOOD') { A.SFX.coffee(); pop('GOOD', '#7ff0ff', 1.1); }
       else if (gr === 'SLOPPY') { A.SFX.coffee(); pop('SLOPPY', '#ffd23f'); }
-      else { A.SFX.low(); run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
+      else if (run.hs[run.next] + 300 <= run.def.d1 - 60) { A.SFX.low(); run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
+      else { A.SFX.low(); run.next++; pop('MISS', '#ff5a6e'); }   // no stop left before the end: that customer is lost
     }
     if (z > 20) dropHand();
   }
@@ -1623,7 +1624,8 @@ function icon(k, x, y, s) {
   }
   hx.restore();
 }
-function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif', mw) { hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y, mw); }
+const hudText = location.hash === '#dev' ? [] : null;   // dev only: the HUD's words in the last frame
+function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif', mw) { hudText?.push(L(s)); hx.font = `${wt} ${size}px ${font}`; hx.fillStyle = col; hx.textAlign = align; hx.fillText(L(s), x, y, mw); }
 let HW = 800, HH = 450;
 // where the buttons sit, so the HUD can keep clear of them: a row along the bottom on wide screens (l = its left edge),
 // a column at the left on small ones (r, t, b = its right, top and bottom edges; the column is centred on its top offset).
@@ -1675,7 +1677,7 @@ const MAP = (() => {
   };
 })();
 function drawHud(look) {
-  hx.clearRect(0, 0, HW, HH);
+  hx.clearRect(0, 0, HW, HH); if (hudText) hudText.length = 0;
   if (mode === 'title' || mode === 'load') return;
   if (mode === 'lobby') {
     const I = LB.info(), tx = ctlAt().x; hx.save(); hx.shadowColor = 'rgba(0,0,0,.5)'; hx.shadowBlur = 8;
@@ -1690,17 +1692,24 @@ function drawHud(look) {
   const sm = HW < 560, cb = ctlAt(), tx = cb.x;
   hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
   // top-left: distance, score, clock
-  txt((dist / 1000).toFixed(2) + 'km', tx, 40, sm ? 24 : 32, '#fff');
-  txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), tx, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
+  if (run) {   // a mission: the time that decides the medal, the customers served, the way left
+    txt(secs(MS.score(run)), tx, 40, sm ? 24 : 32, '#fff');
+    txt(`손님 ${run.next}/${run.hs.length} · 남은 ${Math.max(0, Math.round(run.def.d1 - dist))}m`, tx, sm ? 60 : 64, sm ? 13 : 15, '#e6e9ef', 'left', 700);
+  } else {
+    txt((dist / 1000).toFixed(2) + 'km', tx, 40, sm ? 24 : 32, '#fff');
+    txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), tx, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
+  }
   const ds = dayState(dist);
   const zl = `${ZONES[Math.max(0, zi)].name} · ${clockText(ds.t)} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`;
   txt(zl, tx, sm ? 78 : 86, 12, '#cfd5df', 'left', 700); const tlR = tx + hx.measureText(L(zl)).width + 14, lowY = sm ? 92 : 98;   // right edge of the corner text, and the first clear line under it
   // top-right: battery
   const bw = sm ? 100 : 150, bx = HW - bw - 18;
-  icon('batt', bx - 30, 14, 30);
-  txt('배터리 ' + Math.ceil(batt) + '%', bx, 30, 12, batt < 20 && Math.sin(T * 12) > 0 ? '#ff5a6e' : '#fff', 'left', 700);
-  hx.fillStyle = 'rgba(0,0,0,.45)'; rr(bx, 37, bw, 9, 5); hx.fill();
-  hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
+  if (!run) {   // no battery on a mission
+    icon('batt', bx - 30, 14, 30);
+    txt('배터리 ' + Math.ceil(batt) + '%', bx, 30, 12, batt < 20 && Math.sin(T * 12) > 0 ? '#ff5a6e' : '#fff', 'left', 700);
+    hx.fillStyle = 'rgba(0,0,0,.45)'; rr(bx, 37, bw, 9, 5); hx.fill();
+    hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
+  }
   hudT.batt = [bx + bw * batt / 100, 41]; hudT.helmet = [bx - 15, 61];
   if (P.shield) { icon('helmet', bx - 30, 46, 30); txt('헬멧 ON', bx, 66, 12, '#ffd23f', 'left', 700); }
   const mapR = MAP.box(); hx.restore(); MAP.draw(mapR); hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
@@ -1844,7 +1853,7 @@ function loop(now) {
     A.drive(0, 0, false, 0, false); A.musicTick(0, 0, false);
     R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
-  if (auto && mode === 'over') { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
+  if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
   const odt = mode === 'over' ? updateCrash(rdt) : rdt;   // the crash plays in slow motion: everything moving in it on that clock
   if (mode === 'over') { for (const o of dyn) { if (o.dead) { o.g.position.y += o.dvy * odt; o.dvy -= 22 * odt; } } }
   const look = updateLook(dt, rdt);
@@ -1920,7 +1929,7 @@ Promise.all(loads).then(async () => {
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, get run() { return run; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
-  hud: hudLog, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
+  hud: hudLog, hudText, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {

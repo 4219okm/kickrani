@@ -34,3 +34,9 @@ export function finish(run) {
   const time = Math.round(score(run) * 100) / 100;
   return { time, medal: medalFor(time, run.def.medals), grades: { ...run.grades }, bestChain: run.bestChain, falls: run.falls };
 }
+/* Medal times from an auto-drive ride of time b that missed a PERFECT on `short` hand-offs. The developer medal is that ride with every
+   ring a PERFECT (rounded up, so it can be reached); gold, silver, bronze leave more room. */
+export function medalTimes(b, short) {
+  const r1 = v => Math.round(v * 10) / 10;
+  return { dev: Math.ceil((b - .5 * short) * 10 - 1e-9) / 10, gold: r1(b * 1.05), silver: r1(b * 1.2), bronze: r1(b * 1.4) };
+}
