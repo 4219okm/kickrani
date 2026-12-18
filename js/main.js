@@ -12,7 +12,8 @@ import * as CO from './course.js';
 import { isPerson, launchable, nearMissCounts } from './rules.js';
 import { sim, hashSeed } from './rng.js';
 import * as MS from './mission.js';
-import { byId } from './missions.js';
+import { byId, MISSIONS } from './missions.js';
+import { makeSave } from './save.js';
 import * as HO from './handoff.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
@@ -950,6 +951,8 @@ const camPos = new THREE.Vector3(0, 2, 5), camLook = new THREE.Vector3();
 /* ================= input ================= */
 const keys = {};
 addEventListener('keydown', e => {
+  if (!$('result').hidden) { if (!e.repeat && resultKey(e.code)) e.preventDefault(); return; }
+  if (!$('missions').hidden) { if (e.code === 'Escape') $('mBack').click(); return; }
   if (e.code === 'KeyM') { toggleMusic(); return; }
   if (e.code === 'KeyT' && !e.repeat) { setAuto(!auto); return; } // TEMP(dev)
   if (mode === 'lobby') { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'Escape') exitLobby(); keys[e.code] = 1; return; }
@@ -1035,7 +1038,7 @@ function start(d0) {
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
   weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
-  mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; $('start').hidden = true; $('over').hidden = true; last = performance.now();
+  mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
 }
 const REASON = {
@@ -1135,12 +1138,46 @@ function doFall() {
   const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
 }
 function finishMission() {
-  run.res = MS.finish(run); dropHand(); mode = 'over'; A.musicStop(); A.SFX.best();
-  const MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' };
-  $('why').textContent = L('배달 완료!'); $('why2').textContent = L(run.res.medal ? MED[run.res.medal] : '메달 없음');
-  $('res').textContent = run.res.time.toFixed(2) + L('초'); $('best').textContent = '';
-  setTimeout(() => { if (mode === 'over') { $('over').hidden = false; $('again').focus(); } }, 900);
+  const res = run.res = MS.finish(run), id = runId; dropHand(); mode = 'over'; A.musicStop();
+  const { newBest } = SV.record(id, res.time, res.medal); res.newBest = newBest; if (newBest || res.medal) A.SFX.best();
+  setTimeout(() => { if (mode === 'over' && run && run.res === res) showResult(res); }, 900);
 }
+/* ---------- the screens around a mission: the list, the result ---------- */
+const SV = makeSave(), MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' }, TIER = ['bronze', 'silver', 'gold', 'dev'];
+const secs = t => LANG === 'en' ? `${t.toFixed(1)} s` : `${t.toFixed(1)}초`;
+const ZONE_NAME = { pangyo: '판교역', tancheon: '탄천' };
+function renderList() {
+  const box = $('mList'); box.textContent = ''; let zone = '';
+  for (const m of MISSIONS) {
+    if (m.zone !== zone) { zone = m.zone; const h = document.createElement('div'); h.className = 'zone'; h.textContent = L(ZONE_NAME[zone] || zone); box.append(h); }
+    const r = SV.get(m.id), b = document.createElement('button'); b.className = 'mrow';
+    const sp = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; };
+    b.append(sp('id', m.id), sp('nm', m.name[LANG] || m.name.ko), sp('bt', r.best != null ? secs(r.best) : L('기록 없음')), sp('med' + (r.medal ? ' ' + r.medal : ''), ''));
+    b.onclick = () => { $('missions').hidden = true; startMission(m.id); };
+    box.append(b);
+  }
+}
+function openList() { renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result']) $(k).hidden = true; $('missions').hidden = false; $('mList').querySelector('button')?.focus(); }
+const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id); return MISSIONS[i + 1] || null; };
+function showResult(res) {
+  const def = run.def, m = def.medals, k = res.medal ? TIER.indexOf(res.medal) : -1, up = TIER[k + 1];
+  $('rTime').textContent = secs(res.time);
+  $('rMedal').textContent = L(res.medal ? MED[res.medal] : '메달 없음') + (res.newBest ? ' · NEW BEST' : '');
+  $('rNext').textContent = up ? (LANG === 'en' ? `${L(MED[up])} in ${(res.time - m[up]).toFixed(1)} s` : `${MED[up]}까지 ${(res.time - m[up]).toFixed(1)}초`) : '';
+  const g = res.grades; $('rGrades').textContent = `PERFECT ${g.PERFECT} · GOOD ${g.GOOD} · SLOPPY ${g.SLOPPY} · MISS ${g.MISS} · ${L('넘어짐')} ${res.falls}`;
+  $('rNextMission').hidden = !nextOf(runId);
+  if (MOB) { $('rAgain').textContent = L('다시'); $('rNextMission').textContent = L('다음 임무'); $('rList').textContent = L('목록'); }   // a phone has buttons, no keys
+  $('over').hidden = true; $('result').hidden = false; document.body.classList.add('menu'); $('rAgain').focus();
+}
+function resultKey(code) {   // Enter / R again, N the next mission, Esc the list; the result screen closes on the first, so a mashed key starts one ride
+  if (code === 'Enter' || code === 'KeyR') { $('result').hidden = true; retryMission(); return true; }
+  if (code === 'KeyN') { const n = nextOf(runId); if (n) { $('result').hidden = true; startMission(n.id); } return true; }
+  if (code === 'Escape') { openList(); return true; }
+  return false;
+}
+$('missionsBtn').onclick = openList;
+$('mBack').onclick = () => { $('missions').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; mode = 'title'; $('missionsBtn').focus(); };
+$('rAgain').onclick = () => resultKey('KeyR'); $('rNextMission').onclick = () => resultKey('KeyN'); $('rList').onclick = () => resultKey('Escape');
 // once a step on a mission: the clock, a fall from the step before, the ring ahead and its hand-off, the end
 function missionStep(dt) {
   if (run.fallPending) { run.fallPending = null; doFall(); }

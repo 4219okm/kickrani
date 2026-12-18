@@ -59,6 +59,16 @@ body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;a
 .ctl button{width:36px;min-height:36px;padding:0;font-size:0;border-radius:50%}.ctl button::before{content:attr(data-ic);font-size:15px}.ctl button[aria-pressed=false]{opacity:.45}}
 button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
 .credit{font-size:11px;opacity:.6;margin-top:10px}
+body.menu .ctl{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
+.row2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.row2 button{margin-top:12px}
+button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+#missions .pn{width:min(440px,100%)}#mList{display:grid;gap:8px;margin:6px 0 4px;text-align:left}
+.zone{font-size:12px;opacity:.75;margin:8px 2px 0;letter-spacing:.04em}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.mrow:hover,.mrow:focus-visible{background:rgba(166,214,8,.25)}.mrow .id{opacity:.6;font-size:13px;min-width:28px}.mrow .nm{flex:1}.mrow .bt{font-size:14px;font-variant-numeric:tabular-nums;opacity:.9}
+.med{display:inline-block;width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);vertical-align:-2px}
+.med.bronze{background:#c9874a}.med.silver{background:#d7dde6}.med.gold{background:#ffd23f}.med.dev{background:#9dff3a;box-shadow:0 0 8px #9dff3a}
+#rMedal{font-size:18px;font-weight:900}#rNext{opacity:.85}.grades{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
 #start{background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
 #start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
 #start::before{top:0}#start::after{bottom:0}
@@ -67,7 +77,7 @@ button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,
 #start.ready{background:linear-gradient(90deg,rgba(8,10,16,.8),rgba(8,10,16,.42) 42%,rgba(8,10,16,0) 68%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
 #start.ready .pn{max-width:400px}
 @media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,.05) 34%,rgba(8,10,16,.86) 70%);place-items:end center;text-align:center;padding:16px 16px 84px}}
-#over{align-items:end;padding-bottom:max(64px,8vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
+#over,#result{align-items:end;padding-bottom:max(64px,8vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 .route li b{display:block;color:var(--ink);font-size:15px}
@@ -101,10 +111,23 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div id="startPanel" hidden>
 <p data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
 <p data-en="Phone: drag left/right to steer, tap to jump, swipe down to walk">휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
-<button id="go" data-en="Start on Pangyoyeok-ro">판교역로에서 출발</button>
+<div class="row2"><button id="missionsBtn" data-en="Missions">임무</button><button id="go" class="alt" data-en="Classic">클래식</button></div>
 <p><button id="langBtn" class="lang">English</button></p>
 <p class="credit" data-en="Map data © OpenStreetMap contributors (ODbL)">지도 데이터 © OpenStreetMap contributors (ODbL)</p>
 </div>
+</div></div>
+<div class="ov" id="missions" hidden><div class="pn">
+<h2 data-en="Missions">임무</h2>
+<div id="mList"></div>
+<button id="mBack" class="lang" data-en="Back">뒤로</button>
+</div></div>
+<div class="ov" id="result" hidden><div class="pn">
+<h2 id="rTitle" data-en="Delivered!">배달 완료!</h2>
+<div class="big" id="rTime"></div>
+<p id="rMedal"></p>
+<p id="rNext"></p>
+<p id="rGrades" class="grades"></p>
+<div class="row2"><button id="rAgain" data-en="Again (R)">다시 (R)</button><button id="rNextMission" class="alt" data-en="Next (N)">다음 임무 (N)</button><button id="rList" class="alt" data-en="List (Esc)">목록 (Esc)</button></div>
 </div></div>
 <div class="ov" id="pauseOv" hidden><div class="pn">
 <h2 data-en="Paused">일시정지</h2>
