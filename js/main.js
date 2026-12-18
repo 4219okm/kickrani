@@ -19,6 +19,8 @@ import * as HO from './handoff.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
+import * as SKY from './sky.js';
+import { makeSkyFx } from './skyfx.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom } from './i18n.js';
 
@@ -64,7 +66,9 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
   [1, 14, 30, '#ffd8a8', 2.4, .45, '#c9d6e2', 1.25, 1.25]
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
+let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
 function dayState(d) {
+  if (skyP) return SKY.skyState(skyP, SKY.headingAt(d));
   const t = window.__tod ?? (((d % LOOP) + LOOP) % LOOP) / LOOP; // __tod: dev override of the time of day
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
   const a = DAY[i], b = DAY[i + 1], f = smooth((t - a[0]) / (b[0] - a[0]));
@@ -217,7 +221,7 @@ function buildGround() {
 }
 
 /* ================= world streaming ================= */
-let scenery = [], far = [], dyn = [], cloudSprites = [];
+let scenery = [], far = [], dyn = [], SKYFX = null;
 const SP = -340; // spawn distance
 // bake: merge all static meshes of a scenery group by material (+shadow flags) -> a handful of draw calls per object
 const _bm = new THREE.Matrix4(), _bi = new THREE.Matrix4();
@@ -1033,7 +1037,7 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 function start(d0) {
   if (mode === 'load') return;
   if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
-  run = null; dropHand(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
+  run = null; skyP = null; dropHand(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
@@ -1121,6 +1125,12 @@ function startMission(id) {
   if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
   if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
   window.__tod = def.tod; todSet = true; weather = def.weather; weatherK.rain = weather === 'rain' ? 1 : 0; wet = weatherK.rain;
+  if (def.sky) setSky(def.sky);
+}
+// a fixed sky from js/sky.js: its weather from the first frame, no fading in
+function setSky(id) {
+  skyP = SKY.PRESETS[id] || null; if (!skyP) return;
+  weather = skyP.weather; weatherK.rain = skyP.rain; weatherK.cloud = skyP.overcast; rainAmt = skyP.rain; wet = skyP.wet ?? (skyP.rain > .3 ? 1 : 0); probeT = 0;
 }
 function retryMission() {
   if (!runId || retryBusy) return;   // pressed again before the new ride got going: one ride only
@@ -1426,29 +1436,29 @@ const _c3 = new THREE.Color(), AMBK = .5, RAYK = 1;   // AMBK: mean sky radiance
 // stall of seconds on a phone, on the first lap and partly on the second, until every variant was cached)
 const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 60, 1.4); scene.add(l); return l; });
 function updateLook(dt, rdt) {
-  const ds = dayState(dist);
+  const ds = dayState(dist), sp = ds.sky;
   // weather blend
-  const wantRain = weather === 'rain' ? 1 : 0, wantCloud = weather === 'clear' ? .12 : weather === 'cloudy' ? .7 : 1;
+  const wantRain = sp ? sp.rain : weather === 'rain' ? 1 : 0, wantCloud = sp ? sp.overcast : weather === 'clear' ? .12 : weather === 'cloudy' ? .7 : 1;
   weatherK.rain += (wantRain - weatherK.rain) * Math.min(1, rdt * .25);
   weatherK.cloud += (wantCloud - weatherK.cloud) * Math.min(1, rdt * .25);
-  rainAmt = weatherK.rain; wet += ((rainAmt > .3 ? 1 : 0) - wet) * Math.min(1, rdt * (rainAmt > .3 ? .2 : .05));
+  rainAmt = weatherK.rain; wet += ((rainAmt > .3 ? 1 : 0) - wet) * Math.min(1, rdt * (rainAmt > .3 ? .2 : .05)); if (sp) wet = sp.wet ?? (rainAmt > .3 ? 1 : 0);
   const cl = weatherK.cloud, nightK = clamp((-ds.el + 2) / 14, 0, 1);
   // sun / sky
   const el = THREE.MathUtils.degToRad(ds.el), az = THREE.MathUtils.degToRad(ds.az);
-  sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az) * .6 - .4).normalize();
+  if (ds.dir) sunDir.fromArray(ds.dir); else sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az) * .6 - .4).normalize();
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
-  SU.turbidity.value = lerp(lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = lerp(3, 2.6, lowSun) * lerp(1, .5, cl);
+  SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
   SU.gain.value = lerp(.45, .35, cl); SU.sat.value = lerp(1.35, .75, cl); SU.alpha.value = POST.raysOn ? 0 : 1;
   SU.zen.value.setRGB(.2, .38, .8).lerp(tmpC2.setRGB(.42, .5, .72), clamp(1 - ds.el / 25, 0, 1)).lerp(tmpC2.setRGB(.8, .82, .86), cl);   // softer overhead when the sun is low
   // after sunset: twilight blue with an afterglow where the sun went, then the city's own glow on the horizon
   { const tw = clamp(1 - Math.abs(ds.el + 3) / 8, 0, 1), ag = clamp(1 - Math.abs(ds.el + 1) / 7, 0, 1), ng = smooth(clamp((-ds.el - 6) / 8, 0, 1)), k = 1 - cl * .6;
     SU.glow.value.setRGB((.1 * tw + .03 * ng) * k, (.16 * tw + .045 * ng) * k, (.34 * tw + .09 * ng) * k); SU.aft.value.setRGB(.9 * ag * k, .38 * ag * k, .12 * ag * k); }
   sky.position.copy(cam.position);
-  stars.position.copy(cam.position); stars.material.opacity = nightK * (1 - cl * .8);
-  moon.position.copy(cam.position).add(_v.set(-.35, .55, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = nightK * (1 - cl * .7);
+  stars.position.copy(cam.position); stars.material.opacity = (sp ? clamp((nightK - .4) / .5, 0, 1) * (sp.stars ?? 1) : nightK) * (1 - cl * .8);
+  moon.position.copy(cam.position).add(_v.set(-.35, .55, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - cl * .7);
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
-  scene.fog.color.copy(fogCol); scene.fog.near = lerp(100, 30, rainAmt); scene.fog.far = lerp(680, 230, rainAmt);
+  scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 230, rainAmt);
   // the sun's light fades out as it sets; only then does the light turn round and come back from the moon's side
   const sunVis = nightK > .6 ? smooth(clamp((nightK - .6) / .3, 0, 1)) : 1 - smooth(clamp((nightK - .25) / .35, 0, 1));
   sun.color.setHex(ds.sunCol); sun.intensity = ds.sunI * lerp(1, .25, cl) * sunVis;
@@ -1506,8 +1516,8 @@ function updateLook(dt, rdt) {
     if (u.refl) for (const m of u.refl) m.visible = reflK > .02;
   }
   if (rider) { if (!rider.refl) { rider.refl = new THREE.Mesh(reflGeo, M_REFL.r); rider.refl.position.set(0, .03, rider.sc.tail[1] + .04); rider.refl.scale.set(.6, 1, .5); rider.scooter.add(rider.refl); } rider.refl.visible = reflK > .02; rider.scooter.userData.headFlare.visible = lampOn > .05; rider.scooter.userData.tailFlare.visible = lampOn > .05 || rainAmt > .3; }
-  // clouds
-  for (const c of cloudSprites) { c.material.opacity = (.25 + cl * .75) * (1 - nightK * .7); c.material.color.copy(tmpC1.setHex(ds.sunCol).lerp(tmpC2.set(nightK > .5 ? '#2a3040' : '#ffffff'), .6).multiplyScalar(lerp(1, .6, cl))); }
+  // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
+  SKYFX.update(cam, dist, SKY.headingAt(dist), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: sp ? sp.low : lerp(.22, .9, cl), high: sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
   if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .9; A.SFX.thunder(); } }
   return { lampOn, nightK };
@@ -1700,7 +1710,7 @@ function drawHud(look) {
     txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), tx, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
   }
   const ds = dayState(dist);
-  const zl = `${ZONES[Math.max(0, zi)].name} · ${clockText(ds.t)} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`;
+  const zl = `${ZONES[Math.max(0, zi)].name} · ${(ds.clock || clockText(ds.t))} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`;
   txt(zl, tx, sm ? 78 : 86, 12, '#cfd5df', 'left', 700); const tlR = tx + hx.measureText(L(zl)).width + 14, lowY = sm ? 92 : 98;   // right edge of the corner text, and the first clear line under it
   // top-right: battery
   const bw = sm ? 100 : 150, bx = HW - bw - 18;
@@ -1888,7 +1898,7 @@ HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
 buildGround();
 CO.initCourse({ pavers });
-cloudSprites = CITY.clouds(scene);
+SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex());
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);
 requestAnimationFrame(loop);
@@ -1928,7 +1938,7 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, get run() { return run; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   hud: hudLog, hudText, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
