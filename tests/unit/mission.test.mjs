@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GRADE, judge, createRun, tick, handoff, fall, score, medalFor, finish } from '../../js/mission.js';
+import { MISSIONS, byId } from '../../js/missions.js';
+
+const DEF = { id: 't', medals: { dev: 50, gold: 55, silver: 65, bronze: 80 }, clock: null };
+const CLOCK = { ...DEF, clock: { start: 30, perfect: 5, good: 3 } };
+const at = (def, t) => { const r = createRun(def); tick(r, t); return r; };
+
+test('judge: grades by distance from the ring centre, edges included', () => {
+  assert.deepEqual(GRADE, { PERFECT: .25, GOOD: .6, SLOPPY: 1.0 });
+  assert.equal(judge(.25), 'PERFECT'); assert.equal(judge(.2501), 'GOOD'); assert.equal(judge(.6), 'GOOD');
+  assert.equal(judge(1.0), 'SLOPPY'); assert.equal(judge(1.01), 'MISS'); assert.equal(judge(-.1), 'PERFECT');
+});
+test('perfectSubtractsHalfSecond', () => { const r = at(DEF, 40); handoff(r, 'PERFECT'); handoff(r, 'PERFECT'); assert.equal(score(r), 39); });
+test('fallAddsThree', () => { const r = at(DEF, 40); fall(r); assert.equal(score(r), 43); assert.equal(r.falls, 1); });
+test('missResetsChain', () => { const r = at(DEF, 1); handoff(r, 'PERFECT'); handoff(r, 'GOOD'); handoff(r, 'MISS'); assert.equal(r.chain, 0); assert.equal(r.bestChain, 2); assert.equal(r.next, 2); });
+test('clockFails', () => { const r = at(CLOCK, 30.01); assert.equal(r.state, 'fail'); });
+test('clockAdds', () => { const r = createRun(CLOCK); handoff(r, 'PERFECT'); tick(r, 30.01); assert.equal(r.state, 'run'); });
+test('medalFor', () => {
+  assert.equal(medalFor(49, DEF.medals), 'dev'); assert.equal(medalFor(55, DEF.medals), 'gold');
+  assert.equal(medalFor(60, DEF.medals), 'silver'); assert.equal(medalFor(81, DEF.medals), null);
+});
+test('finish reports the time and medal and ends the run', () => {
+  const r = at(DEF, 54); handoff(r, 'PERFECT'); const f = finish(r);
+  assert.equal(f.time, 53.5); assert.equal(f.medal, 'gold'); assert.equal(r.state, 'done'); assert.equal(f.grades.PERFECT, 1);
+});
+test('missionDefsValid', () => {
+  assert.ok(MISSIONS.length >= 1); assert.equal(byId('1-1').id, '1-1');
+  for (const m of MISSIONS) {
+    assert.ok(m.d0 < m.d1, m.id);
+    m.handoffs.forEach((h, i) => { assert.ok(h > m.d0 && h < m.d1, m.id + ' handoff in range'); if (i) assert.ok(h > m.handoffs[i - 1], m.id + ' ascending'); });
+    const md = m.medals; assert.ok(md.dev < md.gold && md.gold < md.silver && md.silver < md.bronze, m.id + ' medals');
+    assert.ok(m.name.ko && m.name.en && m.brief.ko && m.brief.en, m.id + ' names');
+  }
+});
