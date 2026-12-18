@@ -9,6 +9,7 @@ import * as CITY from './city.js';
 import * as HERO from './hero.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
+import { isPerson, launchable, nearMissCounts } from './rules.js';
 import * as PG from './pangyo.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
@@ -624,7 +625,7 @@ function autoDrive(cx, hw, vLat, dt) {
       const z = z0 + S[k] - vz * t, r = V[k] - vz, d0 = r > .5 ? clamp((-zc - z) / r, -DT / 2, DT / 2) : -DT / 2, d1 = r > .5 ? clamp((zc - z) / r, -DT / 2, DT / 2) : DT / 2;
       const at = d => (off === null ? (typeof xAt === 'function' ? xAt(t + d) : xAt) : CO.px(dist - z0 + vz * (t + d)) + off) - CO.px(dist + S[k] + V[k] * d);
       const ua = at(d0), ub = at(d1), lo = Math.min(ua, ub) - hxh, hi = Math.max(ua, ub) + hxh;
-      if (!cls) dbg = (ua + ub) / 2; cls = t < safe ? 1 : jmp ? 2 : 3;
+      if (!cls) dbg = (ua + ub) / 2; cls = t < (launchable(kind) ? safe : -1) ? 1 : jmp ? 2 : 3;   // boost carries it through things, never through people
       mark(k, lo, hi, cls === 1 ? 25 : cls === 2 ? jc : 1000 - 5 * k, cls === 1 ? 0 : 2); if (cls === 2) rows.push(k, lo, hi);
       if (cls !== 1 && kf < 0) { kf = k; lf = lo; hf = hi; }
     }
@@ -1026,6 +1027,7 @@ const REASON = {
   dog: ['산책하던 강아지', '목줄 맨 강아지 앞에서 급정거. 인도에서는 천천히.'], charger: ['전기차 충전기 충돌', '건물 앞 충전기는 피해서 달리세요.']
 };
 let lastHit = null;
+const hitLog = [];   // dev only (#dev): each hit on a moving thing, {t, launched, fell}
 function crash(r, o) {
   lastHit = { r, o };
   $('lobbyBtn').hidden = true;
@@ -1200,17 +1202,21 @@ function step(dt) {
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
       if (Math.abs(oz) < hz + .55 && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
         if (P.inv > 0) { }
-        else if (P.shield || boost > 0) {
+        else if ((P.shield || boost > 0) && launchable(o.t)) {
           P.shield = boost > 0 ? P.shield : false; P.inv = .8; o.dead = 1; o.dvy = boost > 0 ? 9 : 6; o.dvx = (ox - P.x || 1) * 4; A.SFX.block(); shake = .5; flash = .2; burst(ox, y0 + 1, oz, 40, 3);
-          pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f');
+          pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); hitLog.push({ t: o.t, launched: true, fell: false });
         } else if (P.walk && !veh && o.t !== 'bike') { speed = Math.min(speed, .3); P.inv = .4; }
-        else { crash(o.why || o.t, o); return; }
+        else {
+          // a person or an animal: never sent flying, boost or helmet or not. They step back out of the way; the rider falls
+          if (isPerson(o.t)) { o.x = g.position.x += Math.sign(ox - P.x || 1); o.passed = 1; }
+          hitLog.push({ t: o.t, launched: false, fell: true }); crash(o.why || o.t, o); return;
+        }
       }
       // passed it?
       if (prevZ < 0 && oz >= 0 && !o.passed) {
         o.passed = 1;
         const gap = dx - hxw - .28;
-        if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0) {
+        if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
           combo++; comboT = 3; const pts = 50 * combo; score += pts; gauge = Math.min(1, gauge + .14);
           slow = .16; camPunch = 1; A.SFX.near(); pop(`아슬아슬! +${pts}`, '#7ff0ff', 1.15); shake = Math.max(shake, .12);
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') A.SFX.pass(clamp(1.6 - dx / 4, .2, 1));
@@ -1706,7 +1712,8 @@ Promise.all(loads).then(async () => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
+if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, get combo() { return combo; }, get score() { return score; },
+  clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {
     const n = Math.round(sec / dt), xr = this._xr || (this._xr = []); let i = 0;
