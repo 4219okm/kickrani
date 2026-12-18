@@ -1,0 +1,70 @@
+// Zone 2, the Tancheon trail: the auto-drive finishes every T mission, the bell moves people aside and gives the chain,
+// the zone screen leads to a list of that zone's missions, and riding here leaves the classic ride and the memory as they were.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { withGame } = require('./lib.cjs');
+
+test('tancheonMissionsFinish: the auto-drive rides T1-T5 to their ends without a page error', () => withGame(async (p, errors) => {
+  for (const id of ['T1', 'T2', 'T3', 'T4', 'T5']) {
+    const r = await p.evaluate(id => { __K.setAuto(true); __K.startMission(id); const s = __K.sim(300); return { state: __K.run.state, course: __K.course, res: __K.run.res, tz: __K.tz, mode: s.mode }; }, id);
+    assert.equal(r.state, 'done', id + ' ' + JSON.stringify(r));
+    assert.equal(r.course, 'tancheon');
+    const [a, b] = r.tz.bridges.split('/').map(Number); assert.ok(b > 0 && a === b, id + ' bridges ' + r.tz.bridges);
+    if (id === 'T3') assert.ok(+r.tz.photos.split('/')[0] >= 1, 'photos ' + r.tz.photos);
+    if (id === 'T5') assert.ok(+r.tz.cups.split('/')[0] >= 1, 'cups ' + r.tz.cups);
+  }
+  assert.deepEqual(errors, []);
+}));
+// a walker on the bike path ahead, the rider riding straight at the middle: the bell sends them 1.2 m aside, and passing them
+// clear of them is one more on the chain
+test('bellMovesWalkerAndChains: on a mission, a rung bell moves a walker aside and passing them is chain +1', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    __K.startMission('T2'); __K.clearAhead(); __K.P.inv = 0;
+    const w = __K.walker(__K.P.x + 1.2, -45, 1); w.v = 0; const x0 = w.x, c0 = __K.run.chain;
+    __K.ringBell(); const warned = !!w.bell;
+    __K.sim(2.5); return { warned, moved: +(w.x - x0).toFixed(2), chain: __K.run.chain - c0, hits: __K.hitLog.length, mode: __K.st.mode, falls: __K.run.falls };
+  });
+  assert.equal(r.warned, true); assert.equal(r.moved, 1.2); assert.equal(r.falls, 0); assert.equal(r.chain, 1, JSON.stringify(r));
+}));
+test('bellClassic: the bell works on the classic ride too, and gives no points', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    __K.start(); __K.clearAhead(); __K.P.inv = 0;
+    const w = __K.walker(__K.P.x + .9, -40, 1); w.v = 0; const s0 = __K.score, c0 = __K.combo, b0 = __K.bellN;
+    __K.ringBell(); __K.sim(2.2);
+    return { bell: __K.bellN - b0, moved: !!w.bell, dCombo: __K.combo - c0, course: __K.course, mode: __K.st.mode };
+  });
+  assert.equal(r.course, 'pangyo'); assert.equal(r.moved, true); assert.equal(r.bell, 1); assert.equal(r.dCombo, 0);
+}));
+test('zoneScreen: the missions button opens the zone map, and each zone lists only its own missions', () => withGame(async (p, errors) => {
+  await p.click('#missionsBtn');
+  await p.waitForSelector('#zones', { state: 'visible' });
+  await p.click('#zTancheon'); await p.waitForSelector('#missions', { state: 'visible' });
+  const t = await p.$$eval('#mList .mrow .id', es => es.map(e => e.textContent));
+  assert.deepEqual(t, ['T1', 'T2', 'T3', 'T4', 'T5']);
+  await p.click('#mBack'); await p.waitForSelector('#zones', { state: 'visible' });
+  await p.click('#zPangyo'); await p.waitForSelector('#missions', { state: 'visible' });
+  const g = await p.$$eval('#mList .mrow .id', es => es.map(e => e.textContent));
+  assert.ok(g.length >= 1 && g.every(id => !id.startsWith('T')), g.join());
+  await p.click('#mBack'); await p.click('#zBack'); await p.waitForSelector('#startPanel', { state: 'visible' });
+  await p.click('#missionsBtn'); await p.click('#zTancheon'); await p.click('#mList .mrow');
+  const s = await p.evaluate(() => { __K.sim(1); return { course: __K.course, mode: __K.st.mode, id: __K.run.def.id }; });
+  assert.deepEqual(s, { course: 'tancheon', mode: 'play', id: 'T1' });
+  assert.deepEqual(errors, []);
+}));
+test('backToPangyo: after a ride on the trail the classic ride is the 판교 loop again, with its street', () => withGame(async p => {
+  const a = await p.evaluate(() => { __K.start(); __K.sim(3); return { x: __K.st.x, seg: __K.st.seg, n: __K.scenery.length }; });
+  const r = await p.evaluate(() => {
+    __K.startMission('T1'); __K.sim(2); const on = { course: __K.course, seg: __K.st.seg };
+    __K.start(); __K.sim(3); return { on, course: __K.course, seg: __K.st.seg, x: __K.st.x, n: __K.scenery.length, road: __K.scene.children.filter(o => o.isMesh && o.visible && o.material && o.material.map && o.position.z < -300).length };
+  });
+  assert.equal(r.on.course, 'tancheon'); assert.equal(r.on.seg, 'trail');
+  assert.equal(r.course, 'pangyo'); assert.equal(r.seg, a.seg); assert.equal(r.x, a.x);
+}));
+test('tancheonMemory: riding the trail and the loop by turns does not pile up shapes on the graphics card', () => withGame(async p => {
+  const geo = () => p.evaluate(async () => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return __K.R.info.memory.geometries; });
+  await p.evaluate(() => { __K.setAuto(true); __K.startMission('T1'); __K.sim(20); __K.startMission('1-1'); __K.sim(20); });
+  const g0 = await geo();
+  for (let i = 0; i < 3; i++) await p.evaluate(i => { __K.startMission(['T2', 'T5', 'T3'][i]); __K.sim(25); __K.startMission('1-1'); __K.sim(20); }, i);
+  const g1 = await geo();
+  assert.ok(g1 < g0 * 1.15 + 40, `geometries ${g0} -> ${g1}`);
+}));

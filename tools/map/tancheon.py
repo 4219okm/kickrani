@@ -209,6 +209,7 @@ def build(cache):
         f = (s - C0[i]) / ((C0[i + 1] - C0[i]) or 1); pts.append((seg[i][0] + (seg[i + 1][0] - seg[i][0]) * f, seg[i][1] + (seg[i + 1][1] - seg[i][1]) * f))
     x0, x1, y0, y1 = min(p[0] for p in pts), max(p[0] for p in pts), min(p[1] for p in pts), max(p[1] for p in pts); sc = max(x1 - x0, y1 - y0)
     mp = {'w': round((x1 - x0) / sc, 3), 'h': round((y1 - y0) / sc, 3), 'p': [[round((x - x0) / sc, 4), round((y1 - y) / sc, 4)] for x, y in pts]}
+    mp['box'] = [round(x0), round(y0), round(x1), round(y1)]   # 원점(route.json) 기준 실제 m: 구역 고르기 지도에 판교 고리와 함께 그린다
     return {'len': length, 'bank': bank, 'bridges': br, 'conf': conf, 'parks': parks, 'wobble': wb, 'map': mp,
             'trail_km': {('east' if b > 0 else 'west'): round(len(trail[b]) * 10 / 1000, 2) for b in (1, -1)}}
 

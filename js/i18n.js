@@ -76,7 +76,16 @@ const EN = {
   // buttons
   '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost', '자동 켬': 'Auto on', '자동 끔': 'Auto off',
   // minimap
-  '다음': 'Next'
+  '다음': 'Next',
+  // zone 2, the Tancheon trail (tanworld.js), the bell and the zone screen
+  '구역 지도': 'Map of the zones', '임무': 'Missions', '메달': 'Medals', '다리': 'Bridges', '고라니 사진': 'Deer photos', '황금 컵': 'Golden cups',
+  '따르릉': 'Ring ring', '슬립스트림': 'Slipstream', '황금 컵 -1초': 'Golden cup -1 s', '고라니가 화면에 없어요': 'No deer in the picture',
+  '탄천 산책로': 'Tancheon trail', '백현교에서 사송교까지': 'From Baekhyeongyo to Sasonggyo', '자전거길': 'bike path', '머리 위 다리': 'Bridge overhead', '부스트 체인': 'boost chain', '보행교': 'Footbridge',
+  '운중천 합류부': 'Unjung Stream confluence', '운중천이 탄천으로': 'Unjung Stream joins the Tancheon',
+  '백현교': 'Baekhyeon Bridge', '수내교': 'Sunae Bridge', '서현교': 'Seohyeon Bridge', '이매교': 'Imae Bridge', '방아교': 'Banga Bridge', '하탑교': 'Hatap Bridge', '야탑교': 'Yatap Bridge', '사송교': 'Sasong Bridge',
+  '분당천': 'Bundang Stream', '여수천': 'Yeosu Stream', '마루공원': 'Maru Park',
+  '자전거와 충돌': 'Hit a cyclist', '탄천 자전거길은 벨을 울리고 넉넉히 비켜 가세요.': 'On the Tancheon bike path, ring the bell and pass wide.',
+  '물에 빠짐': 'Splash!', '징검다리 사이는 점프로 건너요.': 'Jump the gaps between the stepping stones.', '벨': 'Bell', '사진': 'Photo'
 };
 const RULES = [
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
@@ -87,6 +96,8 @@ const RULES = [
   [/^최고 기록 ([\d,.]+)점$/, (m, a) => `Best ${a} pts`], [/^(오전|오후) (\d+:\d+)$/, (m, p, t) => `${t} ${p === '오전' ? 'AM' : 'PM'}`],
   [/^화질 (\d+)\/(\d+)$/, (m, a, b) => `Quality ${a}/${b}`], [/^초당 ([\d-]+)프레임$/, (m, a) => `${a} fps`], [/^해상도 (\d+×\d+)$/, (m, a) => `${a} px`],
   [/^드로콜 ([\d,]+)회$/, (m, a) => `${a} draw calls`],
+  [/^따르릉 · (\d+)명 비켜섬$/, (m, a) => `Ring ring · ${a} stepped aside`], [/^벨 매너 체인 \+1(?: · (\d+))?$/, (m, a) => `Bell manners chain +1${a ? ' · ' + a : ''}`],
+  [/^다리 (\d+)\/(\d+) · 부스트 \+(\d+)%$/, (m, a, b, c) => `Bridge ${a}/${b} · boost +${c}%`], [/^찰칵! 고라니 인증 (\d+)\/(\d+) · -1\.5초$/, (m, a, b) => `Snap! Deer ${a}/${b} · -1.5 s`],
   [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
 ];
 const cache = new Map();

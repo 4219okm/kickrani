@@ -1,0 +1,19 @@
+/* The Tancheon zone's rules. Pure: no three.js, tested in Node.
+   Bridges: every bridge the rider rides under on a mission counts once (the counter, 7/11) and fills the boost gauge, more the
+   longer the streak of bridges without a fall. The photo (T3): the water deer counts when it is in the picture and some way off;
+   coming close or jumping over it gives nothing (animals never score). */
+export function bridgeRun(bridges, d0, d1) {
+  const list = bridges.filter(([a, b]) => a >= d0 && b <= d1).map(([a, b]) => ({ a, b, done: false }));
+  return { list, total: list.length, passed: 0, streak: 0 };
+}
+// the bridges passed since the last step (the rider is past a bridge's far side)
+export function bridgeStep(s, dist) {
+  const out = [];
+  for (const b of s.list) if (!b.done && dist > b.b) { b.done = true; s.passed++; s.streak++; out.push(b); }
+  return out;
+}
+export const bridgeGain = streak => Math.min(.5, .22 + .07 * Math.max(0, streak - 1));
+export function bridgeFall(s) { s.streak = 0; }
+// v: the deer's position projected to the screen (x, y -1..1, z < 1 in front of the camera); far: its distance from the rider (m)
+export const PHOTO = { edge: .85, near: 8, far: 32 };
+export const photoOk = (v, far) => v.z < 1 && Math.abs(v.x) < PHOTO.edge && Math.abs(v.y) < PHOTO.edge && far >= PHOTO.near && far <= PHOTO.far;

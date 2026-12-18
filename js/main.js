@@ -21,6 +21,9 @@ import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom } from './i18n.js';
+import * as TW from './tanworld.js';
+import * as TC from './tancheon.js';
+import * as BELL from './bell.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
 const $ = id => document.getElementById(id);
@@ -42,7 +45,7 @@ $('langBtn').textContent = LANG === 'ko' ? 'English' : '한국어'; $('langBtn')
 /* ================= zones, time of day, weather ================= */
 const ZONES = CO.ZONES;
 const LOOP = CO.LOOP;
-$('route').innerHTML = ZONES.map((z, i) => `<li id="z${i}"><b>${L(z.name)}</b>${(z.at / 1000).toFixed(1)}km</li>`).join('');
+const renderRoute = () => { $('route').innerHTML = ZONES.map((z, i) => `<li id="z${i}"><b>${L(z.name)}</b>${(z.at / 1000).toFixed(1)}km</li>`).join(''); }; renderRoute();
 const zoneIdx = d => { const m = ((d % LOOP) + LOOP) % LOOP; let k = 0; ZONES.forEach((z, i) => { if (m >= z.at) k = i; }); return k; };
 const kindAt = d => ZONES[zoneIdx(d)].kind;
 
@@ -533,6 +536,7 @@ function spawnReal(back = 0) {
   }
 }
 function fillScenery(dz) {
+  if (TW.active()) { TW.fill(dz); return; }
   for (const s of [-1, 1]) { side[s] -= dz; while (side[s] <= 0) side[s] += sceneryAt(s, SP + side[s]); }
   propNext -= dz; while (propNext <= 0) { streetProps(SP + propNext); propNext += 17; }
   decoNext -= dz; if (decoNext <= 0) roadDeco(SP);
@@ -545,6 +549,7 @@ function fillScenery(dz) {
 }
 function seedWorld() {
   for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = []; lampFlip = 0; lastShop[-1] = lastShop[1] = '';
+  if (TW.active()) { TW.seed(); return; }   // zone 2: the 탄천 trail (tanworld.js)
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
   pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
@@ -656,7 +661,7 @@ function autoDrive(cx, hw, vLat, dt) {
       if (o.got) continue;
       let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k]); if (z < zb) { zb = z; kb = k; } }
       if (zb > 1.1 + V[kb] * DT * .5 || Math.abs(o.y0 - (GY[kb] + Y[kb] + 1)) > 1.05 || kb * DT > tEmpty) continue;
-      let worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : .6;
+      let worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : o.kind === 'gold' ? 9 : .6;
       // the only battery that what is left in the scooter can still reach: missing it may end the run, so it is worth squeezing for (never worth a hit)
       if (o.kind === 'batt' && batt < 40 && !dyn.some(q => q !== o && q.t === 'item' && q.kind === 'batt' && !q.got && q.g.position.z < z0 - 1 && -q.g.position.z < speed * tEmpty * .8)) worth = Math.max(worth, 10 * (40 - batt));
       mark(kb, o.x - CX[kb] - .6, o.x - CX[kb] + .6, -worth * (1 - .3 * kb / K), 0);   // the nearer one first: a far one may still be there later
@@ -706,7 +711,7 @@ function autoDrive(cx, hw, vLat, dt) {
   return clamp(P.vx + (want - P.vx) / steerLag(dt, false), -vLat, vLat);
 }
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
-const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.65, .3, 1.3], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.85, .15, 1.2], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5], robot: [.3, .38, .9], dog: [.12, .25, .42] };
+const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.65, .3, 1.3], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.85, .15, 1.2], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5], robot: [.3, .38, .9], dog: [.12, .25, .42], cyclist: [.35, 1, 1.75] };
 function bakeVehicle(g) {
   const u = g.userData, ex = new Set();
   for (const k of ['wheels', 'blink', 'head', 'tailF']) if (Array.isArray(u[k])) u[k].forEach(x => ex.add(x));
@@ -722,6 +727,7 @@ function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeV
 const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
+  if (TW.active()) return null;
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const isBus = sim.rand() < .14, isTaxi = !isBus && sim.rand() < .25;
@@ -834,6 +840,7 @@ function spotFree(x, z0, z1, rx, cls = 'all') {
 // (7.5), and the street trees' trunks as drawn (9.3 and -18.2: up to .34 round, leaning up to .24 toward the road)
 const walkBand = s => s > 0 ? pick([rnd(6.15, 6.9), rnd(8.05, 8.45)]) : rnd(-17.2, -15);
 function spawnObstacle() {
+  if (TW.active()) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js)
   if (!CO.onRoad(dist - SP)) { spawnPathObstacle(dist - SP); return; }
   const k = kindAt(dist);
   const pool = {
@@ -863,6 +870,7 @@ function spawnObstacle() {
 }
 // returns true when a battery was due but there was no room for it here, so the caller tries again a little further on
 function spawnItems() {
+  if (TW.active()) return TW.spawnItems();
   const dd = dist - SP;
   // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
   // (40%: a pick-up appears about 16% of battery ahead, which leaves time for a second one if the first is missed)
@@ -954,6 +962,7 @@ const keys = {};
 addEventListener('keydown', e => {
   if (!$('result').hidden) { if (!e.repeat && resultKey(e.code)) e.preventDefault(); return; }
   if (!$('missions').hidden) { if (e.code === 'Escape') $('mBack').click(); return; }
+  if (!$('zones').hidden) { if (e.code === 'Escape') $('zBack').click(); return; }
   if (e.code === 'KeyM') { toggleMusic(); return; }
   if (e.code === 'KeyT' && !e.repeat) { setAuto(!auto); return; } // TEMP(dev)
   if (mode === 'lobby') { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'Escape') exitLobby(); keys[e.code] = 1; return; }
@@ -965,6 +974,8 @@ addEventListener('keydown', e => {
     if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); if (!e.repeat) P.walk ? setWalk(false) : jump(); }
     if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat) setWalk(!P.walk);
     if (['ShiftLeft', 'ShiftRight', 'KeyB'].includes(e.code)) { e.preventDefault(); useBoost(); }
+    if (e.code === 'KeyQ' && !e.repeat) ringBell();
+    if (e.code === 'KeyC' && !e.repeat) TW.photo();
     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS'].includes(e.code)) e.preventDefault();
   } else if (e.code === 'Space' && document.activeElement === document.body && (mode === 'title' || mode === 'over')) { e.preventDefault(); start(); }
 });
@@ -984,6 +995,8 @@ hud.addEventListener('pointermove', e => {
 hud.addEventListener('pointerup', () => { LB.joy.x = LB.joy.y = 0; if (mode === 'lobby') { touch = null; return; } if (touch && !touch.moved && performance.now() - touch.t < 300) P.walk ? setWalk(false) : jump(); touch = null; });
 hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = null; });   // the browser took the touch over: let go of the steering, no tap action
 $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
+$('bellBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ringBell(); });
+$('photoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.photo(); });
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
 $('go').onclick = start; $('again').onclick = start;
@@ -1026,6 +1039,15 @@ async function exitLobby() {
   LB.leave(scene); viewScene = scene; cam.fov = 70; cam.updateProjectionMatrix(); camPos.set(P.x, P.gy + 3, 6);
   mode = 'play'; last = performance.now(); lobbyBusy = false; pops = []; pop('다시 거리로 · ↓ 킥보드 타기', '#ffd23f'); await fade(0, 500);
 }
+// the bell (Q, the bell button): bell.js. Its chain goes to the mission's chain; on the classic ride it is only counted
+let bellT = 0, bellN = 0;
+function ringBell() {
+  if (mode !== 'play' || bellT > 0 || P.walk) return;
+  bellT = .6; const r = BELL.ring(dyn, P.x);
+  A.tone(2093, .5, 'sine', .05, 0, 0, undefined, .3); A.tone(2637, .42, 'sine', .035, 0, .04, undefined, .3); A.tone(2093, .35, 'sine', .03, 0, .16, undefined, .3);
+  pop(r.n ? `따르릉 · ${r.n}명 비켜섬` : '따르릉', '#e6f3ff', .9);
+}
+function bellChain() { bellN++; if (run) { run.chain++; run.bestChain = Math.max(run.bestChain, run.chain); } pop(`벨 매너 체인 +1${run ? ' · ' + run.chain : ''}`, '#c8f25a', 1.05); }
 function useBoost() { if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
 // a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
 function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2 }); if (pops.length > 4) pops.shift(); }
@@ -1034,6 +1056,7 @@ function start(d0) {
   if (mode === 'load') return;
   if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
   run = null; dropHand(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
+  { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
@@ -1052,6 +1075,7 @@ const REASON = {
   shopper: ['쇼핑객과 충돌', '백화점 1층을 킥보드로 질주한 대가.'], jogger: ['조깅하는 시민과 충돌', '화랑공원 산책로는 보행자 우선.'], pbike: ['인도 위 배달 오토바이', '인도에서 마주친 배달 오토바이.'],
   kiosk: ['매장 키오스크 충돌', '쇼핑 대신 키오스크를 들이받았다.'], planter: ['대형 화분 충돌', '백화점 조경을 박살냈다.'], oncoming: ['맞은편 차량과 정면충돌', '횡단보도는 신호를 지켜서.'],
   robot: ['배달 로봇과 충돌', '인도의 배달 로봇은 천천히 간다. 옆으로 앞질러 가세요.'], terrace: ['카페 테라스 충돌', '파라솔 아래 테이블은 넘을 수 없어요.'],
+  cyclist: ['자전거와 충돌', '탄천 자전거길은 벨을 울리고 넉넉히 비켜 가세요.'], water: ['물에 빠짐', '징검다리 사이는 점프로 건너요.'],
   dog: ['산책하던 강아지', '목줄 맨 강아지 앞에서 급정거. 인도에서는 천천히.'], charger: ['전기차 충전기 충돌', '건물 앞 충전기는 피해서 달리세요.']
 };
 let lastHit = null;
@@ -1111,11 +1135,11 @@ function cruise(d, v) {
 }
 /* ---------- missions: a ride with a start, an end and customers to hand laptops to (js/missions.js) ----------
    run is the mission being ridden (null on the classic ride). A crash is a fall, not the end: 60 m back, +3 s. No battery, no walking, no lobbies */
-let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false;
+let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false, zoneNext = null;
 let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
 function startMission(id) {
   const def = byId(id); if (!def || mode === 'load') return;
-  sim.seed(def.seed); start(def.d0);
+  sim.seed(def.seed); zoneNext = def; start(def.d0);
   run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = id; starts++;
   ghostRec = []; ghostData = SV.ghost(id);
   if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
@@ -1134,7 +1158,7 @@ function setHand(D) {
   scene.add(ring, post); warm(ring); warm(post);
 }
 function doFall() {
-  const def = run.def; MS.fall(run);
+  const def = run.def; MS.fall(run); TW.fell();
   dist = Math.max(def.d0, dist - 60); sim.seed(hashSeed(def.seed, Math.floor((dist - def.d0) / 100)));
   speed = 18; boost = 0; combo = 0; comboT = 0;
   Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0 }); camGY = P.gy;
@@ -1153,9 +1177,33 @@ function finishMission() {
 const SV = makeSave(), MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' }, TIER = ['bronze', 'silver', 'gold', 'dev'];
 const secs = t => LANG === 'en' ? `${t.toFixed(1)} s` : `${t.toFixed(1)}초`;
 const ZONE_NAME = { pangyo: '판교역', tancheon: '탄천' };
+// the zone screen (spec 7.7): the two zones on one map, the real 판교 loop and the real 탄천 stretch where they lie; each opens its missions
+const PG_BOX = [-150, -1200, 490, 980];   // the loop's extent in metres from the map origin (tools/map/route.json)
+let listZone = 'pangyo';
+function renderZones() {
+  const all = [PG_BOX, TC.MAP.box], Y0 = Math.min(...all.map(b => b[1])) - 200, Y1 = Math.max(...all.map(b => b[3])) + 200, xm = (Math.min(...all.map(b => b[0])) + Math.max(...all.map(b => b[2]))) / 2,
+    xw = Math.max(Math.max(...all.map(b => b[2])) - Math.min(...all.map(b => b[0])) + 600, (Y1 - Y0) * 1.15), X0 = xm - xw / 2, X1 = xm + xw / 2;
+  const VW = 520, sc = VW / (X1 - X0), VH = Math.round((Y1 - Y0) * sc * .62), sy = VH / (Y1 - Y0);   // north up; squeezed north-south to fit a screen
+  const pl = (p, f) => p.map(f).map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+  const pgPts = pl(PG.MAP.p, ([u, v]) => { const s = Math.max(PG_BOX[2] - PG_BOX[0], PG_BOX[3] - PG_BOX[1]); return [(PG_BOX[0] + u * s - X0) * sc, (Y1 - (PG_BOX[3] - v * s)) * sy]; }) + ' ';
+  const tb = TC.MAP.box, tcPts = pl(TC.MAP.p, ([u, v]) => { const s = Math.max(tb[2] - tb[0], tb[3] - tb[1]); return [(tb[0] + u * s - X0) * sc, (Y1 - (tb[3] - v * s)) * sy]; });
+  const n = z => MISSIONS.filter(m => m.zone === z).length, got = z => MISSIONS.filter(m => m.zone === z && SV.get(m.id).medal).length;
+  const cx = b => ((b[0] + b[2]) / 2 - X0) * sc, cy = b => (Y1 - (b[1] + b[3]) / 2) * sy;
+  $('zMap').innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${L('구역 지도')}">
+<rect width="${VW}" height="${VH}" rx="14" fill="rgba(255,255,255,.06)"/>
+<polyline points="${tcPts}" fill="none" stroke="#5fb4d8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+<g class="zb" data-z="tancheon" tabindex="0"><polyline class="halo" points="${tcPts}" fill="none" stroke="transparent" stroke-width="22"/><text x="${cx(tb) + 26}" y="${cy(tb)}" fill="#bfe8ff" font-size="22" font-weight="900">${L('탄천')}</text></g>
+<g class="zb" data-z="pangyo" tabindex="0"><polygon class="halo" points="${pgPts}" fill="rgba(166,214,8,.18)" stroke="#a6d608" stroke-width="3" stroke-linejoin="round"/><text x="${cx(PG_BOX) - 70}" y="${cy(PG_BOX) + 6}" fill="#fff" font-size="20" font-weight="900" text-anchor="end">${L('판교역')}</text></g>
+<text x="12" y="${VH - 10}" fill="rgba(255,255,255,.55)" font-size="11">${L('지도 데이터 © OpenStreetMap contributors (ODbL)')}</text>
+</svg><div class="zcards"><button id="zPangyo">${L('판교역')}<small>${L('임무')} ${n('pangyo')} · ${L('메달')} ${got('pangyo')}</small></button><button id="zTancheon" class="alt">${L('탄천')}<small>${L('임무')} ${n('tancheon')} · ${L('메달')} ${got('tancheon')}</small></button></div>`;
+  for (const g of $('zMap').querySelectorAll('.zb')) { g.onclick = () => openList(g.dataset.z); g.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); openList(g.dataset.z); } }; }
+  $('zPangyo').onclick = () => openList('pangyo'); $('zTancheon').onclick = () => openList('tancheon');
+}
+function openZones() { renderZones(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; $('zones').hidden = false; $(listZone === 'tancheon' ? 'zTancheon' : 'zPangyo').focus(); }
 function renderList() {
   const box = $('mList'); box.textContent = ''; let zone = '';
   for (const m of MISSIONS) {
+    if (m.zone !== listZone) continue;
     if (m.zone !== zone) { zone = m.zone; const h = document.createElement('div'); h.className = 'zone'; h.textContent = L(ZONE_NAME[zone] || zone); box.append(h); }
     const r = SV.get(m.id), b = document.createElement('button'); b.className = 'mrow';
     const sp = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; };
@@ -1164,8 +1212,8 @@ function renderList() {
     box.append(b);
   }
 }
-function openList() { renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result']) $(k).hidden = true; $('missions').hidden = false; $('mList').querySelector('button')?.focus(); }
-const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id); return MISSIONS[i + 1] || null; };
+function openList(z) { if (typeof z === 'string') listZone = z; renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'zones']) $(k).hidden = true; $('missions').hidden = false; $('mList').querySelector('button')?.focus(); }
+const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id), n = MISSIONS[i + 1]; return n && n.zone === MISSIONS[i].zone ? n : null; };   // the next one in the same zone
 function showResult(res) {
   const def = run.def, m = def.medals, k = res.medal ? TIER.indexOf(res.medal) : -1, up = TIER[k + 1];
   $('rTime').textContent = secs(res.time);
@@ -1179,11 +1227,12 @@ function showResult(res) {
 function resultKey(code) {   // Enter / R again, N the next mission, Esc the list; the result screen closes on the first, so a mashed key starts one ride
   if (code === 'Enter' || code === 'KeyR') { $('result').hidden = true; retryMission(); return true; }
   if (code === 'KeyN') { const n = nextOf(runId); if (n) { $('result').hidden = true; startMission(n.id); } return true; }
-  if (code === 'Escape') { openList(); return true; }
+  if (code === 'Escape') { openList(run ? run.def.zone : listZone); return true; }
   return false;
 }
-$('missionsBtn').onclick = openList;
-$('mBack').onclick = () => { $('missions').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; mode = 'title'; $('missionsBtn').focus(); };
+$('missionsBtn').onclick = openZones;
+$('mBack').onclick = () => { $('missions').hidden = true; openZones(); };
+$('zBack').onclick = () => { $('zones').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; mode = 'title'; $('missionsBtn').focus(); };
 $('rAgain').onclick = () => resultKey('KeyR'); $('rNextMission').onclick = () => resultKey('KeyN'); $('rList').onclick = () => resultKey('Escape');
 // once a step on a mission: the clock, a fall from the step before, the ring ahead and its hand-off, the end
 function missionStep(dt) {
@@ -1374,6 +1423,7 @@ function stepIn(dt) {
       if (prevZ < 0 && oz >= 0 && !o.passed) {
         o.passed = 1;
         const gap = dx - hxw - .28;
+        if (o.bell && BELL.passed(o, gap)) bellChain();   // a warned person passed with room to spare: manners, never points
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
           combo++; comboT = 3; const pts = 50 * combo; score += pts; gauge = Math.min(1, gauge + .14);
           slow = .16; camPunch = 1; A.SFX.near(); pop(`아슬아슬! +${pts}`, '#7ff0ff', 1.15); shake = Math.max(shake, .12);
@@ -1384,6 +1434,9 @@ function stepIn(dt) {
     if (o.t === 'oncoming' && prevZ < -2 && g.position.z >= -2 && Math.abs(o.x - P.x) < 12) A.SFX.pass(.5);
     if (g.position.z > 40 || g.position.z < SP - 200 || g.position.y < -20) { dropDyn(o); dyn.splice(i, 1); }
   }
+  BELL.ease(dyn, dt); bellT = Math.max(0, bellT - dt);
+  if (auto && bellT <= 0 && dyn.some(o => BELL.HEARS.has(o.t) && !o.bell && !o.dead && o.g.position.z < -18 && o.g.position.z > -46 && Math.abs(o.g.position.x - P.x) < 3.2)) ringBell();   // TEMP(dev): the auto-drive rings too
+  if (TW.active()) { TW.step(dt, dz); if (auto) TW.auto(); }
   // spawn same-direction traffic from far ahead to keep the road busy
   nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90); }
   // a building entrance in front of you while walking on the sidewalk
@@ -1674,6 +1727,15 @@ const MAP = (() => {
     }
   };
 })();
+// zone 2's corner: the bridges ridden under (the boost chain), the deer photos, the golden cups
+function tanHud(r) {
+  const I = TW.info(); if (!I) return;
+  const lines = [['다리', I.bridges], I.photos && ['고라니 사진', I.photos], I.cups && ['황금 컵', I.cups]].filter(Boolean), h = 22 + lines.length * 24;
+  hx.save(); hx.fillStyle = `rgba(10,12,18,${.58 + I.flash * .25})`; rr(r.x, r.y, r.w, h, 12); hx.fill();
+  if (I.flash > 0) { hx.strokeStyle = `rgba(127,240,255,${I.flash})`; hx.lineWidth = 2; rr(r.x, r.y, r.w, h, 12); hx.stroke(); }
+  lines.forEach(([k, v], i) => { const y = r.y + 28 + i * 24; txt(k, r.x + 12, y, 12, '#cfd5df', 'left', 700); txt(v, r.x + r.w - 12, y, i ? 16 : 20, i ? '#fff' : '#7ff0ff', 'right', 900); });
+  hx.restore();
+}
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH);
   if (mode === 'title' || mode === 'load') return;
@@ -1703,7 +1765,7 @@ function drawHud(look) {
   hx.fillStyle = batt < 20 ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#a6e22e'; rr(bx, 37, bw * batt / 100, 9, 5); hx.fill();
   hudT.batt = [bx + bw * batt / 100, 41]; hudT.helmet = [bx - 15, 61];
   if (P.shield) { icon('helmet', bx - 30, 46, 30); txt('헬멧 ON', bx, 66, 12, '#ffd23f', 'left', 700); }
-  const mapR = MAP.box(); hx.restore(); MAP.draw(mapR); hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
+  const mapR = MAP.box(); hx.restore(); if (TW.active()) tanHud(mapR); else MAP.draw(mapR); hx.save(); hx.shadowColor = 'rgba(0,0,0,.45)'; hx.shadowBlur = 8;
   const mapRight = (y0, y1) => y1 > mapR.y - 6 && y0 < mapR.y + mapR.h + 6 ? mapR.x - 8 : HW - 10;   // right edge for a centred plate in that band
   // bottom-left: speedometer
   const kmh = Math.round(speed * 3.6), cy = HH - (sm ? 46 : 62), R0 = sm ? 40 : 56, cx = Math.max(sm ? 62 : 92, cb.b > cy - R0 - 6 ? cb.r + R0 + 12 : 0);
@@ -1823,10 +1885,11 @@ function advance(dt) {
   if (n === 8) acc = 0;
 }
 let last = performance.now();
-const boostEl = $('boostBtn');
+const boostEl = $('boostBtn'), bellEl = $('bellBtn'), photoEl = $('photoBtn');
 function loop(now) {
   requestAnimationFrame(loop);
-  { const off = mode !== 'play' || P.walk; if (boostEl.hidden !== off) boostEl.hidden = off; }   // the touch Boost button only while riding
+  { const off = mode !== 'play' || P.walk; if (boostEl.hidden !== off) boostEl.hidden = off; if (bellEl.hidden !== off) bellEl.hidden = off;   // the touch Boost button only while riding
+    const ph = off || !(run && run.def.tanDeer); if (photoEl.hidden !== ph) photoEl.hidden = ph; }
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
@@ -1877,8 +1940,12 @@ CITY.initCity(R.capabilities.getMaxAnisotropy());
 CITY.C.tuft.onBeforeRender = r => POST.holdDepth(r);   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
-buildGround();
+const n0G = scene.children.length; buildGround(); const pgGround = scene.children.slice(n0G);   // the 판교 street's ground: hidden on the trail
 CO.initCourse({ pavers });
+TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
+  pangyoGround: v => { for (const o of pgGround) o.visible = v; },
+  get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },
+  get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, flash: v => { flash = Math.max(flash, v); } });
 cloudSprites = CITY.clouds(scene);
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);
@@ -1920,6 +1987,7 @@ Promise.all(loads).then(async () => {
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, get run() { return run; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   hud: hudLog, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around

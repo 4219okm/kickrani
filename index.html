@@ -48,6 +48,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ctl button[aria-pressed=false]{color:#a3a6b0;text-decoration:line-through}
 #boostBtn{position:absolute;right:12px;bottom:64px;z-index:4;width:76px;height:76px;border-radius:50%;padding:0;margin:0;font:400 18px "Black Han Sans",sans-serif;background:rgba(255,210,63,.88);display:none}
 @media(pointer:coarse){#boostBtn{display:block}}
+#bellBtn,#photoBtn{position:absolute;right:96px;bottom:70px;z-index:4;width:60px;height:60px;border-radius:50%;padding:0;margin:0;font:400 15px "Black Han Sans",sans-serif;background:rgba(127,240,255,.85);color:#10242a;display:none}
+#photoBtn{right:12px;bottom:150px;background:rgba(255,255,255,.9)}
+@media(pointer:coarse){#bellBtn{display:block}}#photoBtn:not([hidden]){display:block}
 #lobbyBtn{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:4;min-height:42px;padding:0 18px;margin:0;border-radius:21px;font:900 14px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
 #lobbyBtn[hidden]{display:none}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:#c8f25a}
@@ -62,7 +65,11 @@ button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,
 body.menu .ctl{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 .row2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.row2 button{margin-top:12px}
 button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
-#missions .pn{width:min(440px,100%)}#mList{display:grid;gap:8px;margin:6px 0 4px;text-align:left}
+#missions .pn{width:min(440px,100%)}
+#zones{background:linear-gradient(rgba(8,10,16,.6),rgba(8,10,16,.88))}#zones .pn{width:min(560px,100%)}#zMap{position:relative;margin:4px 0 2px}#zMap svg{display:block;width:100%;height:auto;max-height:min(54vh,330px)}
+#zMap .zb{cursor:pointer}#zMap .zb:focus{outline:none}#zMap .zb:focus-visible .halo,#zMap .zb:hover .halo{stroke:#a6d608;stroke-width:4}
+.zcards{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.zcards button{margin-top:8px;min-width:150px}.zcards small{display:block;font-size:11px;opacity:.75;font-weight:400;line-height:1.2}
+.zcards button{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:4px 18px}#mList{display:grid;gap:8px;margin:6px 0 4px;text-align:left}
 .zone{font-size:12px;opacity:.75;margin:8px 2px 0;letter-spacing:.04em}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
 .mrow:hover,.mrow:focus-visible{background:rgba(166,214,8,.25)}.mrow .id{opacity:.6;font-size:13px;min-width:28px}.mrow .nm{flex:1}.mrow .bt{font-size:14px;font-variant-numeric:tabular-nums;opacity:.9}
@@ -102,6 +109,8 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <canvas id="gl"></canvas>
 <canvas id="hud" aria-label="킥라니 3D 게임 화면" data-en-label="Kickrani 3D game view"></canvas>
 <button id="boostBtn" aria-label="부스트" data-en="Boost" data-en-label="Boost">부스트</button>
+<button id="bellBtn" aria-label="벨" data-en="Bell" data-en-label="Bell" hidden>벨</button>
+<button id="photoBtn" aria-label="사진" data-en="Photo" data-en-label="Photo" hidden>사진</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
 <div id="fade"></div>
 <div class="ctl"><button id="autoBtn" data-ic="A" aria-pressed="false" data-en="Auto">자동 끔</button><button id="pauseBtn" data-ic="❚❚" aria-label="일시정지" data-en="Pause" data-en-label="Pause">일시정지</button><button id="bm" data-ic="♪" aria-pressed="true">음악 켬</button><button id="bs" data-ic="🔊" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-ic="⛶" data-en="Fullscreen">전체화면</button></div>
@@ -115,6 +124,11 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p><button id="langBtn" class="lang">English</button></p>
 <p class="credit" data-en="Map data © OpenStreetMap contributors (ODbL)">지도 데이터 © OpenStreetMap contributors (ODbL)</p>
 </div>
+</div></div>
+<div class="ov" id="zones" hidden><div class="pn">
+<h2 data-en="Pick a zone">구역 고르기</h2>
+<div id="zMap"></div>
+<button id="zBack" class="lang" data-en="Back">뒤로</button>
 </div></div>
 <div class="ov" id="missions" hidden><div class="pn">
 <h2 data-en="Missions">임무</h2>
