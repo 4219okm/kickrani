@@ -685,7 +685,11 @@ function autoDrive(cx, hw, vLat, dt) {
       const wait = Math.max(0, .9 - o.blinkT), sg = Math.sign(o.tx - x0), far = Math.abs(o.tx - x0);
       xAt = t => x0 + sg * Math.min(far, 2.6 * Math.max(0, t - wait)); slack = .15;
     }
-    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, o.path ? o.off : null, g.position.y, o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : g.userData.h || D[2], !!o.path, false);
+    // someone stepping aside for the bell takes up the whole way from where they stand to where they were asked to stand
+    let off = o.path ? o.off : null;
+    if (o.path && o.offT != null) { slack += Math.abs(o.offT - o.off) / 2; off = (o.off + o.offT) / 2; }
+    else if (!o.path && o.bell && typeof xAt === 'number' && o.x != null && Math.abs(o.x - x0) > .05) { slack += Math.abs(o.x - x0) / 2; xAt = (o.x + x0) / 2; }
+    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : g.userData.h || D[2], !!o.path, false);
   }
   for (const o of scenery) {
     const cs = o.userData.cols; if (!cs || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;

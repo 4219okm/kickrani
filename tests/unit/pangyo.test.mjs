@@ -73,3 +73,10 @@ test('pangyoMissionsDefs: 1-1..1-6 and the boss, own seeds, sky presets, clock o
   assert.equal(byId('1-4').cups.at.length, 5); assert.equal(byId('1-4').cups.need, 3); assert.equal(byId('1-4').cups.badge, 5);
   assert.ok(byId('1-3').ramps.length >= 2); assert.ok(byId('boss').shuttle);
 });
+test('badgesSurviveThrowingStorageGetter', async () => {
+  const { makeBadges } = await import('../../js/badges.js');
+  const d = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try { const b = makeBadges(); b.set('1-4'); assert.equal(b.has('1-4'), true); }
+  finally { if (d) Object.defineProperty(globalThis, 'localStorage', d); else delete globalThis.localStorage; }
+});
