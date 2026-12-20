@@ -104,7 +104,7 @@ function chunk(d0, d1) {
 function confPiece(cd) {
   const A = cd, g = new THREE.Group(), h = CONF_HALF(); g.userData.span = h + 4; g.userData.tan = 1;
   const lo = Math.min(W * BANK.foot, W * 10), hi = Math.max(W * BANK.foot, W * 10);
-  g.add(mesh(geo('pl', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), M.water, (lo + hi) / 2, -.4, 0, false)).scale.set(hi - lo, 1, h * 2 - 2);
+  const wt = mesh(geo('pl', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), M.water, (lo + hi) / 2, -.4, 0, false); wt.scale.set(hi - lo, 1, h * 2 - 2); g.add(wt);   // (add() returns the group: the stretch goes on the water itself)
   for (const s of [-1, 1]) { const e = mesh(box(), M.stone, (lo + hi) / 2, -.2, s * (h - 1)); e.scale.set(hi - lo, .5, 1.2); g.add(e); }
   const cols = [];
   if (!stonesOn()) {   // the plank bridge: deck and rails

@@ -68,3 +68,16 @@ test('tancheonMemory: riding the trail and the loop by turns does not pile up sh
   const g1 = await geo();
   assert.ok(g1 < g0 * 1.15 + 40, `geometries ${g0} -> ${g1}`);
 }));
+// the 운중천 crossing at T1's start: its plank deck is the trail's width, not a brown sheet over the whole floodplain (the
+// stretch meant for the stream's water once went to the crossing's group, so everything in it, deck included, was drawn 26 x 14)
+test('confluenceDeckIsTrailSized: the crossing keeps its own scale and its deck is about 5.4 m wide', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    __K.setAuto(true); __K.startMission('T1'); __K.sim(4.5); const T = __K.THREE, out = [];
+    __K.scene.traverse(o => { if (o.isMesh && o.material.color && o.material.color.getHexString() === '8a6a4c') {
+      o.updateWorldMatrix(true, false); const b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3());
+      out.push({ w: +s.x.toFixed(1), l: +s.z.toFixed(1), parentScale: o.parent.scale.toArray() }); } });
+    return out;
+  });
+  assert.ok(r.length >= 1, 'a deck: ' + JSON.stringify(r));
+  for (const d of r) { assert.ok(d.w < 7 && d.l < 30, JSON.stringify(d)); assert.deepEqual(d.parentScale, [1, 1, 1]); }
+}));
