@@ -478,10 +478,9 @@ const BUSY = { '1': new Set(), '-1': new Set() };
 for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r.d - r.half) / 20); q <= Math.floor((r.d + r.half) / 20); q++) BUSY[r.side].add(q);
 const realBusy = (side, d0, d1) => { for (let q = Math.floor(CO.wrap(d0) / 20), e = q + Math.ceil((d1 - d0) / 20); q <= e; q++) if (BUSY[side].has(q % Math.ceil(LOOP / 20))) return true; return false; };
 const hsh = i => ((i * 2654435761) >>> 0) / 4294967296;
-// 8 on are the photographed walls (boot: PHOTO_FAC); left out, a drawn one stands in
-const FACOF = { a: [6, 1, 7, 6], h: [6, 1], r: [1, 7, 0, 11], s: [6, 1], o: [0, 2, 3, 4, 5, 8, 9, 10, 8, 9] };
+const FACOF = { a: [6, 1, 7, 6], h: [6, 1], r: [1, 7, 0], s: [6, 1], o: [0, 2, 3, 4, 5, 0, 2] };
 function makeReal(r, lp) {
-  const b = r.b, k = FACOF[r.t] || FACOF.o, fi = k[Math.floor(hsh(r.i) * k.length)], mat = CITY.FAC[fi] || CITY.FAC[fi % 8];
+  const b = r.b, k = FACOF[r.t] || FACOF.o, mat = CITY.FAC[k[Math.floor(hsh(r.i) * k.length)]];
   let g;
   if (b.length === 7) {
     const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? COMPANIES[r.i % COMPANIES.length] : null;
@@ -2009,16 +2008,6 @@ function loop(now) {
 
 /* ================= boot ================= */
 CITY.initCity(R.capabilities.getMaxAnisotropy());
-// photographed office walls (assets/tex/fac_*), after the drawn ones in CITY.FAC: [name, metres one picture covers across, and up]
-// (window.__nophotofac set before the game starts leaves them out, to compare)
-const PHOTO_FAC = [['fac_loft', 10, 13], ['fac_louver', 17, 17], ['fac_overtime', 30, 30], ['fac_stone', 14, 14]];
-if (!window.__nophotofac) for (const [n, w, h] of PHOTO_FAC) {
-  const t = { map: TL(n + '_diff.jpg'), normalMap: TL(n + '_nor.jpg'), roughnessMap: TL(n + '_rough.jpg'), emissiveMap: TL(n + '_emit.jpg') };
-  t.map.colorSpace = t.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-  for (const k in t) t[k].repeat.set(TX.BAYS * TX.BAY_W / w, TX.FLOORS * TX.FLOOR_H / h);   // the walls' uv run by the drawn tile (city.js boxUV)
-  const m = new THREE.MeshStandardMaterial({ ...t, color: 0xffffff, roughness: 1, metalness: 0, emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: .9 });
-  GFX.grime(m, .6); m.userData.kind = 'photo'; CITY.FAC.push(m); CITY.night.mats.push(m);
-}
 CITY.C.tuft.onBeforeRender = r => POST.holdDepth(r);   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
