@@ -281,6 +281,37 @@ function collide() {
   }
   for (const p of people) { const dx = S.x - p.g.position.x, dz = S.z - p.g.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 1e-3) { S.x += dx / d * (.9 - d); S.z += dz / d * (.9 - d); } }
 }
+// the room going on round the rider: the doors (want 1: open), the speed gates and lifts near them, the people, the media wall
+function animate(dt, T, want) {
+  doorK += (want - doorK) * Math.min(1, dt * 4);
+  if (want && !doorWas && sfx) { sfx.tone(1318, .22, 'sine', .035); sfx.tone(988, .3, 'sine', .03, 0, .16); } doorWas = want;
+  for (const d of doors) d.p.position.x = d.s * (1.2 + smooth(doorK) * 2.2);
+  for (const g of gates) {
+    const near = Math.abs(S.z - g.z) < 2.6 && Math.abs(S.x - g.x) < 1.2;
+    if (near && g.k < .05 && sfx) sfx.tone(1568, .08, 'sine', .03);
+    g.k += ((near ? 1 : 0) - g.k) * Math.min(1, dt * 6);
+    g.fl.forEach((p, i) => p.rotation.y = (i ? -1 : 1) * smooth(g.k) * 1.45);
+    g.ind.material = g.k > .5 ? M.green : M.red;
+  }
+  for (const l of lifts) {
+    const near = Math.abs(S.x - l.x) < 1.6 && S.z < -DP + 3.4;
+    if (near && l.k < .05 && sfx) { sfx.tone(1046, .25, 'sine', .04); }
+    l.k += ((near ? 1 : 0) - l.k) * Math.min(1, dt * 2.2);
+    for (const q of l.pp) q.d.position.x = q.x0 + q.s * smooth(l.k) * .95;
+  }
+  for (const p of people) {
+    p.g.userData.mixer?.update(dt);
+    if (p.walk) { const w = p.walk, pos = p.g.position; pos.x += p.dir * w.v * dt; if (pos.x > w.b) { p.dir = -1; } if (pos.x < w.a) { p.dir = 1; } p.g.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+  }
+  room.traverse(c => { if (c.userData.spin) c.rotation.y += dt * c.userData.spin; });
+  ledT += dt; if (kind === 'office' && ledT > 1 / 12) { ledT = 0; drawLed(T); }
+}
+// a staged visit (js/coffeerun.js): the rider is put where p says ({x, z, yaw, door}); the room goes on as usual. The rider's
+// pose and the camera are the caller's
+export function stage(dt, T, p) {
+  S.x = p.x; S.z = p.z; S.yaw = p.yaw; S.t += dt; animate(dt, T, p.door ? 1 : 0);
+  rider.root.position.set(S.x, 0, S.z); rider.root.rotation.set(0, S.yaw, 0);
+}
 // returns 'exit' once the rider has walked back out through the doors
 export function update(dt, keys, cam, T) {
   S.t += dt;
@@ -305,28 +336,7 @@ export function update(dt, keys, cam, T) {
   }
   // doors open as you approach them
   const want = S.phase !== 'free' || S.z > -4 && Math.abs(S.x) < 3.5 ? 1 : 0;
-  doorK += (want - doorK) * Math.min(1, dt * 4);
-  if (want && !doorWas && sfx) { sfx.tone(1318, .22, 'sine', .035); sfx.tone(988, .3, 'sine', .03, 0, .16); } doorWas = want;
-  for (const d of doors) d.p.position.x = d.s * (1.2 + smooth(doorK) * 2.2);
-  for (const g of gates) {
-    const near = Math.abs(S.z - g.z) < 2.6 && Math.abs(S.x - g.x) < 1.2;
-    if (near && g.k < .05 && sfx) sfx.tone(1568, .08, 'sine', .03);
-    g.k += ((near ? 1 : 0) - g.k) * Math.min(1, dt * 6);
-    g.fl.forEach((p, i) => p.rotation.y = (i ? -1 : 1) * smooth(g.k) * 1.45);
-    g.ind.material = g.k > .5 ? M.green : M.red;
-  }
-  for (const l of lifts) {
-    const near = Math.abs(S.x - l.x) < 1.6 && S.z < -DP + 3.4;
-    if (near && l.k < .05 && sfx) { sfx.tone(1046, .25, 'sine', .04); }
-    l.k += ((near ? 1 : 0) - l.k) * Math.min(1, dt * 2.2);
-    for (const q of l.pp) q.d.position.x = q.x0 + q.s * smooth(l.k) * .95;
-  }
-  for (const p of people) {
-    p.g.userData.mixer?.update(dt);
-    if (p.walk) { const w = p.walk, pos = p.g.position; pos.x += p.dir * w.v * dt; if (pos.x > w.b) { p.dir = -1; } if (pos.x < w.a) { p.dir = 1; } p.g.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-  }
-  room.traverse(c => { if (c.userData.spin) c.rotation.y += dt * c.userData.spin; });
-  ledT += dt; if (kind === 'office' && ledT > 1 / 12) { ledT = 0; drawLed(T); }
+  animate(dt, T, want);
   // the rider (pushing the scooter)
   rider.root.position.set(S.x, 0, S.z); rider.root.rotation.set(0, S.yaw, 0);
   rider.walkPose(dt, Math.abs(S.v));

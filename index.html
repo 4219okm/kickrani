@@ -62,7 +62,8 @@ body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;a
 .ctl button{width:36px;min-height:36px;padding:0;font-size:0;border-radius:50%}.ctl button::before{content:attr(data-ic);font-size:15px}.ctl button[aria-pressed=false]{opacity:.45}}
 button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
 .credit{font-size:11px;opacity:.6;margin-top:10px}
-body.menu .ctl{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
+body.menu .ctl{display:none}
+body.cine .ctl,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 .row2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.row2 button{margin-top:12px}
 button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
 #missions .pn{width:min(440px,100%)}

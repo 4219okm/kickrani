@@ -29,6 +29,7 @@ import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
 import * as EV from './events.js';
+import { createCoffeeRun } from './coffeerun.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
 const $ = id => document.getElementById(id);
@@ -739,7 +740,7 @@ function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeV
 const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
-  if (TW.active()) return null;
+  if (TW.active() || CR.busy) return null;
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const isBus = sim.rand() < .14, isTaxi = !isBus && sim.rand() < .25;
@@ -852,7 +853,7 @@ function spotFree(x, z0, z1, rx, cls = 'all') {
 // (7.5), and the street trees' trunks as drawn (9.3 and -18.2: up to .34 round, leaning up to .24 toward the road)
 const walkBand = s => s > 0 ? pick([rnd(6.15, 6.9), rnd(8.05, 8.45)]) : rnd(-17.2, -15);
 function spawnObstacle() {
-  if (TW.active()) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js)
+  if (TW.active() || CR.busy) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js)
   if (!CO.onRoad(dist - SP)) { spawnPathObstacle(dist - SP); return; }
   const k = kindAt(dist);
   const pool = {
@@ -882,6 +883,7 @@ function spawnObstacle() {
 }
 // returns true when a battery was due but there was no room for it here, so the caller tries again a little further on
 function spawnItems() {
+  if (CR.busy) return false;
   if (TW.active()) return TW.spawnItems();
   const dd = dist - SP;
   // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
@@ -975,6 +977,7 @@ addEventListener('keydown', e => {
   if (!$('result').hidden) { if (!e.repeat && resultKey(e.code)) e.preventDefault(); return; }
   if (!$('missions').hidden) { if (e.code === 'Escape') $('mBack').click(); return; }
   if (!$('zones').hidden) { if (e.code === 'Escape') $('zBack').click(); return; }
+  if (CR.busy && mode === 'play') { e.preventDefault(); if (!e.repeat) CR.skip(); return; }   // the coffee run: any key skips its cinematic
   if (e.code === 'KeyM') { toggleMusic(); return; }
   if (e.code === 'KeyT' && !e.repeat) { setAuto(!auto); return; } // TEMP(dev)
   if (mode === 'lobby') { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'Escape') exitLobby(); keys[e.code] = 1; return; }
@@ -995,7 +998,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
 let touch = null;
-hud.addEventListener('pointerdown', e => { e.preventDefault(); hud.setPointerCapture(e.pointerId); touch = { x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
+hud.addEventListener('pointerdown', e => { e.preventDefault(); if (CR.busy) { CR.skip(); return; } hud.setPointerCapture(e.pointerId); touch = { x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
 hud.addEventListener('pointermove', e => {
   if (touch && mode === 'lobby') { LB.joy.x = clamp((e.clientX - touch.x) / 70, -1, 1); LB.joy.y = clamp(-(e.clientY - touch.y) / 70, -1, 1); return; }
   if (!touch || mode !== 'play') return;
@@ -1068,6 +1071,7 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 function start(d0) {
   if (mode === 'load') return;
   if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
+  CR.newRide(mode);   // started again from the game-over screen: a retry, the coffee run goes by without its cinematic
   run = null; skyP = null; dropHand(); MFX.end(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
   { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
@@ -1153,6 +1157,13 @@ let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet
 let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
 // zone 1's set pieces (js/mfeat.js): stop buses, ramps over a bus, golden cups, the shuttle and its moving ring, the rush clock
 const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; } });
+// the coffee run on 카페거리 (js/coffeerun.js): it holds the ride's step while it runs; the cinematic draws its own shots
+const CR = createCoffeeRun({ P, scene, cam, LB, LOOP, sfx: A.SFX, pop, get mode() { return mode; }, get run() { return run; }, get auto() { return auto; }, get dist() { return dist; }, get T() { return T; },
+  get speed() { return speed; }, set speed(v) { speed = v; }, set gauge(v) { gauge = v; }, get scenery() { return scenery; }, get rider() { return rider; }, zone2: () => TW.active(),
+  jump: jumpTo, clearDyn() { for (const o of dyn) dropDyn(o); dyn.length = 0; }, drop(o) { const i = scenery.indexOf(o); if (i >= 0) { dispose(o); scenery.splice(i, 1); } },
+  view(s) { viewScene = s; }, cine(on) { document.body.classList.toggle('cine', on); if (on) $('lobbyBtn').hidden = true; },
+  fade(v) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = v; }, eventRetry: () => EV.isRetry });
+function jumpTo(d) { dist = d; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); }
 function startMission(id) {
   const def = byId(id); if (!def || mode === 'load') return;
   sim.seed(def.seed); zoneNext = def; start(def.d0); RIDE.off();
@@ -1324,6 +1335,7 @@ function step(dt) {
 function stepIn(dt) {
   T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
   if (run && missionStep(dt)) return;
+  if (CR.step(dt)) return;   // the coffee run holds the ride
   RIDE.step(dt);
   const capK = cruise(run && run.off ? dist - run.off : dist, speed);   // an event on a later lap keeps its mission's pace
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
@@ -1802,6 +1814,7 @@ function tanHud(r) {
 }
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH); if (hudText) hudText.length = 0;
+  if (CR.hud(hx, HW, HH, L, MOB)) return;   // the coffee run's cinematic: letterbox bars, no HUD
   if (mode === 'title' || mode === 'load') return;
   if (mode === 'lobby') {
     const I = LB.info(), tx = ctlAt().x; hx.save(); hx.shadowColor = 'rgba(0,0,0,.5)'; hx.shadowBlur = 8;
@@ -1959,7 +1972,7 @@ let last = performance.now();
 const boostEl = $('boostBtn'), bellEl = $('bellBtn'), photoEl = $('photoBtn');
 function loop(now) {
   requestAnimationFrame(loop);
-  { const off = mode !== 'play' || P.walk; if (boostEl.hidden !== off) boostEl.hidden = off; if (bellEl.hidden !== off) bellEl.hidden = off;   // the touch Boost button only while riding
+  { const off = mode !== 'play' || P.walk || CR.busy; if (boostEl.hidden !== off) boostEl.hidden = off; if (bellEl.hidden !== off) bellEl.hidden = off;   // the touch Boost button only while riding
     const ph = off || !(run && run.def.tanDeer); if (photoEl.hidden !== ph) photoEl.hidden = ph; }
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
@@ -1969,9 +1982,10 @@ function loop(now) {
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
   CITY.C.wind.value = T;
-  if (mode === 'lobby') {
-    if (LB.update(rdt, keys, cam, T) === 'exit') exitLobby();
-    $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = L('나가기'); $('lobbyBtn').classList.add('in');
+  if (mode === 'lobby' || CR.inside) {
+    if (CR.inside) CR.frame(rdt);   // the coffee run's shot at the counter
+    else { if (LB.update(rdt, keys, cam, T) === 'exit') exitLobby();
+    $('lobbyBtn').hidden = false; $('lobbyBtn').textContent = L('나가기'); $('lobbyBtn').classList.add('in'); }
     FX.uniforms.amt.value = 0; FX.uniforms.ca.value = 0; FX.uniforms.lens.value = 0; FX.uniforms.sunI.value = 0; FX.uniforms.wet.value = 0; FX.uniforms.vig.value = .3;
     flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash; FX.uniforms.time.value = T; FX.uniforms.warm.value = .2; FX.uniforms.night.value = 0;
     R.toneMappingExposure = .58; bloom.strength = .1; bloom.threshold = 1; POST.U.raysCol.value.setScalar(0);
@@ -1985,6 +1999,7 @@ function loop(now) {
   updateParticles(mode === 'play' ? dt : mode === 'over' && cine ? odt * .6 : rdt * .2);
   updatePlayerVisual(mode === 'play' ? dt : rdt, look);
   updateCamera(dt, odt);
+  CR.frame(rdt);   // the coffee run's shots on the street take the rider and the camera
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(odt);
   FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 24) / 26, 0, 1) * .32 + (boost > 0 ? .5 : 0) : 0;
   FX.uniforms.ca.value = boost > 0 ? .6 : 0;
@@ -2076,3 +2091,4 @@ if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { MFX, BD, renderList, setDevOpen(v) { devOpen = v; } });
+if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)
