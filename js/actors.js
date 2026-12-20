@@ -198,7 +198,7 @@ export class Rider {
     // the toe joint from the ankle with the foot flat: how far ahead, how far down
     m.updateMatrixWorld(true); { const a = this.b.LeftFoot.getWorldPosition(V()), t = this.b.LeftToeBase.getWorldPosition(V()); this.toeF = Math.hypot(t.x - a.x, t.z - a.z); this.toeD = a.y - t.y; }
     this.hand = {}; for (const k of ['Left', 'Right']) this.hand[k] = this.b[k + 'Hand'].getWorldPosition(V()).distanceTo(this.b[k + 'HandMiddle1'].getWorldPosition(V()));   // wrist to knuckle
-    this.walk = sampler(PPL.clip('walk'), this.b);
+    this.walk = sampler(PPL.clip('walk'), this.b); this.idle = sampler(PPL.clip('idle'), this.b);
   }
   reset() { const b = this.b; for (const k in this.rest) { b[k].quaternion.copy(this.rest[k]); b[k].position.copy(this.restP[k]); } }
   pose(dt, st) {
@@ -244,6 +244,12 @@ export class Rider {
     twoBone(b[side + 'Arm'], b[side + 'ForeArm'], b[side + 'Hand'], this.scooter.localToWorld(wrist), this.scooter.localToWorld(pole));
     const q = this.scooter.getWorldQuaternion(Q());
     frame(b[side + 'Hand'], V(side === 'Left' ? 1 : -1, 0, 0), V(0, -1, 0), along.applyQuaternion(q), palm.applyQuaternion(q));
+  }
+  // on foot, the scooter left behind (the coffee run, js/coffeerun.js): the walk cycle at speed, standing still below it
+  footPose(dt, speed) {
+    this.reset();
+    if (speed > .05) { this.wt += dt * clamp(speed / 1.4, .3, 1.6); this.walk(this.wt); } else { this.it = (this.it || 0) + dt; this.idle(this.it); }
+    this.model.position.set(0, 0, 0); this.model.rotation.set(0, Math.PI, 0); this.root.updateMatrixWorld(true);
   }
   // walking beside the scooter: walk cycle on the body, right hand pushing the handlebar (two-bone IK)
   walkPose(dt, speed) {

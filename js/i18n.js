@@ -41,7 +41,7 @@ const EN = {
   '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',
   // pops and warnings
   '내려서 걷기': 'On foot', '인도 쪽 건물 앞에서 E로 입장': 'press E in front of a building to enter', '인도 쪽 건물 앞에서 버튼으로 입장': 'tap the button in front of a building to enter', '다시 탑승!': 'Back on the scooter!',
-  '다시 거리로': 'Back on the street', '↓ 킥보드 타기': '↓ to ride', '카페인 부스트!': 'Caffeine boost!', '배터리 부족': 'Battery low',
+  '다시 거리로': 'Back on the street', '↓ 킥보드 타기': '↓ to ride', '카페인 부스트!': 'Caffeine boost!', '커피 심부름': 'Coffee run', '커피 심부름 완료': 'Coffee run done', '아무 키나 눌러 건너뛰기': 'Press any key to skip', '탭하여 건너뛰기': 'Tap to skip', '배터리 부족': 'Battery low',
   '비가 내리기 시작해요': 'It is starting to rain', '부스트 돌파!': 'Boost smash!', '헬멧 방어!': 'Helmet save!', '헬멧 착용': 'Helmet on',
   '점프대!': 'Ramp!', '배달 오토바이 역주행!': 'Wrong-way delivery bike!', '고라니 출몰!': 'Water deer!', '무단횡단 주의!': 'Jaywalker!',
   '인도 위 배달 오토바이!': 'Delivery bike on the sidewalk!', '나가기': 'Leave',
