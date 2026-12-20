@@ -28,6 +28,7 @@ import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
+import * as EV from './events.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
 const $ = id => document.getElementById(id);
@@ -986,6 +987,7 @@ addEventListener('keydown', e => {
     if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat) setWalk(!P.walk);
     if (['ShiftLeft', 'ShiftRight', 'KeyB'].includes(e.code)) { e.preventDefault(); useBoost(); }
     if (e.code === 'KeyQ' && !e.repeat) ringBell();
+    if (e.code === 'KeyR' && !e.repeat) RIDE.retry();   // the event's strip: once more from its start
     if (e.code === 'KeyC' && !e.repeat) TW.photo();
     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyA', 'KeyD', 'KeyS'].includes(e.code)) e.preventDefault();
   } else if (e.code === 'Space' && document.activeElement === document.body && (mode === 'title' || mode === 'over')) { e.preventDefault(); if (!e.repeat && !run) start(); }   // a mission's end waits for its result screen
@@ -1075,6 +1077,7 @@ function start(d0) {
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
+  RIDE.reset(!TW.active());   // the ride on the 판교 loop: its events (js/events.js); a mission's start turns them off again
 }
 const REASON = {
   car: ['승용차 추돌', '판교역로 출근길 정체를 얕봤어요.'], taxi: ['택시 끼어들기', '깜빡이 켜는 순간 이미 늦었다.'], bus: ['광역버스와 충돌', '빨간 버스는 양보하지 않는다.'],
@@ -1122,7 +1125,7 @@ function crash(r, o) {
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
   if (run && run.state === 'run') { if (inStep) run.fallPending = run.fallPending || r; else doFall(); return; }   // on a mission a crash is a fall
-  mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
+  RIDE.off(); mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
   const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
   if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
@@ -1152,14 +1155,40 @@ let ghost = null, ghostData = null, ghostRec = [];   // the best run riding alon
 const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; } });
 function startMission(id) {
   const def = byId(id); if (!def || mode === 'load') return;
-  sim.seed(def.seed); zoneNext = def; start(def.d0);
-  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = id; starts++; MFX.begin(def, run);
-  ghostRec = []; ghostData = SV.ghost(id);
-  if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
-  if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
+  sim.seed(def.seed); zoneNext = def; start(def.d0); RIDE.off();
+  beginRun(def);
   window.__tod = def.tod; todSet = true; weather = def.weather; weatherK.rain = weather === 'rain' ? 1 : 0; wet = weatherK.rain;
   if (def.sky) setSky(def.sky);
 }
+// the mission's run itself: its rules, its set pieces, its ghost (a mission from the list, or an event on the ride)
+function beginRun(def) {
+  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = def.id; starts++; MFX.begin(def, run);
+  ghostRec = []; ghostData = SV.ghost(def.id);
+  if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
+  if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
+}
+/* ---------- the ride's events (js/events.js): zone 1's missions come up on the loop while riding; after one, the ride goes on ---------- */
+let evSalt = 0, evN = 0;
+const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, get dist() { return dist; }, lang: LANG,
+  road: d => L(ZONES[zoneIdx(d)].name),
+  el: { banner: $('evBanner'), strip: $('evStrip'), text: $('evText'), again: $('evAgain') },
+  prepare(def) {   // the banner is up: the road just ahead cleared, the traffic from the event's own seed (the ride's stream is kept for after)
+    evSalt = Math.floor(sim.rand() * 4294967296); sim.seed(def.seed); banner = 0;
+    for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -260 && z < -12) { dropDyn(dyn[i]); dyn.splice(i, 1); } }
+  },
+  begin(def, retry) {
+    if (retry) {   // back at the start in a blink: no banner, no swoop, the event's traffic as on its first try
+      dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; combo = 0; comboT = 0; banner = 0; warnT = 0;
+      Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
+      dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; camIntro = CAM_IN;
+      const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
+    }
+    if (P.walk) setWalk(false);
+    beginRun(def); run.ev = true; run.off = def.off; run.t = def.trim / 24;   // a start trimmed on lap 1 (the cafe street) costs the time it would have taken
+  },
+  resume() { sim.seed(EV.isRetry ? hashSeed(evSalt, ++evN, 7) : hashSeed(evSalt, ++evN)); weatherNext = Math.max(weatherNext, 300); }
+});
+$('evAgain').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE.retry(); }); if (MOB) $('evAgain').textContent = L('다시');   // a phone has the button, no key
 // a fixed sky from js/sky.js: its weather from the first frame, no fading in
 function setSky(id) {
   skyP = SKY.PRESETS[id] || null; if (!skyP) return;
@@ -1186,11 +1215,12 @@ function doFall() {
   const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
 }
 function finishMission() {
-  const res = run.res = MS.finish(run), id = runId; dropHand(); mode = 'over'; A.musicStop();
+  const res = run.res = MS.finish(run), id = runId, ev = run.ev; dropHand(); if (!ev) { mode = 'over'; A.musicStop(); }
   const { newBest } = res.failed ? { newBest: false } : SV.record(id, res.time, res.medal); res.newBest = newBest; if (newBest || res.medal) A.SFX.best(); else if (res.failed) A.SFX.over();
   if (res.badge) BD.set(id);
   if (newBest) SV.setGhost(id, packSamples(ghostRec));
   if (ghost) ghost.visible = false;
+  if (ev) { MFX.end(); run = null; RIDE.done(res); return; }   // an event: the strip at the bottom, and the ride goes on
   setTimeout(() => { if (mode === 'over' && run && run.res === res) showResult(res); }, 900);
 }
 /* ---------- the screens around a mission: the list, the result ---------- */
@@ -1267,9 +1297,10 @@ function missionStep(dt) {
   if (run.t > .2) retryBusy = false;
   MS.tick(run, dt); if (run.state === 'fail') { finishMission(); return true; }   // a clock ran out (1-5)
   MFX.step(dt);
-  if (run.t >= ghostRec.length * GSTEP) ghostRec.push({ t: run.t, d: dist, x: P.x, y: P.gy + P.y });
-  if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - g.d) < 150;
-    if (g) ghost.position.set(g.x, g.y, dist - g.d); }
+  const gOff = run.off || 0;   // an event on a later lap: the ghost keeps the mission's own distances
+  if (run.t >= ghostRec.length * GSTEP) ghostRec.push({ t: run.t, d: dist - gOff, x: P.x, y: P.gy + P.y });
+  if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - gOff - g.d) < 150;
+    if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
   if (hand) {
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
@@ -1293,7 +1324,8 @@ function step(dt) {
 function stepIn(dt) {
   T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
   if (run && missionStep(dt)) return;
-  const capK = cruise(dist, speed);
+  RIDE.step(dt);
+  const capK = cruise(run && run.off ? dist - run.off : dist, speed);   // an event on a later lap keeps its mission's pace
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
   speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
@@ -2025,7 +2057,7 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   hud: hudLog, hudText, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
