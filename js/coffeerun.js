@@ -223,7 +223,7 @@ export function createCoffeeRun(ctx) {
     newRide(prevMode) {
       if (st) { st.jumped = true; restore(); st = null; ctx.cine(false); ctx.fade(0); }
       if (cup && cup.parent) cup.parent.remove(cup); cupT = 0;
-      retry = CP.isRetry({ prevMode, flag: globalThis.__eventRetry }) || forced === 'retry'; done = false; forced = false; lastMode = prevMode;
+      retry = CP.isRetry({ prevMode, flag: globalThis.__eventRetry === true || ctx.eventRetry?.() === true }) || forced === 'retry';   // ctx.eventRetry: the ride events' flag (js/events.js isRetry), once joined done = false; forced = false; lastMode = prevMode;
     },
     get busy() { return !!st; },
     get cine() { return !!st && (st.mode === 'cine' || !!st.skipped); },
