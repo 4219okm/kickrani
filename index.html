@@ -79,14 +79,14 @@ button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px 
 #result.fail #rTitle{color:#ff5a6e}
 #mClock{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:10px;background:rgba(10,12,18,.6);color:#fff;font:900 26px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;z-index:5;pointer-events:none}#mClock.low{color:#ff5a6e}body.menu #mClock{display:none}
 #rMedal{font-size:18px;font-weight:900}#rNext{opacity:.85}.grades{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
-#evBanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.25 "Black Han Sans",sans-serif;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
-#evStrip{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);box-sizing:border-box;padding:5px 6px 5px 14px;border-radius:20px;background:rgba(8,12,22,.72);border-left:4px solid #a6d608;color:#fff;font:800 14px/1.2 "Noto Sans KR",sans-serif;white-space:nowrap;z-index:6;animation:evIn .3s ease-out}
+#evBanner{position:absolute;top:64px;left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.25 "Black Han Sans",sans-serif;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
+#evStrip{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);box-sizing:border-box;padding:4px 5px 4px 12px;border-radius:18px;background:rgba(8,12,22,.7);border-left:4px solid #a6d608;color:#fff;font:800 13px/1.2 "Noto Sans KR",sans-serif;white-space:nowrap;z-index:6;animation:evIn .3s ease-out}
 #evStrip.fail{border-left-color:#ff5a6e}#evText{overflow:hidden;text-overflow:ellipsis}
-#evAgain{margin:0;padding:5px 12px;border-radius:14px;font:900 13px/1.2 "Noto Sans KR",sans-serif;flex:none}
+#evAgain{margin:0;min-height:30px;padding:0 12px;border-radius:14px;font:900 13px/1.2 "Noto Sans KR",sans-serif;flex:none}
 body.menu #evBanner,body.menu #evStrip{display:none}
 .evHint{color:#cfd5df;font-size:14px}
 @keyframes evIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
-@media(max-width:700px){#evBanner{top:96px;font-size:15px;padding:7px 12px}#evStrip{bottom:58px;font-size:12px}}
+@media(max-width:700px),(max-height:500px){#evBanner{top:8px;max-width:48%;font-size:14px;padding:6px 11px}#evStrip{bottom:52px;font-size:12px}#evAgain{min-height:32px;font-size:12px}}
 #start{background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
 #start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
 #start::before{top:0}#start::after{bottom:0}
