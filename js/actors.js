@@ -246,10 +246,12 @@ export class Rider {
     frame(b[side + 'Hand'], V(side === 'Left' ? 1 : -1, 0, 0), V(0, -1, 0), along.applyQuaternion(q), palm.applyQuaternion(q));
   }
   // on foot, the scooter left behind (the coffee run, js/coffeerun.js): the walk cycle at speed, standing still below it
-  footPose(dt, speed) {
+  // hand: where the right hand reaches (a world point, e.g. a cup held out in front), or none
+  footPose(dt, speed, hand) {
     this.reset();
     if (speed > .05) { this.wt += dt * clamp(speed / 1.4, .3, 1.6); this.walk(this.wt); } else { this.it = (this.it || 0) + dt; this.idle(this.it); }
     this.model.position.set(0, 0, 0); this.model.rotation.set(0, Math.PI, 0); this.root.updateMatrixWorld(true);
+    if (hand) { const b = this.b; twoBone(b.RightArm, b.RightForeArm, b.RightHand, hand, this.root.localToWorld(V(.55, .8, .45))); this.root.updateMatrixWorld(true); }
   }
   // walking beside the scooter: walk cycle on the body, right hand pushing the handlebar (two-bone IK)
   walkPose(dt, speed) {

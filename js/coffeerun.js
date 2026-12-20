@@ -13,7 +13,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const XP = 10.0;                          // where the scooter is parked on the right walk, by the shopfronts (their faces at 11.8)
 const FACE = 11.8;
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 
 // a takeaway cup small enough to hold: plain white, a kraft sleeve, a dark lid
 function makeCup() {
@@ -43,7 +43,7 @@ export function createCoffeeRun(ctx) {
   }
   // street furniture in the way of the stop and the walk to the door goes (the shot cuts in as it does)
   function clearWay(D) {
-    const P = ctx.P, x0 = Math.min(P.x, XP) - .7, rects = [[x0, XP + .8, D.zp - .8, 1], [XP - .8, FACE - .1, D.z - 1.2, D.zp + 1.2]];
+    const P = ctx.P, x0 = Math.min(P.x, XP) - .7, rects = [[x0, XP + .8, D.zp - .8, 1], [XP - .8, FACE - .1, D.z - 1.2, D.zp + 1.2], [XP - 3.3, FACE - .1, D.z - 6.6, D.z]];   // the stop, the walk, where the cameras stand
     const hit = (x, z, hx = 0, hz = 0) => rects.some(([a, b, c, d]) => x + hx > a && x - hx < b && z + hz > c && z - hz < d);
     for (const o of ctx.scenery.slice()) {
       if (o === D.o || o.userData.lobby) continue;
@@ -134,59 +134,60 @@ export function createCoffeeRun(ctx) {
     } else if (ph.k === 'off' || ph.k === 'walkin') {
       if (!v.parked) { root.position.set(XP, gy, D.zp); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true); ctx.scene.attach(r.scooter); r.scooter.rotation.z = .1; v.parked = true; root.rotation.y = -Math.PI / 2; }
       let sp = 0;
-      if (ph.k === 'off') { const u = smooth(ph.u); root.position.set(lerp(XP, pA[0], u), gy + Math.sin(ph.u * Math.PI) * .12, lerp(D.zp, pA[1], u)); turn(-Math.PI / 2 + .3, 8); }
-      else {
+      if (ph.k === 'off') {
+        const u = smooth(ph.u); root.position.set(lerp(XP, pA[0], u), gy + Math.sin(ph.u * Math.PI) * .12, lerp(D.zp, pA[1], u)); turn(-Math.PI / 2 + .3, 8);
+        // the arrival shot pushes in a little as the rider steps off
+        look(lerp(XP - 2.4, XP - 1.9, u), gy + 1.15, lerp(D.zp - 7.2, D.zp - 6.2, u), XP + .2, gy + 1.0, D.zp, 48);
+      } else {
         const s = ph.u < .7 ? ph.u / .7 : 1, s2 = ph.u < .7 ? 0 : (ph.u - .7) / .3;
         const y = s2 > 0 ? walkTo(pB[0], pB[1], pC[0], pC[1], s2) : walkTo(pA[0], pA[1], pB[0], pB[1], s); turn(y, 9); sp = 1.6;
+        // cut: from up the walk, the rider coming to the door and turning in, the parked scooter behind them
+        look(XP - 1.3, gy + 1.6, D.z - 4.8, lerp(10.6, 11.4, smooth(ph.u)), gy + 1.2, D.z + .7, 50);
       }
       r.footPose(rdt, sp);
-      // from in front of the rider to over their shoulder, the door ahead
-      const k = ph.k === 'off' ? smooth(ph.u) * .5 : .5 + smooth(ph.u) * .5;
-      _a.set(lerp(XP - 2.4, XP - 1.9, k), lerp(gy + 1.15, gy + 1.75, k), lerp(D.zp - 7.2, D.zp + 3.8, k));
-      _b.set(lerp(XP, FACE, k), gy + lerp(1.0, 1.5, k), lerp(D.zp, D.z, k));
-      look(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, 50);
     } else if (inside) {
       const LB = ctx.LB, p = { x: 0, z: 0, yaw: 0, door: 0 };
-      let sp = 0;
+      let sp = 0, reach = 0;
       if (ph.k === 'counter') { const e = smooth(Math.min(1, ph.u * 1.15)); p.x = lerp(1.7, -1, e); p.z = lerp(-12.3, -15.45, e); p.yaw = ph.u < .75 ? .71 : lerp(.71, 0, smooth((ph.u - .75) / .25)); sp = ph.u < .87 ? 1.5 : 0; }
-      else if (ph.k === 'hand') { p.x = -1; p.z = -15.45; p.yaw = 0; }
+      else if (ph.k === 'hand') { p.x = -1; p.z = -15.45; p.yaw = 0; reach = ph.u < .45 ? 0 : ph.u < .62 ? smooth((ph.u - .45) / .17) : ph.u < .8 ? 1 - smooth((ph.u - .62) / .18) : 0; }
       else { const tu = smooth(ph.u / .35), wu = clamp((ph.u - .3) / .7, 0, 1); p.yaw = lerp(0, -2.47, tu); p.x = lerp(-1, 1.6, smooth(wu)); p.z = lerp(-15.45, -12.2, smooth(wu)); sp = wu > 0 ? 1.5 : 0; }
-      LB.stage(rdt, ctx.T, p); r.footPose(rdt, sp);
-      if (ph.k === 'hand') {
-        // the barista sets the cup on the counter, the rider takes it
-        if (!cup) cup = makeCup();
-        if (cup.parent !== LB.scene) LB.scene.add(cup);
-        if (ph.u < .5) { const e = smooth(ph.u / .5); cup.position.set(-1, lerp(1.02, 1.11, e) + Math.sin(e * Math.PI) * .08, lerp(-17.45, -16.2, e)); cup.rotation.set(0, 0, 0); }
-        else { if (!v.cupOn) { v.cupOn = true; ctx.sfx?.coffee?.(); } handCup(r); }
-        look(2.3, 1.5, -14.55, -1, 1.2, -16.6, 42);
-      } else {
-        if (v.cupOn) handCup(r);
-        const q = r.root.position; look(-3.3, 1.85, -18.3, lerp(q.x, 0, .2), 1.15, q.z + .5, 52);
-      }
+      LB.stage(rdt, ctx.T, p);
+      if (!cup) cup = makeCup();
+      if (cup.parent !== LB.scene) LB.scene.add(cup);
+      const onCounter = ph.k === 'counter' || ph.k === 'hand' && ph.u < .62;
+      if (ph.k === 'counter') cup.visible = false;
+      else if (onCounter) { cup.visible = true; const e = smooth(ph.u / .45); cup.position.set(-1.05, lerp(1.02, 1.11, e) + Math.sin(e * Math.PI) * .07, lerp(-17.45, -16.25, e)); cup.rotation.set(0, 0, 0); }
+      // the right hand reaches for the cup on the counter, then holds it out in front
+      const hold = holdAt(root), h = reach > 0 ? _d.set(-1.05, 1.17, -16.25).lerp(hold, 1 - reach) : hold;
+      r.footPose(rdt, sp, ph.k === 'counter' ? null : h);
+      if (!onCounter) { if (!v.cupOn) { v.cupOn = true; ctx.sfx?.coffee?.(); } handCup(r); }
+      if (ph.k === 'counter') look(3.4, 1.9, -9.2, lerp(root.position.x, -1, .4), 1.25, root.position.z - 1.2, 50);   // after the rider, the barista ahead
+      else if (ph.k === 'hand') look(2.6, 1.55, -15.2, -1, 1.22, -16.5, 40);                                           // the hand-over, side on
+      else look(3.0, 1.6, -8.6, root.position.x, 1.2, root.position.z, 46);                                           // coming back out, coffee in hand
     } else {
       // back out on the street: from the door to the scooter, on, and away
       if (!cup) cup = makeCup();
-      if (cup.parent !== ctx.scene) ctx.scene.add(cup); v.cupOn = true;
+      if (cup.parent !== ctx.scene) ctx.scene.add(cup); v.cupOn = true; cup.visible = true;
       if (ph.k === 'out') {
         const s = ph.u < .3 ? ph.u / .3 : 1, s2 = ph.u < .3 ? 0 : (ph.u - .3) / .7;
         const y = s2 > 0 ? walkTo(pB[0], pB[1], XP + .5, D.zp, s2) : walkTo(pC[0], pC[1], pB[0], pB[1], s);
         if (ph.t < .02) root.rotation.set(0, y, 0); else turn(y, 9);
-        r.footPose(rdt, ph.u < .92 ? 1.6 : 0);
-      } else if (ph.k === 'mount') {
-        if (ph.u < .55) { const u = ph.u / .55; root.position.set(lerp(XP + .5, XP, smooth(u)), gy + Math.sin(u * Math.PI) * .18, D.zp); turn(0, 12); r.footPose(rdt, 0); }
-        else {
-          if (v.parked) { root.position.set(XP, gy, D.zp); root.rotation.set(0, 0, 0); root.add(r.scooter); r.scooter.position.set(0, 0, 0); r.scooter.rotation.set(0, 0, 0); v.parked = false; }
-          root.rotation.set(0, 0, 0); r.pose(rdt, { lean: 0, airborne: false, boost: false, crouch: 0 });
-        }
+        r.footPose(rdt, ph.u < .92 ? 1.6 : 0, holdAt(root));
+      } else if (ph.k === 'mount' && ph.u < .55) {
+        const u = ph.u / .55; root.position.set(lerp(XP + .5, XP, smooth(u)), gy + Math.sin(u * Math.PI) * .18, D.zp); turn(0, 12); r.footPose(rdt, 0, holdAt(root));
       } else {
-        root.position.set(XP, gy, D.zp - 4 * ph.t * ph.t); root.rotation.set(-.02, 0, 0);
-        r.pose(rdt, { lean: 0, airborne: false, boost: false, crouch: .1 });
-        for (const w of r.scooter.userData.wheels) w.rotation.x -= 8 * ph.t * rdt / .13;
+        if (v.parked) { root.add(r.scooter); r.scooter.position.set(0, 0, 0); r.scooter.rotation.set(0, 0, 0); v.parked = false; }
+        const t = ph.k === 'ride' ? ph.t : 0;
+        root.position.set(XP, gy, D.zp - 4 * t * t); root.rotation.set(ph.k === 'ride' ? -.02 : 0, 0, 0);
+        r.pose(rdt, { lean: 0, airborne: false, boost: false, crouch: ph.k === 'ride' ? .1 : 0 });
+        for (const w of r.scooter.userData.wheels) w.rotation.x -= 8 * t * rdt / .13;
       }
       handCup(r);
-      look(7.1, gy + 1.55, D.z - 5.6, 10.3, gy + 1.0, D.z + 1.0, 50);
+      look(8.0, gy + 1.5, D.z - 3.4, 10.55, gy + 1.05, D.z + 1.2, 46);   // out of the door, on, and past the camera
     }
   }
+  // where the right hand holds the cup while walking: out in front, at the waist
+  function holdAt(root) { root.updateMatrixWorld(true); return root.localToWorld(_e.set(.19, 1.06, -.3)); }
   // the cup in the right hand: in the palm, upright
   function handCup(r) {
     if (!cup) return;
@@ -229,7 +230,7 @@ export function createCoffeeRun(ctx) {
     get inside() { return !!st && st.mode === 'cine' && CP.inside(st.tl, st.t); },
     // dev (#dev): the state, a way to get there, the device's flag
     dev: {
-      get state() { const ph = st && st.tl ? CP.at(st.tl, st.t) : null; return { active: !!st, mode: st ? st.mode : null, phase: st ? (st.mode === 'quick' ? 'quick' : ph.k) : null, t: st ? +st.t.toFixed(2) : 0, letterbox: !!st && (st.mode === 'cine' || !!st.skipped), seen: seen.get(), retry, done, door: st && st.D ? { z: +st.D.z.toFixed(1), name: st.D.name } : null, total: st && st.tl ? +st.tl.total.toFixed(2) : 0 }; },
+      get state() { const ph = st && st.tl ? CP.at(st.tl, st.t) : null; return { active: !!st, mode: st ? st.mode : null, phase: st ? (st.mode === 'quick' ? 'quick' : ph.k) : null, t: st ? +st.t.toFixed(2) : 0, u: ph ? +ph.u.toFixed(3) : 0, letterbox: !!st && (st.mode === 'cine' || !!st.skipped), seen: seen.get(), retry, done, door: st && st.D ? { z: +st.D.z.toFixed(1), name: st.D.name } : null, total: st && st.tl ? +st.tl.total.toFixed(2) : 0 }; },
       force(d = CP.ON[0] + 5) { done = false; ctx.jump(d); },
       resetSeen() { seen.reset(); },
       setRetry(v) { retry = !!v; }
