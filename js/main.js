@@ -1188,7 +1188,7 @@ const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, 
   },
   resume() { sim.seed(EV.isRetry ? hashSeed(evSalt, ++evN, 7) : hashSeed(evSalt, ++evN)); weatherNext = Math.max(weatherNext, 300); }
 });
-$('evAgain').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE.retry(); }); if (MOB) $('evAgain').textContent = L('다시');   // a phone has the button, no key
+$('evAgain').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'play') RIDE.retry(); }); if (MOB) $('evAgain').textContent = L('다시');   // a phone has the button, no key
 // a fixed sky from js/sky.js: its weather from the first frame, no fading in
 function setSky(id) {
   skyP = SKY.PRESETS[id] || null; if (!skyP) return;
