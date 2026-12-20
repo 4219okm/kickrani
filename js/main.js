@@ -1175,7 +1175,7 @@ function startMission(id) {
 function beginRun(def) {
   run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = def.id; starts++; MFX.begin(def, run);
   ghostRec = []; ghostData = SV.ghost(def.id);
-  if (ghostData && !ghost && rider) ghost = HO.makeGhost(rider.root);
+  // the best run's track is still saved and read (ghostData), but no see-through rider is drawn: players took it for someone else
   if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
 }
 /* ---------- the ride's events (js/events.js): zone 1's missions come up on the loop while riding; after one, the ride goes on ---------- */
@@ -1217,13 +1217,14 @@ function setHand(D) {
   scene.add(ring, post); warm(ring); warm(post);
 }
 function doFall() {
-  const def = run.def; MS.fall(run); TW.fell();
-  dist = Math.max(def.d0, dist - 60); sim.seed(hashSeed(def.seed, Math.floor((dist - def.d0) / 100)));
-  speed = 18; boost = 0; combo = 0; comboT = 0;
-  Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0 }); camGY = P.gy;
-  dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
-  shake = .6; A.SFX.crash(); pop('넘어짐 +3초', '#ff5a6e');
-  const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
+  // where it happened: the rider is not taken back or set in the middle of the path. A hard slow-down and a knock a little
+  // away from what was hit, then a moment of invulnerability to ride on through it; the world goes on as it was
+  MS.fall(run); TW.fell();
+  const o = lastHit && lastHit.o, ox = o && o.g ? o.g.position.x : null, c = CO.px(dist), half = Math.max(.6, CO.phw(dist) - .6);
+  const away = ox == null ? 0 : P.x >= ox ? .6 : -.6, x = Math.min(c + half, Math.max(c - half, P.x + away));
+  speed = Math.min(speed, 7); boost = 0; combo = 0; comboT = 0;
+  Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, steer: 0, inv: 1.5 });
+  shake = .6; hitFx = .6; A.SFX.crash(); pop('넘어짐 +3초', '#ff5a6e');
 }
 function finishMission() {
   const res = run.res = MS.finish(run), id = runId, ev = run.ev; dropHand(); if (!ev) { mode = 'over'; A.musicStop(); }
