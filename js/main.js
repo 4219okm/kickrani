@@ -1078,7 +1078,7 @@ function start(d0) {
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
-  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
+  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -1223,13 +1223,18 @@ function setHand(D) {
   scene.add(ring, post); warm(ring); warm(post);
 }
 function doFall() {
-  // where it happened: the rider is not taken back or set in the middle of the path. A hard slow-down and a knock a little
-  // away from what was hit, then a moment of invulnerability to ride on through it; the world goes on as it was
+  // where it happened: the rider is not taken back to the middle of the path. They are thrown back just clear of what they hit
+  // and stop there, get up (P.down) and ride on from a standstill: what stands in the way still has to be steered around
   MS.fall(run); TW.fell();
-  const o = lastHit && lastHit.o, ox = o && o.g ? o.g.position.x : null, c = CO.px(dist), half = Math.max(.6, CO.phw(dist) - .6);
-  const away = ox == null ? 0 : P.x >= ox ? .6 : -.6, x = Math.min(c + half, Math.max(c - half, P.x + away));
-  speed = Math.min(speed, 7); boost = 0; combo = 0; comboT = 0;
-  Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, steer: 0, inv: 1.5 });
+  const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
+  let k = 0;   // how far back to be clear of it, and a little more
+  if (o && DIM[o.t]) { const hz = o.g.userData.len ? o.g.userData.len / 2 : DIM[o.t][1]; k = hz + .55 - Math.abs(o.g.position.z) + .6; }
+  else if (h && h.col) k = h.col.hz + .45 - Math.abs(h.at.position.z + (h.col.z || 0)) + .6;
+  if (k > 0) { dist -= k; for (const s of scenery) s.position.z -= k; for (const d of dyn) d.g.position.z -= k; }
+  const c = CO.px(dist), half = Math.max(.6, CO.phw(dist) - .6);
+  const away = ox == null ? 0 : P.x >= ox ? .3 : -.3, x = Math.min(c + half, Math.max(c - half, P.x + away));
+  speed = 0; boost = 0; combo = 0; comboT = 0;
+  Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, steer: 0, inv: .8, down: .8 });
   shake = .6; hitFx = .6; A.SFX.crash(); pop('넘어짐 +3초', '#ff5a6e');
 }
 function finishMission() {
@@ -1355,8 +1360,9 @@ function stepIn(dt) {
   RIDE.step(dt);
   const capK = cruise(run && run.off ? dist - run.off : dist, speed);   // an event on a later lap keeps its mission's pace
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
-  const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
-  speed += (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
+  P.down = Math.max(0, (P.down || 0) - dt);   // getting up after a fall on a mission: no speed until then
+  const target = P.down > 0 ? 0 : P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
+  speed = P.down > 0 ? 0 : speed + (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
   const dz = speed * dt; dist += dz; score += dz * (1 + combo * .1);
   const pb = batt; if (!P.walk && !run) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));

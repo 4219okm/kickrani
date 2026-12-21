@@ -26,16 +26,28 @@ test('noBatteryDrainInMission: the battery stays full on a mission', () => withG
 }));
 // a fall happens where the rider is: no jump 60 m back, no snap to the middle of the path. The rider slows hard, is knocked a
 // little aside, and rides on through what was hit (a moment of invulnerability); still +3 s
-test('fallInPlace: a crash on a mission slows the rider where they are, off-centre stays off-centre', () => withGame(async p => {
+test('fallInPlace: a crash on a mission stops the rider where they are, off-centre stays off-centre', () => withGame(async p => {
   const r = await p.evaluate(() => {
     __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0;
     const c = __K.P.cx, x0 = c + 1.2; __K.P.x = __K.P.cx = x0; const d = __K.st.dist, v = __K.st.speed; __K.crash('ped');
-    return { mode: __K.st.mode, falls: __K.run.falls, dd: __K.st.dist - d, pen: __K.run.penalty, x: __K.P.x, x0, c, v0: v, v: __K.st.speed, inv: __K.P.inv };
+    return { mode: __K.st.mode, falls: __K.run.falls, dd: __K.st.dist - d, pen: __K.run.penalty, x: __K.P.x, x0, c, v0: v, v: __K.st.speed, inv: __K.P.inv, down: __K.P.down };
   });
   assert.equal(r.mode, 'play'); assert.equal(r.falls, 1); assert.equal(r.pen, 3);
   assert.ok(Math.abs(r.dd) < 1, 'stays where it fell ' + JSON.stringify(r));
   assert.ok(Math.abs(r.x - r.x0) < 1 && Math.abs(r.x - r.c) > .5, 'not put back in the middle ' + JSON.stringify(r));
-  assert.ok(r.v < r.v0 * .5, 'slowed ' + JSON.stringify(r)); assert.ok(r.inv > 1, 'a moment to ride through');
+  assert.equal(r.v, 0, 'stopped ' + JSON.stringify(r)); assert.ok(r.down > .5, 'a moment to get up ' + JSON.stringify(r));
+}));
+test('fallBlocks: hitting a cone on a mission stops the rider in front of it; riding straight on never gets past it', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    __K.setAuto(false); __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0;
+    const g = __K.ACT.cone(); g.position.set(__K.P.x, __K.P.gy, -8); __K.scene.add(g); __K.dynList.push({ g, t: 'cone', v: 0, x: __K.P.x });
+    let passed = false, vAfter = null, f0 = __K.run.falls;
+    for (let i = 0; i < 240; i++) { __K.sim(1 / 60); if (g.position.z > .5) passed = true; if (vAfter == null && __K.run.falls > f0) vAfter = __K.st.speed; }
+    return { passed, vAfter, falls: __K.run.falls - f0, z: g.position.z };
+  });
+  assert.ok(r.falls >= 1, 'it hit the cone ' + JSON.stringify(r));
+  assert.ok(r.vAfter < .5, 'stopped at the fall ' + JSON.stringify(r));
+  assert.equal(r.passed, false, 'never rode through it ' + JSON.stringify(r));
 }));
 test('fallTwice: two falls add 6 s and keep the rider at or past the start', () => withGame(async p => {
   const r = await p.evaluate(() => {
