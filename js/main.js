@@ -29,6 +29,7 @@ import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
 import * as EV from './events.js';
+import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
@@ -1290,6 +1291,7 @@ function showResult(res) {
   const g = res.grades; $('rGrades').textContent = `PERFECT ${g.PERFECT} · GOOD ${g.GOOD} · SLOPPY ${g.SLOPPY} · MISS ${g.MISS} · ${L('넘어짐')} ${res.falls}`
     + (def.cups ? ` · ${L('황금 컵')} ${res.cups}/${def.cups.at.length}` : def.ramps ? ` · ${L('묘기')} ${res.tricks}` : '') + (res.badge ? ` · ★ ${L('배지 획득')}` : '');
   $('rNextMission').hidden = !nextOf(runId);
+  $('rShare').textContent = L('공유하기');
   if (MOB) { $('rAgain').textContent = L('다시'); $('rNextMission').textContent = L('다음 임무'); $('rList').textContent = L('목록'); }   // a phone has buttons, no keys
   $('over').hidden = true; $('result').hidden = false; document.body.classList.add('menu'); $('rAgain').focus();
 }
@@ -1302,6 +1304,14 @@ function resultKey(code) {   // Enter / R again, N the next mission, Esc the lis
 $('missionsBtn').onclick = openZones;
 $('mBack').onclick = () => { $('missions').hidden = true; openZones(); };
 $('zBack').onclick = () => { $('zones').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; mode = 'title'; $('missionsBtn').focus(); };
+// share the result: the system share sheet on a phone, else the clipboard. The game sends nothing itself.
+if (SH.FEEDBACK_URL) { $('rFeedback').href = SH.FEEDBACK_URL; $('rFeedback').hidden = false; }
+$('rShare').onclick = async () => {
+  const b = $('rShare'), r = run && run.res; if (!r) return;
+  const text = SH.shareText({ name: run.def.name[LANG === 'en' ? 'en' : 'ko'], time: r.time, medal: r.medal, lang: LANG });
+  try { if (navigator.share) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); b.textContent = L('복사했어요'); }
+  catch (e) { if (e && e.name !== 'AbortError') b.textContent = L('공유하지 못했어요'); }
+};
 $('rAgain').onclick = () => resultKey('KeyR'); $('rNextMission').onclick = () => resultKey('KeyN'); $('rList').onclick = () => resultKey('Escape');
 // once a step on a mission: the clock, a fall from the step before, the ring ahead and its hand-off, the end
 function missionStep(dt) {

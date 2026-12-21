@@ -32,3 +32,11 @@ test('bestPersists: after a reload the list shows the best time', () => withGame
   await reopen(p, 'lang=ko'); await p.click('#missionsBtn'); await p.click('#zPangyo');
   assert.match(await p.textContent('#missions'), /\d+\.\d초/);
 }));
+test('shareCard: the result screen shares the mission, time and link; with no share sheet it copies them', () => withGame(async p => {
+  await finish(p); await p.waitForSelector('#rShare', { state: 'visible', timeout: 30000 });
+  await p.click('#rShare'); await p.waitForFunction(() => window.__copied, null, { timeout: 3000 });
+  const s = await p.evaluate(() => window.__copied);
+  assert.match(s, /노트북 배달|Laptop Run/); assert.ok(s.includes('https://4219okm.github.io/kickrani/'));
+  assert.match(await p.textContent('#rShare'), /복사|Copied/);
+  assert.equal(await p.evaluate(() => document.getElementById('rFeedback').hidden), true);   // no feedback page yet: no link
+}, { init: () => { Object.defineProperty(navigator, 'share', { value: undefined }); Object.defineProperty(navigator, 'clipboard', { value: { writeText: s => { window.__copied = s; return Promise.resolve(); } } }); } }));

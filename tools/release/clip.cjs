@@ -9,10 +9,11 @@ const K = require('../../docs/autodrive/tools/kick.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clip-')), b = await K.launch();
   try {
     const p = await K.open(b, { width: 1280, height: 900 });
-    await p.evaluate(w => { window.__ql = 6; __K.setAuto(true); if (w === 'classic') __K.start(); else __K.startMission(w); }, what);
+    // the clock stops before the top quality is turned on: drawn at the top quality a frame can take seconds here, and a pause a second ahead would already be past
+    { const t0 = await p.evaluate(() => Date.now()); await p.clock.install({ time: t0 }); await p.clock.pauseAt(t0 + 5000); }
+    await p.evaluate(w => { window.__ql = 0; __K.setAuto(true); if (w === 'classic') __K.start(); else __K.startMission(w); }, what);
     await p.addStyleTag({ content: '.ctl{display:none!important}' });   // no buttons in the picture
     const game = p.locator('#box');
-    await p.clock.install(); await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000));
     const n = Math.round(+secs * 30), sk = Math.round(+skip * 30);
     for (let i = 0; i < sk + n; i++) {
       await p.clock.runFor(1000 / 30);

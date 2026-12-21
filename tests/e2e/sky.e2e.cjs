@@ -42,3 +42,11 @@ test('missionBringsItsSky: 1-1 rides under the clear October sky; the classic ri
   assert.equal(r.m, r.oct); assert.equal(r.classic, null);
   assert.deepEqual(errors, []);
 }));
+test('shaftsNeverNegative: at the top quality the light shafts add light, never take it away (1-6 at sunset, where the screen went red)', () => withGame(async p => {
+  await p.evaluate(() => { window.__ql = 0; __K.setAuto(true); __K.startMission('1-6'); __K.sim(30.5); });
+  await p.waitForTimeout(800);
+  const min = await p.evaluate(() => { const P = __K.POST, T = __K.THREE, S = P.rayB, w = S.width, h = S.height, b = new Uint16Array(4); let m = Infinity;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { __K.R.readRenderTargetPixels(S, Math.floor(w * (i + .5) / 12), Math.floor(h * (j + .5) / 12), 1, 1, b); m = Math.min(m, T.DataUtils.fromHalfFloat(b[0])); }
+    return m; });
+  assert.ok(min >= 0, `shaft mask went to ${min}`);
+}));
