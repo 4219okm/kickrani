@@ -1053,7 +1053,7 @@ async function enterLobby() {
 }
 async function exitLobby() {
   if (lobbyBusy) return; lobbyBusy = true; mode = 'pause'; await fade(1);
-  LB.leave(scene); viewScene = scene; cam.fov = 70; cam.updateProjectionMatrix(); camPos.set(P.x, P.gy + 3, 6);
+  LB.leave(scene); viewScene = scene; cam.fov = 70; cam.updateProjectionMatrix(); camPos.set(P.x, P.gy + CAM_H, CAM_B);
   mode = 'play'; last = performance.now(); lobbyBusy = false; pops = []; pop('다시 거리로 · ↓ 킥보드 타기', '#ffd23f'); await fade(0, 500);
 }
 // the bell (Q, the bell button): bell.js. Its chain goes to the mission's chain; on the classic ride it is only counted
@@ -1346,6 +1346,7 @@ function missionStep(dt) {
         if (run.hs[run.next] + 300 <= run.def.d1 - 60) { run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
         else { run.next++; pop('MISS', '#ff5a6e'); } } }   // no stop left before the end: that customer is lost
     }
+    hand.ring.visible = !hand.judged || z < 0;   // ridden through: its pillar would sweep through the camera (the shuttle's ring is ahead again after a miss)
     if (z > 20) dropHand();
   }
   if (run.state === 'run' && run.next >= run.hs.length && dist >= run.def.d1) { finishMission(); return true; }
@@ -1707,24 +1708,43 @@ function updatePlayerVisual(dt, look) {
   rider.scooter.userData.screen.visible = true;
 }
 
-// cinematic chase camera: intro swoop, spring-lagged lateral follow with yaw into turns,
-// boost pull-back, near-miss punch-in, jump crane, crash orbit and a speed-scaled handheld drift
+// chase camera at eye level: low behind the rider, looking along the road, so the backs of the cars and the people ahead
+// are seen as a rider sees them. Intro swoop, spring-lagged lateral follow with yaw into turns, boost pull-back,
+// near-miss punch-in, jump crane, crash orbit and a speed-scaled handheld drift
 const CAM_IN = 2.6;   // seconds the opening swoop takes
+const CAM_H = 2.1, CAM_B = 3.6;   // metres above the road and behind the rider: just over the helmet (1.7 m), so what is straight ahead shows above it
+// Low as it is, the camera could end up inside something tall the rider has just squeezed past (a bus, a kiosk, a shelter):
+// the nearest x beside whatever stands across (x, z) and reaches up to y. The room it keeps grows over the last 6 m before the
+// thing comes level (the camera is wedged aside, not thrown), and it stays on the side it is on
+function camAside(x, y, z) {
+  const out = (ox, oz, hx, hz, top) => { const r = (hx + .55) * clamp((hz + 6.7 - Math.abs(oz - z)) / 6, 0, 1); if (top > y - .2 && Math.abs(ox - x) < r) x = ox + (x >= ox ? r : -r); };
+  // sizes as the hit test has them: a private car is as tall as its model (most pass under the camera, a van does not)
+  for (const o of dyn) { const D = DIM[o.t], g = o.g, u = g.userData; if (D && !o.dead) out(g.position.x, g.position.z, Math.max(D[0], (u.w || 0) / 2), u.len ? u.len / 2 : D[1], g.position.y + (o.t === 'bus' || u.kind === 'bus' ? 3.4 : u.h || D[2])); }
+  for (const o of scenery) { const cs = o.userData.cols; if (cs && Math.abs(o.position.z - z) < 16) for (const c of cs) out(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz, o.position.y + c.h); }
+  return x;
+}
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
   camIntro += rdt; camPunch = Math.max(0, camPunch - rdt * 2.2);
   const sp = clamp((speed - 24) / 30, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 3 + .3) : 0;
-  let fovT = 74 + (speed - 24) * .55 + bo * 10 - camPunch * 6 - (mode === 'title' ? 12 : 0);
+  let fovT = 72 + (speed - 24) * .4 + bo * 8 - camPunch * 4 - (mode === 'title' ? 12 : 0);   // down here the road already rushes past: less widening than from above
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
-  camVX += ((u - camLagX) * 20 - camVX * 9) * rdt; camLagX += camVX * rdt;
-  const bx = CO.px(dist - 6), ax = CO.px(dist + 22 + sp * 4), by = CO.py(dist - 5), ay = CO.py(dist + 20);
+  camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
+  const back = CAM_B + sp * .5 + bo - camPunch * .5;
+  const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
-  const want = _v.set(bx + camLagX * .8 - P.lean * 1.4, camGY + 4.1 + P.y * .35 - sp * .25 - bo * .35 + (P.air ? .4 : 0) - (P.indoor ? .3 : 0), 6.2 + sp * .6 + bo * 1.2 - camPunch * 1.2);
-  const look = camLook.set(ax + u * .8 + P.vx * .1, camGY * .3 + ay * .7 + .4 + P.y * .55, -22 - sp * 4);
+  // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
+  // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
+  const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
+  const want = _v.set(bx + camLagX * .85 - P.lean * .8, Math.max(by + 1.3, camGY + CAM_H + climb + P.y * .8 + (P.air ? .25 : 0)), back);
+  const look = camLook.set(ax + u * .85 + P.vx * .1, camGY * .3 + ay * .7 + 1.05 + P.y * .8, -26 - sp * 4);
+  // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
+  { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
+  if (mode === 'play') want.x = camAside(want.x, want.y, want.z);
   if (mode === 'play' && camIntro < CAM_IN) { // the run opens on the rider's face: from the front quarter, round the side, into the chase position
     const t = smooth(clamp(camIntro / CAM_IN, 0, 1)), a = (1 - t) * 2.3, r = lerp(2.8, 5, t), lt = smooth(clamp((t - .4) / .6, 0, 1));   // eyes stay on the rider until the camera is round the side
     want.set(lerp(P.x + Math.sin(a) * r, want.x, t), lerp(P.gy + 1.3, want.y, t), lerp(Math.cos(a) * r, want.z, t));
@@ -1737,19 +1757,21 @@ function updateCamera(dt, rdt) {
     const fx = cine ? cineG.position.x : P.x, fz = cine ? cineG.position.z : 0, fy = (cine ? Math.max(P.gy + .5, cineG.position.y) : P.gy + .8) - (cam.aspect < 1 ? 1.3 : .8);
     want.set(fx + Math.sin(a) * r, P.gy + 1.9 + Math.min(1.2, camCrashT * .5), fz + Math.cos(a) * r); look.set(fx, fy, cine ? cineG.position.z : 0); fovT = 58;
   } else camCrashT = -1;
-  // narrow (portrait) screens keep the same horizontal view as a 3:2 screen
-  const fovF = cam.aspect < 1.5 && mode !== 'over' ? Math.min(104, 2 * Math.atan(Math.tan(fovT * Math.PI / 360) * 1.5 / cam.aspect) * 180 / Math.PI) : fovT;
+  // narrow (portrait) screens keep the same horizontal view as a 3:2 screen, up to a limit: on a tall phone a wider lens makes
+  // the rider and the cars ahead small and far away (the limit opens a little with speed and the boost, so they are felt there too)
+  const fovF = cam.aspect < 1.5 && mode !== 'over' ? Math.min(90 + (fovT - 72) * .45, 2 * Math.atan(Math.tan(fovT * Math.PI / 360) * 1.5 / cam.aspect) * 180 / Math.PI) : fovT;
   cam.fov += (fovF - cam.fov) * k(mode === 'play' && camIntro < CAM_IN ? 20 : 3.5); cam.updateProjectionMatrix();
   const snap = mode === 'play' && camIntro < CAM_IN;
-  camPos.x += (want.x - camPos.x) * (snap ? 1 : k(6)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.air ? 3 : 6)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
+  camPos.x += (want.x - camPos.x) * (snap ? 1 : k(9)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.air ? 8 : 6)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
+  if (mode === 'play' && !snap) camPos.x = camAside(camPos.x, camPos.y, camPos.z);
   // handheld drift + road vibration + impact shake
   const play = mode === 'play';
-  const vib = play && !P.air ? .004 + speed * .00028 + bo * .012 : 0, sh = shake * shake * .35, dr = play ? .05 + sp * .05 : .02;
+  const vib = play && !P.air ? .0025 + speed * .00017 + bo * .007 : 0, sh = shake * shake * .3, dr = play ? .03 + sp * .03 : .02;   // close to the road a little goes a long way
   const dx = Math.sin(T * .7) * dr + Math.sin(T * 1.9) * dr * .4, dy = Math.sin(T * 1.1 + 1) * dr * .6;
   cam.position.set(camPos.x + dx + fxRnd(-1, 1) * (vib + sh), camPos.y + dy + fxRnd(-1, 1) * (vib + sh), camPos.z);
   cam.lookAt(look);
   // yaw into the turn and roll with the lean (banking like a bike cam)
-  camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .4 - P.vx * .0025 : 0) - camRoll) * k(5);
+  camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .22 - P.vx * .0013 : 0) - camRoll) * k(5);   // the horizon is across the middle now: a small bank reads as plenty
   cam.rotateY(camYaw); cam.rotateZ(camRoll);
   shake = Math.max(0, shake - rdt * 1.6);
 }
@@ -2094,7 +2116,7 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   hud: hudLog, hudText, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },

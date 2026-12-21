@@ -15,5 +15,5 @@ export function bridgeStep(s, dist) {
 export const bridgeGain = streak => Math.min(.5, .22 + .07 * Math.max(0, streak - 1));
 export function bridgeFall(s) { s.streak = 0; }
 // v: the deer's position projected to the screen (x, y -1..1, z < 1 in front of the camera); far: its distance from the rider (m)
-export const PHOTO = { edge: .85, near: 8, far: 32 };
+export const PHOTO = { edge: .85, near: 8, far: 48 };   // far: a phone's lens is narrow, the deer on the bank comes into the picture some way ahead
 export const photoOk = (v, far) => v.z < 1 && Math.abs(v.x) < PHOTO.edge && Math.abs(v.y) < PHOTO.edge && far >= PHOTO.near && far <= PHOTO.far;

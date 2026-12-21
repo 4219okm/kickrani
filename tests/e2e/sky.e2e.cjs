@@ -6,13 +6,15 @@ const { withGame } = require('./lib.cjs');
 
 const IDS = ['oct-clear', 'late-summer-evening', 'winter-sunset', 'equinox-gold', 'cherry-morning', 'morning-fog', 'monsoon-drizzle', 'city-night'];
 
-// the mean colour of the upper half of the next drawn frame, with the camera turned up to the sky
+// the mean colour of the upper half of a drawn frame, with the camera above the roofs looking 30 degrees up at the sky ahead
+// (a fixed view: what the riding camera happens to frame at the start says more about the street than about the sky)
 const grab = () => new Promise(res => {
   const P = __K.POST, R = __K.R;
-  if (!P._grab) { const r = P.render.bind(P); P.render = (s, c) => { if (P._want) c.rotateX(.5); r(s, c); if (P._want) { const w = P._want; P._want = null; w(); } }; P._grab = 1; }
-  let n = 0;
+  if (!P._grab) { const r = P.render.bind(P); P.render = (s, c) => { r(s, c); if (P._want) { const w = P._want; P._want = null; w(); } }; P._grab = 1; }
+  let n = 0; window.__camO = { fov: 60, p: [0, 60, 0], l: [0, 66, -10] };
   P._want = function again() {
-    if (++n < 3) { P._want = again; return; }   // let a frame or two settle
+    if (++n < 4) { P._want = again; return; }   // let a frame or two settle
+    window.__camO = null;
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 36; const g = cv.getContext('2d');
     g.drawImage(R.domElement, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 18).data; let r = 0, gg = 0, b = 0;
     for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }

@@ -51,5 +51,5 @@ test('photo: the deer counts only when on screen and at a distance; never for ge
   assert.equal(TR.photoOk({ x: .95, y: .2, z: .9 }, 15), false, 'off the edge');
   assert.equal(TR.photoOk({ x: 0, y: 0, z: 1.2 }, 15), false, 'behind the camera');
   assert.equal(TR.photoOk({ x: 0, y: 0, z: .9 }, 4), false, 'too close: no score for coming near');
-  assert.equal(TR.photoOk({ x: 0, y: 0, z: .9 }, 45), false, 'too far');
+  assert.equal(TR.photoOk({ x: 0, y: 0, z: .9 }, 60), false, 'too far');
 });
