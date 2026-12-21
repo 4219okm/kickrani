@@ -1120,6 +1120,11 @@ function updateCrash(rdt) {
   if (g.position.y <= floor) { g.position.y = floor; c.vy = c.vy < -3 ? -c.vy * .22 : 0; const f = 1 - Math.min(1, 3.5 * dt); c.vx *= f; c.vz *= f; }
   c.rot = -2.5 * Math.PI * (1 - Math.pow(1 - p, 2.2));   // forward over the head, once, and down flat on the front
   g.rotation.set(c.rot, 0, c.side * .3 * p);
+  // the riding crouch stays on through the tumble: lying on the front, its head, hands and knees would reach under the road.
+  // The lowest joint (less the flesh around it) sets how high the body lies
+  g.updateMatrixWorld(true); let low = Infinity;
+  for (const n in rider.b) { const y = rider.b[n].getWorldPosition(_v).y - (n.startsWith('Head') ? .1 : .05); if (y < low) low = y; }
+  if (low < P.gy) { g.position.y += P.gy - low; if (c.vy < 0) c.vy = 0; }
   const r = rider.root; r.position.z += c.sv * dt; c.sv *= 1 - Math.min(1, 2.2 * dt);
   r.position.y += (P.gy - r.position.y) * Math.min(1, dt * 8); r.rotation.x *= 1 - Math.min(1, dt * 6);
   r.rotation.z += (c.side * 1.45 - r.rotation.z) * Math.min(1, dt * 5);

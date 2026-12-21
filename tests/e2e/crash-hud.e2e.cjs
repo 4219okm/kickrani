@@ -63,3 +63,9 @@ test('itemPickupFx: a battery shows as a glow and an icon flying to its gauge, w
   assert.ok(r.edge > 0, 'edge glow: ' + r.edge);
   assert.ok(!r.pops.some(t => t.includes('배터리')), 'no notice line: ' + r.pops);
 }));
+test('crashLandsOnTheGround: after the crash tumble no part of the rider is under the road (the head and hands sank into it)', () => withGame(async p => {
+  const low = await p.evaluate(() => { __K.start(); __K.sim(4); __K.crash('car'); const v = new __K.THREE.Vector3(), b = __K.rider.b; let m = Infinity, who = '';
+    for (let i = 0; i < 240; i++) { __K.crashStep(1 / 60); if (i > 60) { __K.scene.updateMatrixWorld(true); for (const n in b) { const r = /Head/.test(n) ? .1 : .05, y = b[n].getWorldPosition(v).y - r - __K.P.gy; if (y < m) { m = y; who = n; } } } }
+    return [+m.toFixed(3), who]; });
+  assert.ok(low[0] >= -0.02, `${low[1]} is ${-low[0]} m under the road`);
+}));
