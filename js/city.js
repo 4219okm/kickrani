@@ -572,39 +572,6 @@ export function building(o) {
   g.position.x = o.x ?? (o.side > 0 ? 13 + w / 2 + rnd(0, 4) : -(22 + w / 2 + rnd(0, 4)));
   return g;
 }
-// A real building outline from the map (any shape: the V and cross plans of the apartment towers too), extruded.
-// pts: flat [x, z, x, z, ...] around the centre; walls carry the facade tiles by the metre, a parapet and a flat roof on top.
-export function footprint(pts, h, m = pick(FAC)) {
-  const g = new THREE.Group(); g.userData.own = 1;
-  const P = []; for (let i = 0; i < pts.length; i += 2) P.push(new THREE.Vector2(pts[i], pts[i + 1]));
-  if (THREE.ShapeUtils.isClockWise(P)) P.reverse();   // counter-clockwise in (x, z): outward normal of edge a->b is (dz, -dx)
-  const TW = TX.BAYS * TX.BAY_W, TH = TX.FLOORS * TX.FLOOR_H, pod = Math.min(4.5, h * .2);
-  const walls = (y0, y1, mat, grow = 0, uvOn = true) => {
-    const pos = [], uv = [], nor = []; let run = 0;
-    for (let i = 0; i < P.length; i++) {
-      const a = P[i], b = P[(i + 1) % P.length], L = a.distanceTo(b); if (L < .05) continue;
-      const nx = (b.y - a.y) / L, nz = -(b.x - a.x) / L, ax = a.x + nx * grow, az = a.y + nz * grow, bx = b.x + nx * grow, bz = b.y + nz * grow;
-      pos.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y0, az, ax, y1, az, bx, y1, bz);   // wound to face outward
-      const u0 = run / TW, u1 = (run + L) / TW, v0 = uvOn ? y0 / TH : 0, v1 = uvOn ? y1 / TH : 1; run += L;
-      uv.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1);
-      for (let k = 0; k < 6; k++) nor.push(nx, 0, nz);
-    }
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const o = mesh(gg, mat); g.add(o); return o;
-  };
-  const cap = (y, mat) => {
-    const tri = THREE.ShapeUtils.triangulateShape(P, []), pos = [];
-    for (const [i, j, k] of tri) for (const q of [i, k, j]) pos.push(P[q].x, y, P[q].y);   // wound to face up
-    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.computeVertexNormals();
-    g.add(mesh(gg, mat, 0, 0, 0, false, true));
-  };
-  walls(0, pod, C.lobby, .3, false);          // glazed ground floor, a little proud of the tower
-  walls(pod, h, m);
-  walls(h, h + 1.1, C.metal, .12, false);     // parapet
-  cap(h + .02, C.roof);
-  return g;
-}
 /* ---------- landmarks near Pangyo station (from the satellite view) ---------- */
 export function curveTower() {
   const g = new THREE.Group(); g.userData.own = 1;

@@ -10,6 +10,10 @@ import * as HERO from './hero.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
 import { isPerson, launchable, nearMissCounts } from './rules.js';
+import { nearTier, threaded, danger, Spring } from './feel.js';
+import { makeFlow } from './flow.js';
+import * as STREET from './street.js';
+import { makeCumulus } from './cumulus.js';
 import { sim, hashSeed } from './rng.js';
 import * as MS from './mission.js';
 import { byId, MISSIONS } from './missions.js';
@@ -23,6 +27,7 @@ import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
 import * as SKY from './sky.js';
 import { makeSkyFx } from './skyfx.js';
+import { makeSkyCity } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
@@ -69,8 +74,8 @@ const kindAt = d => ZONES[zoneIdx(d)].kind;
 // the left, so the low sun stands in view at the end of the street (long shadows, glare, shafts through the trees).
 const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
   [0, 14, 30, '#ffd8a8', 2.4, .45, '#bfd0e2', 1.25, 1.25],
-  [.18, 38, 120, '#fff3e0', 3.3, .26, '#b4cbe4', 1, .95],
-  [.38, 55, 180, '#ffffff', 3.5, .24, '#b6cce6', 1, .88],
+  [.18, 38, 120, '#fff0d8', 3.5, .55, '#b4cfea', 1.45, 1],
+  [.38, 55, 180, '#fff8ec', 3.7, .5, '#b2cfee', 1.4, .95],
   [.55, 18, 318, '#ffcf98', 2.8, .45, '#d9c4ae', 1.25, 1.25],
   [.64, 2, 335, '#ff8a4c', 1.6, .36, '#d79a78', 1.3, 1.45],
   [.70, -6, 340, '#7a6aa0', .25, .2, '#3b3a5c', 1.3, 1.5],
@@ -81,7 +86,7 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
-const DAY_T = [[0, .16], [900, .2], [2400, 2400 / PG.LEN], [PG.LEN, 1], [CO.S(-150), 1.02], [CO.S(0), 1.03], [CO.S(506), 1.09], [LOOP, 1.16]];
+const DAY_T = [[0, .16], [900, .2], [2400, 2400 / PG.LEN], [PG.LEN, 1], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
 function dayT(d) {
   const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
@@ -314,7 +319,9 @@ function warm(o) {
 }
 // shaders are built for where they will draw: the street is drawn into the post-processing target (gfx.js), not the screen,
 // and the program differs between the two (colour space, tone mapping)
-function compileFor(sc) { const prev = R.getRenderTarget(); R.setRenderTarget(POST.sceneRT); const p = R.compileAsync(sc, cam, scene).catch(() => { }); R.setRenderTarget(prev); return p; }
+// COMPILING: those still being built. three asks each of their materials whether it is ready, so none may be disposed of till then
+const COMPILING = new Set();
+function compileFor(sc) { const prev = R.getRenderTarget(); R.setRenderTarget(POST.sceneRT); const p = R.compileAsync(sc, cam, scene).catch(() => { }); R.setRenderTarget(prev); COMPILING.add(p); p.then(() => COMPILING.delete(p)); return p; }
 let batchN = 0;
 function warmTick() {
   if (CITY.batchLayer.children.length !== batchN) { batchN = CITY.batchLayer.children.length; warm(CITY.batchLayer); }
@@ -458,6 +465,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, front, asphalt, grass, planks }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
+  STREET.init(MOB);
   PIECES.sort((a, b) => a.d - b.d);
 }
 let pieceK = 0, pieceLoop = 0;
@@ -499,15 +507,15 @@ const BUSY = { '1': new Set(), '-1': new Set() };
 for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r.d - r.half) / 20); q <= Math.floor((r.d + r.half) / 20); q++) BUSY[r.side].add(q);
 const realBusy = (side, d0, d1) => { for (let q = Math.floor(CO.wrap(d0) / 20), e = q + Math.ceil((d1 - d0) / 20); q <= e; q++) if (BUSY[side].has(q % Math.ceil(LOOP / 20))) return true; return false; };
 const hsh = i => ((i * 2654435761) >>> 0) / 4294967296;
-const FACOF = { a: [6, 1, 7, 6], h: [6, 1], r: [1, 7, 0], s: [6, 1], o: [0, 2, 3, 4, 5, 0, 2] };
 function makeReal(r, lp) {
-  const b = r.b, k = FACOF[r.t] || FACOF.o, mat = CITY.FAC[k[Math.floor(hsh(r.i) * k.length)]];
-  let g;
+  const b = r.b;
+  const g = STREET.make(r, r.near < LOTX[r.side] + 24); g.position.x = r.x;
   if (b.length === 7) {
     const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? COMPANIES[r.i % COMPANIES.length] : null;
-    g = CITY.building({ side: r.side, w: b[5], h: r.h, d: b[6], mat, label: lbl, x: r.x }); g.rotation.y = r.rot;
+    g.rotation.y = r.rot;
+    if (lbl) { const w = Math.min(Math.round(b[6] * 1.2) / 2, 9), m = CITY.labelMesh(lbl, w, w / 6, '#1d232e', '#ffffff', null, true); m.position.set(-r.side * (b[5] / 2 + .62), 5.4, 0); m.rotation.y = -r.side * Math.PI / 2; g.add(m); }   // over the way in
     if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: lbl || COMPANIES[(r.i + 3) % COMPANIES.length], kind: 'office' };
-  } else { g = CITY.footprint(b[5], r.h, mat); g.position.x = r.x; }
+  }
   g.userData.span = r.half + r.keep; g.userData.real = r.i;
   place(g, -(r.d + lp * LOOP - dist));
 }
@@ -602,7 +610,7 @@ function seedWorld() {
   }
   decoNext = 230;
   for (const f of far) { scene.remove(f); f.geometry.dispose(); } far = [];   // each tower has its own box (its material is shared)
-  for (let z = -900; z < 0; z += rnd(25, 60)) for (const s of [-1, 1]) { const t = CITY.farTower(s); t.position.z = z; scene.add(t); far.push(t); }
+  for (let z = -900; z < 0; z += rnd(25, 60));   // towers stood here once (now js/skycity.js): the dice are still thrown, so the traffic of every seed, which the medals were set by, stays what it was
   for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - (CO.wrap(dist) < 60 ? 90 : 30)); }
   for (let i = 0; i < 16; i++) spawnWalker(-i * 18 - 6);
 }
@@ -1019,6 +1027,7 @@ addEventListener('keydown', e => {
   if (!$('result').hidden) { if (!e.repeat && resultKey(e.code)) e.preventDefault(); return; }
   if (!$('missions').hidden) { if (e.code === 'Escape') $('mBack').click(); return; }
   if (!$('zones').hidden) { if (e.code === 'Escape') $('zBack').click(); return; }
+  if (diving()) { if (!e.repeat) airSkip(); e.preventDefault(); return; }
   if (CR.busy && mode === 'play') { e.preventDefault(); if (!e.repeat) CR.skip(); return; }   // the coffee run: any key skips its cinematic
   if (e.code === 'KeyM') { toggleMusic(); return; }
   if (e.code === 'KeyT' && !e.repeat) { setAuto(!auto); return; } // TEMP(dev)
@@ -1040,7 +1049,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
 let touch = null;
-hud.addEventListener('pointerdown', e => { e.preventDefault(); if (CR.busy) { CR.skip(); return; } hud.setPointerCapture(e.pointerId); touch = { x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
+hud.addEventListener('pointerdown', e => { e.preventDefault(); if (diving()) return airSkip(); if (CR.busy) { CR.skip(); return; } hud.setPointerCapture(e.pointerId); touch = { x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
 hud.addEventListener('pointermove', e => {
   if (touch && mode === 'lobby') { LB.joy.x = clamp((e.clientX - touch.x) / 70, -1, 1); LB.joy.y = clamp(-(e.clientY - touch.y) / 70, -1, 1); return; }
   if (!touch || mode !== 'play') return;
@@ -1112,6 +1121,7 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 
 function start(d0) {
   if (mode === 'load') return;
+  const dive = AIR.k && AIR.t < 0 && typeof d0 !== 'number' && !zoneNext && !TW.active(); if (!dive) airDone();
   if (typeof d0 !== 'number') d0 = CO.START;   // a button's click event is no start distance: the ride starts at 판교역 exit 1
   rideFrom = d0;
   CR.newRide(mode);   // started again from the game-over screen: a retry, the coffee run goes by without its cinematic
@@ -1119,11 +1129,12 @@ function start(d0) {
   { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
-  dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
+  dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = []; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
+  if (dive) { AIR.t = 0; AIR.e = 0; document.body.classList.add('diving'); A.SFX.dive?.(DIVE); }
   RIDE.reset(!TW.active());   // the ride on the 판교 loop: its events (js/events.js); a mission's start turns them off again
 }
 const REASON = {
@@ -1459,7 +1470,7 @@ function stepIn(dt) {
   P.lean += ((P.walk ? 0 : clamp(-P.sv * .05 - P.sa * .009, -.42, .42) - CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 16);
   // vertical (P.y is the height above the course surface)
   P.vy -= 20 * dt; P.y += P.vy * dt;
-  if (P.y <= 0) { if (P.air) { A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
+  if (P.y <= 0) { if (P.air) { A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); FEEL.y.kick(Math.max(-.5, P.vy * .045) * CALM); FEEL.r.kick(P.lean * .12 * CALM); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
   P.inv = Math.max(0, P.inv - dt);
   // ground scroll
   for (const s of scrollers) s.t.offset.y += dz * s.per;
@@ -1582,13 +1593,14 @@ function stepIn(dt) {
         const gap = dx - hxw - .28;
         if (o.bell && BELL.passed(o, gap)) bellChain();   // a warned person passed with room to spare: manners, never points
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
-          combo++; comboT = 3; const pts = 50 * combo; score += pts; gauge = Math.min(1, gauge + .14);
-          slow = .16; camPunch = 1; A.SFX.near(); pop(`아슬아슬! +${pts}`, '#7ff0ff', 1.15); shake = Math.max(shake, .12);
-        } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') A.SFX.pass(clamp(1.6 - dx / 4, .2, 1));
+          const side = Math.sign(ox - P.x) || 1, tier = nearTier(gap) || 1, between = threaded(FEEL.last, T, side); FEEL.last = { t: T, side };
+          combo++; comboT = 3; const pts = 50 * combo * (between ? 3 : tier); score += pts; gauge = Math.min(1, gauge + .14);
+          slow = between || tier > 1 ? .26 : .16; camPunch = 1; A.SFX.near(between ? 2 : tier, side); pop(`${between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!'} +${pts}`, between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#7ff0ff', between || tier > 1 ? 1.35 : 1.15); shake = Math.max(shake, tier > 1 ? .24 : .14); brush(side, between ? 1.2 : tier > 1 ? 1 : .6);
+        } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') { const side = Math.sign(ox - P.x) || 1; A.SFX.pass(clamp(1.6 - dx / 4, .2, 1), side); if (gap < 2.6 && gap > 0) brush(side, (o.t === 'bus' ? .55 : .25) * (1.4 - gap * .4)); }
       }
     }
     if (o.dead) { g.position.y += o.dvy * dt; o.dvy -= 22 * dt; g.position.x += o.dvx * dt; if (o.t === 'dog') { if (o.dvy > 3) o.dvy = 3; if (g.position.y < .16) { g.position.y = .16; o.dvy = 0; o.dvx *= .9; } } else { g.rotation.x += dt * 5; g.rotation.z += dt * 3; } }
-    if (o.t === 'oncoming' && prevZ < -2 && g.position.z >= -2 && Math.abs(o.x - P.x) < 12) A.SFX.pass(.5);
+    if (o.t === 'oncoming' && prevZ < -2 && g.position.z >= -2 && Math.abs(o.x - P.x) < 12) A.SFX.pass(.5, Math.sign(g.position.x - P.x));
     if (g.position.z > 40 || g.position.z < SP - 200 || g.position.y < -20) { dropDyn(o); dyn.splice(i, 1); }
   }
   BELL.ease(dyn, dt); bellT = Math.max(0, bellT - dt);
@@ -1648,8 +1660,8 @@ function updateLook(dt, rdt) {
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
   SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
-  SU.gain.value = lerp(.45, .35, cl); SU.sat.value = lerp(1.35, .75, cl); SU.alpha.value = POST.raysOn ? 0 : 1;
-  SU.zen.value.setRGB(.2, .38, .8).lerp(tmpC2.setRGB(.42, .5, .72), clamp(1 - ds.el / 25, 0, 1)).lerp(tmpC2.setRGB(.8, .82, .86), cl);   // softer overhead when the sun is low
+  SU.gain.value = lerp(lerp(.45, .52, clamp((ds.el - 20) / 25, 0, 1)), .35, cl); SU.sat.value = lerp(lerp(1.35, 1.6, clamp((ds.el - 12) / 25, 0, 1)), .75, cl); SU.alpha.value = POST.raysOn ? 0 : 1;
+  SU.zen.value.setRGB(.13, .35, .92).lerp(tmpC2.setRGB(.42, .5, .72), clamp(1 - ds.el / 25, 0, 1)).lerp(tmpC2.setRGB(.8, .82, .86), cl);   // softer overhead when the sun is low
   // after sunset: twilight blue with an afterglow where the sun went, then the city's own glow on the horizon
   { const tw = clamp(1 - Math.abs(ds.el + 3) / 8, 0, 1), ag = clamp(1 - Math.abs(ds.el + 1) / 7, 0, 1), ng = smooth(clamp((-ds.el - 6) / 8, 0, 1)), k = 1 - cl * .6;
     SU.glow.value.setRGB((.1 * tw + .03 * ng) * k, (.16 * tw + .045 * ng) * k, (.34 * tw + .09 * ng) * k); SU.aft.value.setRGB(.9 * ag * k, .38 * ag * k, .12 * ag * k); }
@@ -1658,6 +1670,7 @@ function updateLook(dt, rdt) {
   moon.position.copy(cam.position).add(_v.set(-.35, .55, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - cl * .7);
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
   scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 230, rainAmt);
+  if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 700, a); scene.fog.far = lerp(scene.fog.far, 15000, a); }
   // the sun's light fades out as it sets; only then does the light turn round and come back from the moon's side
   const sunVis = nightK > .6 ? smooth(clamp((nightK - .6) / .3, 0, 1)) : 1 - smooth(clamp((nightK - .25) / .35, 0, 1));
   sun.color.setHex(ds.sunCol); sun.intensity = ds.sunI * lerp(1, .25, cl) * sunVis;
@@ -1673,6 +1686,7 @@ function updateLook(dt, rdt) {
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= 1 - indoorK * .3;
   R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
   // ambient light and reflections: a probe of this very sky, redone a few times a second as the hour and weather move
@@ -1681,7 +1695,7 @@ function updateLook(dt, rdt) {
     probeT = .35;
     // what the sky gives a wall or the ground: half the horizon's colour, half a blue of the same brightness (the horizon is only this warm toward the sun)
     const fl = fogCol.r * .2126 + fogCol.g * .7152 + fogCol.b * .0722, ak = AMBK * .5;
-    const amb = tmpC2.setRGB((fogCol.r + fl * .62) * ak, (fogCol.g + fl * .86) * ak, (fogCol.b + fl * 1.38) * ak), sc = _c3.copy(sun.color).multiplyScalar(nightK > .6 ? 0 : sun.intensity);
+    const amb = tmpC2.setRGB((fogCol.r + fl * .7) * ak, (fogCol.g + fl * .88) * ak, (fogCol.b + fl * 1.22) * ak), sc = _c3.copy(sun.color).multiplyScalar(nightK > .6 ? 0 : sun.intensity);
     PROBE.set(sunDir, sc, amb, fogCol, wet, lampOn); scene.environment = PROBE.update();
   }
   for (const m of CITY.night.mats) {
@@ -1702,7 +1716,7 @@ function updateLook(dt, rdt) {
   bloom.strength *= 1 - indoorK * .75; bloom.threshold = lerp(bloom.threshold, 1, indoorK);
   // wet road
   GFX.GROUND.wet.value = wet;
-  roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(.6, .36, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
+  roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(.8, .4, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
   walkMat.roughness = lerp(1, .55, wet); bikeMat.roughness = lerp(1, .5, wet);
   // flares on vehicles at night
   const lightsOn = lampOn > .05 || rainAmt > .3, reflK = wet * Math.max(lampOn, rainAmt * .7);
@@ -1715,8 +1729,9 @@ function updateLook(dt, rdt) {
     if (u.refl) for (const m of u.refl) m.visible = reflK > .02;
   }
   if (rider) { if (!rider.refl) { rider.refl = new THREE.Mesh(reflGeo, M_REFL.r); rider.refl.position.set(0, .03, rider.sc.tail[1] + .04); rider.refl.scale.set(.6, 1, .5); rider.scooter.add(rider.refl); } rider.refl.visible = reflK > .02; rider.scooter.userData.headFlare.visible = lampOn > .05; rider.scooter.userData.tailFlare.visible = lampOn > .05 || rainAmt > .3; }
-  PZ.light(clamp((ds.el + 4) / 16, 0, 1) * lerp(1, .62, cl), lampOn, fogCol, tmpC2.copy(SU.zen.value).multiplyScalar(.8));
+  PZ.light(clamp((ds.el + 4) / 16, 0, 1) * lerp(1, .62, cl), lampOn, fogCol, tmpC2.copy(SU.zen.value).multiplyScalar(.8), sunDir);
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
+  if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, beside: AIR.t < 0 && innerWidth > 700 ? cam : null, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
   SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: sp ? sp.low : lerp(.22, .9, cl), high: sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
   if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .9; A.SFX.thunder(); } }
@@ -1755,7 +1770,7 @@ function updateParticles(dt) {
 }
 
 // the wheels' light, dust, sparks and marks (js/wheelfx.js). The street moves in whole steps, so what lies on it goes by the step's distance (dist + viewZ)
-let WFX = null, wfxD = 0;
+let WFX = null, wfxD = 0, FLOW = null;
 function initWheels() {
   const [f, b] = [-.478, .445]; WFX = makeWheelFx(scene, { dot: softDot, front: f, rear: b, r: .135 }); for (const m of WFX.parts) rider.scooter.add(m);
 }
@@ -1781,6 +1796,42 @@ function updatePlayerVisual(dt, look) {
   rider.scooter.userData.screen.visible = true;
 }
 
+/* the opening: the title looks down on the whole of 판교 (js/skycity.js); starting the ride falls out of the sky to the rider at exit 1.
+   k: 1 up there, 0 once down (for good); t: seconds into the fall, -1 before it. The ride waits until the last moments of the fall */
+const AIR = { k: 0, t: -1, h: 0, from: [0, 0, 0], shown: false }, DIVE = 5.6, DIVE_GO = 4.9;
+const diving = () => AIR.t >= 0 && AIR.t < DIVE;
+let CITYSKY = null;
+function airOpen() {   // before the title shows: the city as it looks from the air, with its shadows as the sun stands
+  if (!CITYSKY || TW.active()) return; updateLook(0, 0); CITYSKY.buildAir(sunDir); AIR.k = 1; AIR.t = -1;
+  CITYSKY.root.traverse(o => o.layers.enable(1)); for (const o of [sky, stars, moon, SKYFX.clouds, hemi, sun, sun.target]) o.layers.enable(1);
+}
+function airDone() { if (!AIR.k) return; AIR.k = 0; AIR.t = -1; AIR.h = 0; cam.layers.enableAll(); cam.near = .15; cam.far = 2200; SKYFX.clouds.scale.setScalar(1); SKYFX.hills.visible = true; { const free = CITYSKY.dropAir(); if (free) Promise.all(COMPILING).then(free); } document.body.classList.remove('diving'); }
+const airSkip = () => { if (diving() && AIR.t < DIVE_GO - .5) AIR.t = DIVE_GO - .5; };
+// where the camera hangs over the city on the title: round the station, slowly, seen from the south-east (east = +x, north = -z)
+function airTitle(want, look) {
+  const w = clamp((cam.aspect - .8) / .8, 0, 1), a = lerp(1.02, 1.12, w) + Math.sin(T * .045) * .16, r = lerp(1720, 1500, w), h = lerp(1080, 760, w) + Math.sin(T * .07) * 26;
+  want.set(Math.sin(a) * r, h, Math.cos(a) * r); look.set(lerp(-230, -300, w), 0, lerp(-60, 330, w));   // on a wide screen the panel covers the left: the station lies to the right of the middle
+  return lerp(66, 46, w);
+}
+function airCam(rdt, want, look, fovT) {   // want, look: the riding camera's, where the fall ends
+  const A = _a1, B = _a2; let fov = airTitle(A, B), roll = 0;
+  if (AIR.t >= 0) {
+    AIR.t = window.__airT ?? AIR.t + rdt; const u = clamp(AIR.t / DIVE, 0, 1), e = lerp(smooth(u), u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, .45), q = smooth(clamp(u * 1.25, 0, 1));
+    // round the rider, by distance on a log scale (the ground comes up as fast at every height), over the top and down behind them
+    const dx = A.x - P.x, dz = A.z, r0 = Math.hypot(dx, A.y, dz), a0 = Math.atan2(dx, dz), e0 = Math.asin(A.y / r0), wx = want.x - P.x, wy = want.y - P.gy, wz = want.z, r1 = Math.hypot(wx, wy, wz), a1 = Math.atan2(wx, wz), e1 = Math.asin(wy / r1);
+    const r = Math.exp(lerp(Math.log(r0), Math.log(r1), e)), az = lerp(a0, a1, q), el = lerp(lerp(e0, 1.12, smooth(clamp(u / .5, 0, 1))), e1, smooth(clamp((u - .5) / .46, 0, 1)));
+    A.set(P.x + Math.sin(az) * Math.cos(el) * r, P.gy + Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r);
+    const c = smooth(clamp(u / .42, 0, 1)), l = smooth(clamp((u - .72) / .28, 0, 1)); B.multiplyScalar(1 - c); B.x += P.x * c; B.y += (P.gy + 1) * c; B.lerp(look, l);
+    fov = lerp(lerp(fov, cam.aspect < 1 ? 88 : 74, Math.sin(Math.min(1, u * 1.4) * Math.PI / 2)), fovT, l); roll = Math.sin(u * Math.PI) * .22 * Math.sign(a0 || 1);
+    AIR.v = Math.abs(e - (AIR.e || 0)) / Math.max(rdt, .001); AIR.e = e; if (AIR.t >= DIVE) { airDone(); camIntro = CAM_IN; }
+  }
+  cam.fov = fov; cam.position.copy(A); if (AIR.t >= 0) { const sh = .004 * Math.min(1, AIR.v) * A.y / 60; cam.position.x += Math.sin(T * 37) * sh; cam.position.y += Math.sin(T * 43) * sh; }
+  cam.lookAt(B); cam.rotateZ(roll); camPos.copy(A); AIR.h = A.y; if (!AIR.k) return;
+  const high = A.y > 165; cam.near = clamp(A.y * .04, .15, 12); cam.far = 24000; cam.updateProjectionMatrix();
+  if (high) cam.layers.set(1); else cam.layers.enableAll(); AIR.high = high; SKYFX.clouds.scale.setScalar(10); SKYFX.hills.visible = false;
+}
+const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3();
+
 // chase camera at eye level: low behind the rider, looking along the road, so the backs of the cars and the people ahead
 // are seen as a rider sees them. Intro swoop, spring-lagged lateral follow with yaw into turns, boost pull-back,
 // near-miss punch-in, jump crane, crash orbit and a speed-scaled handheld drift
@@ -1797,24 +1848,46 @@ function camAside(x, y, z) {
   return x;
 }
 let plazaShot = 0;   // 1: take the picture of the square its glass shows, once the first frame has set the light
+// what throws the camera about (js/feel.js): springs for a sway aside, a dip, a push back, a roll; dan: how near the worst thing ahead is to
+// being hit, eased; last: the pass before this one; go: the kick of a boost just begun
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;
+const FEEL = { x: new Spring(1.9, .38), y: new Spring(2.3, .42), z: new Spring(1.1, .75), r: new Spring(1.7, .36), dan: 0, last: null, beat: 0, go: 0, was: 0, flickT: 0 };
+// something went by close on this side (-1 left, 1 right): the air it pushes sways the camera away and rocks it back
+function brush(side, k) { FEEL.x.kick(-side * .34 * k * CALM); FEEL.r.kick(side * .045 * k * CALM); FEEL.y.kick(-.05 * k * CALM); if (k > .5 && A.sfxOn) try { navigator.vibrate?.(k > .9 ? [16, 24, 30] : 14); } catch (e) { } }
+const _thr = [];
+function feelTick(rdt) {
+  const on = mode === 'play' && !P.walk && !CR.busy && !AIR.k && !P.indoor; _thr.length = 0;
+  if (on) {
+    for (const o of dyn) { const D = DIM[o.t], z = -o.g.position.z; if (!D || o.dead || z < .5 || z > 55) continue; const u = o.g.userData; _thr.push({ z: z - (u.len ? u.len / 2 : D[1]) - .5, v: speed - (o.v || 0), gap: Math.abs(o.g.position.x - P.x) - (u.w ? u.w / 2 : D[0]) - .28 }); }
+    // what stands still by the way: the danger of what is in line, the flick of what goes past the ear
+    for (const o of scenery) { const cs = o.userData.cols; if (!cs || o.position.z < -34 || o.position.z > 3) continue; for (let i = 0; i < cs.length; i++) { const c = cs[i], z = -(o.position.z + (c.z || 0)), dx = o.position.x + (c.x || 0) - P.x, gap = Math.abs(dx) - c.hx - .28;
+      if (gap < 1 && z > .4 && c.h > P.y) _thr.push({ z, v: speed, gap: gap + .35 });
+      if (z < 0 && z > -speed * .06 && c.h > 1.6 && gap < 3.2 && !((o.userData.flick >> i) & 1) && FEEL.flickT <= 0) { o.userData.flick |= 1 << i; FEEL.flickT = .09; A.SFX.flick(clamp(1.1 - gap * .3, .1, 1) * clamp((speed - 14) / 22, 0, 1), Math.sign(dx)); } } }
+  }
+  FEEL.flickT -= rdt; const d = on ? danger(_thr) : 0; FEEL.dan += (d - FEEL.dan) * Math.min(1, rdt * (d > FEEL.dan ? 9 : 3));
+  FEEL.beat -= rdt; if (FEEL.dan > .5 && FEEL.beat <= 0) { FEEL.beat = lerp(.62, .36, FEEL.dan); A.SFX.heart(FEEL.dan * .8); }
+  const b = boost > 0 && mode === 'play'; if (b && !FEEL.was) { FEEL.go = 1; FEEL.z.kick(1.5 * CALM); FEEL.y.kick(-.3 * CALM); shake = Math.max(shake, .3); } else if (!b && FEEL.was) FEEL.z.kick(-.7 * CALM); FEEL.was = b;
+  FEEL.go = Math.max(0, FEEL.go - rdt * 1.5); for (const k of ['x', 'y', 'z', 'r']) FEEL[k].step(rdt);
+  if (mode !== 'play') { for (const k of ['x', 'y', 'z', 'r']) FEEL[k].rest(); FEEL.dan = 0; }
+}
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
   camIntro += rdt; camPunch = Math.max(0, camPunch - rdt * 2.2);
   const sp = clamp((speed - 24) / 30, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 3 + .3) : 0;
-  let fovT = 72 + (speed - 24) * .4 + bo * 8 - camPunch * 4;   // down here the road already rushes past: less widening than from above
+  let fovT = 72 + (speed - 24) * .5 + bo * 8 + (FEEL.go * FEEL.go * 9 - camPunch * 5 - FEEL.dan * 4) * CALM;   // down here the road already rushes past: less widening than from above
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
-  const back = CAM_B + sp * .5 + bo - camPunch * .5;
+  const back = CAM_B + sp * .3 + bo * .5 - camPunch * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
   // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
   const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
-  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3, camGY + CAM_H + climb + P.y * .8 + (P.air ? .25 : 0)), back);
+  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3, camGY + CAM_H - (sp * .18 + bo * .04) * CALM + climb + P.y * .8 + (P.air ? .25 : 0)), back);   // the faster, the lower: the road comes up under the lens
   const look = camLook.set(ax + u * .85 + P.vx * .1, camGY * .3 + ay * .7 + 1.05 + P.y * .8, -26 - sp * 4);
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
   { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
@@ -1824,7 +1897,8 @@ function updateCamera(dt, rdt) {
     want.set(lerp(P.x + Math.sin(a) * r, want.x, t), lerp(P.gy + 1.3, want.y, t), lerp(Math.cos(a) * r, want.z, t));
     look.set(lerp(P.x, look.x, lt), lerp(P.gy + 1.1, look.y, lt), lerp(0, look.z, lt)); fovT = lerp(50, fovT, t);
   }
-  if (mode === 'title') {   // the square from in front of the rider: exit 1, the ring walkway and the towers behind them. The panel lies on the left of a wide screen, so the picture's things stand to the right of it
+  if (AIR.k) { const go = mode === 'play' ? 1 : 0; if (!go || AIR.t < 0) { airCam(rdt, want, look, 72); return; } camIntro = CAM_IN; }
+  if (mode === 'title') {   // (after a ride) the square from in front of the rider: exit 1, the ring walkway and the towers behind them. The panel lies on the left of a wide screen, so the picture's things stand to the right of it
     const w = clamp((cam.aspect - .8) / .8, 0, 1), a = Math.sin(T * .16) * .5; want.set(P.x + lerp(.4, 1.6, w) + a * lerp(.5, 1, w), P.gy + lerp(1.4, 1.5, w), lerp(-7.4, -7.6, w)); look.set(want.x + lerp(6.2, 7.6, w) - a * .6, want.y + lerp(.8, 4.7, w), want.z + 22); fovT = lerp(76, 77, w);
   }
   if (mode === 'over') { // slow orbit around the crash
@@ -1837,19 +1911,21 @@ function updateCamera(dt, rdt) {
   // the rider and the cars ahead small and far away (the limit opens a little with speed and the boost, so they are felt there too)
   const fovF = cam.aspect < 1.5 && mode !== 'over' ? Math.min(90 + (fovT - 72) * .45, 2 * Math.atan(Math.tan(fovT * Math.PI / 360) * 1.5 / cam.aspect) * 180 / Math.PI) : fovT;
   cam.fov += (fovF - cam.fov) * k(mode === 'play' && camIntro < CAM_IN ? 20 : 3.5); cam.updateProjectionMatrix();
+  if (AIR.k) { airCam(rdt, want, look, fovF); return; }
   const snap = mode === 'play' && camIntro < CAM_IN;
   camPos.x += (want.x - camPos.x) * (snap ? 1 : k(9)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.air ? 8 : 6)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
   if (mode === 'play' && !snap) camPos.x = camAside(camPos.x, camPos.y, camPos.z + viewZ);
   // handheld drift + road vibration + impact shake
   const play = mode === 'play';
-  const vib = play && !P.air ? .0025 + speed * .00017 + bo * .007 : 0, sh = shake * shake * .3, dr = play ? .03 + sp * .03 : .02;   // close to the road a little goes a long way
+  const vib = (play && !P.air ? .0025 + speed * .00017 + sp * sp * .009 + bo * .008 : 0) * CALM, sh = shake * shake * .3, dr = play ? .03 + sp * .03 : .02;   // close to the road a little goes a long way
   const dx = Math.sin(T * .7) * dr + Math.sin(T * 1.9) * dr * .4, dy = Math.sin(T * 1.1 + 1) * dr * .6;
   camHum += rdt; const hx = Math.sin(camHum * 41) * .6 + Math.sin(camHum * 27 + 1) * .4, hy = Math.sin(camHum * 47 + 2) * .6 + Math.sin(camHum * 33) * .4;   // the road's hum: quick, but a swing, not noise
   cam.position.set(camPos.x + dx + hx * vib + fxRnd(-1, 1) * sh, camPos.y + dy + hy * vib + fxRnd(-1, 1) * sh, camPos.z);
   cam.lookAt(look); cam.position.z += viewZ;
   // yaw into the turn and roll with the lean (banking like a bike cam)
-  camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .16 - P.vx * .0013 : 0) - camRoll) * k(5);   // the horizon is across the middle now: a small bank reads as plenty
-  cam.rotateY(camYaw); cam.rotateZ(camRoll);
+  camYaw += (-P.vx * .009 - camYaw) * k(4); camRoll += ((play ? (P.lean * .3 - P.vx * .0022) * lerp(1, 1.35, sp) * CALM : 0) - camRoll) * k(5.5);
+  if (play) { cam.position.x += FEEL.x.x; cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
+  cam.rotateY(camYaw); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0));
   shake = Math.max(0, shake - rdt * 1.6);
 }
 
@@ -1939,7 +2015,7 @@ function tanHud(r) {
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH); if (hudText) hudText.length = 0;
   if (CR.hud(hx, HW, HH, L, MOB)) return;   // the coffee run's cinematic: letterbox bars, no HUD
-  if (mode === 'title' || mode === 'load') return;
+  if (mode === 'title' || mode === 'load' || diving() && AIR.t < DIVE_GO) return;
   if (mode === 'lobby') {
     const I = LB.info(), tx = ctlAt().x; hx.save(); hx.shadowColor = 'rgba(0,0,0,.5)'; hx.shadowBlur = 8;
     txt(I.name, tx, 40, HW < 560 ? 22 : 28, '#fff', 'left', 400, '"Black Han Sans",sans-serif');
@@ -2126,7 +2202,7 @@ function loop(now) {
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
   const dt = rdt * (slow > 0 ? .45 : 1);
-  if (mode === 'play') { const t0 = performance.now(); advance(dt);
+  if (mode === 'play' && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
   CITY.C.wind.value = T;
@@ -2143,20 +2219,33 @@ function loop(now) {
   if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
   between(() => drawFrame(dt, rdt));
 }
+// what the film shows of the speed: the smear of what goes by (gfx.js), the boost's split colours, the specks in the air
+const _foe = new THREE.Vector3(), _hd = new THREE.Vector3(), _ft = new THREE.Vector3(), _fl = new THREE.Color();
+function speedFilm(look, rdt) {
+  const U = FX.uniforms, on = mode === 'play' && !CR.busy && !AIR.k && !cine && !window.__camO, sx = CO.slopeX(dist), sy = CO.slopeY(dist), v = on ? speed * (slow > 0 ? .4 : 1) : 0, open = (P.walk ? 0 : clamp((speed - 9) / 16, 0, 1)) * (boost > 0 ? 1 / 52 : 1 / 82) * CALM;
+  U.mb.value.set(v * open, Math.max(.6, cam.position.y - CO.py(dist)), boost > 0 ? .2 : .15); U.ca.value = boost > 0 ? .35 + FEEL.go * .5 : 0; U.amt.value = 0; U.foe.value.set(.5, .56);
+  if (AIR.k && AIR.t >= 0) { U.amt.value = clamp((AIR.v || 0) * .85, 0, .9) * CALM; U.foe.value.set(.5, .5); }
+  if (U.mb.value.x > .001) {
+    _foe.set(cam.position.x + sx * 400, cam.position.y + sy * 400, cam.position.z - 400).project(cam); U.foe.value.set(_foe.x * .5 + .5, _foe.y * .5 + .5);
+    _hd.set(P.x, P.gy + P.y + 1.75, viewZ).project(cam); _ft.set(P.x, P.gy + P.y - .05, viewZ + .2).project(cam); const h = (_hd.y - _ft.y) * .25;
+    U.body.value.set((_hd.x + _ft.x) * .25 + .5, (_hd.y + _ft.y) * .25 + .5, Math.max(.02, h * .78 / cam.aspect), Math.max(.02, h * 1.12));
+  }
+  U.lift.value = lerp(1, .35, look.nightK) * (1 + indoorK * .4) * (1 - .6 * smooth(clamp(AIR.k ? (AIR.h - 30) / 300 : 0, 0, 1)));
+  if (FLOW) { const sg = CO.segAt(dist); FLOW.update({ d: dist + viewZ, x: P.cx, y: P.gy, sx, sy, t: T, pull: Math.min(1.6, v * (boost > 0 ? 1 / 34 : 1 / 48)), leaf: sg.park || sg.trail ? 1 : sg.pl ? .35 : .6, k: on && !P.indoor ? clamp((speed - 6) / 14, 0, 1) * lerp(1, .35, look.nightK) * (1 - rainAmt) : 0, light: _fl.copy(sun.color).multiplyScalar(sun.intensity * .16).add(tmpC2.copy(scene.fog.color).multiplyScalar(.45)) }); }
+}
 function drawFrame(dt, rdt) {
   const odt = mode === 'over' ? updateCrash(rdt) : rdt;   // the crash plays in slow motion: everything moving in it on that clock
   if (mode === 'over') { for (const o of dyn) { if (o.dead) { o.g.position.y += o.dvy * odt; o.dvy -= 22 * odt; } } }
   const look = updateLook(dt, rdt);
   updateParticles(mode === 'play' ? dt : mode === 'over' && cine ? odt * .6 : rdt * .2);
   updatePlayerVisual(mode === 'play' ? dt : rdt, look);
-  updateCamera(dt, odt);
+  feelTick(mode === 'play' ? rdt : odt); updateCamera(dt, odt);
   CR.frame(rdt);   // the coffee run's shots on the street take the rider and the camera
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(odt);
-  FX.uniforms.amt.value = mode === 'play' ? clamp((speed - 24) / 26, 0, 1) * .32 + (boost > 0 ? .5 : 0) : 0;
-  FX.uniforms.ca.value = boost > 0 ? .6 : 0;
+  speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
   hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
-  FX.uniforms.vig.value = .24 + (boost > 0 ? .14 : 0);
+  FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
     // light shafts: strongest with a low sun in view; none under cloud, indoors or after dark
@@ -2180,7 +2269,9 @@ HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
 const n0G = scene.children.length; buildGround(); const pgGround = scene.children.slice(n0G);   // the 판교 street's ground: hidden on the trail
 CO.initCourse({ pavers });
-SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex());
+SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
+FLOW = makeFlow(scene, MOB ? 170 : 320);
+CITYSKY = makeSkyCity({ scene, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
   get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },
@@ -2219,17 +2310,19 @@ Promise.all(loads).then(async () => {
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g); MALL_G.g.position.set(0, 0, 0);
+  if (!/[?&]noair\b/.test(location.search)) airOpen();
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {
+    if (mode === 'play') airDone();   // ridden from here, not watched
     const n = Math.round(sec / dt), xr = this._xr || (this._xr = []); let i = 0;
     const ev = this._ev || (this._ev = { boosts: 0, smash: 0, boostT: 0, near: 0, jumps: 0 });
     for (; i < n && mode === 'play'; i++) { const b = boost, inv0 = P.inv, cb0 = combo, air0 = P.air; lastHit = null; autoX = { o: [] }; step(dt); if (b > 0 && boost <= 0) this._bEnd = T;

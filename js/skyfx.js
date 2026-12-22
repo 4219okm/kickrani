@@ -23,7 +23,7 @@ const CLOUD_VS = `varying vec3 vDir; void main(){ vDir = position; gl_Position =
 // Two layers: low heaps at 1.6 km and high streaks at 7 km. Each pixel finds where its ray meets the layer, reads the tiling noise
 // there (in map coordinates, so the clouds keep their place as the road turns) and lights it: thinner toward the sun means the
 // sunlit edge, and a thin edge seen toward the sun glows (the silver lining). Toward the horizon the clouds sink into the haze.
-const CLOUD_FS = `uniform sampler2D noise; uniform vec3 sunDir, lit, shade, hiLit, haze; uniform vec2 off, rot, cover; uniform float glowK, flatK, veil; varying vec3 vDir;
+const CLOUD_FS = `uniform sampler2D noise; uniform vec3 sunDir, lit, shade, hiLit, haze; uniform float cumLit; uniform vec2 off, rot, cover; uniform float glowK, flatK, veil, cumF, cumK, drift; uniform sampler2D cumA, cumB; varying vec3 vDir;
 vec2 toMap( vec2 p ){ return vec2( p.x * rot.x - p.y * rot.y, -p.x * rot.y - p.y * rot.x ); }   // game (x, z) -> map (east, north)
 float heap( vec2 uv ){ return texture2D( noise, uv ).r * .62 + texture2D( noise, uv * 2.9 + .37 ).g * .28 + texture2D( noise, uv * 7.3 + .71 ).b * .1; }
 void main(){
@@ -50,6 +50,18 @@ void main(){
       vec3 c = mix( shade, lit, light ) + lit * edge * ( pow( sd, 5. ) * 1.4 + .12 ) * glowK;
       float a = den * hz * .97;
       acc = vec4( c * a, a ) + acc * ( 1. - a );
+    }
+  }
+  // the heaps with body (js/cumulus.js): r sun, g sky, b nearness, a cover
+  if ( cumK > .01 ) {
+    float el = degrees( asin( d.y ) ); vec2 m = toMap( d.xz ); float az = atan( m.x, m.y ) / 6.2831853;
+    vec2 uv = vec2( az + drift, pow( clamp( el / 62., 0., 1. ), .7 ) ); vec4 k = mix( texture2D( cumA, uv ), texture2D( cumB, uv ), cumF );
+    float n = texture2D( noise, vec2( az * 14., el * .055 ) ).g * .6 + texture2D( noise, vec2( az * 37., el * .15 ) ).b * .4;   // a crisper edge than the picture's own
+    float a = clamp( k.a + ( n - .5 ) * 1.5 * k.a * ( 1. - k.a ), 0., 1. ) * smoothstep( 61., 48., el ) * cumK;
+    if ( a > .003 ) {
+      vec3 c = shade * ( .5 + .72 * k.g ) + lit * k.r * cumLit + lit * ( 1. - k.a ) * pow( sd, 6. ) * 1.6 * glowK;
+      c = mix( haze, c, .3 + .7 * k.b );
+      acc.rgb = c * a + acc.rgb * ( 1. - a ); acc.a = a + acc.a * ( 1. - a );
     }
   }
   float far = 1. - smoothstep( .015, .35, d.y );
@@ -79,7 +91,8 @@ void main(){
   gl_FragColor = vec4( col * ( l * maria + earth ) * k * rim, 1. );
 }`;
 
-export function makeSkyFx(scene, noise) {
+// cum: the painted heaps (js/cumulus.js)
+export function makeSkyFx(scene, noise, cum) {
   /* hills: a ring of 360 columns, bearing 0 (north) at -z before the ring is turned by the heading */
   const N = 360, pos = [], uv = [], km = [], idx = [];
   for (let i = 0; i <= N; i++) {
@@ -95,7 +108,7 @@ export function makeSkyFx(scene, noise) {
 
   /* clouds: the upper half of a sphere, both layers in one draw */
   const CU = { noise: { value: noise }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, lit: { value: new THREE.Color() }, shade: { value: new THREE.Color() }, hiLit: { value: new THREE.Color() },
-    haze: { value: new THREE.Color() }, off: { value: new THREE.Vector2() }, rot: { value: new THREE.Vector2(1, 0) }, cover: { value: new THREE.Vector2(.3, .3) }, glowK: { value: 1 }, flatK: { value: 0 }, veil: { value: 0 } };
+    haze: { value: new THREE.Color() }, off: { value: new THREE.Vector2() }, rot: { value: new THREE.Vector2(1, 0) }, cover: { value: new THREE.Vector2(.3, .3) }, glowK: { value: 1 }, flatK: { value: 0 }, veil: { value: 0 }, ...cum.U, cumK: { value: 0 }, cumLit: { value: 1.5 }, drift: { value: 0 } };
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(RC, 32, 10, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.ShaderMaterial({ uniforms: CU, vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS,
     side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, premultipliedAlpha: false }));
   clouds.renderOrder = -1; clouds.frustumCulled = false; scene.add(clouds);
@@ -107,7 +120,7 @@ export function makeSkyFx(scene, noise) {
   moon.scale.setScalar(RMOON * .032 * 4); moon.renderOrder = -2; moon.visible = false; moon.frustumCulled = false; scene.add(moon);
 
   const pos2 = { e: 0, n: 0 }, wind = new THREE.Vector2(.011, .004);   // the camera's place on the map (km), and the clouds' drift (km/s)
-  let lastD = null;
+  let lastD = null, painted = false; const _s = new THREE.Vector3();
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color(), _d = new THREE.Color();
   return {
     hills, clouds, moon, U: { HU, CU, MU },
@@ -132,7 +145,10 @@ export function makeSkyFx(scene, noise) {
       CU.shade.value.copy(s.fog).multiplyScalar(THREE.MathUtils.lerp(.62, .5, cl)).lerp(_d.setRGB(.36, .34, .36), dayK * .25).lerp(_d.setRGB(.07, .075, .1), night);
       CU.haze.value.copy(s.fog); CU.glowK.value = (1 - cl * .8) * (1 - night); CU.flatK.value = THREE.MathUtils.smoothstep(cl, .3, .9);
       CU.veil.value = (1 - THREE.MathUtils.smoothstep(s.fogFar, 150, 420)) * .95;
-      CU.cover.value.set(s.low, s.high); clouds.visible = s.low + s.high + CU.veil.value > .01;
+      // fair weather: heaps with body; as the sky closes over they give way to the low sheet
+      const heaps = (1 - THREE.MathUtils.smoothstep(s.low, .45, .8)) * THREE.MathUtils.smoothstep(s.low, .01, .1); CU.cumK.value = heaps; CU.drift.value += s.dt * 6e-5;
+      if (heaps > .01) { cum.update(_s.set(sunDir.x * ch - sunDir.z * sh, sunDir.y, -sunDir.x * sh - sunDir.z * ch), s.dt, !painted); painted = true; }
+      CU.cover.value.set(s.low * (1 - heaps), s.high); clouds.visible = s.low + s.high + CU.veil.value > .01;
       // hills: dark woods lit by the sky; their haze is the horizon's colour, thicker in fog
       HU.haze.value.copy(s.fog); HU.thick.value = 680 / Math.max(60, s.fogFar);
       HU.col.value.setRGB(.11, .14, .13).multiplyScalar(THREE.MathUtils.lerp(1, .25, night)).lerp(_d.copy(s.fog).multiplyScalar(.45), .25);

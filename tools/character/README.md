@@ -7,7 +7,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `assets/bin/hero.glb.txt` | 뼈대 25개 + 스킨드 메시(삼각형 2만 개). GLB를 base64 글자로 담은 것 |
+| `assets/bin/hero.glb.txt` | 뼈대 25개 + 스킨드 메시(삼각형 2만 4천 개: 몸 2만 2천 + 안경·헬멧·가방). GLB를 base64 글자로 담은 것 |
 | `assets/tex/hero_diff.jpg` | 색 (1536px) |
 | `assets/tex/hero_nor.jpg` | 노멀 (1024px) |
 | `assets/tex/hero_rough.jpg` | 거칠기 (512px) |
@@ -23,20 +23,23 @@
 
 ```bash
 cd tools/character && npm install
-ERASE="dark:-0.03:0.125:1.17:1.232:-0.32:-0.15;flat@disc:0.088:1.38:0.026:-0.32:-0.15;odd:-0.215:-0.145:1.215:1.305:-0.01:0.1" \
-  node build.mjs <리깅된 모델.glb> ../../assets/bin/rig.glb.txt out hero 20000
+DRESS=./dress.mjs OPT="curl=1.35,base=1536,normal=1024,rough=512,q=84" \
+  node build.mjs <리깅된 모델.glb> ../../assets/bin/rig.glb.txt out hero 22000
 cp out/hero.glb.txt ../../assets/bin/ && cp out/hero_*.jpg ../../assets/tex/
 ```
 
-`ERASE` 값은 지금 모델 전용이다(아래 "글자·상표 지우기"). 모델을 새로 만들면 다시 정해야 한다.
+### 옷 갈아입히기 (`dress.mjs`)
 
-### 지금 모델을 만든 글
+지금 주인공은 안경 쓴 개발자다. 청바지(밑단 접음), 회색 후드티, 트레일 러닝화, 헬멧, 얇은 백팩. 이 차림은 생성한 것이 아니라 `DRESS=./dress.mjs`가 만든다.
+바탕은 행인 `casual_m2`(남색 후드티, 면바지)의 리깅된 원본을 4096px로 다시 내보낸 것이고, 세 단계로 바꾼다.
 
-```
-A very handsome young Korean man in his late twenties, full body 3D game character standing upright in a T-pose with arms straight out to the sides and legs slightly apart, facing forward. Tall, lean, athletic build with realistic adult proportions about eight heads tall, long legs, broad shoulders, small head. Handsome face like a Korean drama lead actor: slim oval face, sharp defined jawline, straight nose, bright almond-shaped eyes with clear eyelids, neat dark eyebrows, clear smooth skin, gentle confident smile. Stylish short black hair with a side-swept fringe showing under the front of the helmet and neatly trimmed sides. He wears a sleek lime-green urban bicycle helmet with a thin black chin strap, a lime-green zip-up hoodie over a white t-shirt, a blue lanyard around the neck holding a plain blank white ID card, slim dark navy jeans with rolled cuffs, clean white sneakers, and a charcoal grey backpack with lime-green trim. Appealing semi-realistic stylized look of a high quality modern game hero, clean smooth shapes, vivid colors, soft even lighting. No glasses, no logos, no text, no brand marks anywhere.
-```
+1. `shape` — 머리를 8% 줄이고, 머리카락을 헬멧 안으로 눌러 넣고, 신발 밑창을 두껍게 하고, 바짓단을 접는다.
+2. `gear` — 안경·헬멧·가방·끈·신발끈 조임쇠를 코드로 그려 가까운 뼈에 묶는다. 메시와 텍스처는 하나로 합쳐서 드로콜이 늘지 않는다.
+3. `paint` — 데님, 후드의 짜임, 피부, 신발을 몸의 자리(좌표)에 맞춰 새로 칠한다. 원래 메시의 잔주름은 노멀 텍스처에 굽는다.
 
-빼 달라고 한 것: `glasses, sunglasses, goggles, logo, text, letters, numbers, brand mark, watermark, scooter, bicycle, vehicle, base, platform, pedestal, weapon, child, chibi, big head, short legs, cartoon dot eyes, beard, mustache, hat, cap, mask, extra limbs, extra fingers, floating parts, ugly, deformed face, asymmetrical eyes`
+신발은 트레일화의 모양(톱니 밑창, 덧댄 갑피, 조이는 끈)만 따랐다. 어느 회사의 로고·무늬·이름도 넣지 않는다.
+색이나 소품을 바꾸려면 `dress.mjs`만 고쳐 다시 돌리면 된다. 생성 크레딧은 들지 않는다.
+`ERASE`(아래 "글자·상표 지우기")는 생성된 텍스처를 그대로 쓰는 행인에게만 필요하다.
 
 ## 행인
 
@@ -267,7 +270,7 @@ Tripo가 준 모델은 뼈 이름만 같고 나머지는 게임 뼈대와 다르
 ## 글자·상표 지우기
 
 게임 어디에도 실제 상호나 로고를 쓰지 않는다. 글에서 로고·글자를 빼 달라고 해도, 생성된 모델에 글자처럼 보이는 꼬리표나 무늬가 붙어 나올 수 있다.
-지금 모델에서는 가방의 꼬리표와 둥근 배지, 후드 옆구리의 작은 라벨이 그랬고, `ERASE`로 주변 색으로 덮었다.
+예전 주인공 모델에서는 가방의 꼬리표와 둥근 배지, 후드 옆구리의 작은 라벨이 그랬고, `ERASE`로 주변 색으로 덮었다. 지금 주인공은 겉을 모두 새로 칠해서 남은 것이 없다.
 
 - `ERASE`는 상자 여러 개를 `;`로 잇는다. 좌표는 변환 뒤 모델 기준 미터(x 왼쪽·오른쪽, y 높이, z 앞뒤)다. 상자 안에 중심이 있는 삼각형을 텍스처에서 찾아 칠한다.
   - `dark:x0:x1:y0:y1:z0:z1` — 어두운 바탕 위의 밝은 획을 바탕색으로

@@ -14,7 +14,7 @@ const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 166452
 let M = null, MOB = false;
 
 /* ---------- a mesh put together from flat pieces ---------- */
-class Build {
+export class Build {
   constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
   quad(a, b, c, d, n, uv = [0, 0, 1, 0, 1, 1, 0, 1]) {   // a b c d counter-clockwise seen from the side n points to
     const k = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); this.n.push(...n, ...n, ...n, ...n); this.t.push(...uv); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
@@ -43,7 +43,7 @@ const group = span => { const g = new THREE.Group(); g.userData.own = 1; g.userD
 const PANE = 2.1;   // one window of the picture: half as wide as a floor is high
 // uv: metres along the wall, metres up it. Behind each window a room is traced (ceiling lights, back wall, blinds); on it lies the
 // reflection of the square (a picture taken once, see capture), each pane set a hair differently, as glazing really is
-const U = { tDay: { value: null }, tNight: { value: null }, tRefl: { value: null }, uOn: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uHaze: { value: new THREE.Color(.7, .76, .84) }, uZen: { value: new THREE.Color(.2, .36, .7) } };
+const U = { tDay: { value: null }, tNight: { value: null }, tRefl: { value: null }, uOn: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uHaze: { value: new THREE.Color(.7, .76, .84) }, uZen: { value: new THREE.Color(.2, .36, .7) }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
 export { U as uniforms };
 function glass({ pane = PANE, room = 3, floor = 4.2, base = 6.5, tint = [.72, .84, .88], refl = [.9, .97, 1], f0 = .34, span = [.055, .07, .085], line = [.2, .21, .22], metal = [1.3, 1.28, 1.24] }) {
   const f = v => (+v).toFixed(4), v3 = a => `vec3( ${a.map(f).join(', ')} )`;
@@ -116,7 +116,7 @@ float wv( vec2 p ) { return wn( p * vec2( .55, 1.1 ) + uT * vec2( .22, .13 ) ) *
   m.customProgramCacheKey = () => 'pzwater'; return m;
 }
 // the light the glass answers to, set each frame: day 0..1, night 0..1, the sky at the horizon and overhead
-export function light(day, night, haze, zen) { U.uDay.value = day; U.uNight.value = night; U.uHaze.value.copy(haze); U.uZen.value.copy(zen); }
+export function light(day, night, haze, zen, sun) { if (sun) U.uSun.value.copy(sun); U.uDay.value = day; U.uNight.value = night; U.uHaze.value.copy(haze); U.uZen.value.copy(zen); }
 // one picture of the square from its middle, for the glass to show: taken when the game loads, the square standing there
 export function capture(R, scene, x, y, z) {
   const rt = new THREE.WebGLCubeRenderTarget(MOB ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -140,9 +140,9 @@ function styles() {
 }
 const area = o => { let a = 0; for (let i = 0; i < o.length; i++) { const [x0, z0] = o[i], [x1, z1] = o[(i + 1) % o.length]; a += x0 * z1 - x1 * z0; } return a; };
 // the outline as points wound so that (dz, -dx) points out of it
-const ring = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return area(o) > 0 ? o : o.reverse(); };
+export const ring = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return area(o) > 0 ? o : o.reverse(); };
 const shrink = (o, k, ox, oz) => o.map(([x, z]) => [ox + (x - ox) * k, oz + (z - oz) * k]);
-function flat(o, y, b) {   // the roof over an outline
+export function flat(o, y, b) {   // the roof over an outline
   const tri = THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(p[0], p[1])), []), k = b.p.length / 3;
   for (const [x, z] of o) { b.p.push(x, y, z); b.n.push(0, 1, 0); b.t.push(x / 4, z / 4); }
   for (const [p, q, r] of tri) { const [ax, az] = o[p], [bx, bz] = o[q], [cx, cz] = o[r]; (bx - ax) * (cz - az) - (cx - ax) * (bz - az) > 0 ? b.i.push(k + p, k + r, k + q) : b.i.push(k + p, k + q, k + r); }
@@ -179,6 +179,8 @@ function tower(t, k, st, rich, split) {
   g.add(gl.mesh(st.glass, false, false), fr.mesh(st.frame), rf.mesh(M.stone)); g.position.set(x, 0, 0);
   g.userData.tower = k + 1; g.userData.span = half; return { g, d0: CO.S(s), half };
 }
+// an office along the ride (js/street.js): f its outline, k picks the style
+export function office(f, h, k, rich) { const n = ['fin', 'dark', 'grid', 'band', 'bronze', 'fin', 'grid']; const { g } = tower([0, 0, h, f], -1, ST[n[k % n.length]], rich, false); return g; }
 function crown(o, h, fr, rf) {   // plant room behind louvres on the roof
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of o) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = (x1 - x0) * .27, hd = (z1 - z0) * .27;

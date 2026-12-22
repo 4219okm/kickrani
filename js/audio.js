@@ -38,6 +38,8 @@ export function noise(d, v = .1, fq = 1000, ft = 'bandpass', at = 0, out, q = 1,
   src.connect(f); f.connect(g); g.connect(out || sg); if (send) { const s = ac.createGain(); s.gain.value = send; g.connect(s); s.connect(rev); }
   src.start(t, Math.random() * 1.5); src.stop(t + d + .05);
 }
+// a place between the ears: -1 left .. 1 right
+function panned(x) { if (!ac || !ac.createStereoPanner) return undefined; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, x)); p.connect(sg); return p; }
 const seq = (fs, d, type, v, gap) => fs.forEach((f, i) => tone(f, d, type, v, 0, i * gap, undefined, .3));
 
 // continuous loops: motor, wind, tyre rumble, rain
@@ -76,8 +78,14 @@ export const SFX = {
   warn() { for (let i = 0; i < 3; i++) { tone(1250, .07, 'square', .03, 0, i * .16); tone(940, .07, 'square', .03, 0, i * .16 + .08); } },
   gorani() { tone(760, .25, 'sawtooth', .04, -320, .4); tone(700, .22, 'sawtooth', .035, -300, .7); },
   horn(at = 0) { tone(370, .35, 'square', .04, 0, at); tone(466, .35, 'square', .03, 0, at); },
-  pass(v = 1) { noise(.5, .18 * v, 300, 'bandpass', 0, undefined, 1.2, 2200); noise(.45, .12 * v, 2500, 'bandpass', .1, undefined, 1, -2000); },
-  near() { noise(.35, .25, 500, 'bandpass', 0, undefined, 1.5, 3500); tone(1760, .12, 'triangle', .05, 0, .05, undefined, .4); tone(2349, .16, 'triangle', .05, 0, .12, undefined, .4); },
+  pass(v = 1, side = 0) { const p = panned(side * .75); noise(.5, .18 * v, 300, 'bandpass', 0, p, 1.2, 2200); noise(.45, .12 * v, 2500, 'bandpass', .1, p, 1, -2000); },
+  // a pole, a tree, a parked thing flicking by the ear
+  flick(v = 1, side = 0) { noise(.16, .16 * v, 900, 'bandpass', 0, panned(side * .9), 1.3, -620); },
+  heart(v = 1) { tone(62, .16, 'sine', .34 * v, -22); tone(54, .2, 'sine', .24 * v, -20, .13); },
+  // out of the sky: the wind swells all the way down and drops away as the street is reached
+  dive(s) { if (!ac) return; const t = now(), src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(240, t); f.frequency.exponentialRampToValueAtTime(1700, t + s * .74); f.frequency.exponentialRampToValueAtTime(420, t + s);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.42, t + s * .7); g.gain.exponentialRampToValueAtTime(.0001, t + s + .3); src.connect(f); f.connect(g); g.connect(sg); src.start(t); src.stop(t + s + .4); tone(48, s, 'sine', .12, 40); },
+  near(tier = 1, side = 0) { const p = panned(side * .8); noise(tier > 1 ? .5 : .35, tier > 1 ? .4 : .25, 500, 'bandpass', 0, p, 1.5, 3500); if (tier > 1) noise(.3, .22, 160, 'lowpass', 0, p); tone(1760, .12, 'triangle', .05, 0, .05, undefined, .4); tone(2349, .16, 'triangle', .05, 0, .12, undefined, .4); },
   boost() { noise(1.2, .25, 200, 'bandpass', 0, undefined, 1, 4000, .3); tone(110, 1, 'sawtooth', .06, 330); tone(220, 1, 'sawtooth', .04, 660); },
   ramp() { noise(.3, .2, 300, 'lowpass'); tone(90, .3, 'square', .06, 200); },
   low() { tone(880, .08, 'square', .03); tone(660, .12, 'square', .03, 0, .1); },

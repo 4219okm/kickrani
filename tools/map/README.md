@@ -33,10 +33,21 @@ python3 tools/map/build.py --png a.png   # 경로와 고른 건물을 그림으�
 구역 이름과 안내판은 `js/course.js`의 `ZONES`에서 구간 이름으로 찾아 붙인다.
 지금 범위 밖(제2테크노밸리, 화랑공원 등)을 넣으려면 `fetch.py`의 받는 범위(LON/LAT)도 넓힌다.
 
+## 하늘에서 본 판교
+
+첫 화면의 도시와 주행 중 멀리 보이는 시가지는 `sky.py`가 같은 원본에서 뽑은 `js/skymap.js`로 짓는다.
+
+```
+python3 tools/map/sky.py              # js/skymap.js 다시 만들기
+```
+
+건물 윤곽과 높이, 길, 물, 숲·공원의 자리가 실제 그대로다(좌표는 0.5 m 단위). 여기서도 이름은 하나도 내보내지 않는다.
+첫 화면의 지명 표시(판교역, 탄천 등)는 `js/skycity.js`의 `PLACES`에 직접 적은 공공 지명뿐이다.
+
 ## 라이선스
 
 지도 데이터 © OpenStreetMap contributors. https://www.openstreetmap.org/copyright
 
-`js/pangyo.js`는 OSM 데이터에서 만든 파생 데이터베이스이므로
+`js/pangyo.js`, `js/tancheon.js`, `js/station.js`, `js/skymap.js`는 OSM 데이터에서 만든 파생 데이터베이스이므로
 **Open Database License (ODbL) 1.0** 으로 제공한다: https://opendatacommons.org/licenses/odbl/1-0/
 (게임의 나머지 코드와 그림에는 이 조건이 붙지 않는다.) 게임 시작 화면에 출처를 표시한다.

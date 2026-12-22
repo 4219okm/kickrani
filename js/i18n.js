@@ -32,7 +32,7 @@ const EN = {
   '판교역 · 판교 백화점 직진': 'Pangyo Station · Dept. store ahead',
   '판교역 방면': 'Towards the station', '판교역로 남쪽': 'South Pangyoyeok-ro', '광장으로': 'Back to the square', '판교역로 남쪽 · 광장으로': 'South Pangyoyeok-ro · back to the square',
   '판교역 광장': 'Pangyo Station Square', '판교역 1번 출구': 'Station exit 1', '판교역 1번 출구 · 신분당선 · 경강선': 'Station exit 1 · Shinbundang Line · Gyeonggang Line',
-  '봇들저류지공원': 'Botdeul Pond Park', '운중천 다리 건너 저류지 데크길': 'Over the stream, along the pond boardwalk',
+  '봇들저류지공원': 'Botdeul Pond Park', '낙생대공원': 'Naksaengdae Park', '운중천 다리 건너 저류지 데크길': 'Over the stream, along the pond boardwalk',
   '테크노밸리 사옥 앞': 'Techno Valley Offices', '저류지 앞 유리 사옥 · 인도 주행': 'Glass offices by the pond · on the sidewalk',
   // hints
   '판교역 광장 진입': 'Station square ahead', '운중천 보행교': 'Stream footbridge', '저류지 데크길': 'Pond boardwalk', '사옥 앞 인도로': 'Onto the office sidewalk',
@@ -103,7 +103,7 @@ const RULES = [
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
   [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
   [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],
-  [/^(\d+)m 앞$/, (m, a) => `in ${a} m`], [/^(\d+)바퀴째$/, (m, a) => `Lap ${a}`], [/^다음 (.+)$/, (m, a) => `Next: ${L(a)}`], [/^아슬아슬! \+(\d+)$/, (m, a) => `Close call! +${a}`], [/^배터리 \+(\d+)%$/, (m, a) => `Battery +${a}%`],
+  [/^(\d+)m 앞$/, (m, a) => `in ${a} m`], [/^(\d+)바퀴째$/, (m, a) => `Lap ${a}`], [/^다음 (.+)$/, (m, a) => `Next: ${L(a)}`], [/^아슬아슬! \+(\d+)$/, (m, a) => `Close call! +${a}`], [/^초근접! \+(\d+)$/, (m, a) => `By a hair! +${a}`], [/^틈새 돌파! \+(\d+)$/, (m, a) => `Threaded the gap! +${a}`], [/^배터리 \+(\d+)%$/, (m, a) => `Battery +${a}%`],
   [/^배터리 (\d+)%$/, (m, a) => `Battery ${a}%`], [/^손님 (\d+)\/(\d+) · 남은 (\d+)m$/, (m, a, b, c) => `Customers ${a}/${b} · ${c} m to go`], [/^남은 (\d+)m$/, (m, a) => `${a} m to go`], [/^([\d,.]+)점(?:\s+×(\d+) 콤보)?$/, (m, a, c) => `${a} pts${c ? `  ×${c} combo` : ''}`],
   [/^최고 기록 ([\d,.]+)점$/, (m, a) => `Best ${a} pts`], [/^(오전|오후) (\d+:\d+)$/, (m, p, t) => `${t} ${p === '오전' ? 'AM' : 'PM'}`],
   [/^화질 (\d+)\/(\d+)$/, (m, a, b) => `Quality ${a}/${b}`], [/^초당 ([\d-]+)프레임$/, (m, a) => `${a} fps`], [/^해상도 (\d+×\d+)$/, (m, a) => `${a} px`],

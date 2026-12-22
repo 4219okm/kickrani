@@ -48,7 +48,7 @@ test('wheelEffects: a light behind the wheel while riding, sparks and a mark in 
     window.__god = 1; K.seed(3); K.start(0); K.clearAhead(); K.set({ speed: 30 }); await wait(1500); out.ride = W();
     K.set({ boost: 4 }); await wait(900); out.boost = W();
     K.set({ boost: 0 }); let mark = 0, sparks = 0;
-    for (let i = 0; i < 6; i++) { K.keys.ArrowRight = i % 2 === 0; K.keys.ArrowLeft = i % 2 === 1; K.set({ speed: 34 }); await wait(700); const w = W(); mark = Math.max(mark, w.mark); sparks = Math.max(sparks, w.sparks); }
+    for (let i = 0; i < 6; i++) { K.keys.ArrowRight = i % 2 === 0; K.keys.ArrowLeft = i % 2 === 1; K.set({ speed: 34 }); for (const d = K.st.dist; K.st.dist - d < 24;) await new Promise(r => requestAnimationFrame(r));   /* 0.7 s of riding, however few frames that is here */ const w = W(); mark = Math.max(mark, w.mark); sparks = Math.max(sparks, w.sparks); }
     K.keys.ArrowRight = K.keys.ArrowLeft = false; out.turn = { mark, sparks };
     K.P.walk = true; await wait(500); out.walk = W(); return out;
   });

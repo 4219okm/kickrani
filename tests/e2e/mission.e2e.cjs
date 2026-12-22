@@ -87,7 +87,7 @@ test('noGhostOnSecondRun: after one finished ride, the next ride shows no ghost 
   assert.ok(r.saved, 'best track saved ' + JSON.stringify(r));
 }));
 test('restartFreesFarTowers: a new ride gives back the shapes of the last ride\'s distant towers', () => withGame(async p => {
-  await p.evaluate(() => __K.start()); await p.waitForTimeout(500);   // drawn at least once
+  await p.evaluate(() => __K.startMission('T1')); await p.waitForTimeout(500);   // drawn at least once (the 판교 loop has none of its own: js/skycity.js stands there)
   const r = await p.evaluate(() => {
     const gs = __K.far.map(f => f.geometry); for (const g of gs) g.addEventListener('dispose', () => g._gone = 1);
     __K.startMission('1-1');

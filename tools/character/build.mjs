@@ -175,21 +175,33 @@ const idx1 = (() => { const o = []; let cut = 0;
   for (let t = 0; t < idx0.length; t += 3) { const sd = [0, 1, 2].map(c => lowSide(gj[idx0[t + c] * 4])); if (process.env.WEB !== 'keep' && sd.includes(1) && sd.includes(2)) { cut++; continue; } o.push(idx0[t], idx0[t + 1], idx0[t + 2]); }
   if (cut) LOG(`  ${cut} triangles joined the two shins or feet: cut`); return Uint32Array.from(o); })();
 
+/* ---------- dressing (optional): DRESS=./dress.mjs reworks the figure's shape, puts things on it and paints its textures anew ---------- */
+const DRESS = process.env.DRESS ? await import(path.resolve(process.env.DRESS)) : null, FIG = { pos, nor, uv, gj, gw, NV, idx: idx1, KEEP, JG };
+if (DRESS) { DRESS.shape(FIG);
+  // the normals where the shape changed: averaged over the triangles that meet at a place
+  const id = new Map(), wid = new Int32Array(NV); for (let i = 0; i < NV; i++) { const k = [0, 1, 2].map(c => Math.round(pos[i * 3 + c] * 3e4)).join(); if (!id.has(k)) id.set(k, id.size); wid[i] = id.get(k); }
+  const sum = new Float64Array(id.size * 3), a = V3(), b = V3(), c = V3(); for (let t = 0; t < idx1.length; t += 3) { a.fromArray(pos, idx1[t] * 3); b.fromArray(pos, idx1[t + 1] * 3).sub(a); c.fromArray(pos, idx1[t + 2] * 3).sub(a); b.cross(c); for (let q = 0; q < 3; q++) { const w = wid[idx1[t + q]] * 3; sum[w] += b.x; sum[w + 1] += b.y; sum[w + 2] += b.z; } }
+  for (let i = 0; i < NV; i++) { if (!FIG.moved[i]) continue; a.fromArray(sum, wid[i] * 3).normalize(); if (a.lengthSq() > .5) nor.set([a.x, a.y, a.z], i * 3); } }
+
 /* ---------- 5. fewer triangles ---------- */
 const target = Math.max(3000, +TRIS) * 3, at = new Float32Array(NV * 5); for (let i = 0; i < NV; i++) { at[i * 5] = nor[i * 3]; at[i * 5 + 1] = nor[i * 3 + 1]; at[i * 5 + 2] = nor[i * 3 + 2]; at[i * 5 + 3] = uv[i * 2]; at[i * 5 + 4] = uv[i * 2 + 1]; }
 const [si, serr] = MeshoptSimplifier.simplifyWithAttributes(idx1, pos, 3, at, 5, [.5, .5, .5, OPT.uvw ?? 1, OPT.uvw ?? 1], null, target, OPT.err ?? .02, OPT.flags ? String(OPT.flags).split('+') : []);
 const used = new Int32Array(NV).fill(-1); let nv = 0; const order = [];
 for (const i of si) if (used[i] < 0) { used[i] = nv++; order.push(i); }
 const take = (src, n, T) => { const o = new T(nv * n); for (let k = 0; k < nv; k++) for (let c = 0; c < n; c++) o[k * n + c] = src[order[k] * n + c]; return o; };
-const oPos = take(pos, 3, Float32Array), oNor = take(nor, 3, Float32Array), oUV = take(uv, 2, Float32Array), oJ = take(gj, 4, Uint8Array), oW = take(gw, 4, Float32Array), oI = Uint32Array.from(si, i => used[i]);
+let oPos = take(pos, 3, Float32Array), oNor = take(nor, 3, Float32Array), oUV = take(uv, 2, Float32Array), oJ = take(gj, 4, Uint8Array), oW = take(gw, 4, Float32Array), oI = Uint32Array.from(si, i => used[i]);
+const LOW = { P: oPos, N: oNor, U: oUV, I: oI };
 LOG(`simplified: ${si.length / 3} triangles, ${nv} vertices (error ${(serr * 100).toFixed(3)} % of size)`);
+
+if (DRESS) { const g = DRESS.gear(FIG), join = (A, B, T) => { const o = new T(A.length + B.length); o.set(A); o.set(B, A.length); return o; };
+  oPos = join(oPos, g.P, Float32Array); oNor = join(oNor, g.N, Float32Array); oUV = join(oUV.map(v => v * DRESS.BODY), g.U, Float32Array); oJ = join(oJ, g.J, Uint8Array); oW = join(oW, g.S, Float32Array); oI = join(oI, g.I.map(i => i + nv), Uint32Array); nv += g.n; }
 
 /* ---------- measurements: what the game asks about the figure, taken as it stands in its rest pose ---------- */
 const SK = KEEP.map((n, i) => RESTM[i].clone().multiply(IBM[i])), box = new THREE.Box3(), bbox = new THREE.Box3();
 { const p = V3(), ap = V3(); for (let k = 0; k < nv; k++) { p.set(oPos[k * 3], oPos[k * 3 + 1], oPos[k * 3 + 2]); bbox.expandByPoint(p); ap.set(0, 0, 0); for (let q = 0; q < 4; q++) { const w = oW[k * 4 + q]; if (w > 0) ap.addScaledVector(V3().copy(p).applyMatrix4(SK[oJ[k * 4 + q]]), w); } box.expandByPoint(ap); } }
 const meta = { height: +box.max.y.toFixed(4), hip: +restW.Hips.y.toFixed(4), ankle: +((restW.LeftFoot.y + restW.RightFoot.y) / 2).toFixed(4), ground: +box.min.y.toFixed(4),
   leg: +(['Left', 'Right'].map(s => rest[s + 'Leg'].length() + rest[s + 'Foot'].length()).reduce((a, b) => a + b) / 2).toFixed(4), arm: +(['Left', 'Right'].map(s => rest[s + 'ForeArm'].length() + rest[s + 'Hand'].length()).reduce((a, b) => a + b) / 2).toFixed(4),
-  triangles: si.length / 3, vertices: nv };
+  triangles: oI.length / 3, vertices: nv };
 // where a bar sits in the closed hand, from the middle knuckle: how far back towards the wrist, how far off the palm side, and how much
 // the hand tips down when it rests on a level bar (radians). Found by eye for a curl of 1.35 on a figure this size;
 // GRIP="back,off,tip" overrides. (The knuckle, not the wrist: an automatic rig puts the two wrists in different places.)
@@ -264,6 +276,9 @@ async function painted(texture, kind) {
     if (kind === 'base') LOG(`  patch ${u0}..${u1} x ${v0}..${v1}: ${(x1 - x0 + 1) * (y1 - y0 + 1)} texels, rgb(${col.join(',')})`); }
   return sharp(data, { raw: { width: W, height: H, channels: ch } });
 }
+if (DRESS) { const t = await DRESS.paint(FIG, LOW, { base: tex.base.getImage() }, 2048);
+  for (const [k, px, q, n] of [['base', BASE, OPT.q ?? 82, '_diff'], ['normal', NORM, 86, '_nor'], ['rough', ROUGH, 80, '_rough']]) { const b = await t[k].resize(px, px, { kernel: 'lanczos3' }).jpeg({ quality: q, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + n + '.jpg'), b); LOG(`${NAME}${n}.jpg ${px}px ${(b.length / 1024).toFixed(0)} kB`); }
+  process.exit(0); }
 if (tex.base) { const b = await (await painted(tex.base, 'base')).resize(BASE, BASE, { kernel: 'lanczos3' }).jpeg({ quality: OPT.q ?? 82, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + '_diff.jpg'), b); LOG(`${NAME}_diff.jpg ${BASE}px ${(b.length / 1024).toFixed(0)} kB`); }
 if (tex.normal && NORM) { const b = await (await painted(tex.normal, 'normal')).resize(NORM, NORM, { kernel: 'lanczos3' }).jpeg({ quality: 84, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer(); fs.writeFileSync(path.join(OUT, NAME + '_nor.jpg'), b); LOG(`${NAME}_nor.jpg ${NORM}px ${(b.length / 1024).toFixed(0)} kB`); }
 // roughness is the green channel of the model's packed map; the game reads green too, so a grey image does
