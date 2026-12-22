@@ -111,7 +111,12 @@ export function ringPiece() {
   const pt3 = new THREE.Vector3(); tube(t => { curve.getPointAt(t, pt3); return [pt3.x, pt3.z + RS]; }, MOB ? 44 : 68, SOF, sk, wh, gl, false, 8);
   DRUMS.forEach(([x, s], i) => drum(x, at(s), Y, SOF + 8.1, gl, wh, i));
   const W = new Build(); for (const [x, s] of DRUMS.slice(0, 1)) basin(x, at(s), 5.6, 8.4, W, wh);
-  g.add(sk.mesh(M.skin, true), wh.mesh(M.white, true), gl.mesh(M.glass, false, true)); if (W.p.length) g.add(W.mesh(M.water, false, true)); return { g, d0: CO.S(RS) };
+  g.add(sk.mesh(M.skin, true), wh.mesh(M.white, true), gl.mesh(M.glass, false, true)); if (W.p.length) g.add(W.mesh(M.water, false, true)); for (const m of g.children) m.layers.enable(1);   // seen from the sky too (js/main.js, airCam)
+  return { g, d0: CO.S(RS) };
+}
+// the shadow of ring and arm on the painted ground (js/skycity.js; x east, y along the way), off: how far a metre of height throws it
+export function shade(g, dx, dy) {
+  const h = 13; g.lineWidth = TUBE.r * 2; g.lineCap = 'butt'; g.beginPath(); g.ellipse(CX + dx * h, RS + dy * h, RX, RZ, 0, 0, TAU); g.stroke(); g.beginPath(); LINE.forEach(([x, s], i) => g[i ? 'lineTo' : 'moveTo'](x + dx * h, s + dy * h)); g.stroke();
 }
 // a round basin about a glass tower
 function basin(x, z, r0, r1, W, wh) {
@@ -133,7 +138,7 @@ function spanPiece({ x0, x1, y, kind, d }) {
     for (let i = 1; i < gl.p.length; i += 3) gl.p[i] += y + .6;
     wh.tint('#e8ebec').bar(mid, y + .6 + H, y + 1.3 + H, 0, hw, hd + .25); wh.tint('#b9c0c4').bar(mid, y + .12, y + .6, 0, hw, hd + .3); if (kind) wh.tint('#eef0f0').bar(mid, y + 4.55, y + 5.05, 0, hw, hd + .14);
     if (kind) for (const e of [1, -1]) for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n, z = e * (hd + .3); for (const [p, q] of [[a, b], [b, a]]) { const y0 = y + .6, y1 = y + .6 + H, L = Math.hypot(q - p, y1 - y0), nx = -(y1 - y0) / L * .15, ny = (q - p) / L * .15; const Q = [[p - nx, y0 - ny, z], [q - nx, y1 - ny, z], [q + nx, y1 + ny, z], [p + nx, y0 + ny, z]], cw = (Q[1][0] - Q[0][0]) * (Q[2][1] - Q[0][1]) - (Q[1][1] - Q[0][1]) * (Q[2][0] - Q[0][0]); wh.tint('#f4f5f5').quad(...(cw * e > 0 ? Q : Q.reverse()), [0, 0, e]); } }
-    done(); wh.tint('#f3f4f3').quad([x0, y + .12, -hd], [x1, y + .12, -hd], [x1, y + .12, hd], [x0, y + .12, hd], [0, -1, 0], [100, -2.5, 100 + hw * 2, -2.5, 100 + hw * 2, 2.5, 100, 2.5]);
+    done(); wh.tint('#f3f4f3').quad([x0, y + .06, -hd], [x1, y + .06, -hd], [x1, y + .06, hd], [x0, y + .06, hd], [0, -1, 0], [100, -2.5, 100 + hw * 2, -2.5, 100 + hw * 2, 2.5, 100, 2.5]);
   }
   g.add(wh.mesh(M.white, true), gl.mesh(M.glass, true, false)); return { g, d0: d };
 }
