@@ -28,7 +28,7 @@ test('a car the boost hits is shoved clear of the rider and turned, within .3 s'
 });
 
 // a fall ridden out: boxes move with their own speed; returns the state and how deep the body ever went into any of them
-const fall = (v, x, boxes = [], lo = -4, hi = 4) => { const s = fallNew(v, x, 1); let deep = 0, worst = 0, was = v; const B = boxes.map(b => ({ v: 0, ...b })); for (let i = 0; !fallOver(s) && i < 200; i++) { const dz = fallStep(s, DT, B, lo, hi); for (const b of B) { b.z += dz - b.v * DT; if (b.v < 0) b.v = b.v; deep = Math.max(deep, Math.min(b.hx + .3 - Math.abs(s.x - b.x), b.hz + .3 - Math.abs(b.z))); } if (i) worst = Math.max(worst, Math.abs(was - s.v)); was = s.v; } return { s, deep, worst, B }; };
+const fall = (v, x, boxes = [], lo = -4, hi = 4) => { const s = fallNew(v, x, boxes[0] && x < boxes[0].x ? -1 : 1); let deep = 0, worst = 0, was = v; const B = boxes.map(b => ({ v: 0, ...b })); for (let i = 0; !fallOver(s) && i < 200; i++) { const dz = fallStep(s, DT, B, lo, hi); for (const b of B) { b.z += dz - b.v * DT; if (b.v < 0) b.v = b.v; deep = Math.max(deep, Math.min(b.hx + .3 - Math.abs(s.x - b.x), b.hz + .3 - Math.abs(b.z))); } if (i) worst = Math.max(worst, Math.abs(was - s.v)); was = s.v; } return { s, deep, worst, B }; };
 test('a fall on open road slides the rider 5 to 8 m on and is over in time', () => {
   for (const v of [24, 30, 37, 50]) { const { s, worst } = fall(v, 0); assert.ok(s.path > 5 && s.path < 8, `${v} m/s: ${s.path.toFixed(1)} m`); assert.ok(worst < v * .15, 'no stop in one picture'); assert.equal(s.v, 0); }
   assert.ok(FALL.stop + FALL_LEN < 1.7, `${FALL.stop + FALL_LEN} s`);

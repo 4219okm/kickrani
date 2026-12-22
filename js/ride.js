@@ -52,23 +52,29 @@ export const FALL = { stop: .07, brake: .45, roll: .72, lie: .08, up: .5, guard:
 export const FALL_LEN = FALL.roll + FALL.lie + FALL.up;
 const BODY = { x: .36, z: .45 };   // half the room a tumbling body takes
 export function fallNew(v, x, side, lean = 0) { return { t: 0, v: Math.min(v, 34), v0: Math.max(6, Math.min(v, 34)), x, vx: side * 1.4, side: side || 1, lean, bounced: 0, path: 0 }; }
+// back off what was run into: turned round, a little to the side where there is room
+function knock(s, b, rel, away, open) {
+  if (!s.bounced) { s.bounced = 1; s.vx = (open ? away : -away) * 3.2; s.side = Math.sign(s.vx); }
+  s.v = Math.min(s.v, b.v - clamp(rel * .16, 3.6, 5)); s.v0 = Math.max(6, Math.abs(s.v) * 1.2); return s.vx;
+}
 // one step. boxes: what stands near, {x, z (metres, ahead negative), hx, hz, v (its own speed along the way)}. lo..hi: the way's edges.
 // Returns the metres ridden on in this step (below 0: thrown back)
 export function fallStep(s, dt, boxes = [], lo = -99, hi = 99) {
   s.t += dt;
   const cut = s.v0 / FALL.brake * dt; s.v = Math.abs(s.v) <= cut ? 0 : s.v - Math.sign(s.v) * cut;
-  s.vx -= clamp(s.vx, -7 * dt, 7 * dt); let vx = s.vx;
+  s.vx -= clamp(s.vx, -7 * dt, 7 * dt); let vx = s.vx, held = 0; s.keep = Math.max(0, (s.keep || 0) - cut * .6);
   for (const b of boxes) {
     const dx = s.x - b.x, pen = b.hx + BODY.x - Math.abs(dx), gap = Math.abs(b.z) - b.hz - BODY.z; if (pen <= 0) continue;
     const near = b.z < 0 ? -1 : 1, away = dx < 0 ? -1 : 1, open = away > 0 ? b.x + b.hx + BODY.x <= hi + .3 : b.x - b.hx - BODY.x >= lo - .3;
     if (gap <= 0) {   // inside it already: out the shortest way, at a push, never in one leap
-      if (pen < -gap + .3 && open) { vx = away * Math.min(6, pen / dt); if (near < 0) s.v = Math.min(s.v, Math.max(b.v, 0) + 2); } else s.v = near < 0 ? Math.min(s.v, b.v - 4) : Math.max(s.v, b.v + 2);
+      if (pen < -gap + .3 && open) { vx = away * Math.min(6.5, pen / dt); held = 1; if (near < 0) { s.keep = Math.max(s.keep, s.v * .62); s.v = Math.min(s.v, Math.max(b.v, 0) + 2); } } else if (near < 0) knock(s, b, 24, away, open); else s.v = Math.max(s.v, b.v + 2);
       continue;
     }
     const rel = near < 0 ? s.v - b.v : b.v - s.v; if (rel <= 0 || gap > rel * .5) continue;
-    if (pen < .75 && open && near < 0) { vx = away * Math.max(5, Math.abs(vx)); s.v = Math.min(s.v, b.v + Math.max(.6, gap * 5 / pen)); s.side = away; }   // off along its side
-    else if (gap < rel * dt + .02) { if (near < 0) { s.v = b.v - clamp(rel * .16, 3.6, 5); s.v0 = Math.max(9, Math.abs(s.v) * 1.4); s.bounced = 1; vx = s.vx = (open ? away : -away) * 3.2; s.side = Math.sign(vx); } }
+    if (pen < .75 && open && near < 0) { vx = away * Math.max(6.5, Math.abs(vx)); held = 1; s.side = away; s.vx = away * 1.4; const m = b.v + Math.max(.6, gap * 6.5 / pen); if (s.v > m) { s.keep = Math.max(s.keep, s.v * .62); s.v = m; } }   // off along its side
+    else if (gap < rel * dt + .02) { if (near < 0) vx = knock(s, b, rel, away, open); }
   }
+  if (!held && s.keep && !s.bounced) { s.v += Math.max(0, s.keep - s.v) * .5; if (s.keep - s.v < 1) s.keep = 0; }   // clear of it: on again with what is left
   s.x = clamp(s.x + vx * dt, Math.min(lo, s.x), Math.max(hi, s.x)); const dz = s.v * dt; s.path += dz; return dz;
 }
 export const fallOver = s => s.t >= FALL_LEN;
