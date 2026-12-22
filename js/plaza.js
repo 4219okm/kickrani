@@ -1,100 +1,25 @@
 /* The way the ride starts on: the square at 판교역 exit 1 with its towers and ring walkway, the two streets across it, the bridge over
    the 운중천, the boardwalk over the 봇들저류지 and the offices behind it. Outlines and heights come from OpenStreetMap (js/station.js);
-   the fronts are our own: real mullions and slab edges in front of a photo-like front (assets/tex/front_day, front_night: eight windows
-   by four floors, the same rooms by day and by night) under glass whose reflection is a picture of this very square. No name or sign of any real company appears.
+   the fronts are our own (js/facade.js), the ring and its arm over the way stand in js/landmark.js. No name or sign of any real company appears.
    Places here are in s, metres past exit 1 along the way (js/course.js: S(s) is the course distance), x to the right of the way. */
 import * as THREE from 'three';
 import * as CO from './course.js';
 import * as CITY from './city.js';
 import * as ACT from './actors.js';
 import { TOWERS, POND } from './station.js';
+import { Build, ring, flat, uniforms as U } from './facade.js';
+import * as FC from './facade.js';
+import * as LM from './landmark.js';
+export { Build, ring, flat, U as uniforms };
 
 const { C, mesh, labelMesh } = CITY, Y = CO.SLAB, WATER = .3, LAWN = .5;
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
 let M = null, MOB = false;
 
-/* ---------- a mesh put together from flat pieces ---------- */
-export class Build {
-  constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
-  quad(a, b, c, d, n, uv = [0, 0, 1, 0, 1, 1, 0, 1]) {   // a b c d counter-clockwise seen from the side n points to
-    const k = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); this.n.push(...n, ...n, ...n, ...n); this.t.push(...uv); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
-  }
-  // a box standing at (x, y0..y1, z), hw to each side along its own x and hd along its z, turned by the unit vector (ux, uz) of its x
-  box(x, y0, y1, z, hw, hd, ux = 1, uz = 0, bottom = false) {
-    const P = (a, y, b) => [x + ux * a * hw - uz * b * hd, y, z + uz * a * hw + ux * b * hd], v = y1 - y0;
-    this.quad(P(-1, y0, 1), P(1, y0, 1), P(1, y1, 1), P(-1, y1, 1), [-uz, 0, ux], [0, 0, hw * 2, 0, hw * 2, v, 0, v]);
-    this.quad(P(1, y0, -1), P(-1, y0, -1), P(-1, y1, -1), P(1, y1, -1), [uz, 0, -ux], [0, 0, hw * 2, 0, hw * 2, v, 0, v]);
-    this.quad(P(1, y0, 1), P(1, y0, -1), P(1, y1, -1), P(1, y1, 1), [ux, 0, uz], [0, 0, hd * 2, 0, hd * 2, v, 0, v]);
-    this.quad(P(-1, y0, -1), P(-1, y0, 1), P(-1, y1, 1), P(-1, y1, -1), [-ux, 0, -uz], [0, 0, hd * 2, 0, hd * 2, v, 0, v]);
-    this.quad(P(-1, y1, 1), P(1, y1, 1), P(1, y1, -1), P(-1, y1, -1), [0, 1, 0], [0, 0, hw * 2, 0, hw * 2, hd * 2, 0, hd * 2]);
-    if (bottom) this.quad(P(-1, y0, -1), P(1, y0, -1), P(1, y0, 1), P(-1, y0, 1), [0, -1, 0]);
-  }
-  rect(x0, x1, z0, z1, y, tile = 1) { this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [x0 / tile, -z1 / tile, x1 / tile, -z1 / tile, x1 / tile, -z0 / tile, x0 / tile, -z0 / tile]); }
-  add(geo) { const k = this.p.length / 3, a = geo.attributes; for (const v of a.position.array) this.p.push(v); for (const v of a.normal.array) this.n.push(v); for (const v of a.uv.array) this.t.push(v); for (const v of geo.index.array) this.i.push(v + k); geo.dispose(); }
-  mesh(mat, cast = false, recv = true) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2)); g.setIndex(this.i);
-    const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = recv; return m;
-  }
-}
 // a group that goes into the street as it is: already few meshes, its geometry its own
 const group = span => { const g = new THREE.Group(); g.userData.own = 1; g.userData.baked = 1; g.userData.span = span; return g; };
 
-/* ---------- glass ---------- */
-const PANE = 2.1;   // one window of the picture: half as wide as a floor is high
-// uv: metres along the wall, metres up it. Behind each window a room is traced (ceiling lights, back wall, blinds); on it lies the
-// reflection of the square (a picture taken once, see capture), each pane set a hair differently, as glazing really is
-const U = { tDay: { value: null }, tNight: { value: null }, tRefl: { value: null }, uOn: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uHaze: { value: new THREE.Color(.7, .76, .84) }, uZen: { value: new THREE.Color(.2, .36, .7) }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
-export { U as uniforms };
-function glass({ pane = PANE, room = 3, floor = 4.2, base = 6.5, tint = [.72, .84, .88], refl = [.9, .97, 1], f0 = .34, span = [.055, .07, .085], line = [.2, .21, .22], metal = [1.3, 1.28, 1.24] }) {
-  const f = v => (+v).toFixed(4), v3 = a => `vec3( ${a.map(f).join(', ')} )`;
-  const m = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .1, metalness: 0, envMapIntensity: 0, emissive: 0xffffff });
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP, vWN; varying vec2 vMU;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvMU = uv; vWP = ( modelMatrix * vec4( position, 1. ) ).xyz; vWN = mat3( modelMatrix ) * normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWP, vWN; varying vec2 vMU; uniform samplerCube tRefl; uniform sampler2D tDay, tNight; uniform float uOn, uDay, uNight; uniform vec3 uHaze, uZen;
-float hs( vec2 p ) { p = fract( p * vec2( .1031, .1137 ) + .07 ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }`)
-      // the picture's own metal (posts, heads, the bar across each window) takes the sun and the shadows like any metal; the glass between it does not
-      .replace('#include <map_fragment>', `vec2 fuv = vec2( - vMU.x / ${f(pane * 8)}, ( vMU.y - ${f(base)} ) / ${f(floor * 4)} ), fc = fract( fuv * vec2( 8., 4. ) ), fw2 = fwidth( fuv ) * vec2( 8., 4. );
-	float up = step( ${f(base)}, vMU.y ), bar = max( smoothstep( .055 + fw2.x, .05, min( fc.x, 1. - fc.x ) ), max( smoothstep( .905 - fw2.y, .91, fc.y ), smoothstep( .018 + fw2.y, .014, abs( fc.y - .205 ) ) ) ) * up;
-	vec3 pD = texture2D( tDay, fuv ).rgb, pN = texture2D( tNight, fuv ).rgb;
-	diffuseColor.rgb = mix( diffuseColor.rgb, pD * ${v3(metal)}, bar );`)
-      .replace('#include <emissivemap_fragment>', `{
-	vec3 N = normalize( vWN ), V = normalize( vWP - cameraPosition ), T = normalize( cross( N, vec3( 0., 1., 0. ) ) );   // the way u runs
-	float lob = step( vMU.y, ${f(base)} );
-	vec2 size = mix( vec2( ${f(room)}, ${f(floor)} ), vec2( 9., ${f(base)} ), lob ), q = vec2( vMU.x, vMU.y - ( 1. - lob ) * ${f(base)} ) / size, id = floor( q ) + lob * 71., p = fract( q ) * size;
-	float deep = mix( 7., 13., lob ), r1 = hs( id ), r2 = hs( id + 17.3 ), on = step( .3, hs( vec2( floor( id.x / 3. ), id.y ) + 5.1 ) );
-	vec3 rd = vec3( dot( V, T ), V.y, max( - dot( V, N ), .03 ) );
-	vec3 tt = vec3( ( rd.x > 0. ? size.x - p.x : - p.x ) / ( abs( rd.x ) < 1e-3 ? 1e-3 * ( rd.x < 0. ? - 1. : 1. ) : rd.x ), ( rd.y > 0. ? size.y - p.y : - p.y ) / ( abs( rd.y ) < 1e-3 ? 1e-3 * ( rd.y < 0. ? - 1. : 1. ) : rd.y ), deep / rd.z );
-	float t = min( tt.x, min( tt.y, tt.z ) ); vec3 h = vec3( p, 0. ) + rd * t, wall = mix( vec3( .5, .47, .43 ), vec3( .3, .34, .4 ), step( .55, r2 ) );
-	vec3 c = wall; float lamp = 0.;
-	if ( t == tt.y ) { if ( rd.y > 0. ) { c = vec3( .72 ); lamp = step( .32, abs( fract( h.z / 2.4 ) - .5 ) ) * step( abs( fract( h.x / 1.5 ) - .5 ), .36 ); } else c = mix( vec3( .16, .15, .15 ), vec3( .42, .39, .35 ), lob ); }
-	else if ( h.y < 1.15 && lob < .5 ) c *= .35 + .3 * hs( floor( vec2( h.x * 2.2, h.z * 1.6 ) ) + id );
-	float dayIn = uDay * ( .4 * exp( - h.z * .34 ) + .03 ), art = mix( .28, .95, uNight ) * on * ( .35 + .65 * exp( - h.z * .06 ) );
-	c = c * ( dayIn * vec3( .92, .97, 1.05 ) + art * mix( vec3( 1., .93, .82 ), vec3( 1., .86, .66 ), lob ) ) + lamp * on * mix( .85, 1.8, uNight ) * vec3( 1., .95, .86 );
-	float drop = r1 < .42 ? 0. : r1 < .7 ? .22 : r1 < .9 ? .5 : .96, bl = step( size.y * ( 1. - drop ), p.y ) * ( 1. - lob );   // a blind, some way down
-	c = mix( c, vec3( .62, .61, .58 ) * ( uDay * .34 + on * uNight * .45 ) * ( .86 + .14 * step( .5, fract( p.y * 7. ) ) ), bl );
-	vec2 w = fwidth( q ); float far = smoothstep( .3, .9, max( w.x, w.y ) );
-	c = mix( c, vec3( .3, .31, .32 ) * ( uDay * .3 + uNight * .5 ), far );
-	float sp = ( 1. - lob ) * max( 1. - smoothstep( .78, .8 + w.y * ${f(floor)}, p.y ), smoothstep( ${f(floor - .32)}, ${f(floor - .3)}, p.y ) );   // the floor slabs behind their own dark glass
-	c = mix( c, ${v3(span)} * ( .25 + uDay ), sp );
-	float pu = vMU.x / ${f(pane)}, fw = fwidth( pu ), ln = 1. - smoothstep( .035, .035 + fw * 1.4, abs( fract( pu + .5 ) - .5 ) ); ln *= 1. - smoothstep( .25, 1., fw ) * .7;
-	vec2 pid = vec2( floor( pu ), floor( vMU.y / ${f(floor)} * 2. ) );
-	vec2 bend = ( vec2( hs( pid ), hs( pid + 9.7 ) ) - .5 ) * .022 + vec2( sin( vMU.y * .9 + pid.x * 2. ), sin( vMU.x * 1.1 + pid.y * 3. ) ) * .0016;
-	vec3 n2 = normalize( N + T * bend.x + vec3( 0., bend.y, 0. ) ), R = reflect( V, n2 );
-	vec3 sky = mix( uHaze, uZen, smoothstep( -.02, .65, R.y ) ); sky = mix( sky, uHaze * .32, smoothstep( .03, -.1, R.y ) );
-	vec3 rf = uOn > .5 ? mix( sky, min( textureCube( tRefl, R ).rgb, vec3( 6. ) ), uDay ) : sky;
-	float F = ${f(f0)} + ( 1. - ${f(f0)} ) * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
-	vec3 o = c * ${v3(tint)} * ( 1. - F ) * 1.15 + rf * ${v3(refl)} * F; o = mix( o, ${v3(line)} * ( .12 + uDay * .8 ), ln * .85 );
-	vec3 room = mix( vec3( dot( pD, vec3( .33 ) ) ), pD, .7 ) * ( pD.g * 1.5 + .05 ) * uDay + pN * uNight * ( .35 + 2.6 * smoothstep( .06, .22, pN.r ) );   // squared: more depth behind the glass than a flat picture has
-	room = room * ${v3(tint)} * ( 1. - F ) + rf * ${v3(refl)} * F;
-	totalEmissiveRadiance = mix( o, mix( room, pN * uNight * .5, bar ), up );
-}`);
-  };
-  m.customProgramCacheKey = () => 'pzglass2' + [pane, room, floor, base, tint, refl, f0, span, line, metal].join();
-  return m;
-}
+/* ---------- water ---------- */
 // water: the bed's green showing through, ripples drifting over it, the sky lying on it more the flatter it is looked at
 function waterMat() {
   const m = new THREE.MeshStandardMaterial({ color: 0x0a1210, roughness: .22, metalness: 0, envMapIntensity: 0, emissive: 0xffffff });
@@ -117,74 +42,11 @@ float wv( vec2 p ) { return wn( p * vec2( .55, 1.1 ) + uT * vec2( .22, .13 ) ) *
 }
 // the light the glass answers to, set each frame: day 0..1, night 0..1, the sky at the horizon and overhead
 export function light(day, night, haze, zen, sun) { if (sun) U.uSun.value.copy(sun); U.uDay.value = day; U.uNight.value = night; U.uHaze.value.copy(haze); U.uZen.value.copy(zen); }
-// one picture of the square from its middle, for the glass to show: taken when the game loads, the square standing there
-export function capture(R, scene, x, y, z) {
-  const rt = new THREE.WebGLCubeRenderTarget(MOB ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const cc = new THREE.CubeCamera(1, 4000, rt); cc.position.set(x, y, z); scene.add(cc); U.uOn.value = 0;
-  const auto = R.shadowMap.autoUpdate; cc.update(R, scene); R.shadowMap.autoUpdate = auto; scene.remove(cc);
-  U.tRefl.value = rt.texture; U.uOn.value = 1;
-}
-
-/* ---------- styles ---------- */
-let ST = null;
-function styles() {
-  const metal = (c, r = .42, m = .55) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  return {
-    // fins: every so many metres, how far they stand out and how wide; slab: the height of the strip at each floor and how far it stands out
-    fin: { glass: glass({ tint: [.8, .92, .98], refl: [.86, .95, 1], f0: .28 }), frame: metal(0xdfe3e6), fin: 4.2, out: .42, wide: .1, slab: .18, slabOut: .1 },
-    band: { glass: glass({ room: 4.5, tint: [.95, 1, .97], refl: [.93, .97, .96], f0: .24 }), frame: metal(0xe9e7e1, .5, .2), fin: 8.4, out: .16, wide: .2, slab: 1.05, slabOut: .5 },
-    grid: { glass: glass({ tint: [.82, .92, .92], refl: [.84, .95, .97], f0: .28 }), frame: metal(0xb9b2a6, .55, .25), fin: 4.2, out: .55, wide: .32, slab: .6, slabOut: .5 },
-    bronze: { glass: glass({ tint: [1, .9, .76], refl: [1, .94, .84], f0: .28, metal: [.8, .62, .45] }), frame: metal(0x8b6f55, .4, .7), fin: 2.1, out: .34, wide: .1, slab: .22, slabOut: .08 },
-    dark: { glass: glass({ room: 2.8, tint: [.6, .72, .84], refl: [.8, .92, 1], f0: .26, metal: [.4, .44, .5] }), frame: metal(0x4a5058, .4, .7), fin: 4.2, out: .22, wide: .1, slab: .16, slabOut: .08 }
-  };
-}
-const area = o => { let a = 0; for (let i = 0; i < o.length; i++) { const [x0, z0] = o[i], [x1, z1] = o[(i + 1) % o.length]; a += x0 * z1 - x1 * z0; } return a; };
-// the outline as points wound so that (dz, -dx) points out of it
-export const ring = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return area(o) > 0 ? o : o.reverse(); };
-const shrink = (o, k, ox, oz) => o.map(([x, z]) => [ox + (x - ox) * k, oz + (z - oz) * k]);
-export function flat(o, y, b) {   // the roof over an outline
-  const tri = THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(p[0], p[1])), []), k = b.p.length / 3;
-  for (const [x, z] of o) { b.p.push(x, y, z); b.n.push(0, 1, 0); b.t.push(x / 4, z / 4); }
-  for (const [p, q, r] of tri) { const [ax, az] = o[p], [bx, bz] = o[q], [cx, cz] = o[r]; (bx - ax) * (cz - az) - (cx - ax) * (bz - az) > 0 ? b.i.push(k + p, k + r, k + q) : b.i.push(k + p, k + q, k + r); }
-}
-// one storey block: glass all round from y0 to y1, its frame in front; the storeys are counted from the street (base, then every floor)
-function shell(o, y0, y1, st, gl, fr, rich, u0 = 0) {
-  let u = u0; const base = 6.5, fl = 4.2, rows = []; for (let y = base; y < y1 - 1; y += fl) if (y > y0 + .5) rows.push(y);
-  for (let i = 0; i < o.length; i++) {
-    const [ax, az] = o[i], [bx, bz] = o[(i + 1) % o.length], L = Math.hypot(bx - ax, bz - az); if (L < .05) continue;
-    const ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux;
-    gl.quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], [u + L, y0, u, y0, u, y1, u + L, y1]);
-    const at = (t, out) => [ax + ux * t + nx * out, az + uz * t + nz * out];
-    const strip = (y, hh, out) => { const [x, z] = at(L / 2, out / 2); fr.box(x, y - hh / 2, y + hh / 2, z, L / 2 + (L > 2 ? out / 2 : 0), out / 2, ux, uz, true); };
-    if (rich || st.slab > .5) for (const y of rows) strip(y, st.slab, st.slabOut);
-    if (rich && L > .8) for (let t = st.fin - (u % st.fin); t < L; t += st.fin) { const [x, z] = at(t, st.out / 2); fr.box(x, y0 ? y0 : base, y1, z, st.wide / 2, st.out / 2, ux, uz); }
-    strip(y1 - .5, 1.6, Math.max(.3, st.slabOut));
-    u += L;
-  }
-}
-function tower(t, k, st, rich, split) {
-  const [s, x, h, f] = t, o = ring(f), gl = new Build(), fr = new Build(), rf = new Build(), g = group(0);
-  let half = 0; for (const p of o) half = Math.max(half, Math.abs(p[1]));
-  if (split) {   // a broad foot of five storeys and the tower standing back on it, away from the square
-    const pod = 6.5 + 4.2 * 4, bx = -Math.sign(x) * -14, up = shrink(o, .74, bx, 0);
-    shell(o, 0, pod, st, gl, fr, rich); flat(o, pod, rf); shell(up, pod, h, st, gl, fr, rich, 3); flat(up, h, rf);
-    crown(up, h, fr, rf);
-  } else { shell(o, 0, h, st, gl, fr, rich); flat(o, h, rf); crown(o, h, fr, rf); }
-  if (rich) for (let i = 0; i < o.length; i++) {   // the street storey: stone columns, a canopy running along over the doors
-    const [ax, az] = o[i], [bx, bz] = o[(i + 1) % o.length], L = Math.hypot(bx - ax, bz - az); if (L < 6) continue;
-    const ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux, n = Math.max(1, Math.round(L / 9));
-    for (let c = 0; c <= n; c++) { const q = Math.min(L - .5, Math.max(.5, L * c / n)); rf.box(ax + ux * q + nx * .2, 0, 6.1, az + uz * q + nz * .2, .5, .35, ux, uz); }
-    fr.box(ax + ux * L / 2 + nx * 1.2, 5.95, 6.35, az + uz * L / 2 + nz * 1.2, L / 2 - .4, 1.3, ux, uz, true);
-  }
-  g.add(gl.mesh(st.glass, false, false), fr.mesh(st.frame), rf.mesh(M.stone)); g.position.set(x, 0, 0);
+/* ---------- the towers round the square (js/facade.js) ---------- */
+function tower(t, k, fam, rich, split) {
+  const [s, x, h, f] = t; let half = 0; for (let i = 1; i < f.length; i += 2) half = Math.max(half, Math.abs(f[i]));
+  const g = FC.office(f, h, k + 40, fam, { rich, road: [-Math.sign(x), 0], split: split ? Math.sign(x) * 14 : null, ends: !split }); g.position.set(x, 0, 0);
   g.userData.tower = k + 1; g.userData.span = half; return { g, d0: CO.S(s), half };
-}
-// an office along the ride (js/street.js): f its outline, k picks the style
-export function office(f, h, k, rich) { const n = ['fin', 'dark', 'grid', 'band', 'bronze', 'fin', 'grid']; const { g } = tower([0, 0, h, f], -1, ST[n[k % n.length]], rich, false); return g; }
-function crown(o, h, fr, rf) {   // plant room behind louvres on the roof
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of o) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = (x1 - x0) * .27, hd = (z1 - z0) * .27;
-  for (let y = 0; y < 4.4; y += .55) fr.box(cx, h + y, h + y + .34, cz, hw, hd); rf.box(cx, h, h + 4.5, cz, hw - .25, hd - .25);
 }
 
 /* ---------- the square ---------- */
@@ -212,7 +74,7 @@ function squarePiece() {
   // stone seats that are also planters, a tree in each; slim lamps between them
   const ex = [], seat = new Build(), soil = new Build(), pole = new Build(), wood = new Build(), r = lcg(91);
   for (let s = -20; s < 322; s += 13) for (const e of [-1, 1]) {
-    if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 14) continue;
+    if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 60 || !LM.clear(e * 9.6, s, 5)) continue;   // the view of the arm over the way stays open
     const x = e * 9.6; seat.box(x, Y, Y + .48, z(s), 1.5, 1.5); soil.rect(x - 1.2, x + 1.2, z(s) - 1.2, z(s) + 1.2, Y + .49); wood.box(x - e * 1.25, Y + .48, Y + .54, z(s), .24, 1.45);
     const t = CITY.tree(x, 1 + r() * .15, undefined, false, false); t.position.y = Y + .4; ex.push([t, z(s)]);
     if (Math.round(s) % 2) { const px = e * 6.4, pz = z(s + 6.5); pole.box(px, Y, Y + 5.2, pz, .06, .06); pole.box(px - e * .35, Y + 5.12, Y + 5.2, pz, .42, .09, 1, 0, true); }
@@ -221,7 +83,7 @@ function squarePiece() {
   g.add(seat.mesh(M.stone, true), soil.mesh(C.soil), pole.mesh(C.darkMetal, true), wood.mesh(M.deck));
   // people about, and cars waiting at the crossings
   const who = [];
-  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; who.push({ s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }); }
+  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if (Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) who.push(w); }
   for (const [s, x, q] of [[-6, -6.4, 1.3], [-8.5, -7.3, 2.6], [-13, 5.6, -1.6], [-22, -9.5, .4], [-23, -10.4, 2.2]]) who.push({ s, x, walk: false, turn: q, r: .3 });
   const cars = []; for (const q of STREETS) for (const [e, lane] of [[1, 1], [-1, -1]]) for (let i = 0; i < 3; i++) if (i < 1 || r() < .6) cars.push({ s: q.s + lane * q.w / 4, x: e * (10.4 + i * 6.6), yaw: e > 0 ? Math.PI / 2 : -Math.PI / 2 });
   return { g, d0: CO.S(s0), extra: ex, who, cars };
@@ -230,23 +92,6 @@ function squarePiece() {
 function rampPiece(s0, s1, ref, w = 4) {
   const b = new Build(); for (let s = s0; s < s1; s++) { const ya = CO.py(CO.S(s)) + .005, yb = CO.py(CO.S(s + 1)) + .005, za = -(s - ref), zb = za - 1; b.quad([-w, ya, za], [w, ya, za], [w, yb, zb], [-w, yb, zb], [0, 1, 0], [-w / 6, s / 6, w / 6, s / 6, w / 6, (s + 1) / 6, -w / 6, (s + 1) / 6]); }
   return b.mesh(M.pave);
-}
-// the walkway that rings the square three storeys up and ties the towers together
-function ringPiece() {
-  const s = -66, cx = -1, RX = 41, RZ = 32, W = 3.2, y0 = 10.6, y1 = 11.9, n = MOB ? 64 : 96, g = group(RZ + 160), wt = new Build(), gl = new Build(), led = new Build(), pl = new Build();
-  const P = (a, o) => [cx + Math.cos(a) * (RX + o), Math.sin(a) * (RZ + o)];
-  for (let i = 0; i < n; i++) {
-    const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, m = (a + b) / 2, nx = Math.cos(m), nz = Math.sin(m), [ix, iz] = P(a, -W), [jx, jz] = P(b, -W), [ox, oz] = P(a, W), [qx, qz] = P(b, W);
-    wt.quad([qx, y0 + .5, qz], [ox, y0 + .5, oz], [ox, y1, oz], [qx, y1, qz], [nx, 0, nz]); wt.quad([ix, y0 + .5, iz], [jx, y0 + .5, jz], [jx, y1, jz], [ix, y1, iz], [-nx, 0, -nz]);
-    const [kx, kz] = P(a, -1.6), [lx, lz] = P(b, -1.6), [mx, mz] = P(a, 1.6), [hx, hz] = P(b, 1.6);   // the belly: a flat strip and two chamfers
-    wt.quad([kx, y0, kz], [mx, y0, mz], [hx, y0, hz], [lx, y0, lz], [0, -1, 0]); wt.quad([mx, y0, mz], [ox, y0 + .5, oz], [qx, y0 + .5, qz], [hx, y0, hz], [nx * .3, -.95, nz * .3]); wt.quad([ix, y0 + .5, iz], [kx, y0, kz], [lx, y0, lz], [jx, y0 + .5, jz], [-nx * .3, -.95, -nz * .3]);
-    wt.quad([ix, y1 - .02, iz], [jx, y1 - .02, jz], [qx, y1 - .02, qz], [ox, y1 - .02, oz], [0, 1, 0]);
-    const [e0, f0] = P(a, -.12), [e1, f1] = P(b, -.12), [e2, f2] = P(a, .12), [e3, f3] = P(b, .12); led.quad([e0, y0 - .01, f0], [e2, y0 - .01, f2], [e3, y0 - .01, f3], [e1, y0 - .01, f1], [0, -1, 0]);
-    gl.quad([qx, y1, qz], [ox, y1, oz], [ox, y1 + 1.25, oz], [qx, y1 + 1.25, qz], [nx, 0, nz]); gl.quad([ix, y1, iz], [jx, y1, jz], [jx, y1 + 1.25, jz], [ix, y1 + 1.25, iz], [-nx, 0, -nz]);
-    for (const o of [-W, W]) { const [x, z] = P(m, o); wt.box(x, y1 + 1.23, y1 + 1.3, z, Math.hypot(qx - ox, qz - oz) / 2 + .03, .04, -nz * RX / Math.hypot(nz * RX, nx * RZ), nx * RZ / Math.hypot(nz * RX, nx * RZ), true); }
-  }
-  for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * 6.28319, [x, z] = P(a, 0); if (Math.abs(x) < 6) continue; const lean = .06; for (const e of [-1, 1]) { const q = new THREE.Mesh(M.colGeo, M.white); q.position.set(x + e * .75, Y, z); q.rotation.z = -e * lean; q.castShadow = true; g.add(q); } pl.box(x, Y, Y + .3, z, 1.3, .7); }
-  g.add(wt.mesh(M.white, true), gl.mesh(M.rail, false, false), led.mesh(M.led, false, false), pl.mesh(M.stone)); return { g, d0: CO.S(s) };
 }
 // a round bar through the points given, for rails and roof tubes
 const tube = (pts, r, mat) => { const v = pts.map(p => new THREE.Vector3(...p)); const c = new THREE.CurvePath(); for (let i = 1; i < v.length; i++) { const a = v[i - 1].clone(), b = v[i].clone(), d = b.clone().sub(a), L = d.length(), k = Math.min(.14, L * .3); d.normalize(); if (i > 1) a.addScaledVector(d, k); if (i < v.length - 1) b.addScaledVector(d, -k); c.add(new THREE.LineCurve3(a, b)); if (i < v.length - 1) { const e = v[i + 1].clone().sub(v[i]), m = Math.min(.14, e.length() * .3); c.add(new THREE.QuadraticBezierCurve3(b, v[i].clone(), v[i].clone().addScaledVector(e.normalize(), m))); } }
@@ -352,7 +197,7 @@ function sideStreet(s, half) {
 /* ---------- what the game asks for ---------- */
 export const PIECES = [];
 export function init({ mob, tex, uneven }) {
-  U.tDay.value = tex.front[0]; U.tNight.value = tex.front[1]; MOB = mob; const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), cl = set => { const o = {}; for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; o[k] = t; } return o; };
+  MOB = mob; const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), cl = set => { const o = {}; for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; o[k] = t; } return o; };
   const pave = cl(tex.plaza);
   M = {
     pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xf2ebe0, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x7d756c, envMapIntensity: .6 }), 1),
@@ -360,10 +205,9 @@ export function init({ mob, tex, uneven }) {
     stone: std(0xc2b7a4, { roughness: .7 }), rock: std(0x8d8a82, { roughness: .95 }), white: std(0xeef0f1, { roughness: .35, metalness: .1 }), tactile: std(0xe0b23a, { roughness: .75 }), paint: std(0xe9e9e4, { roughness: .7 }),
     rail: new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: .05, metalness: .1, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false }), railBar: std(0xb9bec4, { roughness: .35, metalness: .85, side: THREE.DoubleSide }),
     water: waterMat(), led: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 1.1 }),
-    colGeo: new THREE.CylinderGeometry(.24, .3, 10.2, 14).translate(0, 5.1, 0), steel: std(0xc6cace, { roughness: .28, metalness: .95 }), brushed: std(0xd3d6d9, { roughness: .24, metalness: 1, side: THREE.DoubleSide, envMapIntensity: 1.5 }), edge: std(0x4fae97, { roughness: .2, emissive: 0x1c4a40, emissiveIntensity: .35 }),
+    steel: std(0xc6cace, { roughness: .28, metalness: .95 }), brushed: std(0xd3d6d9, { roughness: .24, metalness: 1, side: THREE.DoubleSide, envMapIntensity: 1.5 }), edge: std(0x4fae97, { roughness: .2, emissive: 0x1c4a40, emissiveIntensity: .35 }),
     pane: new THREE.MeshPhysicalMaterial({ color: 0xbfe0d8, roughness: .04, metalness: 0, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 })
   };
-  M.colGeo.userData.shared = 1;
   const pic = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const lit = (t, k) => new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k, roughness: .4 }), F = (n, w = 900) => `${w} ${n}px "Noto Sans KR",sans-serif`;
   M.sign = lit(pic(1040, 196, (g, w, h) => {
@@ -375,13 +219,13 @@ export function init({ mob, tex, uneven }) {
   M.granite = std(0xffffff, { roughness: .82, map: pic(256, 256, (g, w, h) => { const r = lcg(33), d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 150 + (r() - .5) * 46 + (r() < .06 ? -48 : 0) + Math.sin(i % w / w * 6.28) * 4; d.data[i * 4] = v; d.data[i * 4 + 1] = v - 1; d.data[i * 4 + 2] = v - 5; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0); g.fillStyle = 'rgba(40,38,36,.75)'; g.fillRect(0, 0, 2, h); }) });
   M.granite.map.wrapS = M.granite.map.wrapT = THREE.RepeatWrapping; M.granite.map.repeat.set(1 / 1.1, 1 / 1.1);
   M.stairs = new THREE.MeshStandardMaterial({ roughness: .9, map: pic(128, 512, (g, w, h) => { for (let i = 0; i < 16; i++) { const k = Math.pow(1 - i / 16, 1.7), y = i / 16 * h, c = v => Math.round(v * (.1 + .8 * k)); g.fillStyle = `rgb(${c(196)},${c(190)},${c(180)})`; g.fillRect(0, y, w, h / 16); g.fillStyle = `rgba(0,0,0,${.25 + .3 * (1 - k)})`; g.fillRect(0, y + h / 32, w, h / 32); g.fillStyle = `rgba(224,178,58,${k})`; g.fillRect(0, y, w, 4); } }) });
-  ST = styles();
-  const big = ['band', 'fin', 'grid', 'bronze'];   // the four on the square
+  FC.init(mob); LM.init({ mob, water: M.water, pave: new THREE.MeshStandardMaterial({ ...cl(tex.pavers), color: 0xd9907a, vertexColors: true, envMapIntensity: .6 }) });
+  const big = ['navy', 'band', 'teal', 'sky'], wear = FC.dress(TOWERS.map((t, i) => ({ i, d: t[0], side: t[1] > 0 ? 1 : -1 })));   // the four on the square, and what the rest wear
   TOWERS.forEach((t, k) => {
-    const near = Math.abs(t[0]) < 130 && t[2] > 60 && k < 4, office = t[0] > 500, front = near || office || Math.abs(t[1]) < 60, st = ST[near ? big[k] : office ? (k % 2 ? 'dark' : 'fin') : ['dark', 'grid', 'fin', 'band', 'bronze'][(k * 7) % 5]];
+    const near = Math.abs(t[0]) < 130 && t[2] > 60 && k < 4, office = t[0] > 500, front = near || office || Math.abs(t[1]) < 60, st = near ? big[k] : wear.get(k);
     let half = 0; for (let i = 1; i < t[3].length; i += 2) half = Math.max(half, Math.abs(t[3][i]));
     PIECES.push({ d: CO.S(t[0]) - half, make: () => { const o = tower(t, k, st, front, near); if (near) o.g.userData.span = half + 170; return o; } });
   });
-  PIECES.push({ d: CO.S(-164) - 8, make: () => sideStreet(-164, [[4.6, 70], [-60, -13.5]]) }, { d: CO.S(-138), make: squarePiece }, { d: CO.S(-98), make: ringPiece }, { d: CO.S(-17), make: ribbonPiece }, { d: CO.S(-13), make: exitPiece }, { d: CO.S(326), make: waterPiece }, { d: CO.S(520) - 8, make: () => sideStreet(520, [[-60, -13.5]]) });
+  PIECES.push({ d: CO.S(-164) - 8, make: () => sideStreet(-164, [[4.6, 70], [-60, -13.5]]) }, { d: CO.S(-138), make: squarePiece }, { d: CO.S(-98), make: LM.ringPiece }, { d: CO.S(-17), make: ribbonPiece }, { d: CO.S(-13), make: exitPiece }, { d: CO.S(326), make: waterPiece }, { d: CO.S(520) - 8, make: () => sideStreet(520, [[-60, -13.5]]) }, ...LM.pieces());
   return PIECES;
 }
