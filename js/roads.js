@@ -425,7 +425,7 @@ function add(k, x, y, d, ry = 0, sx = 1, sz = 1) { const p = P[k]; if (!p || p.n
 let seen = -1;
 export function step(dist, dyn, place) {
   if (!O || !on()) return; if (!built) build();
-  let fresh = false; while (next * CELL < dist + AHEAD) { const m = next * CELL + 2, b = carry(m, next, dyn, dist); cells.push([next, b]); if (b & 128) { const t = CITY.tree(-4.6, 1, next % 3, false, false), u = t.userData.tree; u.sc = .5 + h01(next) * .08; u.sy = .54 + h01(next + 5) * .08; u.lm = 0; t.userData.road = 1; place(t, dist - m); } next++; fresh = true; }
+  let fresh = false; while (next * CELL < dist + AHEAD) { const m = next * CELL + 2, b = carry(m, next, dyn, dist); cells.push([next, b]); if (b & 128) { const t = CITY.tree(-4.6, 1, (next % 3 + 3) % 3, false, false), u = t.userData.tree; u.sc = .5 + h01(next) * .08; u.sy = .54 + h01(next + 5) * .08; u.lm = 0; t.userData.road = 1; place(t, dist - m); } next++; fresh = true; }
   while (cells.length && (cells[0][0] + 1) * CELL < dist - BEHIND) { cells.shift(); fresh = true; }
   if (dist - anchor > 1024) { anchor += 1024; fresh = true; }
   const st = stamp * 1e6 + Math.floor(dist / 6); if (!fresh && st === seen) return; seen = st;
@@ -466,7 +466,7 @@ function flowBuild() {
 const fput = (p, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { if (p.n >= p.m.instanceMatrix.count) return; p.m.setMatrixAt(p.n++, im.compose(iv.set(x, y, z), iq.setFromAxisAngle(Y1, ry), it.set(sx, sy, sz))); };
 // how far along its stretch a place is, and the stretch's length (null between stretches)
 function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of STRETCH) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
-export function flow(dist, dt, busy) {
+export function flow(dist, dt, busy, shade) {
   if (!O || !on() || !built || !SHAPES.length) return; if (!FP) flowBuild(); ft += dt; const list = [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]; for (const p of list) p.n = 0;
   const far = O.mob ? 190 : 300, near = O.mob ? 42 : 80;
   if (!busy) for (let q = 0; q < 3; q++) { const V = FV[q]; for (let k = Math.floor((dist - 24 + V * ft) / FS); ; k++) {
@@ -475,7 +475,7 @@ export function flow(dist, dt, busy) {
     if (low > 0) { a = Math.min(Math.PI / 2, low / FARC); rest = Math.max(0, low - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += low - FARC * Math.sin(a); yaw -= a; }
     else if (high > 0) { a = Math.min(Math.PI / 2, high / FARC); rest = Math.max(0, high - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += FARC * Math.sin(a) - high; yaw += a; }
     const i = Math.floor(h01(k * 11 + q * 23 + 5) * FP.length), f = FP[i], z = dist - d; if (z > 14) continue; const s = Math.min(1, (dist + far - d) / 12);
-    fput(d - dist < near ? f.N : f.F, x, 0, z, yaw, s, s, s); if (d - dist < 90) fput(FX.shade, x, .03, z, yaw, 1, 1, f.len + .35);
+    fput(d - dist < near ? f.N : f.F, x, 0, z, yaw, s, s, s); if (d - dist < 90) fput(FX.shade, x, .03, z, yaw, 1, 1, f.len + .35); if (d - dist < 70 && shade) shade(x, 0, z, yaw, .92, f.len / 2, 1.5);
     if (FX.lamp.m.material.visible && !a) fput(FX.lamp, x, .72, z + f.len / 2 + .04, 0, 1.5, 1.5, 1);
   } }
   for (const p of list) { p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) p.m.instanceMatrix.needsUpdate = true; }
