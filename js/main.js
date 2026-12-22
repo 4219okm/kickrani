@@ -36,6 +36,7 @@ import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
+import * as ROAD from './roads.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
@@ -210,8 +211,9 @@ const loads = [
     t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = true; t.needsUpdate = true; AS.hdr = t;
   })
 ];
-const asphalt = { map: TL('asphalt_02_diff.jpg'), normalMap: TL('asphalt_02_nor.jpg'), roughnessMap: TL('asphalt_02_rough.jpg') };
+const asphalt = { map: TL('clean_asphalt_diff.jpg'), normalMap: TL('clean_asphalt_nor.jpg'), roughnessMap: TL('clean_asphalt_rough.jpg') };
 const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL('interlocking_concrete_pavers_nor.jpg'), roughnessMap: TL('interlocking_concrete_pavers_rough.jpg') };
+const blocks = ROAD.blocks(MOB);   // the pavements' pale grey blocks
 const grass = { map: TL('leafy_grass_diff.jpg'), normalMap: TL('leafy_grass_nor.jpg'), roughnessMap: TL('leafy_grass_rough.jpg') };
 const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
 const plaza = { map: TL('plaza_diff.jpg'), normalMap: TL('plaza_nor.jpg'), roughnessMap: TL('plaza_rough.jpg') }, front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the square's paving and its towers' windows by day and by night: the user's own pictures
@@ -231,17 +233,17 @@ function groundPlane(x0, x1, y, set, tileM, extra = {}) {
 }
 let roadMat, marksMat, bikeMat, walkMat;
 function buildGround() {
-  const road = groundPlane(TX.ROAD_L, TX.ROAD_L + TX.ROAD_W, 0, asphalt, 4.5, { color: 0x9a9a9a, normalScale: new THREE.Vector2(.8, .8) });
+  const road = groundPlane(TX.ROAD_L, TX.ROAD_L + TX.ROAD_W, 0, asphalt, 6, { color: 0x9a9a9a, normalScale: new THREE.Vector2(.8, .8) });
   roadMat = road.material;
   const grime = TX.roadGrime(); grime.repeat.set(1, PLANE_L / 24); scrollers.push({ t: grime, per: 1 / 24 });
   roadMat.aoMap = grime; roadMat.aoMapIntensity = 1;
   const mk = TX.roadMarkings(); mk.repeat.set(1, PLANE_L / TX.MARK_TILE); scrollers.push({ t: mk, per: 1 / TX.MARK_TILE });
   marksMat = new THREE.MeshStandardMaterial({ map: mk, transparent: true, roughness: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const mp = new THREE.Mesh(new THREE.PlaneGeometry(TX.ROAD_W, PLANE_L).rotateX(-Math.PI / 2), marksMat); mp.position.set(TX.ROAD_L + TX.ROAD_W / 2, .012, PLANE_Z); mp.receiveShadow = true; mp.renderOrder = 1; scene.add(mp);
-  walkMat = groundPlane(4.62, 10.8, .16, pavers, 2.2, { color: 0xd8d4cc }).material;
-  bikeMat = groundPlane(4.95, 6.45, .165, pavers, 2.2, { color: 0xc0644c }).material;
-  GFX.uneven(roadMat, 0); GFX.uneven(walkMat, 1); GFX.uneven(bikeMat, 1);
-  GFX.uneven(groundPlane(-20, -13.62, .16, pavers, 2.2, { color: 0xd8d4cc }).material, 1);
+  walkMat = groundPlane(4.62, 10.8, .16, blocks, 2.4).material;
+  bikeMat = groundPlane(4.95, 6.45, .165, blocks, 2.4, { color: 0xb4513c }).material;
+  GFX.uneven(roadMat, 3); GFX.uneven(walkMat, 1); GFX.uneven(bikeMat, 1);
+  GFX.uneven(groundPlane(-20, -13.62, .16, blocks, 2.4).material, 1);
   GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xb8c8a8 }).material, 2);
   GFX.uneven(groundPlane(-60, -20, .02, grass, 6, { color: 0xb8c8a8 }).material, 2);
   // the park's knolls wear the lawn: the same textures (their own copies, since the lawn's scroll and a knoll's stay put) and tone
@@ -338,7 +340,7 @@ function warmTick() {
   const t0 = performance.now();
   while (warmTex.length && performance.now() - t0 < 3) { const t = warmTex.shift(); if (t.image || t.isDataTexture) R.initTexture(t); }
 }
-function place(o, z, cols) { if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); o.position.z = z; if (cols) o.userData.cols = cols; scene.add(o); scenery.push(o); warm(o); return o; }
+function place(o, z, cols) { if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); o.position.z = z; if (cols) o.userData.cols = cols; ROAD.keepOut(o, dist - z); scene.add(o); scenery.push(o); warm(o); return o; }
 // static colliders (local to the object): hx/hz half extents, h = height (jumpable if low), why = crash reason
 const COL = {
   tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .3, hz: .3, h: 99, why: 'pole' }],
@@ -453,12 +455,13 @@ function roadDeco(z) {
   const d = dist - z, k = kindAt(d);
   if (linesOn() && LN.covers(d, 14)) { decoNext = 30; return; }   // no crossing through a guard rail
   if (k === 'park' || k === 'stream' || CO.inPlaza(d, 110) || !clearOfSets(d, 60) || CO.blocked(1, d) || CO.blocked(-1, d)) { decoNext = k === 'park' || k === 'stream' ? rnd(220, 300) : 40; return; }
-  place(CITY.crossing(), z, XCOL);
+  if (ROAD.noCrossing(d)) place(new THREE.Group(), z, XCOL); else { place(CITY.crossing(), z, XCOL); ROAD.note('x', d); }
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.diamond, x, 1.4, 3.4), z + 30);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.arrow, x, 1.4, 3.4), z + 14);
   if (sim.rand() < .6 && !CO.riding(1, d - 45) && !CO.riding(1, d - 15) && !CO.riding(1, d - 75)) {
-    for (let i = scenery.length - 1; i >= 0; i--) { const o = scenery[i]; if (o.userData.cols && o.position.x > 4.8 && o.position.x < 9.9 && Math.abs(o.position.z - (z + 45)) < 5.5) { dispose(o); scenery.splice(i, 1); } }
-    place(CITY.busStop(), z + 45); spawnWaiting(z + 45);
+    const db = ROAD.free(d - 45, 9), zb = dist - db; ROAD.note('b', db);
+    for (let i = scenery.length - 1; i >= 0; i--) { const o = scenery[i]; if (o.userData.cols && o.position.x > 4.8 && o.position.x < 9.9 && Math.abs(o.position.z - zb) < 5.5) { dispose(o); scenery.splice(i, 1); } }
+    place(CITY.busStop(), zb); place(ROAD.bay(), zb); spawnWaiting(zb);
   }
   if (sim.rand() < .55) spawnCrosser(z);
   decoNext = rnd(200, 280);
@@ -475,6 +478,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, front, asphalt, grass, planks }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
+  PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
   STREET.init(MOB);
   PIECES.sort((a, b) => a.d - b.d);
 }
@@ -518,6 +522,7 @@ for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r
 const realBusy = (side, d0, d1) => { for (let q = Math.floor(CO.wrap(d0) / 20), e = q + Math.ceil((d1 - d0) / 20); q <= e; q++) if (BUSY[side].has(q % Math.ceil(LOOP / 20))) return true; return false; };
 const hsh = i => ((i * 2654435761) >>> 0) / 4294967296;
 function makeReal(r, lp) {
+  if (ROAD.hits(r)) return;
   const b = r.b;
   const g = STREET.make(r, r.near < LOTX[r.side] + 24); g.position.x = r.x;
   if (b.length === 7) {
@@ -541,7 +546,7 @@ function floraAt(q) {
   const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);
   for (const s of [-1, 1]) {
     if (!CO.lotFree(s, d0, d0 + FQ) || !clearOfSets(d0 + FQ / 2, 20) || CO.blocked(s, d0) || CO.blocked(s, d0 + FQ) || k === 'stream' && s < 0) continue;
-    const r = lcg((qw * 2 + (s > 0 ? 1 : 0)) * 7919 + 101), F = CITY.flora(); r(); r();
+    const r = lcg((qw * 2 + (s > 0 ? 1 : 0)) * 7919 + 101), F = ROAD.tidy(CITY.flora(), d0); r(); r();
     const edge = s > 0 ? 10.8 : 20, reach = k === 'cafe' ? 1.7 : 17, real = RB[s].get(qw) || [];
     // is this spot open ground? (ax: how far out from x = 0, dz: metres into the stretch)
     const open = (ax, dz) => {
@@ -597,13 +602,14 @@ function fillScenery(dz) {
   decoNext -= dz; if (decoNext <= 0) roadDeco(SP);
   spawnPieces(); spawnReal(); if (linesOn()) LN.step();
   while (floraQ * FQ < dist - FSP) floraAt(floraQ++);
+  ROAD.step(dist, dyn, place);
   const dd = dist - SP, sg = CO.segAt(dd);
   { const k = kindAt(dd); const dens = k === 'cafe' ? .09 : k === 'station' || k === 'tech' ? .06 : k === 'park' ? .04 : .015; if (sim.rand() < dz * dens) spawnWalker(SP + rnd(0, 20)); }
   // shoppers browsing along the shopfronts inside the department store
   if (sg.indoor && sim.rand() < dz * .12) spawnShopper(SP + rnd(0, 10));
 }
 function seedWorld() {
-  for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = []; lampFlip = 0; lastShop[-1] = lastShop[1] = '';
+  for (const o of scenery) dispose(o); for (const o of dyn) dropDyn(o); scenery = []; dyn = []; lampFlip = 0; lastShop[-1] = lastShop[1] = ''; ROAD.reset(dist);
   if (TW.active()) { TW.seed(); return; }   // zone 2: the 탄천 trail (tanworld.js)
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
@@ -615,14 +621,15 @@ function seedWorld() {
   spawnReal(120);
   floraQ = Math.floor((dist - 40) / FQ); while (floraQ * FQ < dist - FSP) floraAt(floraQ++);
   if (CO.wrap(dist) < 60) { // the start: just over the 운중천 bridge on 판교역로, heading for the station
-    place(CITY.busStop(), -8); spawnWaiting(-8);
-    place(CITY.gantry('판교역로', '판교역 · 판교 백화점 직진'), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
+    place(CITY.busStop(), -8); place(ROAD.bay(), -8); ROAD.note('b', dist + 8); spawnWaiting(-8);
+    place(ROAD.sign('판교역', '분당', '서울', 57), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
   }
   decoNext = 230;
   for (const f of far) { scene.remove(f); f.geometry.dispose(); } far = [];   // each tower has its own box (its material is shared)
   for (let z = -900; z < 0; z += rnd(25, 60));   // towers stood here once (now js/skycity.js): the dice are still thrown, so the traffic of every seed, which the medals were set by, stays what it was
   for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - (CO.wrap(dist) < 60 ? 90 : 30)); }
   for (let i = 0; i < 16; i++) spawnWalker(-i * 18 - 6);
+  ROAD.step(dist, dyn, place);
 }
 
 /* ================= dynamic actors ================= */
@@ -1516,7 +1523,7 @@ function stepIn(dt) {
   if (batt <= 0) { batt = 0; crash('batt'); return; }
   // zone & weather
   const z = zoneIdx(dist);
-  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(CITY.gantry(ZONES[z].name, ZONES[z].sub), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
+  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(ROAD.sign(ZONES[z].name), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   banner = Math.max(0, banner - dt); warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
   if (weatherNext <= 0 && !run) { weather = pick(['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
@@ -1555,7 +1562,7 @@ function stepIn(dt) {
   if (P.y <= 0 && !RD.rail) { if (P.air) { landed(P.vy); A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); FEEL.y.kick(Math.max(-.5, P.vy * .045) * CALM); FEEL.r.kick(P.lean * .12 * CALM); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
   P.inv = Math.max(0, P.inv - dt);
   // ground scroll
-  for (const s of scrollers) s.t.offset.y += dz * s.per;
+  for (const s of scrollers) s.t.offset.y = dist * s.per % 1;   // by the metre: what stands still (js/roads.js) meets it
   GFX.GROUND.scroll.value = (GFX.GROUND.scroll.value + dz) % 96;
   for (const o of scenery) o.position.z += dz;
   for (let i = scenery.length - 1; i >= 0; i--) if (scenery[i].position.z - (scenery[i].userData.span || 0) > 60) { dispose(scenery[i]); scenery.splice(i, 1); }
@@ -1566,7 +1573,7 @@ function stepIn(dt) {
   if (P.walk) {
     const solid = (ox, oz, hx, hz) => { const dx = P.x - ox, pX = hx + .36 - Math.abs(dx), pZ = hz + .4 - Math.abs(oz); if (pX <= 0 || pZ <= 0) return;
       if (pX < pZ || oz > 0) { P.x += Math.sign(dx || 1) * Math.min(pX, 6 * dt + .02); P.vx = 0; } else P.block = .12; };
-    for (const o of scenery) { const cs = o.userData.cols; if (!cs || o.position.z < -9 || o.position.z > 9) continue; for (const c of cs) solid(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz); }
+    for (const o of scenery) { const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -9 || o.position.z > 9) continue; for (const c of cs) solid(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz); }
     for (const o of dyn) if (!o.dead && WSOLID[o.t] && Math.abs(o.g.position.z) < 9) solid(o.g.position.x, o.g.position.z, DIM[o.t][0], DIM[o.t][1]);
   }
   // static colliders: trees, lamp posts, signal poles, benches, bollards
@@ -1634,6 +1641,7 @@ function stepIn(dt) {
       if (o.x > 5 && o.x < 7.8 && stopZ.some(z => Math.abs(z - g.position.z) < 6.5)) o.x = 8.15 + ((g.position.z * 1.7) % .3 + .3) % .3;   // no dice: a seed keeps its street
       const sx = o.x - g.position.x; if (sx) g.position.x += Math.abs(sx) < 1.4 * dt ? sx : Math.sign(sx) * 1.4 * dt;
       if (Math.abs(g.position.z) < 200) g.userData.mixer?.update(0);
+      { const wy = ROAD.walkY(g.position.x, dist - g.position.z); if (wy != null) g.position.y = wy; }   // down into a side street and up again
     }
     if (o.t === 'item') {
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
@@ -1800,7 +1808,7 @@ function updateLook(dt, rdt) {
   bloom.strength *= 1 - indoorK * .75; bloom.threshold = lerp(bloom.threshold, 1, indoorK);
   // wet road
   GFX.GROUND.wet.value = wet;
-  roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(.8, .4, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
+  roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(1.35, .7, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
   walkMat.roughness = lerp(1, .55, wet); bikeMat.roughness = lerp(1, .5, wet);
   // flares on vehicles at night
   const lightsOn = lampOn > .05 || rainAmt > .3, reflK = wet * Math.max(lampOn, rainAmt * .7);
@@ -2367,7 +2375,7 @@ function drawFrame(dt, rdt) {
   A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play');
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  CITY.drawBatched(scenery, cam, sun.shadow.autoUpdate ? sun : null);
+  ROAD.frame(dist); CITY.drawBatched(scenery, cam, sun.shadow.autoUpdate ? sun : null);
   if (plazaShot && scene.environment) { plazaShot = 0; rider.root.visible = false; PZ.capture(R, scene, -4, 14, 40); rider.root.visible = true; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -2378,11 +2386,11 @@ CITY.initCity(R.capabilities.getMaxAnisotropy());
 CITY.C.tuft.onBeforeRender = r => POST.holdDepth(r);   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
-const n0G = scene.children.length; buildGround(); const pgGround = scene.children.slice(n0G);   // the 판교 street's ground: hidden on the trail
-CO.initCourse({ pavers });
+const n0G = scene.children.length; buildGround(); ROAD.init({ scene, from: n0G, mob: MOB, asphalt, blocks, uneven: GFX.uneven, road: roadMat, walk: walkMat }); const pgGround = scene.children.slice(n0G);   // the 판교 street's ground: hidden on the trail
+CO.initCourse({ pavers: blocks });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
-LN = createLines({ CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
+LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
   mat: { steel: new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .32, metalness: .85 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
