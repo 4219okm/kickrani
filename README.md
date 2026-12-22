@@ -9,7 +9,7 @@ OpenStreetMap의 실제 판교 도로와 건물로 만든 코스입니다. 건�
 
 첫 화면은 하늘에서 내려다본 판교 전체입니다. 출발을 누르면 카메라가 구름을 지나 판교역 1번 출구 광장으로 내려오고, 거기서 봇들저류지공원과 사옥 앞을 지나 판교역로로 들어섭니다. 아무 키나 누르거나 화면을 두드리면 바로 시작합니다.
 
-판교역로(운중천 다리) → 판교역 → **나드리육교** → 판교 백화점 1층 **관통** → 횡단보도 → 판교역로 남쪽 → **백현동 카페거리** 인도 → 동판교로 → **운중천 산책로** → 분당내곡로(판교테크노밸리) → 판교로 → 판교역로
+판교역로(운중천 다리) → 판교역 → **나드리육교** → 판교 백화점 1층 **관통** → 횡단보도 → 판교역로 남쪽 → **백현동 카페거리** 보행자 거리(개울) → 동판교로 → **운중천 산책로** → 분당내곡로(판교테크노밸리) → 판교로 → 판교역로
 
 지도 데이터 © OpenStreetMap contributors. 변환 도구와 데이터 라이선스(ODbL)는 [`tools/map/`](tools/map/README.md)에 있습니다.
 
@@ -79,7 +79,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `assets/` | 텍스처(jpg), 모델·HDRI(base64 `.txt`: 호스팅이 바이너리를 막아서 메모리에서 디코딩) |
 
 ## 에셋 출처
-- HDRI, 아스팔트(`clean_asphalt`)·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
+- HDRI, 아스팔트(`clean_asphalt`)·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`)·화강석 포장(`granite_tile_03`)·흰 벽(`white_stucco_02`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
 - 광장 바닥(`plaza_*`)과 유리 건물 외벽(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
 - 하늘 사진(`assets/sky`)과 나무 스캔(`assets/tree`): [Poly Haven](https://polyhaven.com) (CC0). `tools/sky.py`, `tools/trees/bake.mjs`로 줄여서 넣었습니다.
 - 운중천 산책로의 잔디(`Grass004`): [ambientCG](https://ambientcg.com) (CC0), 냇바닥 자갈(`ganges_river_pebbles`)과 돌(`mossy_rock`): Poly Haven (CC0)
