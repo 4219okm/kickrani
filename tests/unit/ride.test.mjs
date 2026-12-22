@@ -37,6 +37,9 @@ test('a fall never goes through what was hit: back off the tail of a car, off al
   const car = { x: .2, z: -(2.35 + .5), hx: .93, hz: 2.35, v: 11 }, wall = { x: 0, z: -.65, hx: 2.4, hz: .35 }, pole = { x: .1, z: -.8, hx: .3, hz: .3 }, bus = { x: 0, z: -6.5, hx: 1.25, hz: 6 };
   for (const [n, b] of Object.entries({ car, wall, pole, bus })) for (const v of [18, 30, 40]) for (const x of [-.6, 0, .5]) { const r = fall(v, x, [b]); assert.ok(r.deep < .1, `${n} at ${v} m/s, ${x} m off: ${r.deep.toFixed(2)} m inside`); if (n === 'wall' || n === 'bus') assert.ok(r.B[0].z < -b.hz - .8, `${n}: room to get up in front of it, ${r.B[0].z.toFixed(2)}`); if (n === 'pole') assert.ok(Math.abs(r.s.x - b.x) > .55, 'beside the pole'); }
 });
+test('glancing off a person does not send the rider on again at speed: the pace falls and stays low', () => {
+  for (const v of [18, 30, 40]) for (const x of [-.4, .15]) { const s = fallNew(v, x, x < 0 ? -1 : 1), b = { x: 0, z: -.8, hx: .3, hz: .3, v: 0 }; let low = v, rise = 0; for (let i = 0; !fallOver(s); i++) { b.z += fallStep(s, DT, [b], -4, 4); if (s.v >= 0) low = Math.min(low, s.v); rise = Math.max(rise, s.v - low); } assert.ok(rise < 3.5, `${v} m/s, ${x} m off: up again by ${rise.toFixed(1)} m/s`); assert.ok(s.path > .8 && s.v === 0, `${s.path}`); }
+});
 test('the rider stays on the way, and where they fell across it', () => {
   const r = fall(30, 2.4); assert.ok(r.s.x > 2.2 && r.s.x < 3.6, `${r.s.x}`); const e = fall(30, 3.9, [{ x: 3.6, z: -.9, hx: .3, hz: .3 }]); assert.ok(e.s.x <= 4 && e.deep < .15, JSON.stringify([e.s.x, e.deep]));
 });

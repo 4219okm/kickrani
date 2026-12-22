@@ -2245,7 +2245,11 @@ function fadeCar(o, k) {
 }
 function nearFade() {
   const c = cam.position; for (const o of faded) if (o.gone) { fadeCar(o, 1); }
-  for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
+  for (const o of dyn) { const g = o.g, u = g.userData;
+    if (!u.len && fallK > .02 && isPerson(o.t)) {   // the camera is down with the rider: whoever was bumped neither fills it nor stands before the rider
+      const X = g.position.x, Z = g.position.z, d = Math.hypot(Math.max(0, Math.abs(X - c.x) - .3), Math.max(0, Math.abs(Z - c.z) - .3)), t = Z / c.z, off = t > .12 && t < 1 ? Math.abs(X - lerp(P.x, c.x, t)) : 9;
+      fadeCar(o, 1 - fallK * (1 - Math.min(clamp((d - .7) / 1.5, 0, 1), clamp((off - .3) / .6, .12, 1)))); continue; }
+    if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
     const a = g.rotation.y, dx = g.position.x - c.x, dz = g.position.z - c.z, lx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - u.w / 2, lz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - u.len / 2, up = c.y - g.position.y - tall(o);
     const d = Math.hypot(Math.max(0, lx) * (o.shove ? 1 : 4), Math.max(0, lz), Math.max(0, up) * 1.6); fadeCar(o, dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1)); }
 }

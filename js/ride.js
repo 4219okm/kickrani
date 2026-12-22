@@ -68,13 +68,13 @@ export function fallStep(s, dt, boxes = [], lo = -99, hi = 99) {
   s.vx -= clamp(s.vx, -7 * dt, 7 * dt); let vx = s.vx, held = 0; s.keep = Math.max(0, (s.keep || 0) - cut * .6);
   for (const b of boxes) {
     const dx = s.x - b.x, pen = b.hx + BODY.x - Math.abs(dx), gap = Math.abs(b.z) - b.hz - BODY.z; if (pen <= 0) continue;
-    const near = b.z < 0 ? -1 : 1, away = dx < 0 ? -1 : 1, open = away > 0 ? b.x + b.hx + BODY.x <= hi + .3 : b.x - b.hx - BODY.x >= lo - .3;
+    const near = b.z < 0 ? -1 : 1, away = dx < 0 ? -1 : 1, open = away > 0 ? b.x + b.hx + BODY.x <= hi + .2 : b.x - b.hx - BODY.x >= lo - .2;
     if (gap <= 0) {   // inside it already: out the shortest way, at a push, never in one leap
-      if ((pen < -gap + .3 || near < 0 && pen < .75) && open) { vx = away * Math.min(8, pen / dt); held = 1; s.side = away; if (near < 0) { s.keep = Math.max(s.keep, s.v * .75); s.v = Math.min(s.v, Math.max(b.v, 0) + 6); } } else if (near < 0) knock(s, b, 24, away, open); else s.v = Math.max(s.v, b.v + 2);
+      if ((pen < -gap + .3 || near < 0 && pen < .75) && open) { vx = away * Math.min(8, pen / dt); held = 1; s.side = away; if (near < 0) { s.keep = Math.max(s.keep, Math.min(s.v * .75, 7)); s.v = Math.min(s.v, Math.max(b.v, 0) + 6); s.v0 = Math.max(6, s.v, s.keep); } } else if (near < 0) knock(s, b, 24, away, open); else s.v = Math.max(s.v, b.v + 2);
       continue;
     }
     const rel = near < 0 ? s.v - b.v : b.v - s.v; if (rel <= 0 || gap > rel * .5) continue;
-    if (pen < .75 && open && near < 0) { vx = away * Math.max(6.5, Math.abs(vx)); held = 1; s.side = away; s.vx = away * 1.4; const m = b.v + Math.max(4, gap * 6.5 / pen); if (s.v > m) { s.keep = Math.max(s.keep, s.v * .75); s.v = m; } }   // off along its side
+    if (pen < .75 && open && near < 0) { vx = away * Math.max(6.5, Math.abs(vx)); held = 1; s.side = away; s.vx = away * 1.4; const m = b.v + Math.max(4, gap * 6.5 / pen); if (s.v > m) { s.keep = Math.max(s.keep, Math.min(s.v * .75, 7)); s.v = m; s.v0 = Math.max(6, m, s.keep); } }   // off along its side
     else if (gap < rel * dt + .02) { if (near < 0) vx = knock(s, b, rel, away, open); }
   }
   if (!held && s.keep && !s.bounced) { s.v += Math.max(0, s.keep - s.v) * .5; if (s.keep - s.v < 1) s.keep = 0; }   // clear of it: on again with what is left
