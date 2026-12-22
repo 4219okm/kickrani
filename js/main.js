@@ -43,6 +43,8 @@ import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import { WAY } from './station.js';
+import * as VALLEY from './streamway.js';
+import * as STREAM from './streamside.js';
 import { makeWheelFx } from './wheelfx.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
@@ -251,7 +253,7 @@ function buildGround() {
   bikeMat = groundPlane(4.95, 6.45, .165, pavers, 2.2, { color: 0xc0644c }).material;
   GFX.uneven(roadMat, 0); GFX.uneven(walkMat, 1); GFX.uneven(bikeMat, 1);
   GFX.uneven(groundPlane(-20, -13.62, .16, pavers, 2.2, { color: 0xd8d4cc }).material, 1);
-  GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xb8c8a8 }).material, 2);
+  STREAM.cut(GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xb8c8a8 }).material, 2));   // open where the stream's valley lies
   GFX.uneven(groundPlane(-60, -20, .02, grass, 6, { color: 0xb8c8a8 }).material, 2);
   // the park's knolls wear the lawn: the same textures (their own copies, since the lawn's scroll and a knoll's stay put) and tone
   { const m = {}; for (const k in grass) { const t = grass[k].clone(); if (grass[k].image) t.needsUpdate = true; else grass[k].userData.clones.push(t); m[k] = t; }
@@ -382,15 +384,16 @@ function sceneryAt(s, z) {
       const tz = z - rnd(0, 12), td = dist - tz;
       let x = -(21 + (rnd(12, 34) - 12) * 1.36);   // left: on the lawn behind the pavement
       if (s > 0) { // trees around the winding park path, never on it
-        const c = CO.px(td); x = rnd(12, 62); let n = 0;
+        const c = VALLEY.was(CO.wrap(td)); x = rnd(12, 62); let n = 0;   // the dice go by the old way's line; what stands in the valley js/streamside.js sets out
         while ((Math.abs(x - c) < 4.6 || CO.segAt(td).park && x < c && x < 13) && n++ < 8) x = rnd(12, 62);
         if (Math.abs(x - c) < 4.6) continue;
-        x = clearOfPond(x, td);
       }
-      const t = place(CITY.tree(x, rnd(1.1, 1.7), undefined, s < 0 || Math.abs(x - CO.px(td)) > 20, false), tz);
+      const sz = rnd(1.1, 1.7); if (s > 0 ? VALLEY.inValley(CO.wrap(td)) : i % 2) continue;   // the wood is thinned: the flats and the sky show
+      const t = place(CITY.tree(x, sz, undefined, s < 0 || Math.abs(x - CO.px(td)) > 20, false), tz);
       t.userData.lawn = 1; t.position.y = footY(x, tz);
     }
-    if (sim.rand() < .3) knollAt(s, z - 15); return rnd(7, 11);
+    if (sim.rand() < .3) for (let i = 0; i < 4; i++) sim.rand();   // knolls stood here: their four throws are still made
+    return rnd(7, 11);
   }
   if (k === 'stream') {
     if (s < 0) { place(CITY.water(-30, 26), z - 13); place(CITY.reeds(-22.5), z - 6); place(CITY.reeds(-37.5), z - 18); if (sim.rand() < .35) knollAt(-1, z - 13, 44); return 26; }
@@ -410,19 +413,11 @@ function sceneryAt(s, z) {
 const knolls = [];
 function groundY(x, z) { let y = 0; for (const o of knolls) { const h = CITY.knollH(o.userData.knoll, x - o.position.x, z - o.position.z); if (h > y) y = h; } return y; }
 const footY = (x, z) => { const y = groundY(x, z); return y > .25 ? y - .2 : 0; };   // a trunk is set a little into a slope
-// the pond beside the park path (course.js lays it out; nothing else may stand in it)
-const POND = (() => { const pk = CO.SEGS.filter(s => s.park), a0 = pk[0].d0, a1 = pk[pk.length - 1].d1, d = Math.round(a0 + (a1 - a0) * .55); return { d, x: CO.pondX(d) }; })();
-function clearOfPond(x, d) {   // a tree that would stand in the water or on the pavilion goes to the far bank
-  const dw = CO.wrap(d), v = (dw - POND.d) / 33; if (Math.abs(v) >= 1) return x;
-  const w = 14.5 * Math.sqrt(1 - v * v);
-  return Math.abs(x - POND.x) < w || Math.abs(x - (POND.x - 15)) < 5 && Math.abs(dw - (POND.d + 18)) < 5 ? POND.x + w + 1.5 : x;
-}
 // The dice are rolled as they always were (four throws), wherever the knoll ends up and even when there is no room for it.
 function knollAt(s, z, inner = 27) {
   const a = rnd(55, 80), b = rnd(25, 40), c = rnd(10, 22), e = rnd(20, 30), d = dist - z, dw = CO.wrap(d), rz = 22 + (e - 20) * 1.4;
   let rx = 11 + (b - 25) * .4, near = inner;
   if (s > 0) {
-    if (Math.abs(dw - POND.d) < rz + 36) return;
     let m = 0; for (let q = -rz - 6; q <= rz + 6; q += 3) m = Math.max(m, CO.px(d + q));
     near = Math.max(26, m + 9.5);
   }
@@ -483,9 +478,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
 {
   PIECES.push({ d: CO.SEGS.find(s => s.bridge).d0 - 2, make: CO.bridge });
   PIECES.push({ d: CO.MALL.b0 - 24, make: () => MALL_G || (MALL_G = CO.mallPiece(), MALL_G.g.userData.reuse = 1, MALL_G) });
-  const pk = CO.SEGS.filter(s => s.park), a0 = pk[0].d0, a1 = pk[pk.length - 1].d1;
-  for (let d = a0; d < a1; d += 150) { const a = d, b = Math.min(d + 150, a1); PIECES.push({ d: a, make: () => CO.parkChunk(a, b) }); }
-  PIECES.push({ d: POND.d - 30, make: () => CO.pondPiece(POND.d) });
+  STREAM.init({ mob: MOB, uneven: GFX.uneven, tex: { lawn: TL('grass_004_diff.jpg'), lawnN: TL('grass_004_nor.jpg'), pebble: TL('ganges_river_pebbles_diff.jpg'), rock: TL('mossy_rock_diff.jpg') } }); PIECES.push(...STREAM.pieces());   // 운중천 산책로
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
@@ -555,7 +548,7 @@ const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 166452
 function floraAt(q) {
   const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);
   for (const s of [-1, 1]) {
-    if (!CO.lotFree(s, d0, d0 + FQ) || !clearOfSets(d0 + FQ / 2, 20) || CO.blocked(s, d0) || CO.blocked(s, d0 + FQ) || k === 'stream' && s < 0) continue;
+    if (!CO.lotFree(s, d0, d0 + FQ) || !clearOfSets(d0 + FQ / 2, 20) || CO.blocked(s, d0) || CO.blocked(s, d0 + FQ) || k === 'stream' && s < 0 || s > 0 && VALLEY.inValley(dw + FQ / 2, FQ / 2)) continue;
     const r = lcg((qw * 2 + (s > 0 ? 1 : 0)) * 7919 + 101), F = CITY.flora(); r(); r();
     const edge = s > 0 ? 10.8 : 20, reach = k === 'cafe' ? 1.7 : 17, real = RB[s].get(qw) || [];
     // is this spot open ground? (ax: how far out from x = 0, dz: metres into the stretch)
@@ -878,6 +871,7 @@ function spawnShopper(z) {
 }
 // obstacles on the course when it leaves the road: walkers, joggers, shoppers, kiosks, delivery bikes on the sidewalk
 let sz = SP;   // where the spawners put things: the far end, or nearer while a ride's opening is laid out (prefill)
+const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.px(dd), hw = CO.phw(dd), y = CO.py(dd);
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
@@ -896,7 +890,7 @@ function spawnPathObstacle(dd) {
   if ((t === 'kiosk' || t === 'planter' || t === 'cone') && !spotFree(cx, sz - 10, sz + 6, hw)) return;
   if (t === 'kiosk' || t === 'planter') { const o = off(); const g = t === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(cx + o, y, sz); g.rotation.y = rnd(-.3, .3); addDyn({ g, t, v: 0, x: cx + o }); return; }
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.px(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), sz - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
-  if (t === 'gorani') { const g = ACT.gorani(); const sd = sim.rand() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, sz); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); }
+  if (t === 'gorani') { const g = ACT.gorani(); const sd = sim.rand() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, sz); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); g.position.y = deerFoot(g.position.x, sz, y); }
 }
 function spawnWaiting(z) {
   if (!AS.rig) return;
@@ -1489,7 +1483,7 @@ function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); hand = nul
 function setHand(D) {
   const ring = HO.makeRing(), post = HO.makePost(1), e = CO.px(D) + CO.phw(D);
   hand = { D, ring, post, x: e - .8, judged: false };
-  ring.position.set(hand.x, CO.py(D), dist - D); post.position.set(e + .35, CO.py(D) + .16, dist - D);
+  ring.position.set(hand.x, CO.py(D), dist - D); post.position.set(e + .35, CO.py(D) + (CO.segAt(D).way ? 0 : .16), dist - D);
   scene.add(ring, post); warm(ring); warm(post);
 }
 function doFall() {
@@ -1746,7 +1740,7 @@ function stepIn(dt) {
       if (g.userData.poseRider) g.userData.poseRider();
     }
     if (o.t === 'gorani') {
-      const legs = g.userData.legs;
+      const legs = g.userData.legs; if (o.by !== undefined) g.position.y = o.by = deerFoot(g.position.x, g.position.z, o.by);
       if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warnT = 1.6; warnTxt = '고라니 출몰!'; }
       if (o.go) { o.a += dt * 11; g.position.x += o.dir * 7.5 * dt; g.position.y = (o.by || 0) + Math.abs(Math.sin(o.a * .9)) * .45;
         if (g.userData.run) g.userData.run(o.a); else { legs.forEach((l, k) => l.rotation.z = Math.sin(o.a * 1.8 + k * 1.3) * .7); g.userData.head.rotation.z = Math.sin(o.a) * .1; } }
@@ -2010,9 +2004,9 @@ function initWheels() {
 function wheelFx(dt, look) {
   if (!WFX) return;
   const D = dist + viewZ, dz = D - wfxD; wfxD = D; if (Math.abs(dz) > 8) WFX.clear();
-  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.park || sg.trail ? [.66, .57, .43] : sg.pl ? [.74, .73, .71] : [.58, .57, .55];
+  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.trail ? [.66, .57, .43] : sg.pl ? [.74, .73, .71] : [.58, .57, .55];
   WFX.tick({ x: P.x + Math.sin(P.yaw) * .445, z: viewZ + Math.cos(P.yaw) * .445, y: CO.py(dist - .4), dz: Math.abs(dz) > 8 ? 0 : dz, dt, on: mode === 'play' && !P.walk && !CR.busy && speed > 2, air: P.air, boost: boost > 0, speed, wet, night: look.nightK,
-    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.park || sg.trail ? .9 : .3 });
+    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.trail ? .9 : .3 });
 }
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
@@ -2503,6 +2497,7 @@ function drawFrame(dt, rdt) {
   feelTick(mode === 'play' ? rdt : odt); updateCamera(dt, odt);
   CR.frame(rdt);   // the coffee run's shots on the street take the rider and the camera
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(odt);
+  STREAM.tick(dist + viewZ, T, mode === 'play' ? dt : rdt, sun, mode === 'play');
   speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
   hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
@@ -2535,7 +2530,7 @@ SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R
 FLOW = makeFlow(scene, MOB ? 170 : 320);
 LN = createLines({ CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
   mat: { steel: new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .32, metalness: .85 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
-CITYSKY = makeSkyCity({ scene, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L });
+CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
   get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },
@@ -2563,7 +2558,7 @@ Promise.all(loads).then(async () => {
   const each = [() => ACT.car({ taxi: true }), ...Object.keys(ACT.BUSES).map(k => () => ACT.bus(null, k)), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
     () => ACT.coffeeCup(), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
   for (const f of each) { try { cast.add(f()); } catch (e) { } }
-  MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g);
+  MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g, STREAM.warm());
   scene.add(cast);
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
   // kind comes into view (city.js), each a shader of its own; set up here, they are ready when the ride gets there
@@ -2575,7 +2570,7 @@ Promise.all(loads).then(async () => {
   { const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); }   // the sky's own pictures too: no plain sky for the first moments
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
-  scene.remove(cast); cast.remove(MALL_G.g); MALL_G.g.position.set(0, 0, 0);
+  scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
   if (!/[?&]noair\b/.test(location.search)) airOpen();
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });

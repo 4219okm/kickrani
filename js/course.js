@@ -2,11 +2,12 @@
 // plus the set pieces built along it (나드리육교, 백화점 1층 관통, 화랑공원 산책로).
 import * as THREE from 'three';
 import * as TX from './tex.js';
-import { C, crown, mesh, labelMesh, night, furniture, MODELS, scanned } from './city.js';
+import { C, crown, mesh, labelMesh, night, MODELS, scanned } from './city.js';
 import * as HERO from './hero.js';
 
 import { LEN, LEGS } from './pangyo.js';
 import { TURN } from './station.js';
+import * as WAY from './streamway.js';
 import * as TC from './tancheon.js';
 
 // one lap = the real loop drawn from OpenStreetMap (tools/map): 판교역로 -> 카페거리 -> 동판교로 -> 운중천 -> 테크노밸리
@@ -53,9 +54,9 @@ for (const lg of LEGS) {
   } else if (lg.kind === 'park') {
     if (lg.d0 > D) seg(lg.d0 - D, 'road', 0, 0, 4, 99);
     seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '운중천 산책로 진입' });
-    seg(50, 'park', 24, .06, 2, 22, { bR: 1, park: 1 });
-    seg(lg.d1 - D - 50, 'park', 24, .06, 2, 22, { park: 1, wig: 1 });
-    seg(50, 'park', WR, .16, 2, 22, { bR: 1, park: 1 });
+    seg(50, 'park', 24, .06, 2, 22, { bR: 1, park: 1, way: 1 });   // way: its line and height are the stream valley's (js/streamway.js)
+    seg(lg.d1 - D - 50, 'park', 24, .06, 2, 22, { park: 1, wig: 1, way: 1 });
+    seg(50, 'park', WR, .16, 2, 22, { bR: 1, park: 1, way: 1 });
     seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
   }
 }
@@ -111,7 +112,7 @@ function tables(segs, N, xAt) {
       let x = s.x0 + (s.x1 - s.x0) * e;
       if (s.wig) { const q = i - s.d0, env = Math.min(1, q / 80, (s.d1 - i) / 80); x += (7 * Math.sin(q / 42) + 2.5 * Math.sin(q / 17 + 1)) * env; }
       if (xAt) x += xAt(i);
-      AX[i] = x; AY[i] = s.y0 + (s.y1 - s.y0) * e; AH0[i] = s.hw; AI[i] = k;
+      AX[i] = s.way ? WAY.x(i) : x; AY[i] = s.way ? WAY.y(i) : s.y0 + (s.y1 - s.y0) * e; AH0[i] = s.hw; AI[i] = k;
     }
   });
   for (let i = 0; i < N; i++) { let a = 0; for (let k = -12; k <= 12; k++) a += AH0[(i + k + N) % N]; AH[i] = a / 25; }
@@ -180,7 +181,6 @@ export function initCourse(tex) {
   const pv = k => cl(tex.pavers[k], [1, 1]);
   M.deck = new THREE.MeshStandardMaterial({ map: pv('map'), normalMap: pv('normalMap'), roughnessMap: pv('roughnessMap'), color: 0xc9c2b8 });
   M.pave = new THREE.MeshStandardMaterial({ map: pv('map'), normalMap: pv('normalMap'), roughnessMap: pv('roughnessMap'), color: 0xd8d4cc, polygonOffset: true, polygonOffsetFactor: -1 });
-  M.park = new THREE.MeshStandardMaterial({ map: pv('map'), normalMap: pv('normalMap'), roughnessMap: pv('roughnessMap'), color: 0xc9a98a, polygonOffset: true, polygonOffsetFactor: -1 });
   M.fascia = new THREE.MeshStandardMaterial({ color: 0xe4e2dc, roughness: .5, metalness: .1, side: THREE.DoubleSide });
   M.edge = new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: .85, side: THREE.DoubleSide });
   M.rail = new THREE.MeshStandardMaterial({ color: 0xcfd4da, roughness: .25, metalness: .9, side: THREE.DoubleSide });
@@ -224,17 +224,10 @@ export function initCourse(tex) {
   M.white = new THREE.MeshStandardMaterial({ color: 0xc9c4bb, roughness: .35 });
   M.glassDoor = new THREE.MeshPhysicalMaterial({ color: 0xcfe6ee, roughness: .05, transparent: true, opacity: .28, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: .4, metalness: .7 });
-  M.lantern = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffe2a8, emissiveIntensity: .2, roughness: .4 }); night.mats.push(M.lantern); M.lantern.userData.lamp = 0;
   M.mlight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1d8, emissiveIntensity: .5, roughness: .5 });
-  M.post = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .5, metalness: .6 });
-  M.timber = new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: .7 });
-  M.dancheong = new THREE.MeshStandardMaterial({ color: 0x2f6b55, roughness: .6 });
-  M.tile = new THREE.MeshStandardMaterial({ color: 0x3d4246, roughness: .55, metalness: .2, flatShading: true });
-  M.rim = new THREE.MeshStandardMaterial({ color: 0x9d968b, roughness: .9 });
   M.kiosk = new THREE.MeshStandardMaterial({ color: 0xf6f6f4, roughness: .3, metalness: .1 });
   M.pot = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: .35, metalness: .5 });
 }
-export const lanternMat = () => M.lantern;
 
 /* ---------------- geometry helpers ---------------- */
 // a strip following the path between lateral offsets a..b (+ = right of travel), heights relative to the path
@@ -380,44 +373,6 @@ export function mallPiece() {
   return { g, d0: A };
 }
 const GC = {}; const G2 = (k2, f) => GC[k2] || (GC[k2] = (() => { const x = f(); x.userData.shared = 1; return x; })());
-
-/* ---------------- 화랑공원 path chunk: ribbon, kerbs, lanterns, benches ---------------- */
-export function parkChunk(d0, d1) {
-  const A = d0, g = new THREE.Group(); g.userData.own = 1; g.userData.span = d1 - d0; const W = 2.6;
-  const add = (geo, m, cast = false) => { const o = new THREE.Mesh(geo, m); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; };
-  add(band(A, d0, d1, 2, -W, W, k(.012), k(.012), 2.2, 2 * W / 2.2), M.park);
-  for (const s of [-1, 1]) { add(band(A, d0, d1, 2, s * W, s * W, k(-.05), k(.09)), M.edge); add(band(A, d0, d1, 2, s * W, s * (W + .18), k(.09), k(.09)), M.edge); }
-  let flip = Math.random() < .5 ? 1 : -1;
-  for (let d = d0 + 6; d < d1; d += 24) {
-    flip = -flip; const p = at(A, d, flip * 3.4), y = yawAt(d);
-    const l = new THREE.Group(); l.position.copy(p);
-    l.add(mesh(G2('ppost', () => new THREE.CylinderGeometry(.06, .08, 3.6, 10).translate(0, 1.8, 0)), M.post));
-    l.add(mesh(G2('plan', () => new THREE.BoxGeometry(.34, .5, .34)), M.lantern, 0, 3.75, 0, false));
-    l.add(mesh(G2('pcap', () => new THREE.ConeGeometry(.32, .22, 4).rotateY(Math.PI / 4)), M.post, 0, 4.1, 0, false));
-    const gl = new THREE.Sprite(C.glowMat); gl.scale.set(2.6, 2.6, 1); gl.position.y = 3.75; l.add(gl);
-    g.add(l);
-    if (Math.random() < .55) { const b = furniture('bench', 0, -flip); const q = at(A, d + 9, -flip * 3.6); b.position.set(q.x, q.y - .16 + .06, q.z); b.rotation.y = y; g.add(b); }
-  }
-  return { g, d0: A };
-}
-// pond + 정자 (pavilion) beside the park path
-export const pondX = dc => Math.max(px(dc - 30), px(dc), px(dc + 30)) + 22;   // the pond's middle, out from the road
-export function pondPiece(dc) {
-  const A = dc, g = new THREE.Group(); g.userData.own = 1; g.userData.span = 40;
-  const cx = pondX(dc); g.userData.pond = { x: cx, rx: 12.3, rz: 30.3 };
-  const w = mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), C.water, cx, .05, 0, false); w.scale.set(12, 1, 30); g.add(w);
-  const rim = mesh(new THREE.TorusGeometry(1, .04, 6, 64).rotateX(Math.PI / 2), M.rim, cx, .06, 0, false); rim.scale.set(12.2, 1, 30.2); rim.scale.y = 1; g.add(rim);
-  for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28; const r = mesh(G2('rock', () => new THREE.IcosahedronGeometry(.6, 0)), M.rim, cx + Math.cos(a) * 12.3, .2, Math.sin(a) * 30.3); r.scale.set(rnd(.6, 1.4), rnd(.4, .8), rnd(.6, 1.4)); g.add(r); }
-  // pavilion on the near bank
-  const p = new THREE.Group(); p.position.set(cx - 15, 0, -18);
-  p.add(mesh(new THREE.BoxGeometry(6.4, .5, 6.4), M.rim, 0, .25, 0));
-  for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) p.add(mesh(G2('jpost', () => new THREE.CylinderGeometry(.16, .18, 3, 12).translate(0, 1.5, 0)), M.timber, x, .5, z));
-  p.add(mesh(new THREE.BoxGeometry(5.8, .35, 5.8), M.dancheong, 0, 3.55, 0));
-  const roof = mesh(new THREE.ConeGeometry(5.4, 2.1, 4, 1).rotateY(Math.PI / 4), M.tile, 0, 4.75, 0); roof.scale.set(1.15, 1, 1.15); p.add(roof);
-  p.add(mesh(new THREE.BoxGeometry(5.4, .12, .4), M.timber, 0, 1.2, 0));
-  g.add(p);
-  return { g, d0: A };
-}
 
 /* ---------------- props used as path obstacles ---------------- */
 export function kiosk() {
