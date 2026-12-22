@@ -44,14 +44,23 @@ seg(180, 'mall', MX, .16, 4.5, 18, { bL: 1, mall: 1, indoor: 1 });
 seg(40, 'door', WL, .16, 2.2, 18, { bL: 1, mall: 1 });
 seg(20, 'walk', WL, .16, 2.4, 22, { onL: 1 });
 seg(60, 'cross', 0, 0, 2.6, 22, { bL: 1, cross: 1, hint: '횡단보도 건너 차도 합류' });
+export let CAFE = null;
+// the way down the cafe street, q metres into it: beside the houses on the right, over the stream to the left, back again; and the height of its paving
+export const CAFE_Y = .5;
+const cafeEase = (q, a, b) => smooth(clamp((q - a) / (b - a), 0, 1));
+export const cafeRight = d => { const q = d - CAFE.d0; return 1 - cafeEase(q, 136, 178) + cafeEase(q, 266, 308); };   // 1: it runs on the right of the stream, 0: on the left
+export const cafeX = d => { const q = d - CAFE.d0, L = CAFE.d1 - CAFE.d0, e = cafeEase(q, 0, 34) * cafeEase(L - q, 0, 40); return e * (-3 + 7.2 * cafeRight(d) + .4 * Math.sin(q / 17)); };
+export const cafeY = d => CAFE_Y * cafeEase(d - CAFE.d0, 0, 10) * cafeEase(CAFE.d1 - d, 0, 10);
 // the rest follows the real legs: the cafe street on its sidewalk, the stream trail off the road, roads in between
 for (const lg of LEGS) {
   if (lg.d1 <= D) continue;
   if (lg.kind === 'cafe') {
     if (lg.d0 > D) seg(lg.d0 - D, 'road', 0, 0, 4, 99);
-    seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '카페거리 인도 진입' });
-    seg(lg.d1 - D - 50, 'walk', WR, .16, 2.4, 22, { onR: 1 });
-    seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
+    // a street for people on foot, paved from house to house (js/promenade.js): the way winds down it beside the stream (CAFE)
+    CAFE = { d0: D, d1: lg.d1 };
+    seg(50, 'curb', WR, .16, 3.2, 24, { bR: 1, cafe: 1, hint: '카페거리 보행로 진입' });
+    seg(lg.d1 - D - 50, 'walk', WR, .16, 3.2, 22, { onR: 1, cafe: 1 });
+    seg(50, 'curb', 0, 0, 3.2, 24, { bR: 1, cafe: 1 });
   } else if (lg.kind === 'park') {
     if (lg.d0 > D) seg(lg.d0 - D, 'road', 0, 0, 4, 99);
     seg(50, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '운중천 산책로 진입' });
@@ -90,7 +99,7 @@ export const ZONES = [
   { name: '판교 백화점', sub: '1층 아트리움 관통 · 쇼핑객 주의', at: 525, kind: 'station' },
   { name: '판교역로 횡단', sub: '횡단보도 건너 차도 합류', at: 805, kind: 'station' },
   { name: '백현동', sub: '판교역로 남쪽 · 주택가', at: 1150, kind: 'station' },
-  { name: '백현동 카페거리', sub: '카페거리 인도 · 손님 갑툭튀', at: legAt('cafe'), kind: 'cafe', gantry: 1 },
+  { name: '백현동 카페거리', sub: '보행자 거리 · 개울을 끼고', at: legAt('cafe'), kind: 'cafe', gantry: 1 },
   { name: '동판교로', sub: '아파트 단지 사이 대로', at: LEGS.find(l => l.name === '동판교로').d0 + 50, kind: 'station', gantry: 1 },
   { name: '운중천 산책로', sub: '고라니 출몰 지역', at: legAt('park'), kind: 'park', gantry: 1 },
   { name: '판교테크노밸리', sub: '분당내곡로 · IT 캠퍼스', at: LEGS.find(l => l.name === '분당내곡로').d0 + 50, kind: 'tech', gantry: 1 },
@@ -113,7 +122,8 @@ function tables(segs, N, xAt) {
       let x = s.x0 + (s.x1 - s.x0) * e;
       if (s.wig) { const q = i - s.d0, env = Math.min(1, q / 80, (s.d1 - i) / 80); x += (7 * Math.sin(q / 42) + 2.5 * Math.sin(q / 17 + 1)) * env; }
       if (xAt) x += xAt(i);
-      AX[i] = s.way ? WAY.x(i) : x; AY[i] = s.way ? WAY.y(i) : s.y0 + (s.y1 - s.y0) * e; AH0[i] = s.hw; AI[i] = k;
+      if (s.cafe) x = cafeX(i);
+      AX[i] = s.way ? WAY.x(i) : x; AY[i] = s.way ? WAY.y(i) : s.cafe ? cafeY(i) : s.y0 + (s.y1 - s.y0) * e; AH0[i] = s.hw; AI[i] = k;
     }
   });
   for (let i = 0; i < N; i++) { let a = 0; for (let k = -12; k <= 12; k++) a += AH0[(i + k + N) % N]; AH[i] = a / 25; }
@@ -125,6 +135,11 @@ export const wrap = d => ((d % T.N) + T.N) % T.N;
 const sampler = k => d => { const A = T[k], m = wrap(d), i = Math.floor(m), f = m - i; return A[i] + (A[i + 1] - A[i]) * f; };
 export const px = sampler('AX'), py = sampler('AY'), phw = sampler('AH');
 export const segAt = d => T.segs[T.AI[Math.floor(wrap(d))]];
+// where the way through the cafe street ran while that was still a road (on its right pavement), and how wide: what is set out there is
+// still thrown for that way, so that every seed keeps its traffic; js/promenade.js then moves it onto the way as it is now
+export const inCafe = (d, m = 0) => { if (COURSE !== 'pangyo') return false; const w = wrap(d); return w >= CAFE.d0 - m && w < CAFE.d1 + m; };
+export const wasX = d => { if (!inCafe(d)) return px(d); const w = wrap(d); return WR * smooth(clamp((w - CAFE.d0) / 50, 0, 1)) * smooth(clamp((CAFE.d1 - w) / 50, 0, 1)); };
+export const wasHw = d => { if (!inCafe(d)) return phw(d); const w = wrap(d), q = Math.min(w - CAFE.d0, CAFE.d1 - w) - 50; return 2.4 + .2 * clamp((12 - q) / 25, 0, 1); };
 /* ---------------- the 탄천 trail (js/tancheon.js): a straight bike path along the bank, its real sway kept small ---------------- */
 // kind 'trail': no road, no sidewalks. Where the 운중천 runs in across the bank the trail crosses it (stones: only on the stepping-stone mission)
 export const TAN = { LEN: TC.LEN, W: TC.WATER, HW: 2.4 };

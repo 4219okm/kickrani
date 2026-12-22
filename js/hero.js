@@ -409,6 +409,7 @@ export function shopHouse(side, type = 'cafe', name) {
   lod.position.x = side > 0 ? 11.8 + D / 2 : -(20.8 + D / 2);
   return { g: lod, d: S.W, name, enter: !!S.enter };
 }
+export const tpl = type => TPL[type] || (TPL[type] = houseTpl(type)), spec = SPEC;   // a kind's merged parts, for the cafe street's rows (js/promenade.js)
 export const cafeHouse = (side, name) => shopHouse(side, 'cafe', name);
 
 /* ---------- department-store shop unit: an open front 12 m wide between pilasters, under a sign band ---------- */
