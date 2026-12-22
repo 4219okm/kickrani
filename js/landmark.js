@@ -46,7 +46,7 @@ const GALLERY = `{
 		vec2 b = vec2( q.x + e.x * D * .45 / e.z, yy + e.y * D * .45 / e.z ); float g = hs( vec2( floor( b.x / 1.5 ), sd * 9. ) ), body = step( .7, g ) * step( abs( ( fract( b.x / 1.5 ) - .5 ) * 1.5 ), .2 ) * step( b.y, 1.7 ) * step( 0., b.y ); c = mix( c, mix( vec3( .06, .07, .09 ), vec3( .32, .28, .25 ), fract( g * 19. ) ) * ( uDay * .5 + lamp * .6 ), body );
 	}
 	vec2 id = vec2( floor( q.x / pw ), floor( q.y / ph ) ), be = ( vec2( hs( id + sd * 31. ), hs( id + 9.7 ) ) - .5 ) * .03 + vec2( fract( q.x / pw ) - .5, 0. ) * .02; vec3 n2 = normalize( N + T * be.x + vec3( 0., be.y, 0. ) ), R = reflect( V, n2 ); float F0 = drum > .5 ? .13 : .22, F = F0 + ( 1. - F0 ) * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
-	vec3 rf = mirror( R, q.x, N, T, sd ), tint = drum > .5 ? vec3( .80, .93, .90 ) : vec3( .26, .46, .64 ); float hot = max( dot( R, uSun ), 0. ); rf = rf * ( drum > .5 ? vec3( .9, 1., .98 ) : vec3( .38, .62, .88 ) ) + vec3( 1., .92, .78 ) * uDay * pow( hot, 1400. ) * 8.;
+	vec3 rf = mirror( R, q.x, N, T, sd ), tint = drum > .5 ? vec3( .80, .93, .90 ) : vec3( .34, .52, .60 ); float hot = max( dot( R, uSun ), 0. ); rf = rf * ( drum > .5 ? vec3( .9, 1., .98 ) : vec3( .52, .76, .86 ) ) + vec3( 1., .92, .78 ) * uDay * pow( hot, 1400. ) * 8.;
 	gGl = 1. - so; diffuseColor.rgb = mix( vec3( .62, .65, .67 ), vec3( .01 ), gGl ); gGlow = ( c * tint * ( 1. - F ) + rf * F ) * gGl;
 }`;
 // white undersides and stone: a line of light and small lamps along the soffit (uv.x > 0: metres along, uv.y: across, only where the colour's blue says so)
@@ -138,6 +138,26 @@ function spanPiece({ x0, x1, y, kind, d }) {
   g.add(wh.mesh(M.white, true), gl.mesh(M.glass, true, false)); return { g, d0: d };
 }
 
+/* ---------- a white arch footbridge high over 분당내곡로: the sign of that leg ---------- */
+const ARCHES = [{ d: 5056, x0: -23.6, x1: 14, y: 8.8 }];
+function archPiece({ d, x0, x1, y }) {
+  const g = group(24), wh = new Build(), gl = new Build(), mid = (x0 + x1) / 2, hw = (x1 - x0) / 2, hd = 2.1, N = MOB ? 18 : 28, S = MOB ? 6 : 8;
+  const face = (n, pts) => { const [p, q, s] = pts, ax = q[0] - p[0], ay = q[1] - p[1], az = q[2] - p[2], bx = s[0] - p[0], by = s[1] - p[1], bz = s[2] - p[2]; wh.quad(...((ay * bz - az * by) * n[0] + (az * bx - ax * bz) * n[1] + (ax * by - ay * bx) * n[2] < 0 ? [...pts].reverse() : pts), n, [0, 0, 0, 0, 0, 0, 0, 0]); };
+  wh.tint('#eff1f1').bar(mid, y + .02, y + .75, 0, hw + 1.6, hd); wh.tint('#cfd3d4'); for (const e of [-1, 1]) { wh.bar(mid, y + 1.78, y + 1.86, e * (hd - .1), hw + 1.6, .05); wh.bar(mid, y + 1.3, y + 1.33, e * (hd - .1), hw + 1.6, .02); for (let x = x0; x <= x1; x += 1.9) wh.box(x, y + .75, y + 1.8, e * (hd - .1), .035, .035); }
+  // two ribs that lean together over the middle, with hangers down to the deck
+  const rib = (t, e) => { const u = t * 2 - 1; return [mid + u * (hw + .4), y + .3 + 9.4 * (1 - u * u), e * (hd + .25 - 1.75 * (1 - u * u))]; }; wh.tint('#f6f7f7');
+  for (const e of [-1, 1]) { for (let i = 0; i < N; i++) { const A = rib(i / N, e), B = rib((i + 1) / N, e), R = q => .42 + .16 * Math.abs(q * 2 - 1), fr = t => { const p = rib(Math.max(0, t - .01), e), q = rib(Math.min(1, t + .01), e), T = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize(), U = new THREE.Vector3(0, 0, 1).cross(T).normalize(); return [U, T.clone().cross(U)]; }, FA = fr(i / N), FB = fr((i + 1) / N);
+      for (let j = 0; j < S; j++) { const a = j / S * TAU, b = (j + 1) / S * TAU, m = (a + b) / 2, P = (C, F, r, w) => [0, 1, 2].map(k => C[k] + (F[0].getComponent(k) * Math.cos(w) + F[1].getComponent(k) * Math.sin(w)) * r), n = [0, 1, 2].map(k => FA[0].getComponent(k) * Math.cos(m) + FA[1].getComponent(k) * Math.sin(m)); face(n, [P(A, FA, R(i / N), a), P(B, FB, R((i + 1) / N), a), P(B, FB, R((i + 1) / N), b), P(A, FA, R(i / N), b)]); } }
+    for (let i = 2; i < 15; i++) { const [x, h, z] = rib(i / 16, e), dz = e * hd - z, L = Math.hypot(h - y - .7, dz); face([0, 0, e], [[x - .03, y + .7, z + dz], [x + .03, y + .7, z + dz], [x + .03, h, z], [x - .03, h, z]]); face([0, 0, -e], [[x - .03, y + .7, z + dz], [x + .03, y + .7, z + dz], [x + .03, h, z], [x - .03, h, z]]); } }
+  // a glass lift and a flight of stairs at each end
+  for (const [x, s] of [[x0, -1], [x1, 1]]) {
+    const c = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => [x + s * 1.6 + a * 1.35, b * 1.35]), o = FC.ring(c.flat()); o.forEach((a, i) => gl.wall(a, o[(i + 1) % 4], .1, y + 4.2, [2.7, y + 4.2, FC.hsh(d + i), 2])); wh.tint('#e9ecec'); for (const [a, b] of c) wh.box(a, .1, y + 4.3, b, .12, .12); wh.box(x + s * 1.6, y + 4.2, y + 4.6, 0, 1.7, 1.7, 1, 0, true);
+    const n = 28, run = 15.5, z0 = -hd, xa = x - .9, xb = x + .9, h = y + .75; for (let i = 0; i < n; i++) { const za = z0 - run * i / n, zb = z0 - run * (i + 1) / n, ya = h - (h - .16) * i / n, yb = h - (h - .16) * (i + 1) / n; wh.tint('#8f9290'); face([0, 1, 0], [[xa, yb, za], [xb, yb, za], [xb, yb, zb], [xa, yb, zb]]); wh.tint('#6d706f'); face([0, 0, -1], [[xa, yb, za], [xb, yb, za], [xb, ya, za], [xa, ya, za]]); if (i % 4 === 0) { const zc = z0 - run * (i + 4) / n, yc = h - (h - .16) * (i + 4) / n, lo = v => Math.max(.1, v - .55); wh.tint('#eceeee'); for (const q of [xa, xb]) for (const e of [-1, 1]) face([e, 0, 0], [[q + e * .05, lo(ya), za], [q + e * .05, lo(yc), zc], [q + e * .05, yc + .25, zc], [q + e * .05, ya + .25, za]]); face([0, -1, 0], [[xa, lo(ya), za], [xb, lo(ya), za], [xb, lo(yc), zc], [xa, lo(yc), zc]]); wh.tint('#cfd3d4'); for (const q of [xa, xb]) for (const e of [-1, 1]) face([e, 0, 0], [[q + e * .03, ya + .98, za], [q + e * .03, yc + .98, zc], [q + e * .03, yc + 1.06, zc], [q + e * .03, ya + 1.06, za]]); } }
+  }
+  wh.t.fill(0); wh.tint('#f3f4f3').quad([x0 - 1, y, -hd], [x1 + 1, y, -hd], [x1 + 1, y, hd], [x0 - 1, y, hd], [0, -1, 0], [100, -2.1, 102 + hw * 2, -2.1, 102 + hw * 2, 2.1, 100, 2.1]);
+  g.add(wh.mesh(M.white, true), gl.mesh(M.glass, false, true)); return { g, d0: d };
+}
+
 /* ---------- forecourts: brick with grey bands, pines, basins, steps ---------- */
 // side, d0..d1, near..far: metres out from the road's middle; deep: the front stands well back, so the court steps up to it
 const COURTS = [{ side: -1, d0: 5322, d1: 5380, near: 20.1, far: 24.7 }, { side: -1, d0: 5470, d1: 5534, near: 20.1, far: 34.3, deep: 1 }, { side: 1, d0: 5834, d1: 5876, near: 10.9, far: 17 }, { side: 1, d0: 5912, d1: 5954, near: 10.9, far: 15 }, { side: 1, d0: 6109, d1: 6184, near: 10.9, far: 17.1 }];
@@ -197,8 +217,8 @@ function shopPiece({ side, d0, d1, near, far, no }) {
 }
 
 /* ---------- what the game asks for ---------- */
-const LOTS = [...COURTS, ...SHOPS];
+const LOTS = [...COURTS, ...SHOPS, ...ARCHES.flatMap(q => [{ side: -1, d0: q.d - 3, d1: q.d + 18, near: 21.4, far: 27.5 }, { side: 1, d0: q.d - 3, d1: q.d + 18, near: 12, far: 18 }])];
 // is this place (x from the road's middle, d along the course) clear of the courts and shops? (trees, hedges and wild plants ask)
 export const free = (x, d) => { const w = CO.wrap(d); return !LOTS.some(l => x * l.side > l.near - 1.6 && x * l.side < l.far + 1.6 && w > l.d0 - 1.6 && w < l.d1 + 1.6); };
 export const lots = () => LOTS.map(l => ({ side: l.side, d: (l.d0 + l.d1) / 2, half: (l.d1 - l.d0) / 2, near: l.near, b: [], rot: 1 }));
-export const pieces = () => [...SPANS.map(q => ({ d: q.d - 4, make: () => spanPiece(q) })), ...COURTS.map(q => ({ d: q.d0, make: () => courtPiece(q) })), ...SHOPS.map(q => ({ d: q.d0, make: () => shopPiece(q) }))];
+export const pieces = () => [...ARCHES.map(q => ({ d: q.d - 4, make: () => archPiece(q) })), ...SPANS.map(q => ({ d: q.d - 4, make: () => spanPiece(q) })), ...COURTS.map(q => ({ d: q.d0, make: () => courtPiece(q) })), ...SHOPS.map(q => ({ d: q.d0, make: () => shopPiece(q) }))];

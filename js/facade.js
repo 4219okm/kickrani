@@ -94,17 +94,17 @@ vec3 mirror( vec3 R, float u, vec3 N, vec3 T, float sd ) {
 vec3 inside( vec2 p, vec3 rd, vec3 z, vec2 id, float on, float lob ) {
 	vec2 tt = abs( vec2( ( rd.x > 0. ? z.x - p.x : - p.x ) / ( abs( rd.x ) < 1e-3 ? 1e-3 : rd.x ), ( rd.y > 0. ? z.y - p.y : - p.y ) / ( abs( rd.y ) < 1e-3 ? 1e-3 : rd.y ) ) );
 	float t = min( min( tt.x, tt.y ), z.z / rd.z ), r2 = hs( id + 17.3 ), lamp = 0.; vec3 h = vec3( p, 0. ) + rd * t;
-	vec3 c = mix( mix( vec3( .52, .5, .47 ), vec3( .3, .35, .42 ), step( .6, r2 ) ), vec3( .50, .46, .40 ), lob );
+	vec3 c = mix( mix( vec3( .52, .5, .47 ), vec3( .3, .35, .42 ), step( .6, r2 ) ), r2 < .36 ? vec3( .58, .575, .56 ) : r2 < .72 ? vec3( .17, .18, .19 ) : vec3( .36, .33, .29 ), lob );   // a lobby of white stone, of dark slate, of warm stone
 	if ( t == tt.y ) {
 		if ( rd.y > 0. ) { c = vec3( .74 ); lamp = lob > .5 ? smoothstep( .46, .3, length( fract( h.xz / vec2( 1.9, 2.2 ) ) - .5 ) * 1.9 ) : step( abs( fract( h.z / 2.4 ) - .5 ), .13 ) * step( abs( fract( h.x / 1.6 ) - .5 ), .4 ); }
 		else c = mix( vec3( .15, .16, .17 ), vec3( .42, .39, .35 ), lob );
 	} else if ( lob > .5 ) {   // stone at the back, a timber screen before part of it, a long desk; lit from above
 		if ( t != tt.x ) { float scr = step( abs( h.x - 5. - 5. * r2 ), 2.6 ) * step( h.y, 4.4 ); c = mix( c * ( 1. - .2 * step( .97, fract( h.x / 1.5 ) ) ), vec3( .34, .22, .13 ) * ( .6 + .5 * step( .4, fract( h.x * 3. ) ) ), scr ); c = mix( c, vec3( .72, .70, .66 ), step( abs( h.x - 10.5 ), 1.8 ) * step( h.y, 1.1 ) ); }
-		c *= .34 + .3 * smoothstep( 0., 6., h.y ) + 1.1 * smoothstep( 1.1, .1, abs( fract( h.x / 2.6 ) - .5 ) * 2.6 / ( .35 + max( 6.6 - h.y, 0. ) * .3 ) ) * smoothstep( .5, 6., h.y );
+		c *= .30 + .26 * smoothstep( 0., 6., h.y ) + 1.25 * smoothstep( 1.1, .1, abs( fract( h.x / 2.6 ) - .5 ) * 2.6 / ( .35 + max( 6.6 - h.y, 0. ) * .3 ) ) * smoothstep( .5, 6., h.y );
 	}
 	else if ( h.y < 1.2 ) c *= .3 + .35 * hs( floor( vec2( h.x * 2.2, h.z * 1.6 ) ) + id );
 	float day = uDay * ( .4 * exp( - h.z * .34 ) + .03 ), art = mix( .3 + .12 * lob, 1., uNight ) * on * ( .4 + .6 * exp( - h.z * .07 ) );
-	return c * ( day * vec3( .92, .97, 1.05 ) + art * mix( mix( vec3( 1., .94, .84 ), vec3( .88, .96, 1.05 ), step( .5, r2 ) ), vec3( 1.06, .86, .62 ), lob ) ) + lamp * on * mix( .8, 1.9, uNight ) * mix( vec3( 1., .97, .9 ), vec3( 1., .84, .6 ), lob );
+	return c * ( day * vec3( .92, .97, 1.05 ) + art * mix( mix( vec3( 1., .94, .84 ), vec3( .88, .96, 1.05 ), step( .5, r2 ) ), vec3( 1.04, .90, .72 ), lob ) ) + lamp * on * mix( .8, 1.9, uNight ) * mix( vec3( 1., .97, .9 ), vec3( 1., .84, .6 ), lob );
 }`;
 
 /* ---------- the offices ---------- */
@@ -151,7 +151,7 @@ const OFFICE = `{
 	gGl = 1. - so; gGlow = vec3( 0. ); diffuseColor.rgb = mix( wall, vec3( .012 ), gGl );
 	if ( gGl > .004 ) {
 		float big = max( lob, door ), pick = hs( id + floor( sd * 53. ) ), vis = 1. - sp;
-		vec3 rm = big > .5 ? vec3( 15., bs - .2, 12. ) : vec3( pw * 3., fh, 7.5 ); vec2 rp = big > .5 ? vec2( mod( q.x, 15. ), q.y ) : vec2( ( mod( pi, 3. ) + .5 ) * pw + gp.x, gp.y ), rid = big > .5 ? vec2( floor( q.x / 15. ), 5. ) : vec2( floor( pi / 3. ), fi ) + floor( sd * 71. );
+		vec3 rm = big > .5 ? vec3( 15., bs - .2, 12. ) : vec3( pw * 3., fh, 7.5 ); vec2 rp = big > .5 ? vec2( mod( q.x, 15. ), q.y ) : vec2( ( mod( pi, 3. ) + .5 ) * pw + gp.x, gp.y ), rid = big > .5 ? vec2( floor( sd * 97. ), 5. ) : vec2( floor( pi / 3. ), fi ) + floor( sd * 71. );
 		float on = max( big, step( mix( .55, .34, uNight ), hs( rid + 5.1 ) ) ); vec3 c = inside( rp, e, rm, rid, on, big );
 		if ( big > .5 ) {   // plants standing behind the glass, and what people are about in there
 			vec2 a = rp + e.xy * 1.3 / e.z; float g1 = hs( vec2( floor( a.x / 3.1 ), sd * 13. ) ), px = ( fract( a.x / 3.1 ) - .5 ) * 3.1 + ( g1 - .5 ), tall = 2. + 1.5 * fract( g1 * 9. ), ns = texture2D( tGNoise, a * .55 ).g - .5, n4 = texture2D( tGNoise, a * 1.7 ).r;
@@ -167,7 +167,7 @@ const OFFICE = `{
 		c = mix( c, uCs * ( .1 + uDay * .75 ) + vec3( .02 ) * uNight, sp * ( 1. - big ) );
 		// each pane is set a hair differently and bellies a little; now and then one stands open
 		vec2 be = ( vec2( hs( id + 3.1 ), hs( id + 9.7 ) ) - .5 ) * uS.w + vec2( gp.x / pw, ( gp.y - fh * .5 ) / fh ) * .02; float op = step( .982, hs( id + 41. ) ) * vis * ( 1. - big ) * step( md, 1.5 ); be.y -= op * .2;
-		vec3 n2 = normalize( N + T * be.x + vec3( 0., be.y, 0. ) ), R = reflect( V, n2 ); float F = mix( uS.z, .07, big ); F += ( 1. - F ) * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
+		vec3 n2 = normalize( N + T * be.x + vec3( 0., be.y, 0. ) ), R = reflect( V, n2 ); float F = mix( uS.z, .13, big ); F += ( 1. - F ) * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
 		vec3 rt = uCr * mix( vec3( .90, 1.03, 1. ), vec3( 1.08, .98, 1.04 ), fract( sd * 7.7 ) ), rf = mirror( R, q.x, N, T, sd ) * mix( rt, vec3( 1. ), big ); float hot = max( dot( R, uSun ), 0. );
 		rf += vec3( 1., .9, .72 ) * uDay * ( pow( hot, 1800. ) * 9. + pow( hot, 60. ) * .22 );
 		gGlow = ( mix( c * mix( uCt, vec3( .95, .97, .95 ), big ), c, sp ) * ( 1. - F ) + rf * F ) * ( 1. - op * .25 ) * gGl;

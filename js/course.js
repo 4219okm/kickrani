@@ -8,6 +8,7 @@ import * as HERO from './hero.js';
 import { LEN, LEGS } from './pangyo.js';
 import { TURN } from './station.js';
 import * as TC from './tancheon.js';
+import * as MAL from './mall.js';
 
 // one lap = the real loop drawn from OpenStreetMap (tools/map): 판교역로 -> 카페거리 -> 동판교로 -> 운중천 -> 테크노밸리
 // Before it comes the way the ride starts on (js/station.js): from 판교역 exit 1 across the station square, over the 운중천 and the
@@ -198,7 +199,7 @@ export function initCourse(tex) {
     g.fillStyle = '#b8b0a4'; for (let i = 0; i <= 4; i++) { g.fillRect(i * 128 - 1, 0, 2, h); g.fillRect(0, i * 128 - 1, w, 2); }
   }, { repeat: 1 });
   ft.repeat.set(27 / 4.8, (MALL.b1 - MALL.b0) / 4.8);
-  M.floor = new THREE.MeshStandardMaterial({ map: ft, color: 0x8d8579, roughness: .25, metalness: .05, envMapIntensity: .7 });
+  M.floor = new THREE.MeshStandardMaterial({ map: ft, color: 0xc9c2b6, roughness: .25, metalness: .05, envMapIntensity: .7 });
   const ct = TX.canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff8e8'; for (const [x, y] of [[64, 64], [192, 64], [64, 192], [192, 192]]) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }
@@ -297,37 +298,17 @@ function pier(g, p, d) {
   const c = mesh(G.cap, M.pier, p.x, p.y - .8, p.z); c.rotation.y = yawAt(d); g.add(c);
 }
 
-/* ---------------- department store: glass front on 판교역로, sliding doors, two-storey atrium ---------------- */
+/* ---------------- department store: its doors on 판교역로, the hall behind them (js/mall.js) ---------------- */
 export function mallPiece() {
   const b0 = MALL.b0, b1 = MALL.b1, A = b0 - 24, L = b1 - b0, zc = -((b0 + b1) / 2 - A), z = d => -(d - A);
   const g = new THREE.Group(); g.userData.own = 1; g.userData.span = b1 + 24 - A;
-  const H = 14, X0 = MALL_FRONT, X1 = MALL_BACK, W = X0 - X1;
+  const X0 = MALL_FRONT, X1 = MALL_BACK;
   // approach paving across the grass to each door
   const ds = SEGS.filter(s => s.kind === 'door');
-  for (const s of ds) { const o = new THREE.Mesh(band(A, s.d0, s.d1, 1.5, -3, 3, k(.008), k(.008), 2.2, 6 / 2.2), M.pave); o.receiveShadow = true; g.add(o); }
-  // floor / ceiling / skylight / roof
-  const fl = mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), M.floor, (X0 + X1) / 2, .165, zc, false, true); g.add(fl);
-  const cw = [[X1, -38], [-30, X0]];
-  for (const [a, b] of cw) {
-    g.add(mesh(new THREE.PlaneGeometry(b - a, L).rotateX(Math.PI / 2), M.ceil, (a + b) / 2, H - .5, zc, false, false));
-    g.add(mesh(new THREE.BoxGeometry(b - a, .6, L), M.wall, (a + b) / 2, H + .1, zc));
-  }
-  g.add(mesh(new THREE.PlaneGeometry(8, L).rotateX(Math.PI / 2), C.glass, -34, H + .2, zc, false, false));
-  for (let d = b0; d <= b1; d += 4) g.add(mesh(new THREE.BoxGeometry(8, .18, .14), M.dark, -34, H + .1, z(d), false));
-  g.add(mesh(new THREE.BoxGeometry(.2, .3, L), M.dark, -38, H + .1, zc, false)); g.add(mesh(new THREE.BoxGeometry(.2, .3, L), M.dark, -30, H + .1, zc, false));
-  // back + end walls
-  g.add(mesh(new THREE.PlaneGeometry(L, H + .4).rotateY(Math.PI / 2), M.extL, X1, H / 2, zc));
-  for (const d of [b0, b1]) g.add(mesh(new THREE.PlaneGeometry(W, H + .4), M.ext, (X0 + X1) / 2, H / 2, z(d)));
-  // front glass wall with openings at the doors
+  for (const s of ds) { const o = new THREE.Mesh(band(A, s.d0 > MALL.in ? MALL.out + .4 : s.d0, s.d0 > MALL.in ? s.d1 : MALL.in - .4, 1.5, -3, 3, k(.008), k(.008), 2.2, 6 / 2.2), M.pave); o.receiveShadow = true; g.add(o); }
+  // the hall itself, its galleries, roof, fronts and shops: js/mall.js
   const ops = [MALL.in, MALL.out].map(d => [d - 8, d + 8]);
-  const runs = [[b0, ops[0][0]], [ops[0][1], ops[1][0]], [ops[1][1], b1]];
-  for (const [a, b] of runs) {
-    const gl = mesh(new THREE.PlaneGeometry(b - a, H).rotateY(Math.PI / 2), C.glass, X0, H / 2, z((a + b) / 2), false, false); gl.renderOrder = 3; g.add(gl);
-    g.add(mesh(new THREE.BoxGeometry(.5, .6, b - a), M.wall, X0, .3, z((a + b) / 2)));
-  }
-  for (const [a, b] of ops) { const gl = mesh(new THREE.PlaneGeometry(b - a, H - 7.2).rotateY(Math.PI / 2), C.glass, X0, 7.2 + (H - 7.2) / 2, z((a + b) / 2), false, false); gl.renderOrder = 3; g.add(gl); }
-  for (let d = b0; d <= b1; d += 3) { const inOp = ops.some(([a, b]) => d > a - .5 && d < b + .5); g.add(mesh(new THREE.BoxGeometry(.16, inOp ? H - 7.2 : H, .12), M.dark, X0, inOp ? 7.2 + (H - 7.2) / 2 : H / 2, z(d), false)); }
-  for (const y of [7.1, 10.5, H]) g.add(mesh(new THREE.BoxGeometry(.18, .2, L), M.dark, X0 + .02, y, zc, false));
+  const fit = MAL.fill(g, { b0, b1, z, X0, X1, CX: MX, ops, floor: M.floor, pave: M.pave, mob: matchMedia('(pointer:coarse)').matches });
   // canopies, portals, sliding doors and the facade sign
   const doors = [];
   for (const [i, [a, b]] of ops.entries()) {
@@ -342,41 +323,12 @@ export function mallPiece() {
       p.add(mesh(new THREE.BoxGeometry(.12, 6.7, .12), M.dark, 0, 3.4, sgn * 3.9, false)); p.add(mesh(new THREE.BoxGeometry(.12, .12, 7.8), M.dark, 0, 6.7, 0, false));
       p.children[0].renderOrder = 4; g.add(p); doors.push({ p, d: c, s: sgn, z0: p.position.z });
     }
-    const sg = labelMesh('PANGYO 백화점', 9, 1.6, '#f7f3ea', '#1d3c34', null, true); sg.position.set(X0 + .5, 8.9, z(c)); sg.rotation.y = Math.PI / 2; g.add(sg);
+    const sg = labelMesh('백화점', 5.4, 1.6, '#f7f3ea', '#1d3c34', null, true); sg.position.set(X0 + .5, 8.9, z(c)); sg.rotation.y = Math.PI / 2; g.add(sg);
   }
   g.userData.tick = dist => {
-    for (const o of doors) { const e = smooth(clamp(1 - (Math.abs(((dist - o.d) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2) - 6) / 34, 0, 1)); o.p.position.z = o.z0 - o.s * e * 7.6; }
+    for (const o of doors) { const e = smooth(clamp(1 - (Math.abs(((dist - o.d) % LOOP + LOOP * 1.5) % LOOP - LOOP / 2) - 6) / 34, 0, 1)); o.p.scale.z = 1 - e * .88; o.p.position.z = o.z0 - o.s * e * 3.52; }   // leaves that slide behind each other: they stay within the front
   };
-  // shop units on two floors along both sides of the atrium: the frames and bare rooms merge into the store,
-  // the fittings of each unit are only drawn close by. The road side is backed by window posters.
-  const fit = [], kinds = HERO.BAY_TYPES; let si = Math.floor(Math.random() * kinds.length), pi = Math.floor(Math.random() * 8);
-  for (let d = b0 + 1; d + 12 <= b1; d += 12.5) {
-    const c = d + 6, nearDoor = ops.some(([a, b]) => c > a - 7 && c < b + 7);
-    for (const [x, ry, deep] of [[-43.4, Math.PI / 2, true], [-25.2, -Math.PI / 2, false]]) {
-      for (const y of [.17, 6.86]) {
-        if (!deep && y < 6 && nearDoor) continue;
-        const kind = kinds[si++ % kinds.length], t = HERO.mallBay(kind, deep), S = t.spec, name = S.names[(si >> 1) % S.names.length];
-        for (const k of ['flat', 'inner']) { const m = mesh(t.shell[k], k === 'flat' ? HERO.mats.flat : HERO.mats.innerMall, x, y, z(c), false, k === 'flat'); m.rotation.y = ry; g.add(m); }
-        const lod = new THREE.LOD(), dm = new THREE.Mesh(t.detail.inner, HERO.mats.innerMall); lod.addLevel(dm, 0); lod.addLevel(new THREE.Object3D(), 62);
-        lod.position.set(x, y, z(c)); lod.rotation.y = ry; g.add(lod); fit.push(lod);
-        const sg = labelMesh(name, 5.2, .72, S.sign[0], S.sign[1], null, true); sg.position.set(x + (deep ? .1 : -.1), y + (HERO.BAY.H + HERO.BAY.head) / 2, z(c)); sg.rotation.y = ry; g.add(sg);
-        if (!deep) for (const o of [-2.9, 2.9]) { const m = mesh(G2('wpost', () => new THREE.PlaneGeometry(2.7, 4.05)), C.posters[pi++ % C.posters.length], X0 - .14, y + 2.45, z(c + o), false, false); m.rotation.y = Math.PI / 2; g.add(m); }
-      }
-    }
-  }
-  for (const x of [-43.5, -25.1]) { g.add(mesh(new THREE.BoxGeometry(.3, 1, L), M.wall, x, 6.4, zc, false)); g.add(mesh(new THREE.BoxGeometry(.3, 1.3, L), M.wall, x, H - 1.2, zc, false)); }
-  // upper-floor balconies with glass balustrades, columns
-  for (const [a, b] of [[-43.4, -39.8], [-28.4, -25.2]]) {
-    g.add(mesh(new THREE.BoxGeometry(b - a, .5, L), M.white, (a + b) / 2, 6.6, zc));
-    g.add(mesh(new THREE.BoxGeometry(b - a, .04, L), M.mlight, (a + b) / 2, 6.33, zc, false));
-    const e = a < -35 ? b : a;
-    const rl = mesh(new THREE.PlaneGeometry(L, 1.1).rotateY(Math.PI / 2), C.glass, e, 7.4, zc, false, false); rl.renderOrder = 3; g.add(rl);
-    g.add(mesh(new THREE.BoxGeometry(.1, .08, L), M.rail, e, 7.95, zc, false));
-  }
-  for (let d = b0 + 8; d < b1; d += 16) for (const x of [-40.6, -27.6]) if (![-8, -4, 0, 4, 8].some(o => Math.abs(px(d + o) - x) < 3.6)) g.add(mesh(G2('mcol', () => new THREE.CylinderGeometry(.42, .42, H, 20).translate(0, H / 2, 0)), M.white, x, 0, z(d)));
   g.userData.keep = [...doors.map(o => o.p), ...fit];
-  // hanging banners over the atrium
-  for (let d = b0 + 30; d < b1 - 20; d += 38) for (const x of [-37.4, -30.6]) { const m = mesh(G2('ban', () => new THREE.PlaneGeometry(2.3, 4.6)), pick(C.posters), x, 9.6, z(d), false, false); m.rotation.y = x < -34 ? Math.PI / 2 : -Math.PI / 2; g.add(m); }
   return { g, d0: A };
 }
 const GC = {}; const G2 = (k2, f) => GC[k2] || (GC[k2] = (() => { const x = f(); x.userData.shared = 1; return x; })());
