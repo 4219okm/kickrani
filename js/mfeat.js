@@ -10,6 +10,7 @@ import * as ACT from './actors.js';
 import * as MS from './mission.js';
 import { L, LANG } from './i18n.js';
 import { stopBus, ringBeside } from './mfeat-logic.js';
+import { RAMPS } from './ride.js';
 
 const GOLD = 0xffc83a;
 const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: .85, roughness: .25, emissive: 0x6a4300 });
@@ -52,7 +53,7 @@ export function createFeatures(c) {
     const CO = c.CO;
     for (const [i, at] of (d.stopBuses || []).entries()) pieces.push({ k: 'stop', line: i % 2 ? 'seat' : 'city', stopD: at, o: null, done: false });
     for (const D of d.ramps || []) {
-      const ramp = own(ACT.ramp(), D, CO.px(D), CO.py(D)), bD = D + 22, hoop = own(goldHoop(), bD, CO.px(bD), CO.py(bD) + 5.1);
+      const ramp = own(ACT.ramp('bus'), D, CO.px(D), CO.py(D)), bD = D + 22, hoop = own(goldHoop(), bD, CO.px(bD), CO.py(bD) + 5.7);
       pieces.push({ k: 'ramp', D, ramp, used: false }, { k: 'parked', D: bD, x: CO.px(bD), o: null }, { k: 'hoop', D: bD, hoop, got: false, z: -1e9 });
     }
     if (d.cups) for (const [D, off] of d.cups.at) pieces.push({ k: 'cup', D, x: CO.px(D) + off, cup: own(goldCup(), D, CO.px(D) + off, CO.py(D) + 1), got: false });
@@ -77,8 +78,6 @@ export function createFeatures(c) {
         if (p.s.phase === 'out' && p.s.D > p.stopD + 200) p.done = true;
       } else if (p.k === 'ramp') {   // 1-3: a higher launch than a street ramp, enough to clear a bus
         const z = dist - p.D; p.ramp.position.z = z; p.ramp.visible = z > -400 && z < 30;
-        if (Math.abs(z) < 1.4 && Math.abs(p.ramp.position.x - P.x) < 1.25 && P.y < .3 && !p.hit) { p.hit = 1; P.vy = 13; P.air = true; P.jumps = 1; c.sfx.ramp(); c.pop('점프대!', '#ffd23f'); }
-        if (Math.abs(z) > 3) p.hit = 0;
       } else if (p.k === 'parked') {   // 1-3: the bus standing in the middle lane, hazards blinking
         if (!alive(p.o)) { p.o = null; if (p.D - dist < 330 && p.D - dist > 30) p.o = busAt(p.D, p.x, 0); continue; }
         const on = Math.floor(T * 3) % 2 === 0; for (const b of p.o.g.userData.blink) b.visible = on;
@@ -144,5 +143,7 @@ export function createFeatures(c) {
     }
   }
   const traffic = () => (def && def.traffic) || 1;
-  return { begin, end, step, track, miss, auto, traffic, get pieces() { return pieces; }, get def() { return def; } };
+  // the ramps near the rider, for the wheels to climb (main.js rampStep)
+  const ramps = (out, dist) => { for (const p of pieces) if (p.k === 'ramp' && Math.abs(dist - p.D) < 14) out.push({ o: p, r: RAMPS.bus, z: dist - p.D, x: p.ramp.position.x, sl: 0 }); };
+  return { begin, end, ramps, step, track, miss, auto, traffic, get pieces() { return pieces; }, get def() { return def; } };
 }

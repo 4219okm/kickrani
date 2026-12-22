@@ -102,10 +102,10 @@ export const SFX = {
   whoosh(v = 1, side = 0) { const p = panned(side * .5); noise(.42 * v, .3, 420, 'bandpass', 0, p, .9, 2600, .12); },
   turned(n = 1) { tone(620 + n * 90, .07, 'triangle', .07, 160, 0, undefined, .3); },
   railOn() { noise(.12, .35, 2600, 'bandpass', 0, undefined, 2, -900); tone(1480, .22, 'triangle', .09, -260, 0, undefined, .4); tone(2230, .16, 'sine', .05, -200, .01, undefined, .4); },
-  grind(k = 0, v = 24) {   // 0: off, 1: steel, 2: wood; sounds on while it is called
+  grind(k = 0, v = 24) {   // 0: off, 1: steel, 2: wood, 3: along a kerb or a railing, 4: along a line or a verge; sounds on while it is called
     if (!ac) return; const t = now();
     if (!GR) { const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.Q.value = 3.2; g.gain.value = 0; o.type = 'sawtooth'; og.gain.value = 0; src.connect(f); f.connect(g); o.connect(og); g.connect(sg); og.connect(sg); src.start(); o.start(); GR = { f, g, o, og }; }
-    const on = k ? 1 : 0; GR.g.gain.setTargetAtTime(on * (k === 2 ? .3 : .24), t, on ? .02 : .05); GR.f.frequency.setTargetAtTime((k === 2 ? 420 : 1700) + v * (k === 2 ? 9 : 42), t, .05); GR.o.frequency.setTargetAtTime(60 + v * 3.4, t, .05); GR.og.gain.setTargetAtTime(on * (k === 2 ? .012 : .03), t, .04);
+    const on = k ? 1 : 0, w = k === 2 || k === 4; GR.g.gain.setTargetAtTime([0, .24, .3, .2, .22][k], t, on ? .02 : .05); GR.f.frequency.setTargetAtTime([1700, 1700, 420, 820, 240][k] + v * (w ? 9 : k === 3 ? 26 : 42), t, .05); GR.o.frequency.setTargetAtTime((k > 2 ? 34 : 60) + v * (k > 2 ? 1.7 : 3.4), t, .05); GR.og.gain.setTargetAtTime([0, .03, .012, .02, .022][k], t, .04);
   },
   charge(l) { tone([0, 330, 440, 587][l], .12, 'sine', .06 + l * .015, 60, 0, undefined, .3); noise(.12, .05 * l, 3200, 'highpass'); },
   carve(l) { noise(.35 + l * .1, .1 + l * .06, 700, 'bandpass', 0, undefined, 1, 2400); tone(180, .25 + l * .06, 'sawtooth', .03 + l * .012, 240 + l * 80); },

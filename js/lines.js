@@ -2,7 +2,7 @@
    coffee over each ramp. The footbridge's and the boardwalk's own handrails are rails too; on the roads there are guard rails at the kerb
    and along the centre line. The layout is plain numbers (tests/unit/lines.test.mjs); createLines puts it on the street as it comes near. */
 import { besides } from './junctions.js';
-import { RAMPS, flightTime } from './ride.js';
+import { RAMPS, flightTime, arcY } from './ride.js';
 export const HOLD = { bridge: 1.15, deck: 1.15, guard: .82, log: .62 };   // how high each kind of rail's top is over the way
 const NAMES = { bridge: '육교 난간', deck: '데크 난간', guard: '가드레일', log: '통나무 난간' };
 
@@ -54,10 +54,10 @@ export function createLines(ctx) {
   const put = (f, off) => {
     const d = f.d + off, z = ctx.dist - d;
     if (f.k === 'rail') { if (f.made) place(geo({ ...f, d }), z); near.push({ ...f, d }); return; }
-    const x = CO.wasX(d) + f.off; if (!ctx.spotFree(x, z - 6, z + 6, .8, 'static')) return;
-    const g = ACT.ramp(f.big ? 1.3 : 0); g.position.set(x, CO.py(d), z); g.rotation.set(Math.atan(CO.slopeY(d)), -Math.atan(CO.slopeX(d)), 0, 'YXZ'); addDyn({ g, t: 'ramp', v: 0, x, line: 1, vy: f.big ? 13.5 : 11.5, big: f.big, w: f.big ? 1.6 : .95 });
-    const v = f.big ? 13.5 : 11.5, G = f.big ? 15 : 20, T = 2 * v / G, sp = 27, m = f.big ? 9 : 6;
-    for (let i = 1; i <= m; i++) { const t = T * i / (m + 1), dd = d + sp * t; addItem('coffee', CO.wasX(dd) + f.off * (1 - t / T), CO.py(dd) + 1 + v * t - G / 2 * t * t, ctx.dist - dd); }
+    const x = CO.wasX(d) + f.off; const r = f.big ? RAMPS.big : RAMPS.line; if (!ctx.spotFree(x, z - 6, z + r.len + 3, .8, 'static')) return;
+    const g = ACT.ramp(f.big ? 'big' : 'line'); g.position.set(x, CO.py(d), z); g.rotation.set(Math.atan(CO.slopeY(d)), -Math.atan(CO.slopeX(d)), 0, 'YXZ'); addDyn({ g, t: 'ramp', v: 0, x, line: 1, r, sl: CO.slopeX(d), big: f.big });
+    const T = flightTime(r), sp = 27, m = f.big ? 9 : 6;
+    for (let i = 1; i <= m; i++) { const t = T * i / (m + 1), dd = d + sp * t; addItem('coffee', CO.wasX(dd) + f.off * (1 - t / T), CO.py(dd) + 1 + arcY(r, t), ctx.dist - dd); }
   };
   return {
     L, near: () => near, flight: d => flight(d, L.filter(f => f.big).map(f => f.d), CO.LOOP),

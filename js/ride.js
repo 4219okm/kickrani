@@ -6,16 +6,19 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3
    len, h: how long and how high; half: half the deck's width; hit: how far off the middle the wheels still take it; ease: the rounded
    foot; up: the vertical speed the lip gives (m/s); G: the gravity of that flight. The lip stands at the ramp's own distance, its foot len before it */
 export const RAMPS = {
-  big: { len: 9, h: 1.7, half: 1.3, hit: 1.5, ease: 1.1, up: 12, G: 15 },
-  line: { len: 4.8, h: .9, half: .75, hit: .95, ease: .6, up: 10.4, G: 20 },   // the narrow one on a lane line
-  road: { len: 4.8, h: .9, half: 1.2, hit: 1.25, ease: .6, up: 10.4, G: 20 },   // the street's own
-  bus: { len: 9, h: 1.7, half: 1.3, hit: 1.4, ease: 1.1, up: 11, G: 20 }   // the one before a standing bus (mission 1-3)
+  big: { len: 9, h: 1.7, half: 1.05, hit: 1.28, ease: 1.1, up: 12, G: 15 },
+  line: { len: 4.8, h: .9, half: .75, hit: .98, ease: .6, up: 10.4, G: 20 },
+  bus: { len: 9, h: 1.7, half: 1.3, hit: 1.4, ease: 1.1, up: 11.5, G: 20 }   // the one before a standing bus (mission 1-3)
 };
 export const rampSlope = r => r.h / (r.len - r.ease / 2);
 // how high the deck is u metres from its foot
 export function rampY(r, u) { const s = rampSlope(r); return u <= 0 ? 0 : u < r.ease ? s * u * u / (2 * r.ease) : Math.min(r.h, s * (u - r.ease / 2)); }
 export const rampRise = (r, u) => rampSlope(r) * clamp(u / r.ease, 0, 1);   // and how steep there
 export const flightTime = r => (r.up + Math.sqrt(r.up * r.up + 2 * r.G * r.h)) / r.G;
+// the cars either side of it keep their lane, a little further over: how far a car at x moves for a ramp at rx
+export const giveWay = (x, rx) => Math.abs(x - rx) < 1.8 ? (Math.sign(x - rx) || 1) * .55 : 0;
+// a cup's height t seconds after the lip, for a run of them along the flight
+export const arcY = (r, t) => r.h + r.up * t - r.G / 2 * t * t;
 export const airPitch = vy => clamp(vy * .0145, -.14, .2);   // nose up as it leaves, 8 degrees down as it lands
 
 /* ---------- the kerb ----------

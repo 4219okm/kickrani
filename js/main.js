@@ -54,7 +54,7 @@ import { makeWheelFx } from './wheelfx.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
-import { trickFits, flick } from './ride.js';
+import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch } from './ride.js';
 BEND.install(THREE);
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
@@ -178,7 +178,7 @@ const VEH = n => MOB ? n : n + '_hd';
 const PROP_N = ['signal', 'streetlight', 'busstop', 'pubbike', 'bins', 'hydrant', 'bollard', 'terrace', 'robot', 'evcharger', 'cat'], PROP_ORM = new Set(['bins', 'bollard', 'terrace', 'robot', 'evcharger']);   // the steel ones keep their metal
 // binary assets ship as base64 text (the host serves only text/image types); decoded and parsed in memory
 // the obstacles and the water deer modelled the same way; the people modelled like the rider (people.js FOLK_SET)
-const OBST_N = ['cone', 'barrier', 'ramp'], OBST_ORM = new Set(['ramp']);   // the steel ramp keeps its metal
+const OBST_N = ['cone', 'barrier'], OBST_ORM = new Set();
 // the pickups too (actors.js coffeeCup, battery, helmetItem)
 const ITEM_N = ['coffee', 'battery', 'helmet'];
 let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.length + ITEM_N.length + 2 + ACT.FOLK_N.length;
@@ -663,19 +663,20 @@ function autoDrive(cx, hw, vLat, dt) {
   const { DT, K, CELL, S, V, CX, HWK, GY, Y, U, R, C, G, NX, J } = AD; autoN++;
   // 1. the rider's own next 3 s: distance covered, speed (boost ending, slow sections), where the course centre and edges will be, height while in the air,
   //    and how many sideways cells per time step the scooter can really hold there (narrow sections steer slower, so does rain)
+  const rq = RD.ramp, grav = rq ? rq.r.G : GRAV(), t0 = rq ? -rq.z / Math.max(3, speed) : 0, y0 = rq ? rq.r.h : P.y, v0 = rq ? rq.r.up : P.vy, fly = P.air || !!rq, landT = fly ? t0 + (v0 + Math.sqrt(v0 * v0 + 2 * grav * Math.max(0, y0))) / grav : 0;   // in the air, or about to be: up a ramp
   let v = speed, s = 0, W = hw;
   for (let k = 0; k <= K; k++) {
     const t = k * DT, d = dist + s;
-    S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = P.air ? Math.max(0, P.y + P.vy * t - 10 * t * t) : 0;
+    S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = !fly ? 0 : t < t0 ? rq.y : Math.max(0, y0 + v0 * (t - t0) - grav / 2 * (t - t0) * (t - t0));
     W = Math.max(W, HWK[k]); R[k] = Math.max(1, Math.floor(clamp(2.2 + HWK[k] * .9, 3.6, 5.8) * (wet > .5 ? .7 : .85) * DT / CELL + .05));
     const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : .9)); s += v * DT;
   }
-  const land = P.air ? (P.vy + Math.sqrt(P.vy * P.vy + 40 * Math.max(0, P.y))) / 20 : 0;
+  const land = landT;
   const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
   const safe = boost - .3, free = P.inv - .1, nose = wet > .5 ? 5 : 3;   // until then: boost smashes through / still untouchable; time steps of early clearance
   const tEmpty = batt / (.85 + speed / 60);   // seconds of battery left: a pick-up further away than that will never be reached
   // 2. what it costs to be in each cell: off the course, in or next to an obstacle, minus what a pick-up is worth
-  for (let k = 0; k <= K; k++) { const lim = HWK[k] - .06, row = k * M; for (let i = 0; i < M; i++) { const a = Math.abs((i - half) * CELL); C[row + i] = a > lim ? 3000 : a > lim - .4 ? (a - lim + .4) * 1.5 : 0; } }
+  for (let k = 0; k <= K; k++) { const lim = HWK[k] - .14, row = k * M; for (let i = 0; i < M; i++) { const a = Math.abs((i - half) * CELL); C[row + i] = a > lim ? 3000 : a > lim - .4 ? (a - lim + .4) * 1.5 : 0; } }
   // cells lo..hi (metres from the course centre) at time step k: add the cost; up to 1 m either side: a little, so it keeps its distance when it can,
   // and a lot in the last 35 cm, so a gap it barely fits through is only taken when there is nothing better
   const mark = (k, lo, hi, add, prox) => {
@@ -709,8 +710,8 @@ function autoDrive(cx, hw, vLat, dt) {
     let jmp = 0, tj = 0;
     if (!P.walk && top <= 2.05) {
       if (top <= 1.22) { tj = Math.max(0, tMid - .38, land); if (jumpY(tIn - tj) >= need && jumpY(tOut - tj) >= need) jmp = 1; }
-      if (!jmp && P.air && P.jumps < 2) { tj = Math.max(0, tMid - .34); const ya = P.y + P.vy * tj - 10 * tj * tj, y2 = t => t < 0 ? 0 : ya + 6.8 * t - 10 * t * t; if (tj < land && y2(tIn - tj) >= need && y2(tOut - tj) >= need) jmp = 2; }
-      if (!jmp && !P.air) { tj = Math.max(0, tMid - .72); const y3 = t => t < .38 ? jumpY(t) : 1.444 + 6.8 * (t - .38) - 10 * (t - .38) * (t - .38); if (y3(tIn - tj) >= need && y3(tOut - tj) >= need) jmp = 3; }
+      if (!jmp && P.air && P.jumps < 2) { tj = Math.max(0, tMid - .34); const ya = P.y + P.vy * tj - grav / 2 * tj * tj, y2 = t => t < 0 ? 0 : ya + 6.8 * t - 10 * t * t; if (tj < land && y2(tIn - tj) >= need && y2(tOut - tj) >= need) jmp = 2; }
+      if (!jmp && !P.air && !rq) { tj = Math.max(0, tMid - .72); const y3 = t => t < .38 ? jumpY(t) : 1.444 + 6.8 * (t - .38) - 10 * (t - .38) * (t - .38); if (y3(tIn - tj) >= need && y3(tOut - tj) >= need) jmp = 3; }
     }
     const jc = jmp === 1 ? 6 : 40;   // a plain hop is cheap; a double jump is a last resort
     const rows = []; let cls = 0, dbg = 0, kf = -1, lf = 0, hf = 0;
@@ -735,6 +736,7 @@ function autoDrive(cx, hw, vLat, dt) {
     if (autoX && cls) autoX.o.push([ref._id || (ref._id = ++autoId), kind, k0, k1, +dbg.toFixed(2), +hx.toFixed(2), cls, +kz.toFixed(1)]);
   };
   for (const o of dyn) {
+    if (o.t === 'ramp' && o.r) for (let k = 1; k <= K; k++) { const u = o.g.position.z + S[k] + o.r.len; if (u > 1 && u < o.r.len + .5 && Y[k] < 1) mark(k, o.x - CX[k] - o.r.hit - .2, o.x - CX[k] + o.r.hit + .2, 10, 0); }   // its sides are solid: round it, or up it from the front
     if (o.dead || o.hid || o.t === 'decor' || o.t === 'ramp') continue;
     const g = o.g, z0 = g.position.z; if (z0 > 14 || z0 < -(S[K] + 70)) continue;
     if (o.t === 'item') { // worth steering to: coffee a little, a battery more the emptier the scooter is
@@ -786,7 +788,7 @@ function autoDrive(cx, hw, vLat, dt) {
     let on = false; for (let n = 0; n < j.rows.length && !on; n += 3) { const c = U[j.rows[n]] / CELL + half; on = c > Math.ceil(j.rows[n + 1] / CELL + half) - .5 && c < Math.floor(j.rows[n + 2] / CELL + half) + .5; }
     if (on && j.tj < tj) { tj = j.tj; air = j.air; }
   }
-  if (tj <= dt * .5 && !P.walk && (air ? P.air && P.jumps < 2 : !P.air)) jump();
+  if (tj <= dt * .5 && !P.walk && !rq && (air ? P.air && P.jumps < 2 : !P.air)) jump();
   if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99)) useBoost();   // also as a way out when nothing else is left
   if (autoX) { autoX.u0 = +u0.toFixed(2); autoX.cost = Math.round(G[i0]); autoX.worst = Math.round(worst); autoX.tj = +tj.toFixed(2); autoX.cell = R[0]; autoX.path = Array.from(U.subarray(0, K + 1)).filter((_, k) => k % 4 === 0).map(x => +x.toFixed(2)); }
   // steer at the pace of the planned route (its first step), easing the rider onto the centre of its cell meanwhile.
@@ -946,8 +948,8 @@ function spotFree(x, z0, z1, rx, cls = 'all') {
   for (const o of dyn) {
     const st = STATIC_T.has(o.t), it = o.t === 'item';
     if (cls === 'static' && !st || cls === 'item' && !it || o.t === 'oncoming' || o.t === 'decor') continue;
-    const z = o.g.position.z, hz = o.g.userData.len ? o.g.userData.len / 2 + 2 : 1.2, hx = o.t === 'fence' || o.t === 'jersey' ? 1.5 : o.g.userData.w ? o.g.userData.w / 2 : .4;
-    if (z > z0 - hz && z < z1 + hz && Math.abs((o.lx ?? o.g.position.x) - x) < rx + hx) return false;
+    const z = o.g.position.z, back = o.r ? o.r.len : 0, hz = o.g.userData.len ? o.g.userData.len / 2 + 2 : 1.2, hx = o.r ? o.r.half : o.t === 'fence' || o.t === 'jersey' ? 1.5 : o.g.userData.w ? o.g.userData.w / 2 : .4;
+    if (z + back > z0 - hz && z < z1 + hz && Math.abs((o.lx ?? o.g.position.x) - x) < rx + hx) return false;
   }
   return true;
 }
@@ -1015,8 +1017,8 @@ function spawnItems() {
   }
   const r = sim.rand(); let l = pick(LANES);
   if (!need && r < (run ? .12 : .2) && dist > 200 && spotFree(l, sz - 30, sz + 6, 1.4)) { // ramp with an arc of coffee in the air
-    const g = ACT.ramp(); g.position.set(l, 0, sz); addDyn({ g, t: 'ramp', v: 0, x: l });
-    for (let i = 0; i < 7; i++) addItem('coffee', l, 1.6 + Math.sin(i / 6 * Math.PI) * 2.6, sz - 6 - i * 3.2);
+    const r = RAMPS.line, g = ACT.ramp('line'); l = l ? l / 2 : 1.5; g.position.set(l, 0, sz); addDyn({ g, t: 'ramp', v: 0, x: l, r, sl: 0 });   // between two lanes: the cars pass it on either side
+    for (let i = 1; i < 8; i++) { const t = flightTime(r) * i / 8; addItem('coffee', l, 1 + arcY(r, t), sz - 27 * t); }
     return;
   }
   l = pick([-1.5, 1.5]); if (!spotFree(l, sz - 18, sz + 3, .9, 'static')) { l = -l; if (!spotFree(l, sz - 18, sz + 3, .9, 'static')) return need; }
@@ -1133,6 +1135,26 @@ function railStep(dt, dz) {
     if (front || over) { if (MV.now) landed(P.vy); RD.rail = r; RD.railT = 0; MV.grindOn(r.name); P.vy = 0; P.air = true; P.lean *= .3; A.SFX.railOn(); shake = Math.max(shake, .16); burst(P.x, h + .05, .3, 16, 2, 0xffd890); try { navigator.vibrate?.(12); } catch (x) { } return; }
   }
 }
+// the ramps near the rider: a mission's own and the street's. z: how far past its lip, x: its axis there, sl: how far that swings a metre
+const _rq = [];
+function rampsNear(dz) { _rq.length = 0; for (const o of dyn) if (o.r) { const z = o.g.position.z + dz; if (z > -14 && z < 12) _rq.push({ o, r: o.r, z, x: o.x, sl: o.sl || 0 }); } if (run) MFX.ramps(_rq, dist); return _rq; }
+// wheels on a ramp climb it, and leave it at the lip; its sides are as solid as they look
+function rampStep(dt, dz) {
+  const was = RD.ramp; RD.ramp = null; if (RD.rail) return;
+  for (const q of rampsNear(dz)) {
+    const { r, z } = q, u = r.len + z, x = q.x + q.sl * z, dx = P.x - x, on = was && was.o === q.o; if (u <= 0 || (z > 0 && !on)) continue;
+    if (z > 0) { if (Math.abs(dx) < r.hit + .3) { P.y = r.h; leap({ ...q, z: 0 }, 1); return; } continue; }
+    if (Math.abs(dx) >= r.hit) continue; const y = rampY(r, u); q.y = y;
+    if (P.air ? P.y <= y && (P.y > y - .6 || P.vy < 0) : on || y < .4) { RD.ramp = q; if (!P.air) { P.y = y; P.vy = 0; } return; }   // out of the air: the landing itself is stepIn's
+    if (P.y < y - .1) { const s = Math.sign(dx) || 1; P.x = x + s * r.hit; if (P.vx * s < 0) P.vx = 0; }
+  }
+  if (was && !P.air && P.y > .05) { P.air = true; P.jumps = 1; P.vy = 0; RD.air = 0; RD.big = 0; }   // over its side
+}
+// off a ramp. k: how far up it (1 the lip)
+function leap(q, k) {
+  const { o, r } = q, v = clamp(speed / 17, .3, 1); RD.ramp = null; P.vy = (k < 1 ? Math.max(7.6, r.up * (.55 + .45 * k)) : r.up) * v; P.air = true; P.jumps = 1; RD.air = 0; RD.big = r.G === 15 && k > .5 ? 1 : 0; RD.lip = 1; RD.rail = null; if (P.walk) return; A.SFX.ramp(); o.used = 1;
+  if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + P.y + .1, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); if (!run) score += 30; }
+}
 function railOff(vy) {
   const e = MV.grindOff(), r = RD.rail; RD.rail = null; RD.air = 0; A.SFX.grind(0); P.vy = vy; P.air = true; P.jumps = 1; P.y += .02; P.vx = -Math.sign(r.off) * 1.6;
   if (e) { goal('grind', e.m); gauge = Math.min(1, gauge + .05 + e.m * .004); RD.kick = Math.max(RD.kick, 2 + e.m * .06); A.SFX.chain(MV.n); pop(`${e.name} 그라인드 ${Math.round(e.m)}m +${e.pts}`, '#ffd23f', 1.2); }
@@ -1222,8 +1244,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { A.s
 function jump() {
   if (mode !== 'play') return;
   if (RD.rail) { railOff(8.4); A.SFX.jump(); return; }
-  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; A.SFX.jump(); }
-  else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; A.SFX.jump2(); }
+  if (RD.ramp && !P.walk) { leap(RD.ramp, clamp((RD.ramp.r.len + RD.ramp.z) / RD.ramp.r.len, 0, 1)); return; }   // on a ramp: off it here, the higher up the higher
+  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); }
+  else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; RD.lip = 0; A.SFX.jump2(); }
   else trick('grab');
 }
 // get off and push the scooter by hand (down key), get back on (down again / jump)
@@ -1316,7 +1339,7 @@ function start(d0) {
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
-  MV.flow = 0; MV.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null }); A.SFX.grind(0);
+  MV.flow = 0; MV.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; OR.reset(d0); freePending = null;
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); }
@@ -1416,6 +1439,18 @@ function steerTo(vx, dt) {
   [P.vx, P.ax] = steerPush(P.vx, P.ax, vx, steerW(), dt); P.vxWas = P.vx;
   P.ex *= Math.exp(-8 * dt); P.sv = P.vx; P.sa = P.ax;   // drawn where it is
 }
+// the edge of the way pushes back over the last metre (js/ride.js) and is only touched by someone who wants to: come at it fast and the
+// scooter wobbles, lean on it and it grinds the speed away, with sparks at a kerb or a railing and dust at a line or a verge. want: the speed asked for
+function kerbStep(dt, cx, hw, want, sg, wall) {
+  const u = P.x - cx, s = u < 0 ? -1 : 1, room = hw - Math.abs(u), out = P.vx * s, v = kerbHold(out, room); RD.kerb = Math.max(0, (RD.kerb || 0) - dt);
+  if (v < out) { RD.kv = Math.max(RD.kv || 0, out); P.vx = v * s; P.sa = 0; } else if (room > .6) RD.kv = 0;
+  if (room < 0) P.x -= s * Math.min(-room, 9 * dt);
+  if (!(room < KERB.touch && want * s > 1) || P.air || P.down > 0) { if (RD.kerbOn) { RD.kerbOn = 0; A.SFX.grind(0); } return; }
+  const hard = wall || s > 0 && !sg.park && !sg.trail, col = hard ? 0xffc060 : 0xcfc4b0, y = P.gy + (wall ? .55 : .1);
+  if (RD.kv > KERB.hard) { RD.wob = Math.max(RD.wob, .45); shake = Math.max(shake, .25); FEEL.r.kick(-s * .1 * CALM); wall ? A.SFX.block() : A.SFX.land(.4); burst(P.x + s * .3, y, 0, 16, 1.7, col); try { navigator.vibrate?.(12); } catch (x) { } }
+  RD.kv = 0; RD.kerb = .05; speed = Math.max(Math.min(speed, 8), kerbDrag(speed, dt)); RD.kerbOn = 1; A.SFX.grind(hard ? 3 : 4, speed);
+  RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .035; burst(P.x + s * .28, y, .35, hard ? 3 : 2, hard ? 1.5 : 1, col); }
+}
 // TEMP(dev) the auto-drive picks its way a cell at a time and has to be exact, so its steering answers at once, in small steps that
 // showed as jerks. It rides like that, but is drawn following itself in one line, off by a hand's breadth or so (P.ex) in a quick swerve
 const autoLag = dt => Math.min(1, dt * (wet > .5 ? 8 : 20));
@@ -1469,7 +1504,7 @@ const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, 
   },
   begin(def, retry) {
     if (retry) {   // back at the start in a blink: no banner, no swoop, the event's traffic as on its first try
-      dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; MV.flow = 0; MV.reset(); RD.rail = null; RD.kick = RD.air = RD.big = 0; combo = 0; banner = 0; warnT = 0;
+      dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; MV.flow = 0; MV.reset(); RD.rail = RD.ramp = null; RD.kick = RD.air = RD.big = RD.lip = 0; combo = 0; banner = 0; warnT = 0;
       Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, ax: 0, ex: 0, sv: 0, sa: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
       dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; camIntro = CAM_IN;
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
@@ -1669,7 +1704,7 @@ function stepIn(dt) {
   RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt); RD.landT = Math.max(0, (RD.landT || 0) - dt);
   const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 11 : 4);   // flow is speed: up to 40 km/h more on an open road
   const target = P.down > 0 ? 0 : P.walk ? (P.block > 0 ? 0 : 1.7) : capK + fl + RD.kick * (free ? 1 : .6) + (boost > 0 ? 14 : 0);
-  speed = P.down > 0 ? 0 : speed + (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
+  speed = P.down > 0 ? 0 : speed + ((RD.kerb > 0 ? Math.min(target, speed) : target) - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
   const dz = speed * dt; dist += dz; score += dz * (1 + MV.flow);
   const pb = batt; if (!P.walk && !run) batt -= dt * drain(dist - rideFrom, capK, boost > 0);
@@ -1696,16 +1731,16 @@ function stepIn(dt) {
   if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
   if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
   if (!self && !P.walk && !P.air && !(P.down > 0)) targetVx -= clamp(P.bend * .5, -3.2, 3.2);   // a bend carries the rider outward: it has to be ridden
+  if (!self && !P.walk) { const u = P.x - cx, s = u < 0 ? -1 : 1; if (input !== s && !(touch && touch.steerX !== undefined && touch.steerX * s > hw)) targetVx -= s * kerbBack(hw - Math.abs(u)); }   // let go at the kerb, it lets the wheel off again
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
   const wall = sg.bridge || sg.indoor;
   let lo = cx - hw, hi = cx + hw;
   if (P.walk && ['road', 'walk', 'curb', 'cross'].includes(sg.kind) && !sg.deck) { lo = Math.min(lo, -19.4); hi = Math.max(hi, 10.2); if (sg.cafe) [lo, hi] = PR.foot(dist); }
-  if (P.x > hi) { if (P.vx > 1) { shake = .15; } P.vx = Math.min(P.vx, 0); P.x = Math.max(hi, P.x - 9 * dt); }
-  if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
-  if (P.walk) { /* bounds handled above */ } else if (P.x - cx > hw) { if (P.vx > 3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x + .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.min(P.vx, 0); P.x = Math.max(cx + hw, P.x - 9 * dt); }
-  if (!P.walk && P.x - cx < -hw) { if (P.vx < -3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x - .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.max(P.vx, 0); P.x = Math.min(cx - hw, P.x + 9 * dt); }
+  if (!P.walk) kerbStep(dt, cx, hw, targetVx, sg, wall);
+  else if (P.x > hi) { if (P.vx > 1) { shake = .15; } P.vx = Math.min(P.vx, 0); P.x = Math.max(hi, P.x - 9 * dt); }
+  else if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
   { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
   // tricks, carving, the chain
@@ -1715,7 +1750,8 @@ function stepIn(dt) {
   // vertical (P.y is the height above the course surface)
   if (P.air) RD.air += dt;
   if (!RD.rail) { P.vy -= GRAV() * dt; P.y += P.vy * dt; }
-  if (P.y <= 0 && !RD.rail) { if (P.air) { landed(P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
+  rampStep(dt, dz);
+  if (P.y <= (RD.ramp ? RD.ramp.y : 0) && !RD.rail) { if (P.air) { landed(P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = RD.ramp ? RD.ramp.y : 0; P.vy = 0; P.air = false; P.jumps = 0; RD.lip = 0; }
   P.inv = Math.max(0, P.inv - dt);
   // ground scroll
   for (const s of scrollers) s.t.offset.y = dist * s.per % 1;   // by the metre: what stands still (js/roads.js) meets it
@@ -1771,6 +1807,9 @@ function stepIn(dt) {
       for (const b of g.userData.blink) b.visible = false; const bi = o.tx > o.x ? 1 : 0; if (g.userData.blink[bi]) g.userData.blink[bi].visible = on;
       if (o.blinkT > .9) { g.position.x += Math.sign(o.tx - g.position.x) * 2.6 * dt; g.rotation.y = -Math.sign(o.tx - g.position.x) * .08; if (Math.abs(g.position.x - o.tx) < .05) { g.position.x = o.tx; o.x = o.tx; o.lc = 2; g.rotation.y = 0; for (const b of g.userData.blink) b.visible = false; } }
     }
+    if (!run && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.off && o.lc !== 1 && g.position.z < 20) {   // a ramp between the lanes: a little further over while they pass it
+      let to = o.x; const hl = g.userData.len / 2; for (const q of dyn) if (q.t === 'ramp' && q.r) { const z = q.g.position.z - g.position.z; if (z + q.r.len > -hl - 16 && z < hl + 1) { to += giveWay(o.x, q.x); break; } }
+      if (Math.abs(g.position.x - to) < .8) g.position.x += clamp(to - g.position.x, -1.4 * dt, 1.4 * dt); }
     if (o.t === 'bike') {
       if (!o.warned && !o.hid && g.position.z > -120) { o.warned = 1; A.SFX.warn(); A.SFX.horn(.4); warnT = 1.8; warnTxt = o.wtxt || '배달 오토바이 역주행!'; }
       if (g.userData.poseRider && !(o.box && o.box.rotation.y)) g.userData.poseRider();
@@ -1810,9 +1849,6 @@ function stepIn(dt) {
         if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
-    }
-    if (o.t === 'ramp') {
-      if (!o.used && Math.abs(g.position.z) < 1.4 && Math.abs(o.x - P.x) < (o.w || 1.25) && P.y < .3) { o.used = 1; P.vy = o.vy || 11.5; P.air = true; P.jumps = 1; RD.air = 0; RD.big = o.big ? 1 : 0; RD.rail = null; A.SFX.ramp(); if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + .3, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); score += 30; } }
     }
     // collisions & near misses with things on our carriageway
     const D = DIM[o.t];
@@ -2042,13 +2078,13 @@ function wheelFx(dt, look) {
   if (!WFX) return;
   const D = dist + viewZ, dz = D - wfxD; wfxD = D; if (Math.abs(dz) > 8) WFX.clear();
   const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.trail ? [.66, .57, .43] : sg.pl || sg.cafe ? [.74, .73, .71] : [.58, .57, .55];
-  WFX.tick({ x: P.x + Math.sin(P.yaw) * .445, z: viewZ + Math.cos(P.yaw) * .445, y: CO.py(dist - .4), dz: Math.abs(dz) > 8 ? 0 : dz, dt, on: mode === 'play' && !P.walk && !CR.busy && speed > 2, air: P.air, boost: boost > 0, speed, wet, night: look.nightK,
+  WFX.tick({ x: P.x + Math.sin(P.yaw) * .445, z: viewZ + Math.cos(P.yaw) * .445, y: CO.py(dist - .4), dz: Math.abs(dz) > 8 ? 0 : dz, dt, on: mode === 'play' && !P.walk && !CR.busy && speed > 2, air: P.air || !!RD.ramp, boost: boost > 0, speed, wet, night: look.nightK,
     hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.trail ? .9 : .3 });
 }
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
-  const b = rider.blob, y = Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
-  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); b.position.set(r.position.x, P.gy + .022, r.position.z); b.rotation.y = P.yaw; b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
+  const b = rider.blob, y = RD.ramp ? 0 : Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
+  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .022 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, P.yaw, 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
 }
 function updatePlayerVisual(dt, look) {
   wheelFx(dt, look);
@@ -2056,8 +2092,9 @@ function updatePlayerVisual(dt, look) {
   const r = rider.root;
   RD.ey = (RD.ey || 0) * Math.exp(-dt * 26); r.position.set(P.x, P.gy + P.y + Math.min(0, RD.ey), viewZ); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
-  const pitch = Math.atan(CO.slopeY(dist));
-  r.rotation.set((P.air && !RD.rail ? .02 + clamp(P.vy * .024, -.2, .3) : -Math.min(.04, (speed - 16) * .002)) + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw + MV.yaw - (P.air ? 0 : MV.side * clamp(MV.carve * .9, 0, 1) * .2) + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0));
+  const pitch = Math.atan(CO.slopeY(dist)), rise = RD.ramp ? Math.atan(rampRise(RD.ramp.r, RD.ramp.r.len + RD.ramp.z)) : 0;
+  { const to = P.air && !RD.rail ? RD.lip ? airPitch(P.vy) : .02 + clamp(P.vy * .024, -.2, .3) : rise - Math.min(.04, (speed - 16) * .002); RD.pit = (RD.pit || 0) + (to - (RD.pit || 0)) * (1 - Math.exp(-dt * 25)); }   // up the slope of a ramp, off its lip, nose down to land
+  r.rotation.set(RD.pit + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw + MV.yaw - (P.air ? 0 : MV.side * clamp(MV.carve * .9, 0, 1) * .2) + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0));
   RD.sq = Math.max(0, (RD.sq || 0) - dt * 3.4); groundShade(r);
   if (MV.pitch) { const c = .95, a = MV.pitch; r.rotation.x += a; r.position.y += c * (1 - Math.cos(a)); r.position.z -= c * Math.sin(a); }   // over their own middle, not over the wheels
   // carving: the wheels throw light, the longer the brighter

@@ -7,6 +7,7 @@ import * as TX from './tex.js';
 import { mesh, labelMesh, C as CC, night } from './city.js';
 import * as PPL from './people.js';
 import { sim } from './rng.js';
+import { RAMPS, rampY } from './ride.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -802,39 +803,26 @@ export function jersey(asset) {
   for (let i = 0; i < 3; i++) { const b = asset.clone(); b.position.x = (i - 1) * 1.56; b.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(b); }
   return g;
 }
-// the modelled ramp (tools/props, street/ramp.env) is a wedge of its own proportions, narrower and taller than the course's: two
-// stand side by side, each squeezed to half the course's ramp (1.2 m wide, 3.2 m long, 0.55 m high), which also keeps the
-// diamond plate less stretched than one would be
-let RAMP = null;
-function rampModel(one) {
-  const A = M.assets.obst && M.assets.obst.ramp; if (!A) return null;
-  if (!RAMP) { let src = null; A.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null; src.geometry.userData.shared = 1;
-    src.updateWorldMatrix(true, false); const at = src.matrixWorld.clone(), ge = src.geometry; if (!ge.boundingBox) ge.computeBoundingBox();
-    const bb = ge.boundingBox.clone().applyMatrix4(at), sz = bb.getSize(new THREE.Vector3()), t = A.tex;
-    const fit = new THREE.Matrix4().makeScale(1.2 / sz.x, .55 / sz.y, 3.2 / sz.z).multiply(new THREE.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2)).multiply(at);
-    RAMP = { geo: ge, fit, mat: new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: 1 }) }; }
-  const g = new THREE.Group();
-  // a striped plate on either side: in shade the bare steel is a black wedge, and nobody sees that it is a ramp
-  const w = one ? .612 : 1.215, sm = MAT1('rside', () => { const t = TX.stripes('#ffd23f', '#1d1d1f').clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .16, roughness: .55, side: THREE.DoubleSide }); });
-  const sg = G('rside', () => { const b = new THREE.BufferGeometry(), v = [-1, 1].flatMap(x => [x, .015, 1.5, x, .015, -1.58, x, .5, -1.58]); b.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute([-1, 1].flatMap(x => [x, 0, 0, x, 0, 0, x, 0, 0]), 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2.2, 0, 2.2, .36, 0, 0, 2.2, 0, 2.2, .36], 2)); return b; });
-  { const o = new THREE.Mesh(sg, sm); o.scale.x = w; g.add(o); }
-  for (const s of one ? [0] : [-1, 1]) { const o = new THREE.Mesh(RAMP.geo, RAMP.mat); o.matrixAutoUpdate = false; o.matrix.makeTranslation(s * .61, 0, 0).multiply(RAMP.fit); o.castShadow = true; o.receiveShadow = true; g.add(o); }
-  return g;
-}
-// size: 0 a narrow one (to stand on a lane line), over 1 a bigger one; none: the course's
-export function ramp(size) {
-  if (size !== undefined) { const mo = rampModel(!size), g = mo || new THREE.Group(); if (!mo) g.add(ramp()); const l = labelMesh('▲', .9, .9, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .19; l.position.set(0, .34, .25); g.add(l); if (size) g.scale.setScalar(size); else if (!mo) g.scale.x = .5; const o = new THREE.Group(); o.add(g); return o; }
-  const mo = rampModel();
-  if (mo) { const l = labelMesh('점프!', 1.4, .5, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .19; l.position.set(0, .36, .2); mo.add(l); return mo; }
-  const g = new THREE.Group();
-  const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(3.2, 0); s.lineTo(3.2, .55); s.lineTo(0, 0);
-  const gg = G('ramp', () => new THREE.ExtrudeGeometry(s, { depth: 2.4, bevelEnabled: false }).translate(-1.6, 0, -1.2).rotateY(Math.PI / 2));
-  const steel = MAT1('rsteel', () => new THREE.MeshStandardMaterial({ color: 0x6e7379, roughness: .45, metalness: .9 }));
-  g.add(mesh(gg, steel));
-  const edge = MAT1('redge', () => new THREE.MeshStandardMaterial({ map: TX.stripes('#ffd23f', '#1a1a1a'), roughness: .5 }));
-  g.add(mesh(G('redge', () => new THREE.BoxGeometry(2.42, .56, .06)), edge, 0, .28, -1.6));
-  const l = labelMesh('점프!', 1.4, .5, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .17; l.position.set(0, .3, .2); g.add(l);
-  return g;
+// a launch ramp, built to the very slope that is ridden (js/ride.js RAMPS): a plywood deck with yellow arrows up it and striped edges,
+// closed sides that show from afar where it is steep, a white lip. Its lip stands at the group's origin, its foot towards the rider
+const rampMat = () => MAT1('kicker', () => { const t = TX.canvasTex(512, 1024, (g, w, h) => {
+  g.fillStyle = '#c69a62'; g.fillRect(0, 0, 384, h); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${i % 2 ? '92,58,26' : '236,204,150'},${.05 + (i * 37 % 10) * .012})`; g.fillRect((i * 97) % 384, 0, 1 + i % 3, h); }
+  g.fillStyle = 'rgba(50,30,14,.55)'; for (const y of [256, 512, 768]) g.fillRect(0, y - 2, 384, 4); g.fillRect(191, 0, 2, h); g.fillStyle = '#4a4a4c'; for (let y = 28; y < h; y += 76) for (const x of [54, 178, 206, 330]) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  g.save(); for (const x0 of [0, 352]) { g.save(); g.beginPath(); g.rect(x0, 0, 32, h); g.clip(); for (let y = -40, k = 0; y < h + 40; y += 36, k++) { g.fillStyle = k % 2 ? '#1d1d1f' : '#ffd23f'; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + 32, y - 26); g.lineTo(x0 + 32, y + 10); g.lineTo(x0, y + 36); g.fill(); } g.restore(); } g.restore();
+  for (const y of [150, 420, 690]) { g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(192, y - 80); g.lineTo(312, y + 60); g.lineTo(312, y + 150); g.lineTo(192, y + 10); g.lineTo(72, y + 150); g.lineTo(72, y + 60); g.closePath(); g.fill(); }
+  g.fillStyle = '#f6f3ea'; g.fillRect(0, 0, 384, 26); g.fillStyle = '#d8492c'; g.fillRect(0, 26, 384, 12);
+  g.fillStyle = '#1d1d1f'; g.fillRect(384, 0, 128, h); g.fillStyle = '#ffd23f'; for (let y = -128; y < h + 128; y += 128) { g.beginPath(); g.moveTo(384, y + 128); g.lineTo(512, y); g.lineTo(512, y + 64); g.lineTo(384, y + 192); g.fill(); } });
+  return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .1, roughness: .72 }); });
+export function ramp(kind = 'road') {
+  const r = RAMPS[kind], w = r.half, ge = G('ramp-' + kind, () => {
+    const P = [], N = [], U = [], I = [], quad = (a, b, c, d, n, uv) => { const i = P.length / 3; for (const p of [a, b, c, d]) { P.push(...p); N.push(...n); } U.push(...uv); I.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+    const at = []; for (let u = 0; u < r.ease - .01; u += r.ease / 4) at.push(u); for (let k = 0; k <= 4; k++) at.push(r.ease + (r.len - r.ease) * k / 4);
+    for (let k = 1; k < at.length; k++) { const a = at[k - 1], b = at[k], ya = rampY(r, a) + .012, yb = rampY(r, b) + .012, za = r.len - a, zb = r.len - b, l = Math.hypot(b - a, yb - ya), va = a / r.len, vb = b / r.len, n = [0, (b - a) / l, (yb - ya) / l];
+      quad([-w, ya, za], [w, ya, za], [w, yb, zb], [-w, yb, zb], n, [0, va, .75, va, .75, vb, 0, vb]);
+      const s0 = .75, s = a => s0 + Math.min(.25, a * .13); for (const x of [-1, 1]) { const q = [[x * w, 0, za], [x * w, 0, zb], [x * w, yb, zb], [x * w, ya, za]], uv = [[s(0), a * .22], [s(0), b * .22], [s(yb), b * .22], [s(ya), a * .22]]; if (x < 0) { q.reverse(); uv.reverse(); } quad(...q, [x, 0, 0], uv.flat()); } }
+    quad([w, 0, 0], [-w, 0, 0], [-w, r.h, 0], [w, r.h, 0], [0, 0, -1], [.76, 0, .76, w * .4, .99, w * .4, .99, 0]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; });
+  const g = new THREE.Group(); g.add(mesh(ge, rampMat())); return g;
 }
 // a modelled pickup (tools/props, items/<name>.env): its mesh shared, its middle at the group's origin (the game spins it about
 // its upright axis there and bobs it); a faint glow of its own colours keeps it readable in shade. Missing, it is drawn up in code
