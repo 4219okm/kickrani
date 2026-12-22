@@ -23,3 +23,9 @@ test('streetNames: every real building of the map stands, signs and block number
   const r = await p.evaluate(async () => { const K = __K, out = []; K.airDone(); window.__god = 1; for (const d of [300, 1100, 1500, 2600, 3300, 5400]) { K.start(d); const b = K.scenery.filter(o => o.userData.real != null); out.push([d, b.length, b.every(o => o.children.every(m => !m.isMesh || m.geometry.attributes.position.array.every(Number.isFinite)))]); await new Promise(r => requestAnimationFrame(r)); } return out; });
   for (const [d, n, ok] of r) { assert.ok(n >= 5, `${n} buildings at ${d}`); assert.ok(ok, 'whole numbers at ' + d); } assert.deepEqual(errs, []);
 }));
+test('noBars: seen from close by, the rider and the road about them have no black bars from the occlusion pass', () => withGame(async (p, errs) => {
+  const r = await p.evaluate(async () => { const K = __K, h = K.THREE.DataUtils.fromHalfFloat; window.__ql = 0; window.__god = 1; K.airDone(); K.start(1420); K.settle(); window.__camO = { p: [-2.7, 1.2, .9], l: [0, .95, 0], fov: 38 };
+    for (let i = 0; i < 12; i++) await new Promise(r => requestAnimationFrame(r)); await new Promise(r => requestAnimationFrame(r)); const t = K.POST.aoA, a = new Uint16Array(t.width * t.height * 4); K.R.readRenderTargetPixels(t, 0, 0, t.width, t.height, a);
+    let near = 0, bad = 0; for (let i = 0; i < a.length; i += 4) if (h(a[i + 1]) < 4) { near++; if (!(h(a[i]) > .2)) bad++; } return { near, bad }; });
+  assert.ok(r.near > 5000, 'something close in the picture: ' + r.near); assert.ok(r.bad < r.near * .04, `${r.bad} of ${r.near} black`); assert.deepEqual(errs, []);
+}));

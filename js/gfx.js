@@ -301,21 +301,23 @@ export class Post {
     this.aoMat = mat({ tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uPx: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(2, 2) }, uAsp: { value: 1 } }, `${POS}
       uniform vec2 uPx; uniform float uAsp; varying vec2 vUv;
       void main(){
-        vec3 P = eyeP( vUv ); float z = -P.z;
+        // at half size this pixel's middle lies on the line between two texels: settle on one of them once, or rounding picks a
+        // different one for the neighbours here and there and rows of black bars run over whatever is close
+        vec2 c = ( floor( vUv * uRes + .25 ) + .5 ) / uRes; vec3 P = eyeP( c ); float z = -P.z;
         if ( z > uProj.w * .98 ) { gl_FragColor = vec4( 1., z, 0., 1. ); return; }
-        vec3 Pr = eyeP( vUv + vec2( uPx.x, 0. ) ), Pl = eyeP( vUv - vec2( uPx.x, 0. ) ), Pu = eyeP( vUv + vec2( 0., uPx.y ) ), Pd = eyeP( vUv - vec2( 0., uPx.y ) );
+        vec3 Pr = eyeP( c + vec2( uPx.x, 0. ) ), Pl = eyeP( c - vec2( uPx.x, 0. ) ), Pu = eyeP( c + vec2( 0., uPx.y ) ), Pd = eyeP( c - vec2( 0., uPx.y ) );
         vec3 dx = abs( Pr.z - P.z ) < abs( P.z - Pl.z ) ? Pr - P : P - Pl, dy = abs( Pu.z - P.z ) < abs( P.z - Pd.z ) ? Pu - P : P - Pd;
         vec3 N = normalize( cross( dx, dy ) );
-        float rad = mix( .7, 1.6, smoothstep( 6., 50., z ) ), r2 = rad * rad;       // metres: wider with distance, so far creases still read
-        float rs = min( rad / ( z * uProj.y * 2. ), .09 );                         // the same radius on screen (fraction of its height)
+        float full = mix( .7, 1.6, smoothstep( 6., 50., z ) );       // metres: wider with distance, so far creases still read
+        float rs = min( full / ( z * uProj.y * 2. ), .09 ), rad = rs * z * uProj.y * 2., r2 = rad * rad;   // the same radius on screen (fraction of its height); so close that it is cut short there, the reach and the weight shrink with it
         float ang = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) * 6.2832, sum = 0.;
         for ( int i = 0; i < 9; i ++ ) {
           float t = ( float( i ) + .5 ) / 9., a = ang + t * 15.08;
-          vec3 v = eyeP( vUv + vec2( cos( a ) / uAsp, sin( a ) ) * rs * sqrt( t ) ) - P;
+          vec3 v = eyeP( c + vec2( cos( a ) / uAsp, sin( a ) ) * rs * sqrt( t ) ) - P;
           float vv = dot( v, v ), f = max( r2 - vv, 0. );
           sum += f * f * f * max( ( dot( v, N ) - .03 - z * .0025 ) / ( vv + .02 ), 0. );
         }
-        float ao = max( 0., 1. - sum / ( r2 * r2 * r2 ) * ( 5. / 9. ) * 1.9 );
+        float ao = max( .1, 1. - sum / ( r2 * r2 * r2 ) * ( 5. / 9. ) * 1.9 * rad / full );
         gl_FragColor = vec4( mix( ao, 1., smoothstep( 70., 150., z ) ), z, 0., 1. );
       }`);
     // 4 x 4 box that does not smear across depth edges: four taps on texel corners, each the mean of 2 x 2
@@ -407,7 +409,7 @@ export class Post {
     col += texture2D( tRays, uv0 ).r * raysCol;
     { vec4 b = texture2D( tBloom, uv0 ); col += b.rgb * b.a; }   // the stock pass blends its glow by its own alpha: keep that weighting
     col = linearToOutputTexel( vec4( filmic( col ), 1. ) ).rgb;
-    { float s = dot( col, vec3( .3, .59, .11 ) ); col += vec3( .040, .062, .078 ) * lift * smoothstep( .42, 0., s ) + col * lift * .55 * smoothstep( .5, .05, s ); }   // open shade: never black, the blue of the sky in it
+    { float s = dot( col, vec3( .3, .59, .11 ) ); float sh = lift * smoothstep( .5, .05, s ); col.b -= max( 0., col.b - max( col.r, col.g ) ) * .62 * sh; col += vec3( .046, .060, .070 ) * lift * smoothstep( .42, 0., s ) + col * .55 * sh; }   // open shade: never black, a little of the sky's blue in it but no blue paint
     // film grade: gentle S-curve, saturation, split toning (cool shadows / warm highlights), time-of-day tint
     float lum = dot( col, vec3( .2126, .7152, .0722 ) );
     col = mix( vec3( lum ), col, 1.08 + warm * .08 - night * .05 );
