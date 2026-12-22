@@ -8,10 +8,11 @@ test('titleAtExit1: the first screen stands on the station square with its tower
   const t = await p.evaluate(async () => { __K.start(); await new Promise(r => setTimeout(r, 400)); return __K.hudText.slice(); });
   assert.ok(t.some(s => /^0\.0\dkm$/.test(s)), 'the distance starts at 0: ' + t.join('|')); assert.deepEqual(errs, []);
 }));
-test('squarePictures: the towers wear the front picture by day and by night, the paving its own, the ribbon stands by the way', () => withGame(async (p, errs) => {
-  const r = await p.evaluate(async () => { await new Promise(r => setTimeout(r, 800)); const K = __K, src = t => t && t.image && t.image.width || 0, U = K.PZ.uniforms; const rb = K.scenery.find(o => o.userData.ribbon);
-    return { day: src(U.tDay.value), night: src(U.tNight.value), ribbon: rb && Math.abs(rb.position.x) - 2.4, exit: K.scenery.find(o => o.userData.exit1).children.length }; });
-  assert.equal(r.day, 1024); assert.equal(r.night, 1024); assert.ok(r.ribbon > 5, 'clear of the way: ' + r.ribbon); assert.ok(r.exit < 16, r.exit + ' meshes in the exit'); assert.deepEqual(errs, []);
+test('squareStands: glass towers about the square, the white ring over it, the ribbon clear of the way', () => withGame(async (p, errs) => {
+  const r = await p.evaluate(async () => { const K = __K, key = m => m && m.customProgramCacheKey ? String(m.customProgramCacheKey()) : '', keys = o => { const l = new Set(); o.traverse(c => c.isMesh && [c.material].flat().forEach(m => l.add(key(m)))); return [...l]; };
+    const rb = K.scenery.find(o => o.userData.ribbon), tw = K.scenery.filter(o => o.userData.tower), { materials } = await import('/js/facade.js'), glass = new Set(materials().map(key));
+    return { towers: tw.length, bare: tw.filter(o => !keys(o).some(k => k && glass.has(k))).length, ring: K.scenery.some(o => keys(o).includes('litwhite')), ribbon: rb && Math.abs(rb.position.x) - 2.4, exit: K.scenery.find(o => o.userData.exit1).children.length }; });
+  assert.ok(r.towers >= 4, r.towers + ' towers'); assert.equal(r.bare, 0, 'towers without a front'); assert.ok(r.ring, 'the ring stands'); assert.ok(r.ribbon > 5, 'clear of the way: ' + r.ribbon); assert.ok(r.exit < 16, r.exit + ' meshes in the exit'); assert.deepEqual(errs, []);
 }));
 test('rideThrough: from exit 1 to the loop on its own: square, bridge, boardwalk, pavement, road; no car on the square', () => withGame(async (p, errs) => {
   const r = await p.evaluate(() => {
