@@ -150,6 +150,7 @@ body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,b
 #evStrip{position:absolute;left:10px;bottom:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 108px);min-height:56px;padding:6px 6px 6px 14px;border-radius:16px;background:rgba(var(--night),.9);color:#fff;font:700 14px/1.3 "Noto Sans KR",sans-serif;z-index:6;box-shadow:inset 4px 0 0 var(--lime)}
 #evStrip.fail{box-shadow:inset 4px 0 0 #ff5a6e}#evText{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#evAgain{min-height:44px;padding:0 16px;border-radius:12px;font-size:16px;flex:none}
 @media(max-width:700px),(max-height:500px){#evBanner{font-size:17px;padding:8px 14px}}
+@media(max-height:500px) and (orientation:landscape){#bellBtn{left:166px;bottom:12px}#photoBtn{left:232px;bottom:12px}#lobbyBtn{left:auto;right:100px;bottom:20px;transform:none}#evStrip{bottom:78px;max-width:330px}}   /* a phone on its side: beside the speed, the left column free for the words */
 @keyframes evIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(pointer:coarse){.hKey{display:none}}@media(pointer:fine){.hTouch{display:none}}
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}

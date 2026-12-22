@@ -43,7 +43,7 @@ test('crashRestartRestores: a new ride puts the rider back on the scooter', () =
 for (const [name, viewport] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }], ['desktop', { width: 1280, height: 800 }]]) {
   test(`textOffCentre ${name}: notices and warnings stay out of the middle of the view`, () => withGame(async p => {
     const r = await p.evaluate(async () => {
-      __K.start(); __K.clearAhead(); __K.pop('아슬아슬! +100', '#7ff0ff', 1.15); __K.pop('배터리 부족', '#ff5a6e'); __K.set({ warn: '고라니 출몰!' });
+      __K.start(); __K.LES.end(); __K.clearAhead(); __K.pop('아슬아슬! +100', '#7ff0ff', 1.15); __K.pop('배터리 부족', '#ff5a6e'); __K.set({ warn: '고라니 출몰!' });
       __K.hud.length = 0; await new Promise(r => setTimeout(r, 400));
       return { hud: __K.hud.slice(-12), W: innerWidth, H: innerHeight };
     });

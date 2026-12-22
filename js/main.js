@@ -1591,7 +1591,7 @@ function renderZones() {
   $('zMap').innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${L('구역 지도')}">
 <rect width="${VW}" height="${VH}" rx="20" fill="rgba(255,255,255,.07)"/>
 <polyline points="${tcPts}" fill="none" stroke="#5fb4d8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
-<g class="zb" data-z="tancheon" tabindex="0"><polyline class="halo" points="${tcPts}" fill="none" stroke="transparent" stroke-width="22"/><text x="${cx(tb) + 44}" y="${cy(tb)}" fill="#bfe8ff" font-size="28" font-weight="900">${L('탄천')}</text></g>
+<g class="zb" data-z="tancheon" tabindex="0"><polyline class="halo" points="${tcPts}" fill="none" stroke="transparent" stroke-width="22"/><text x="${cx(tb) + 80}" y="${cy(tb)}" fill="#bfe8ff" font-size="28" font-weight="900">${L('탄천')}</text></g>
 <g class="zb" data-z="pangyo" tabindex="0"><polygon class="halo" points="${pgPts}" fill="rgba(166,214,8,.18)" stroke="#a6d608" stroke-width="3" stroke-linejoin="round"/><text x="${cx(PG_BOX) - 70}" y="${cy(PG_BOX) + 6}" fill="#fff" font-size="28" font-weight="900" text-anchor="end">${ZONE_NAME.pangyo}</text></g>
 </svg><div class="zcards"><button id="zPangyo">${ZONE_NAME.pangyo}<small>${L('메달')} ${got('pangyo')}/${n('pangyo')}</small></button><button id="zTancheon">${L('탄천')}<small>${L('메달')} ${got('tancheon')}/${n('tancheon')}</small></button></div><p class="mapc">${L('지도 데이터 © OpenStreetMap contributors (ODbL)')}</p>`;
   for (const g of $('zMap').querySelectorAll('.zb')) { g.onclick = () => openList(g.dataset.z); g.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); openList(g.dataset.z); } }; }
@@ -2325,7 +2325,7 @@ let chN = 0, chP = 0, chS = 0, scP = 0, scS = 0;
 const boostAt = () => { const b = boostEl; return b.offsetWidth ? [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2] : [HW - 60, HH - 60]; };
 // where the words of what just happened stand: over the road's end, clear of it and of the rider; on a phone held sideways there is no room there: to the left
 // (plateB: how far down the message place above reaches, eased: nothing stands behind it)
-let plateB = 0; const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, HH * .42] : [HW / 2, Math.max(HH * .2, HW < 560 ? 164 : 172, plateB + (HW < 560 ? 46 : 58))];
+let plateB = 0; const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, Math.max(112, HH * .34)] : [HW / 2, Math.max(HH * .2, HW < 560 ? 164 : 172, plateB + (HW < 560 ? 46 : 58))];
 function chainHud(sm) {
   if (mode !== 'play') return; const [x, y] = wordsAt();
   if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;

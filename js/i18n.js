@@ -8,7 +8,7 @@ export function setLang(l) { try { localStorage.setItem('kickrani-lang', l); } c
 
 const EN = {
   // missions: the list and the result
-  '기록 없음': 'No time yet', '메달 없음': 'No medal', '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
+  '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
   '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '아슬': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
   '첫 완주!': 'First finish!', '최고 기록!': 'New best!', '가장 높은 메달이에요': 'The highest medal there is', '다시 도전하세요': 'Try again', '앞 임무를 마치면 열려요': 'Finish the one before',
   // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
