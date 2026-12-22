@@ -99,25 +99,26 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
   [.16, 30, 56, '#fff0d6', 5.2, .3, '#b9cbe0', 1, .92],
   [.34, 37, 54, '#fff6e6', 5.6, .3, '#b4c9e4', 1, .88],
   [.46, 30, -40, '#ffeccc', 5.2, .3, '#bccbdc', 1, .92],
-  [.56, 16, -17, '#ffc98a', 4.2, .28, '#c9c0b0', 1.05, 1.1],
-  [.64, 4, -13, '#ff9350', 2.6, .26, '#c98f76', 1.15, 1.3],
+  [.56, 16, -17, '#ffc98a', 4.2, .42, '#c9c0b0', 1.35, 1.1],
+  [.64, 4, -13, '#ff9350', 2.6, .42, '#c98f76', 1.5, 1.3],
   [.70, -5, -13, '#8a6aa0', .3, .2, '#4a3a55', 1.3, 1.45],
   [.78, -20, -20, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
   [.92, -20, 34, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
-  [.97, -3, 40, '#c08a90', .5, .2, '#7a6470', 1.25, 1.4],
+  [.97, -3, 40, '#c08a90', .5, .4, '#7a6470', 1.6, 1.5],
   [1, 13, 40, '#ffcf96', 3.4, .3, '#c9c2bc', 1.05, 1.2]
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
 // morning in the square, noon by the cafe street, a long low sun over 테크노밸리, dusk on 판교로, and the night on the way back
-const DAY_T = [[0, .16], [900, .2], [2400, .32], [4200, .42], [4850, .46], [5500, .505], [5850, .565], [6080, .62], [PG.LEN, .7], [PG.LEN + 280, .9], [PG.LEN + 390, .97], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
+const DAY_T = [[0, .16], [900, .2], [2400, .32], [4200, .42], [4850, .46], [5380, .505], [5690, .565], [5890, .62], [6060, .7], [6190, .78], [6470, .92], [6660, .97], [CO.S(-150), 1.02], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
 function dayT(d) {
   const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
 }
 function dayState(d) {
   if (skyP) return SKY.skyState(skyP, SKY.headingAt(d, CO.COURSE));
-  const t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
+  let t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
+  if (AIR.k) t = lerp(t, .27, smooth(clamp((AIR.h - 40) / 620, 0, 1)));   // from the sky the town lies in full daylight; down among the buildings the ride's own hour has come
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
   const a = DAY[i], b = DAY[i + 1], f = smooth((t - a[0]) / (b[0] - a[0]));
   const col = (x, y) => tmpC1.set(x).lerp(tmpC2.set(y), f).getHex();
@@ -230,7 +231,7 @@ const loads = [
 const asphalt = { map: TL('clean_asphalt_diff.jpg'), normalMap: TL('clean_asphalt_nor.jpg'), roughnessMap: TL('clean_asphalt_rough.jpg') };
 const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL('interlocking_concrete_pavers_nor.jpg'), roughnessMap: TL('interlocking_concrete_pavers_rough.jpg') };
 const blocks = ROAD.blocks(MOB);   // the pavements' pale grey blocks
-const grass = { map: TL('leafy_grass_diff.jpg'), normalMap: TL('leafy_grass_nor.jpg'), roughnessMap: TL('leafy_grass_rough.jpg') };
+const grass = { map: TL('grass_004_diff.jpg'), normalMap: TL('grass_004_nor.jpg') };   // a mown lawn
 const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
 const plaza = { map: TL('plaza_diff.jpg'), normalMap: TL('plaza_nor.jpg'), roughnessMap: TL('plaza_rough.jpg') }, front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the square's paving and its towers' windows by day and by night: the user's own pictures
 const cafeTex = { grain: { map: TL('granite_tile_03_diff.jpg') }, stucco: { map: TL('white_stucco_02_diff.jpg') } };   // for the cafe street's paving and walls (js/promenade.js)
@@ -261,11 +262,11 @@ function buildGround() {
   bikeMat = groundPlane(4.95, 6.45, .165, blocks, 2.4, { color: 0xb4513c }).material;
   GFX.uneven(roadMat, 3); GFX.uneven(walkMat, 1); GFX.uneven(bikeMat, 1);
   GFX.uneven(groundPlane(-20, -13.62, .16, blocks, 2.4).material, 1);
-  STREAM.cut(GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xb8c8a8 }).material, 2));   // open where the stream's valley lies
-  GFX.uneven(groundPlane(-60, -20, .02, grass, 6, { color: 0xb8c8a8 }).material, 2);
+  STREAM.cut(GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xdce4d2 }).material, 2));   // open where the stream's valley lies
+  GFX.uneven(groundPlane(-60, -20, .02, grass, 6, { color: 0xdce4d2 }).material, 2);
   // the park's knolls wear the lawn: the same textures (their own copies, since the lawn's scroll and a knoll's stay put) and tone
   { const m = {}; for (const k in grass) { const t = grass[k].clone(); if (grass[k].image) t.needsUpdate = true; else grass[k].userData.clones.push(t); m[k] = t; }
-    CITY.C.mound = GFX.uneven(new THREE.MeshStandardMaterial({ ...m, color: 0xb8c8a8 }), 2); }
+    CITY.C.mound = GFX.uneven(new THREE.MeshStandardMaterial({ ...m, color: 0xdce4d2 }), 2); }
   for (const x of [4.6, -13.6]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.24, .18, PLANE_L, 1, 1, PLANE_N), CITY.C.concrete); c.position.set(x, .09, PLANE_Z); c.receiveShadow = true; c.castShadow = false; scene.add(c); }
   // bike lane marking on the red lane: yellow dashes down the middle, as where both directions share it
   const bl = TX.canvasTex(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(222,172,42,.9)'; g.fillRect(w / 2 - 3, 0, 6, h * .5); }, { repeat: 1 });
@@ -1937,7 +1938,7 @@ function updateLook(dt, rdt) {
   moon.position.copy(cam.position).add(_v.set(-.16, .5, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - smooth(clamp((cl - .2) / .5, 0, 1)));
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
   scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 230, rainAmt);
-  if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 700, a); scene.fog.far = lerp(scene.fog.far, 15000, a); }
+  if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 1500, a); scene.fog.far = lerp(scene.fog.far, 21000, a); fogCol.lerp(tmpC2.set(0x8fb8ea), a * .75); scene.fog.color.copy(fogCol); }   // the air between here and the hills is blue
   // the sun's light fades out as it sets; only then does the light turn round and come back from the moon's side
   const sunVis = nightK > .6 ? smooth(clamp((nightK - .6) / .3, 0, 1)) : 1 - smooth(clamp((nightK - .25) / .35, 0, 1));
   sun.color.setHex(ds.sunCol); sun.intensity = ds.sunI * lerp(1, .25, cl) * sunVis;
@@ -1999,7 +2000,7 @@ function updateLook(dt, rdt) {
   if (rider) { if (!rider.refl) { rider.refl = new THREE.Mesh(reflGeo, M_REFL.r); rider.refl.position.set(0, .03, rider.sc.tail[1] + .04); rider.refl.scale.set(.6, 1, .5); rider.scooter.add(rider.refl); } rider.refl.visible = reflK > .02; rider.scooter.userData.headFlare.visible = lampOn > .05; rider.scooter.userData.tailFlare.visible = lampOn > .05 || rainAmt > .3; }
   PZ.light(clamp((ds.el + 4) / 16, 0, 1) * lerp(1, .62, cl), lampOn, fogCol, tmpC2.copy(SU.zen.value).multiplyScalar(.8), sunDir);
   // the photographed sky, once its pictures are here: the drawn clouds stay for fog only
-  const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, 1 / R.toneMappingExposure ** .6);
+  const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, (1 - .22 * smooth(clamp((22 - ds.el) / 10, 0, 1)) * (1 - nightK)) / R.toneMappingExposure ** .6);   // a low sun's sky held back a little: the street under it is what counts
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
   if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, beside: AIR.t < 0 && innerWidth > 700 ? cam : null, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
   SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE) + turn * 57.2958, sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
@@ -2545,7 +2546,7 @@ function drawFrame(dt, rdt) {
   STREAM.tick(dist + viewZ, T, mode === 'play' ? dt : rdt, sun, mode === 'play');
   speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
-  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : wet * (1 - indoorK) * (AIR.k ? 0 : 1); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
+  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK), indoorK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
   FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
@@ -2613,7 +2614,7 @@ Promise.all(loads).then(async () => {
     dist = d; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); jobs.push(compileFor(scene));
   }
   dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
-  { const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); }   // the sky's own pictures too: no plain sky for the first moments
+  { const was = AIR.k; for (const k of [was, 0]) { AIR.k = k; const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); } AIR.k = was; }   // the sky's own pictures too: no plain sky for the first moments
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);

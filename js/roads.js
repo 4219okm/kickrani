@@ -324,7 +324,7 @@ export function sign(up, right, left, no) {
     S.box(cx - w / 2, cx + w / 2, y, y + h, .1, .13, [.3, .31, .32], true); armG = S.geo(); armG.userData.shared = 1;
   }
   const a = new THREE.Mesh(armG, M.solid); a.castShadow = true; g.add(a);
-  const t = signTex(up, right, left, no), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .04 })); m.position.set(cx, y + h / 2, .134); g.add(m);
+  const t = signTex(up, right, left, no), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .04 })); m.position.set(cx, y + h / 2, .155); g.add(m);
   Object.assign(g.userData, { own: 1, baked: 1, reuse: 1, road: 1 }); return SG[key] = g;
 }
 // the red-brown surface of the bus bay before a shelter (which stands at the group's middle)

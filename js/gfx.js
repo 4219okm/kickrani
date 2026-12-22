@@ -197,7 +197,7 @@ const GROUND_TONE = [
    gPud = smoothstep( .5, .59, gA.r * .5 + gB.g * .5 ) * uGWet; diffuseColor.rgb *= 1. - gPud * .4;`,
   // grass
   `float gT = gA.r * .5 + gB.g * .5; diffuseColor.rgb *= mix( vec3( .7, .76, .6 ), vec3( 1.18, 1.14, .9 ), gT );
-   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.3, 1.1, .6 ), smoothstep( .52, .8, gA.b ) * .5 );
+   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.16, 1.04, .7 ), smoothstep( .52, .8, gA.b ) * .4 );
    diffuseColor.rgb *= 1. - smoothstep( .62, .9, gB.b ) * .3;`
 ];
 // asphalt with traffic on it: the wheels' tracks in each lane are smoother and a little darker, the middle of the lane is oiled
@@ -425,7 +425,7 @@ export class Post {
       col = vec3( 0. );
       float j = h( gl_FragCoord.xy * .017 ) - .5;
       for ( int i = 0; i < 12; i ++ ) { float t = ( float( i ) + j ) / 11.; vec2 uv = c + d * ( 1. - t * len );
-        col += vec3( texture2D( tScene, uv + d * ca * .012 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .012 ).b ); }
+        col += vec3( texture2D( tScene, uv + d * ca * .006 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .006 ).b ); }
       col /= 12.;
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
       col = vec3( 0. ); float w = 0., j = h( gl_FragCoord.xy * .017 ) - .5;
