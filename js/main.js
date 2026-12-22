@@ -2324,8 +2324,8 @@ const evB = { on: 0, w: 0, y: 0 };   // the event's banner: how far down it reac
 let chN = 0, chP = 0, chS = 0, scP = 0, scS = 0;
 const boostAt = () => { const b = boostEl; return b.offsetWidth ? [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2] : [HW - 60, HH - 60]; };
 // where the words of what just happened stand: over the road's end, clear of it and of the rider; on a phone held sideways there is no room there: to the left
-// (plateB: how far down the message place above reaches, eased: nothing stands behind it)
-let plateB = 0; const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, Math.max(112, HH * .34)] : [HW / 2, Math.max(HH * .2, HW < 560 ? 164 : 172, plateB + (HW < 560 ? 46 : 58))];
+// (plateB: how far down the message place above reaches, eased: nothing stands behind it; wordB: the words now standing there: left, right, bottom)
+let plateB = 0, wordB = null; const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, Math.max(112, HH * .34)] : [HW / 2, Math.max(HH * .2, HW < 560 ? 164 : 172, plateB + (HW < 560 ? 46 : 58))];
 function chainHud(sm) {
   if (mode !== 'play') return; const [x, y] = wordsAt();
   if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;
@@ -2335,7 +2335,7 @@ function chainHud(sm) {
     hx.font = `900 ${sm ? 17 : 21}px "Noto Sans KR",sans-serif`; const wp = hx.measureText(pts).width; hx.font = `400 ${s0}px ${BHS}`; const wn = hx.measureText(`×${MV.n}`).width, w = Math.max(sm ? 104 : 150, wn + 9 + wp), x0 = x - (wn + 9 + wp) / 2;
     otx(`×${MV.n}`, x0 + wn / 2, y, s, hot, 'center', 400, BHS); otx(pts, x0 + wn + 9, y, sm ? 17 : 21, '#fff');
     hx.fillStyle = OUTL; rr(x - w / 2 - 1.5, y + 8.5, w + 3, 8, 4); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + 10, Math.max(5, w * (P.air ? 1 : u)), 5, 2.5); hx.fill();
-    hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + 9 + wp, y0: y - s * .78, y1: y + 16, y });
+    wordB = [x - w / 2, x + w / 2, y + 16]; hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + 9 + wp, y0: y - s * .78, y1: y + 16, y });
   } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(`+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 12, sm ? 30 : 40, '#c8f25a', 'center', 400, BHS); hx.globalAlpha = 1; }
   if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = x, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); }
   hx.restore();
@@ -2407,15 +2407,16 @@ function drawHud(look) {
     const ax = x + w - 24, ay = my + h / 2; hx.fillStyle = on ? '#16210a' : '#c8f25a'; hx.beginPath(); if (on) { hx.moveTo(ax, ay - 8); hx.lineTo(ax + 8, ay + 6); hx.lineTo(ax - 8, ay + 6); } else { const s = Math.sign(sx) * (1 + .15 * Math.sin(T * 9)); hx.moveTo(ax + 9 * s, ay); hx.lineTo(ax - 6 * s, ay - 8); hx.lineTo(ax - 6 * s, ay + 8); } hx.closePath(); hx.fill();
   } else if (hint && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
   if (low1) hudLog?.push({ k: 'plate', y0: my, y1: low1, y: my + 18 }); plateB += (low1 - plateB) * (low1 > plateB ? .5 : .08);
-  chainHud(sm);
+  wordB = null; chainHud(sm);
   // the prompt's finger (or keys) beside the rider; under them when they are up in the air
   if (LES.flick) drawGesture(hx, 'flick', LES.flick, mid, HH * (HH < 500 ? .84 : .8), MOB); else if (free && (tip === 'steer' || tip === 'jump')) drawGesture(hx, tip, LES.t, HW < HH ? HW * .24 : HW * .3, HH * (HH < 500 ? .6 : .63), MOB);
   // what just happened: big words under the chain, the newest lowest, none touching another; and by the rider's shoulder what passed there
   { const [wx, wy] = wordsAt(), base = sm ? 19 : 24, sq = HH < 500 && HW > HH; for (const p of pops) if (!p.w) { hx.font = `900 ${base}px "Noto Sans KR",sans-serif`; p.w = hx.measureText(p.t).width + 6; }
     HK.popRows(pops, wy + (MV.n > 0 ? 20 : RD.bankT > 0 && RD.bank && RD.bank.n > 1 ? 6 : -24), base, sq ? HW * .3 : HW - 24).forEach((r, i) => { const p = pops[i], a = clamp(1.2 - p.l, 0, 1), k = a < .14 ? lerp(r.k0, 1, a / .14) : 1; hx.globalAlpha = clamp(p.l * 3, 0, 1); otx(p.t, wx, r.y, r.fs * k, p.c, 'center'); hx.globalAlpha = 1;
-      const w = p.w * r.fs / base; hudLog?.push({ k: 'pop', x0: wx - w / 2, x1: wx + w / 2, y0: r.y - r.fs * .95, y1: r.y + r.fs * .25, y: r.y }); });
+      const w = p.w * r.fs / base, B = wordB || [HW, 0, 0]; wordB = [Math.min(B[0], wx - w / 2), Math.max(B[1], wx + w / 2), Math.max(B[2], r.y + r.fs * .25)]; hudLog?.push({ k: 'pop', x0: wx - w / 2, x1: wx + w / 2, y0: r.y - r.fs * .95, y1: r.y + r.fs * .25, y: r.y }); });
     if (sideWord) { const w = sideWord, a = .8 - w.l, g = sm ? 1.3 : 1.6, fs = sm ? 21 : 26, k = a < .12 ? lerp(g, 1, a / .12) : 1; if (!w.w) { hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; w.w = hx.measureText(w.t).width + 6; }
-      _v.set(P.x + w.side * .75, P.gy + P.y + 1.5, viewZ).project(cam); const f = HK.fitSide((_v.x * .5 + .5) * HW, w.w, w.side, HW, k), y = (.5 - _v.y * .5) * HH - a * 34; hx.globalAlpha = clamp(w.l * 5, 0, 1); otx(w.t, f.x, y, fs * f.k * k, w.c, w.side > 0 ? 'left' : 'right'); hx.globalAlpha = 1; hudLog?.push({ k: 'side', x0: w.side > 0 ? f.x : f.x - w.w * f.k * k, x1: w.side > 0 ? f.x + w.w * f.k * k : f.x, y }); } }
+      _v.set(P.x + w.side * .75, P.gy + P.y + 1.5, viewZ).project(cam); const f = HK.fitSide((_v.x * .5 + .5) * HW, w.w, w.side, HW, k), W = w.w * f.k * k, l = w.side > 0 ? f.x : f.x - W; let y = (.5 - _v.y * .5) * HH - a * 34; if (wordB && l < wordB[1] + 8 && l + W > wordB[0] - 8) y = Math.max(y, wordB[2] + fs * f.k * k + 4);   // never on the words in the middle
+      hx.globalAlpha = clamp(w.l * 5, 0, 1); otx(w.t, f.x, y, fs * f.k * k, w.c, w.side > 0 ? 'left' : 'right'); hx.globalAlpha = 1; hudLog?.push({ k: 'side', x0: l, x1: l + W, y0: y - fs * f.k * k * .95, y1: y, y }); } }
   if (hudLog && hudLog.length > 200) hudLog.splice(0, 100);
   // pick-ups: a glow round the edge of the screen, the icon flying to its gauge, a ring where it lands
   if (edge > 0) {

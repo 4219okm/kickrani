@@ -73,14 +73,14 @@ html[lang=en] #start h2{font-size:clamp(38px,12vw,48px)}
 .goals .met b,.goals .met span{color:var(--lite);opacity:1}
 
 /* the end of a ride, of a mission: a sheet on the lower part, the picture free above it */
-#over,#result{justify-content:flex-end;padding-bottom:14px;background:linear-gradient(rgba(9,12,18,0) 42%,rgba(9,12,18,.86) 56%)}
+#over,#result{justify-content:flex-end;padding-bottom:14px;background:linear-gradient(to top,rgba(9,12,18,.86) 290px,rgba(9,12,18,0) 390px)}
 #over .pn,#result .pn{gap:7px}#over h2,#result h2{font-size:23px}.score{font:400 54px/1 var(--disp);font-variant-numeric:tabular-nums}
 #why2,.sub{font-size:14px;opacity:.85}#best{font-size:15px;font-weight:700;color:var(--amber)}#best:empty,#moment:empty,#rNext:empty{display:none}
 .nums{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0;gap:8px}.nums div{border-top:2px solid rgba(255,255,255,.22);padding-top:4px}.nums dt{font-size:12px;line-height:1.3;opacity:.75}.nums dd{margin:0;font-weight:900;font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums}
 #moment{font-size:15px;font-weight:700}#moment span{opacity:.75;font-weight:400;margin-right:8px}
 #lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:var(--amber);font-weight:700;font-size:15px}
 #over .alt,#result .alt{background:rgba(255,255,255,.14)}
-@media(max-height:760px){#why2,#goalsOver{display:none}}
+@media(max-height:760px),(orientation:portrait){#why2,#goalsOver{display:none}}
 #result.fail #rTitle{color:#ff7a8a}#rMedal{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:18px}#rMedal .med{width:20px;height:20px}
 #rGrades{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap;font-size:14px;opacity:.9;font-variant-numeric:tabular-nums}
 .share{display:flex;gap:8px;justify-content:center}.share .chip{background:none;opacity:.85;text-decoration:underline;text-underline-offset:4px;color:#fff}
@@ -116,7 +116,7 @@ body.paused #hud{opacity:0}body.paused #pauseBtn,body.paused #boostBtn,body.paus
 /* ---- on a wide screen the panels stand on the left, the picture free on the right ---- */
 @media(min-width:700px) and (orientation:landscape){
 #start{align-items:flex-start;text-align:left;padding:clamp(14px,6vh,56px) clamp(16px,5vw,72px) clamp(10px,4vh,36px)}#start.ready{background:linear-gradient(90deg,rgba(9,12,18,.78),rgba(9,12,18,.5) 32%,rgba(9,12,18,0) 56%)}#start .pn{width:min(400px,48vw)}#start h2,html[lang=en] #start h2{font-size:clamp(46px,11vh,84px)}#start.ready .credit{text-align:left}
-#over,#result,#looks{align-items:flex-start;justify-content:safe center;padding-left:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(9,12,18,.88) 24%,rgba(9,12,18,0) 54%)}#over .pn,#result .pn,#looks .pn{width:min(400px,41vw)}#looks h2{display:block;text-align:left;margin-bottom:4px}
+#over,#result,#looks{align-items:flex-start;justify-content:safe center;padding-left:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(9,12,18,.86) 34%,rgba(9,12,18,.6) 44%,rgba(9,12,18,0) 58%)}#over .pn,#result .pn,#looks .pn{width:min(400px,41vw)}#looks h2{display:block;text-align:left;margin-bottom:4px}
 .page .pn{width:min(760px,100%)}#mList{grid-template-columns:1fr 1fr}
 #zones .pn{width:min(640px,100%)}}
 @media(max-height:460px) and (orientation:landscape){.ov{padding-top:8px;padding-bottom:8px}.cta{min-height:50px;font-size:23px;border-radius:16px}button{min-height:44px}.gHead{font-size:13px}.goals li{padding:2px 10px;font-size:13px}#startPanel{gap:6px}.tag{font-size:14px;margin-top:4px!important}.keys{display:none}#start h2,html[lang=en] #start h2{font-size:44px}#pauseOv h2{display:none}#pauseOv .pn{gap:7px;width:min(420px,100%)}#pauseOv .alt{min-height:46px}.ctl{margin-top:4px}#zMap{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:center}.zcards{grid-template-columns:1fr;margin:0}#zMap svg{max-height:62vh}.mapc{grid-column:1/-1;margin:0!important}.mrow{min-height:50px}.score{font-size:42px}#over .pn,#result .pn{gap:5px}#lookNew{font-size:12px!important}#lookRows{gap:6px}.sw{margin-top:3px}.sw button{max-width:38px}#looks h2{display:none}}
@@ -140,7 +140,7 @@ body.paused #hud{opacity:0}body.paused #pauseBtn,body.paused #boostBtn,body.paus
 #lobbyBtn{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;min-height:44px;padding:0 18px;border-radius:22px;font:900 15px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:var(--lite)}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
-#hud{transition:opacity .2s}body.over #hud{opacity:0}   /* a crash is watched without figures over it */
+#hud{transition:opacity .2s}body.over #hud{opacity:0}body.over #bellBtn,body.over #photoBtn{display:none!important}   /* a crash is watched without figures over it */
 body.menu #pauseBtn,body.menu #mClock,body.menu #evBanner,body.menu #evStrip{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 body.diving #pauseBtn,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
 body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */
