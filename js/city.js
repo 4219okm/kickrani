@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { SCAN, scanBush, scanTree, leafMat, barkSheet, LAMPS_LIT, LAMP_ON } from './trees.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { thin } from './thin.js';
 import * as TX from './tex.js';
 import * as GFX from './gfx.js';
 import { GLSL as BENDS, uniforms as bendUniforms } from './bend.js';
@@ -270,7 +271,9 @@ function treeKind(kind, seed, bg) {
   const near = make(false), far = make(true), box = new THREE.Box3(), b = new THREE.Box3();
   for (const g of [near.bark, near.leaf, far.bark, far.leaf]) { g.computeBoundingBox(); box.union(b.copy(g.boundingBox)); }
   const c = box.getCenter(new THREE.Vector3()), h = box.getSize(new THREE.Vector3()).multiplyScalar(.5);
-  return { near, far, cy: c.y, r: h.length() + Math.hypot(c.x, c.z), d: bg ? 45 : 65 };
+  // the scanned stem is 4 000 triangles near by and 1 100 far off, whatever its size on the screen: on a phone both are drawn lighter
+  const m = PROPS.mob; near.bark = thin(near.bark, m ? .4 : 1, .006); far.bark = thin(far.bark, m ? .22 : .45, m ? .02 : .01);
+  return { near, far, cy: c.y, r: h.length() + Math.hypot(c.x, c.z), d: (bg ? 45 : 65) * (m ? .75 : 1) };
 }
 // the scanned tree as each kind wears it (js/trees.js): a zelkova spreads, a ginkgo stands narrow and tall
 function scanShape(kind, seed, bg) {
@@ -359,7 +362,8 @@ export function drawBatched(list, cam, sun) {
       const l = u.lamp, d = l.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d));
       _tsp.center.set(p.x + K.c.x, p.y + K.c.y, p.z + K.c.z); _tsp.radius = K.r;
       if (!seen()) continue;
-      add(batch('lamp' + d + K.key, K.body, K.mat, { cast: 1, recv: 1 }), at(_tm, p, 0, 0, 0));
+      const lf = p.distanceTo(_tc) > (PROPS.mob ? 34 : 80);
+      add(batch('lamp' + d + K.key + (lf ? 'f' : ''), lf ? K.far : K.body, K.mat, { cast: 1, recv: 1 }), at(_tm, p, 0, 0, 0));
       add(batch('lens' + K.key, K.lens, C.lampHead, { recv: 1 }), at(_tm, p, d * K.lx, K.ly, 0));
       if (lit) {
         add(batch('glow', K.glow, lampGlow()), at(_tm, p, d * K.lx, K.ly - .2, 0).scale(_ts.set(5, 5, 1)));
@@ -371,7 +375,7 @@ export function drawBatched(list, cam, sun) {
       const q = u.prop, M = PROPS[q.k]; if (!M) continue;
       _tsp.center.set(p.x + q.c[0], p.y + q.c[1], p.z + q.c[2]); _tsp.radius = q.r;
       if (_tsp.center.distanceTo(_tc) > q.far || !seen()) continue;
-      const b = batch('prop' + q.k, M.geo, M.mat, { cast: M.cast, recv: 1 });
+      const pf = _tsp.center.distanceTo(_tc) - q.r > (PROPS.mob ? 14 : 38), b = batch('prop' + q.k + (pf ? 'f' : ''), pf ? M.far : M.geo, M.mat, { cast: M.cast, recv: 1 });
       // an item's fifth number leans it over to its left about its own length (a scooter on its stand)
       for (const [x, y, z, ry, lean] of q.items) add(b, _tm.compose(_tp.set(p.x + x, p.y + y, p.z + z), lean ? _tq.setFromEuler(_te.set(0, ry, lean, 'YXZ')) : _tq.setFromAxisAngle(_ty, ry), _ts.set(1, 1, 1)));
     }
@@ -442,7 +446,7 @@ export function setProps(src, mob) {
     const { geo, mat } = p;
     if (k === 'bins') { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; }   // the slots open onto an inside the model left out
     if (k === 'hydrant') { mat.roughnessMap = null; mat.roughness = .42; }   // its paint came out as a mirror
-    PROPS[k] = { geo, mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
+    PROPS[k] = { geo, far: geo.index.count > 1500 ? thin(geo, .25, .02) : geo, mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
   }
   for (const d in LAMPS) delete LAMPS[d];   // the lights take the model from now on
 }
@@ -500,7 +504,7 @@ function lampKind(dir) {
 // k: the body, its material, the lens and where it is (lx out from the pole, ly up)
 function lampParts(dir, k) {
   const { body, lx } = k;
-  Object.assign(k, {
+  Object.assign(k, { far: thin(body, .2, .02),
     glow: G('lglow', () => new THREE.PlaneGeometry(1, 1)),
     pool: G('lpool', () => new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2)), cone: G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)),
     banGeo: G('lbl0.6x1.6', () => { const q = new THREE.PlaneGeometry(.6, 1.6); q.userData.shared = 1; return q; }),   // labelMesh's own plane for a banner

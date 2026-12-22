@@ -8,6 +8,7 @@
      group that moves with the street, set out 300 m ahead (step). Nothing here can be hit and nothing here throws the game's dice. */
 import * as THREE from 'three';
 import * as TX from './tex.js';
+import { thin as lighter } from './thin.js';
 import * as CITY from './city.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
@@ -384,7 +385,9 @@ function cars() {
     const c = ACT.car({ model, coat }); c.updateMatrixWorld(true); const body = c.children[0]; if (!body || !body.isMesh || !body.geometry.index) return;
     const p = [], n = [], t = [], ix = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
     c.traverse(m => { if (!m.isMesh || m.material !== body.material) return; const a = m.geometry.attributes, b = p.length / 3; nm.getNormalMatrix(m.matrixWorld); for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrixWorld); p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); n.push(v.x, v.y, v.z); t.push(a.uv.getX(i), a.uv.getY(i)); } for (let i = 0; i < m.geometry.index.count; i++) ix.push(m.geometry.index.getX(i) + b); });
-    CARS.push({ len: c.userData.len }); inst('carN' + k, thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, thin(p, n, t, ix, .26, 0), body.material, 24);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix);
+    const N = lighter(g, O.mob ? .22 : .5, O.mob ? .012 : .006), F = lighter(g, O.mob ? .07 : .12, .05), won = N !== g;
+    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), body.material, 24);
   });
 }
 // a lighter copy of a mesh: the points within one small cube (and facing one way) become one, triangles that close up fall away

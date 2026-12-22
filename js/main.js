@@ -39,6 +39,7 @@ import * as BELL from './bell.js';
 import { Orders, FALL, drain } from './orders.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
+import { thin } from './thin.js';
 import * as ROAD from './roads.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
@@ -806,7 +807,19 @@ function bakeVehicle(g) {
 const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park', cafe: 'casual' })[kindAt(d)] || 'any';
 // a moving thing that leaves: take it out of the scene and free what was made for it alone (its merged meshes); shared parts stay
 const dropDyn = o => { o.gone = 1; scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
-function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); PR.adopt(o, dist - o.g.position.z); scene.add(o.g); dyn.push(o); warm(o.g); if (spawnLog) spawnLog.push([o.t, Math.round((o.lx ?? o.g.position.x) * 10), Math.round(dist)]); return o; }
+/* what moves wears a lighter copy of its larger meshes in the distance (js/thin.js), a quarter of the triangles and further off an eighth.
+   The copies are made one mesh a frame, from the title on; how near counts as near goes by size */
+const THINJ = [], thinned = new Set(), NEARK = MOB ? 13 : 32;
+function thinDyn(o) {
+  const l = []; o.g.traverse(m => { const g = m.geometry; if (!m.isMesh || !g.index || g.index.count < 1500 || g.userData.own) return; l.push([m, g]); if (!thinned.has(g)) { thinned.add(g); THINJ.push(g); } });
+  if (l.length) { o.thin = l; o.lod = 0; o.near = NEARK * (o.g.userData.len ? 2.6 : o.t === 'item' ? .8 : 1.15); }
+}
+function thinTick() {
+  if (THINJ.length) { const g = THINJ.shift(); g.userData.far = [g, thin(g, .25, .015), thin(g, .11, .04)]; }
+  for (const o of dyn) { if (!o.thin) continue; const p = o.g.position, d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) / o.near, k = d > (o.lod === 2 ? 2.4 : 2.6) ? 2 : d > (o.lod ? .92 : 1) ? 1 : 0; if (k === o.lod) continue;
+    let all = true; for (const [m, g] of o.thin) { const f = g.userData.far; if (!f) { all = false; continue; } m.geometry = f[k]; } if (all) o.lod = k; }
+}
+function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); PR.adopt(o, dist - o.g.position.z); scene.add(o.g); dyn.push(o); thinDyn(o); warm(o.g); if (spawnLog) spawnLog.push([o.t, Math.round((o.lx ?? o.g.position.x) * 10), Math.round(dist)]); return o; }
 const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
@@ -2529,7 +2542,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  thinTick(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -2574,7 +2587,7 @@ Promise.all(loads).then(async () => {
   const cast = new THREE.Group(); cast.position.set(0, -200, -2000);
   const each = [() => ACT.car({ taxi: true }), ...Object.keys(ACT.BUSES).map(k => () => ACT.bus(null, k)), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
     () => ACT.coffeeCup(), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
-  for (const f of each) { try { cast.add(f()); } catch (e) { } }
+  for (const f of each) { try { const g = f(); cast.add(g); thinDyn({ g }); } catch (e) { } }
   MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g, STREAM.warm());
   scene.add(cast);
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a

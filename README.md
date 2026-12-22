@@ -66,6 +66,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/orders.js` | 자유 주행의 배달: 손님 고리, 전달 판정, 배터리 |
 | `js/goals.js` · `js/looks.js` | 오늘의 목표 세 가지 / 꾸미기 색과 여는 조건 |
 | `js/bend.js` | 길이 휘고 오르내리게 보이도록 화면만 굽히는 셰이더 (충돌 계산은 곧은 길 그대로) |
+| `js/thin.js` | 멀리 있는 차·사람·나무·소품을 삼각형이 적은 형태로 바꿔 그림 (휴대폰 부담을 절반으로). 단순화는 `js/vendor/meshopt_simplifier.js`([meshoptimizer](https://github.com/zeux/meshoptimizer), MIT) |
 | `js/flow.js` | 옆으로 흘러가는 먼지와 잎 |
 | `js/wheelfx.js` | 바퀴 이펙트 (빛줄기·흙먼지·불꽃·타이어 자국) |
 | `js/pangyo.js` | 실제 판교 지도에서 뽑은 코스 구간·건물·미니맵 (`tools/map/build.py`가 만듦, ODbL) |
