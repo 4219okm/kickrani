@@ -24,7 +24,7 @@ uniform sampler2D tDay, tNight, tN; uniform float uNight, uCap, uT, uShade; vary
 // how much of the footprint of a pixel (fw wide) a pulse train (period 1, on for d) fills: windows that fade to an even tone instead of crawling
 float pt( float x, float d, float fw ){ fw = max( fw, 1e-4 ); float a = x - .5 * fw, b = x + .5 * fw; return clamp( ( ( floor( b ) * d + min( fract( b ), d ) ) - ( floor( a ) * d + min( fract( a ), d ) ) ) / fw, 0., 1. ); }
 float h1( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }`;
-// vF: metres along the wall, height above ground, length of this wall (0: roof), height of the building; vC: kind, random, random, -
+// vF: metres along the wall, height above ground, length of this wall (0: roof), height of the building; vC: kind, random, random, what an office by the square wears (0: any house of the town, else 1 + its place in js/facade.js FAMILIES)
 const FACADE = `{
   float u = vF.x, v = vF.y, len = vF.z, top = vF.w, kd = vC.x, r1 = vC.y, r2 = vC.z; vec2 fw = max( fwidth( vF.xy ), vec2( 1e-3 ) ); vec3 c; float gl = 0., lit = 0.;
   if ( len < .5 ) {   // roofs: grey concrete, the green waterproof paint of low 판교 roofs, dark tiles
@@ -32,6 +32,12 @@ const FACADE = `{
     c = kd < .5 ? mix( vec3( .36, .37, .38 ), vec3( .5, .49, .47 ), r1 ) : kd < 1.5 ? mix( vec3( .4, .41, .42 ), vec3( .62, .61, .58 ), r1 ) : r1 < .38 ? vec3( .16, .33, .22 ) : r1 < .62 ? vec3( .34, .2, .15 ) : r1 < .8 ? vec3( .2, .21, .24 ) : vec3( .52, .51, .48 );
     if ( kd > 3.5 && kd < 4.5 ) c = vec3( .7, .73, .74 );
     c *= .82 + .36 * gn;
+  } else if ( vC.w > .5 ) {   // teal, navy, white floor bands, white and clear strips, pierced metal, stone frames, pale blue
+    float k = vC.w - 1.; vec3 g = k < .5 ? vec3( .31, .47, .49 ) : k < 1.5 ? vec3( .27, .34, .43 ) : k < 2.5 ? vec3( .46, .55, .59 ) : k < 3.5 ? vec3( .48, .59, .62 ) : k < 4.5 ? vec3( .54, .46, .38 ) : k < 5.5 ? vec3( .34, .41, .47 ) : vec3( .45, .56, .61 );
+    float fl = v / 4.1, hz = pt( fl, .28, fw.y / 4.1 ), band = step( 1.5, k ) * step( k, 2.5 ), frame = step( 4.5, k ) * step( k, 5.5 ), strip = step( 2.5, k ) * step( k, 3.5 ), metal = step( 3.5, k ) * step( k, 4.5 ); vec2 id = floor( vec2( u / 3., fl ) );
+    c = g * ( .78 + .5 * h1( id + r1 * 53. ) ); c = mix( c, mix( g * .62, vec3( .86, .86, .84 ), max( band, frame ) ), hz * ( 1. - metal ) ); c = mix( c, vec3( .84, .85, .84 ), max( strip * step( h1( id + 9. ), .36 ), frame * pt( u / 4.2, .26, fw.x / 4.2 ) ) );
+    gl = .7 * ( 1. - metal ) * ( 1. - hz * max( band, frame ) ); lit = ( 1. - hz ) * step( .5, h1( id + r1 * 31. ) ) * .6 * ( 1. - metal * .6 );
+    if ( v < 7. ) { c = mix( vec3( .66, .63, .58 ), c, .4 ); lit = max( lit, .5 * pt( u / 7.5, .85, fw.x / 7.5 ) ); }
   } else if ( kd < .5 ) {   // flats: pale walls, glazed balconies floor on floor on the long sides, a painted band on the blind ends
     vec3 wall = r1 < .4 ? vec3( .72, .69, .63 ) : r1 < .7 ? vec3( .66, .66, .66 ) : vec3( .74, .66, .55 ), acc = r2 < .34 ? vec3( .4, .33, .28 ) : r2 < .67 ? vec3( .3, .36, .44 ) : vec3( .5, .48, .45 );
     float fl = v / 2.9, ff = fw.y / 2.9, longW = smoothstep( 13., 17., len );
@@ -61,10 +67,10 @@ const FACADE = `{
 }`;
 
 function buildings(U, only) {
-  const pos = [], nor = [], f = [], cc = [], ce = [], idx = [], r = lcg(77), B = SM.BLD; let k = 0;
-  const V = (x, y, z, nx, ny, nz, u, v, l, h, kd, r1, r2, cx, cz) => { pos.push(x, y, z); nor.push(nx, ny, nz); f.push(u, v, l, h); cc.push(kd, r1, r2, 0); ce.push(cx, cz); return k++; };
-  const one = (p, h, kd, base, extra) => {
-    const n = p.length / 2; let cx = 0, cn = 0; for (let i = 0; i < n; i++) { cx += p[i * 2] / n; cn += p[i * 2 + 1] / n; }
+  const pos = [], nor = [], f = [], cc = [], ce = [], idx = [], r = lcg(77), B = SM.BLD; let k = 0, wr = 0;
+  const V = (x, y, z, nx, ny, nz, u, v, l, h, kd, r1, r2, cx, cz) => { pos.push(x, y, z); nor.push(nx, ny, nz); f.push(u, v, l, h); cc.push(kd, r1, r2, wr); ce.push(cx, cz); return k++; };
+  const one = (p, h, kd, base, extra, wear = 0) => {
+    wr = wear; const n = p.length / 2; let cx = 0, cn = 0; for (let i = 0; i < n; i++) { cx += p[i * 2] / n; cn += p[i * 2 + 1] / n; }
     const r1 = r(), r2 = r(), y0 = base - 2, y1 = base + h;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, ax = p[i * 2], an = p[i * 2 + 1], bx = p[j * 2], bn = p[j * 2 + 1], l = Math.hypot(bx - ax, bn - an); if (l < .3) continue;
@@ -118,7 +124,7 @@ function facadeMat(U) {
 /* ---------------- the ground, painted like a photo from the air ---------------- */
 const LANDC = ['#2c4a52', '#33472a', '#56703a', '#5f8250', '#6a6b6c', '#767a6c', '#7b7c78', '#7d7550', '#94846a', '#8f8976', '#5f8040', '#a19b90'];
 const ROADW = [30, 26, 19, 9.5, 5, 3, 4], ROADC = ['#4b4d51', '#4e5054', '#525458', '#5b5d60', '#74757a', '#8f6a58', '#3d6570'];
-function paint(px, box, sunXZ, slope) {
+function paint(px, box, sunXZ, slope, square) {
   const [ax, bx, an, bn] = box, w = Math.round((bx - ax) * px), h = Math.round((bn - an) * px), c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), T = q => q.setTransform(px, 0, 0, -px, -ax * px, bn * px), path = (q, p, close = true) => { q.beginPath(); q.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i], p[i + 1]); if (close) q.closePath(); };
   T(g); g.fillStyle = '#69705c'; g.fillRect(ax, an, bx - ax, bn - an);
@@ -131,18 +137,22 @@ function paint(px, box, sunXZ, slope) {
   g.lineCap = 'butt';
   for (const l of lines) if (l.k < 3 || l.k === 3 && px > 1.5) { path(g, l.p, false); g.setLineDash([]); g.strokeStyle = 'rgba(236,232,220,.5)'; g.lineWidth = l.w - 1.2; g.globalCompositeOperation = 'source-over';
     if (px > .8) { g.strokeStyle = 'rgba(230,190,70,.75)'; g.lineWidth = .5; g.stroke(); g.setLineDash([5, 7]); g.strokeStyle = 'rgba(240,240,236,.6)'; for (const o of l.w > 14 ? [-.25, .25] : []) { off(g, l.p, l.w * o); g.lineWidth = .4; g.stroke(); } g.setLineDash([]); } }
+  square.ground(g);
   // shadows of the buildings, laid out away from the sun, then a soft dark foot round each
   const s = document.createElement('canvas'), q = s.getContext('2d'); s.width = w; s.height = h; T(q); q.fillStyle = '#000';
-  eachB((k, t, hh, p) => { const dx = sunXZ[0] * hh * slope, dn = sunXZ[1] * hh * slope, n = p.length / 2, m = p.map((v, i) => v + (i % 2 ? dn : dx)); path(q, p); q.fill(); path(q, m); q.fill();
+  square.shade(q, sunXZ[0] * slope, sunXZ[1] * slope);
+  eachB((k, t, hh, p) => { if (t && square.slab(k)) return; const dx = sunXZ[0] * hh * slope, dn = sunXZ[1] * hh * slope, n = p.length / 2, m = p.map((v, i) => v + (i % 2 ? dn : dx)); path(q, p); q.fill(); path(q, m); q.fill();
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; path(q, [p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1], m[j * 2], m[j * 2 + 1], m[i * 2], m[i * 2 + 1]]); q.fill(); } });
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .52; g.filter = `blur(${Math.max(.6, px * .9)}px)`; g.drawImage(s, 0, 0); g.filter = 'none'; g.globalAlpha = 1; s.width = 1;
-  T(g); eachB((k, t, hh, p) => { path(g, p); g.strokeStyle = 'rgba(20,22,24,.28)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#55585a'; g.fill(); });
+  T(g); g.globalAlpha = .5; square.ground(g); g.globalAlpha = 1;   // the shade on the square is thinned: on the ride itself shadows reach only some way from the rider
+  eachB((k, t, hh, p) => { if (t && square.slab(k)) return; path(g, p); g.strokeStyle = 'rgba(20,22,24,.28)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#55585a'; g.fill(); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
 function off(g, p, o) { g.beginPath(); const n = p.length / 2; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2] - p[a * 2], dn = p[b * 2 + 1] - p[a * 2 + 1], l = Math.hypot(dx, dn) || 1; g[i ? 'lineTo' : 'moveTo'](p[i * 2] - dn / l * o, p[i * 2 + 1] + dx / l * o); } }
 
 /* ---------------- everything ---------------- */
-export function makeSkyCity({ scene, mob, noise, front, label }) {
+// square: what js/plaza.js lends of the station square, so that the town from the air shows the place the ride starts in (own, slab, wear, ground, shade)
+export function makeSkyCity({ scene, mob, noise, front, label, square }) {
   const U = { tDay: { value: front[0] }, tNight: { value: front[1] }, uNight: { value: 0 }, uCap: { value: 1 / 2600 }, uRide: { value: 0 }, uT: { value: 0 }, tN: { value: noise }, uShade: { value: .34 } }, T = U.uT;
   const root = new THREE.Group(); root.rotation.order = 'YXZ'; scene.add(root);
   /* the lie of the land: woods stand on hills (their mask, blurred), everything the ride passes is level */
@@ -162,7 +172,8 @@ export function makeSkyCity({ scene, mob, noise, front, label }) {
   const bm = facadeMat(U), cells = new Map(); eachB((k, t, h, p) => { if (t) return; const q = Math.floor(p[0] / 600) + ',' + Math.floor(p[1] / 600); cells.has(q) ? cells.get(q).push([p, h, k]) : cells.set(q, [[p, h, k]]); });
   const blocks = [...cells.values()].map(c => { const g = buildings(U, one => { for (const [p, h, k] of c) one(p, h, k, hAt(p[0], p[1]), true); }); g.computeBoundingSphere(); const m = new THREE.Mesh(g, bm); root.add(m); return m; });
   // the towers round the square are the game's own once the camera is down among them; from high up plain ones stand in
-  const stand = new THREE.Mesh(buildings(U, one => eachB((k, t, h, p) => { if (t) one(p, h, k, 0, true); })), bm); stand.frustumCulled = false; root.add(stand);
+  // (the four on the square itself and its ring are the game's own from the air too: js/plaza.js, js/landmark.js)
+  const stand = new THREE.Mesh(buildings(U, one => eachB((k, t, h, p) => { if (t && !square.own(p)) one(p, h, k, 0, true, square.wear(p)); })), bm); stand.frustumCulled = false; root.add(stand);
   // the ground beyond the street on the ride: the same map, painted small
   const lay = (y, st = 1) => { const g = new THREE.PlaneGeometry(W, H, (GX - 1) / st, (GN - 1) / st).rotateX(-Math.PI / 2), row = (GX - 1) / st + 1, p = g.attributes.position, col = new Float32Array(p.count * 4); g.translate((X0 + X1) / 2, 0, -(N0 + N1) / 2);
     for (let i = 0; i < p.count; i++) p.setY(i, HT[Math.floor(i / row) * st * GX + i % row * st] + y); g.computeVertexNormals(); for (let i = 0; i < p.count; i++) col.set([1, 1, 1, clamp(Math.min(p.getX(i) - X0, X1 - p.getX(i), -p.getZ(i) - N0, N1 + p.getZ(i)) / 260, 0, 1)], i * 4); g.setAttribute('color', new THREE.BufferAttribute(col, 4)); return g; };
@@ -170,15 +181,15 @@ export function makeSkyCity({ scene, mob, noise, front, label }) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform sampler2D tN; uniform float uCap, uT, uShade;').replace('#include <map_fragment>', `#include <map_fragment>
 	{ float a = texture2D( tN, vP / 620. ).r, b = texture2D( tN, vP / 90. ).g, c = texture2D( tN, vP / 17. ).g; diffuseColor.rgb *= ( .6 + .34 * a + .3 * b + .16 * c ) * ( 1. - uShade * smoothstep( .54, .66, texture2D( tN, vP / 3400. + uT * .0016 ).r ) ); float gr = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) * 14., 0., 1. ); diffuseColor.rgb *= mix( 1., .45 + 1.1 * texture2D( tN, vP / 48. ).b * ( .5 + texture2D( tN, vP / 9. ).g ), gr ); }`)
         .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('float hazeThin', 'fogFactor = min( fogFactor, 1. - exp( - vFogDepth * uCap ) );\n\tfloat hazeThin')); }; m.customProgramCacheKey = () => 'skyground'; return m; };
-  const base = new THREE.Mesh(lay(-.6, 2), detail(new THREE.MeshStandardMaterial({ map: paint(.16, SM.BOX, [0, 0], 0), roughness: 1, vertexColors: true }))); base.frustumCulled = false; root.add(base);
+  const base = new THREE.Mesh(lay(-.6, 2), detail(new THREE.MeshStandardMaterial({ map: paint(.16, SM.BOX, [0, 0], 0, square), roughness: 1, vertexColors: true }))); base.frustumCulled = false; root.add(base);
 
   /* what is there only from the air */
   const air = new THREE.Group(); root.add(air); let built = false, parts = null;
   function buildAir(sunDir) {
     if (built) return; built = true; const r = lcg(5), L = Math.hypot(sunDir.x, sunDir.z) || 1, sx = [-sunDir.x / L, sunDir.z / L], slope = Math.min(1.9, L / Math.max(.12, sunDir.y));
-    const land = new THREE.Mesh(lay(-.35), detail(new THREE.MeshStandardMaterial({ map: paint(mob ? .58 : .95, SM.BOX, sx, slope), roughness: 1, vertexColors: true, transparent: true }))); land.renderOrder = -4;
+    const land = new THREE.Mesh(lay(-.35), detail(new THREE.MeshStandardMaterial({ map: paint(mob ? .58 : .95, SM.BOX, sx, slope, square), roughness: 1, vertexColors: true, transparent: true }))); land.renderOrder = -4;
     // closer up round the station
-    const ib = [-330, 330, -330, 330], ig = new THREE.PlaneGeometry(660, 660).rotateX(-Math.PI / 2), near = new THREE.Mesh(ig, detail(new THREE.MeshStandardMaterial({ map: paint(mob ? 1.55 : 3.1, ib, sx, slope), roughness: 1 }))); near.position.y = -.2; near.renderOrder = -3;
+    const ib = [-330, 330, -330, 330], ig = new THREE.PlaneGeometry(660, 660).rotateX(-Math.PI / 2), near = new THREE.Mesh(ig, detail(new THREE.MeshStandardMaterial({ map: paint(mob ? 1.55 : 3.1, ib, sx, slope, square), roughness: 1 }))); near.position.y = -.2; near.renderOrder = -3;
     // the country round it: flat town land to the east and south, then the real ridges (js/sky.js) in their bearings
     const RN = 44, AN = 300, fp = [], fi = [], fc = [], cx = -550, cn = 520, h2 = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
     const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = smooth(x - i), b = smooth(y - j); return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b; };

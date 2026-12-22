@@ -2384,7 +2384,7 @@ SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R
 FLOW = makeFlow(scene, MOB ? 170 : 320);
 LN = createLines({ CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
   mat: { steel: new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .32, metalness: .85 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
-CITYSKY = makeSkyCity({ scene, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L });
+CITYSKY = makeSkyCity({ scene, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
   get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },

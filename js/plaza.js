@@ -49,6 +49,20 @@ function tower(t, k, fam, rich, split) {
   g.userData.tower = k + 1; g.userData.span = half; return { g, d0: CO.S(s), half };
 }
 
+// what the town seen from the air (js/skycity.js) needs so that the fall out of the sky ends in the place it was heading for. x: metres
+// east of the way, n: metres along it. The four towers on the square and the ring are drawn from the air as they are (layer 1)
+const airWear = [];
+export const fromAir = {
+  own: p => p[1] < 100, slab: k => k === 5,   // the map has the ring walkway as one great block 60 m high
+  wear(p) { let x = 0, n = 0, best = 0, bd = 30; for (let i = 0; i < p.length; i += 2) { x += p[i] * 2 / p.length; n += p[i + 1] * 2 / p.length; } TOWERS.forEach((t, k) => { const d = Math.hypot(t[1] - x, t[0] - n); if (d < bd) { bd = d; best = airWear[k]; } }); return best; },
+  shade: LM.shade,
+  ground(g) {   // the square's paving, its bands of dark granite and the yellow line
+    g.fillStyle = '#b6aa98'; g.fillRect(-118, -138, 250, 233); g.fillRect(-60, 109, 120, 189); g.fillStyle = '#4a484a';
+    for (let s = -126; s < 298; s += 12) if (Math.abs(s - 102) > 8) g.fillRect(-60, s - .45, 120, .9);
+    for (const x of [-16, -4.2, 4.2, 16]) { g.fillRect(x - .3, -138, .6, 233); g.fillRect(x - .3, 109, .6, 189); } g.fillStyle = '#d8ac2c'; g.fillRect(-5.3, -138, .5, 233); g.fillRect(-5.3, 109, .5, 189);
+  }
+};
+
 /* ---------- the square ---------- */
 // paving from s0 to s1 (y: its height), with gaps for the streets across
 function paving(g, s0, s1, sRef, x0 = -170, x1 = 170) {
@@ -74,9 +88,9 @@ function squarePiece() {
   // stone seats that are also planters, a tree in each; slim lamps between them
   const ex = [], seat = new Build(), soil = new Build(), pole = new Build(), wood = new Build(), r = lcg(91);
   for (let s = -20; s < 322; s += 13) for (const e of [-1, 1]) {
-    if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 60 || !LM.clear(e * 9.6, s, 5)) continue;   // the view of the arm over the way stays open
+    if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 14) continue; const big = 1 + r() * .15; if (s < 60 || !LM.clear(e * 9.6, s, 5)) continue;   // the view of the arm over the way stays open; the number is drawn all the same, or everyone after it stands elsewhere
     const x = e * 9.6; seat.box(x, Y, Y + .48, z(s), 1.5, 1.5); soil.rect(x - 1.2, x + 1.2, z(s) - 1.2, z(s) + 1.2, Y + .49); wood.box(x - e * 1.25, Y + .48, Y + .54, z(s), .24, 1.45);
-    const t = CITY.tree(x, 1 + r() * .15, undefined, false, false); t.position.y = Y + .4; ex.push([t, z(s)]);
+    const t = CITY.tree(x, big, undefined, false, false); t.position.y = Y + .4; ex.push([t, z(s)]);
     if (Math.round(s) % 2) { const px = e * 6.4, pz = z(s + 6.5); pole.box(px, Y, Y + 5.2, pz, .06, .06); pole.box(px - e * .35, Y + 5.12, Y + 5.2, pz, .42, .09, 1, 0, true); }
   }
   for (const s of [-150 + 14, 93, 111, 296, 316]) for (let x = -14; x <= 14; x += 2) if (Math.abs(x) > 3.9) { pole.box(x, Y, Y + .85, z(s), .09, .09); }
@@ -223,8 +237,8 @@ export function init({ mob, tex, uneven }) {
   const big = ['navy', 'band', 'teal', 'sky'], wear = FC.dress(TOWERS.map((t, i) => ({ i, d: t[0], side: t[1] > 0 ? 1 : -1 })));   // the four on the square, and what the rest wear
   TOWERS.forEach((t, k) => {
     const near = Math.abs(t[0]) < 130 && t[2] > 60 && k < 4, office = t[0] > 500, front = near || office || Math.abs(t[1]) < 60, st = near ? big[k] : wear.get(k);
-    let half = 0; for (let i = 1; i < t[3].length; i += 2) half = Math.max(half, Math.abs(t[3][i]));
-    PIECES.push({ d: CO.S(t[0]) - half, make: () => { const o = tower(t, k, st, front, near); if (near) o.g.userData.span = half + 170; return o; } });
+    let half = 0; for (let i = 1; i < t[3].length; i += 2) half = Math.max(half, Math.abs(t[3][i])); airWear[k] = 1 + FC.FAMILIES.indexOf(st);
+    PIECES.push({ d: CO.S(t[0]) - half, make: () => { const o = tower(t, k, st, front, near); if (near) { o.g.userData.span = half + 170; for (const m of o.g.children) m.layers.enable(1); } return o; } });
   });
   PIECES.push({ d: CO.S(-164) - 8, make: () => sideStreet(-164, [[4.6, 70], [-60, -13.5]]) }, { d: CO.S(-138), make: squarePiece }, { d: CO.S(-98), make: LM.ringPiece }, { d: CO.S(-17), make: ribbonPiece }, { d: CO.S(-13), make: exitPiece }, { d: CO.S(326), make: waterPiece }, { d: CO.S(520) - 8, make: () => sideStreet(520, [[-60, -13.5]]) }, ...LM.pieces());
   return PIECES;
