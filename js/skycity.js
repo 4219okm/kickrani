@@ -142,7 +142,7 @@ function paint(px, box, sunXZ, slope) {
 function off(g, p, o) { g.beginPath(); const n = p.length / 2; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[b * 2] - p[a * 2], dn = p[b * 2 + 1] - p[a * 2 + 1], l = Math.hypot(dx, dn) || 1; g[i ? 'lineTo' : 'moveTo'](p[i * 2] - dn / l * o, p[i * 2 + 1] + dx / l * o); } }
 
 /* ---------------- everything ---------------- */
-export function makeSkyCity({ scene, mob, noise, front, label }) {
+export function makeSkyCity({ scene, mob, noise, front, label, cut = m => m }) {
   const U = { tDay: { value: front[0] }, tNight: { value: front[1] }, uNight: { value: 0 }, uCap: { value: 1 / 2600 }, uRide: { value: 0 }, uT: { value: 0 }, tN: { value: noise }, uShade: { value: .34 } }, T = U.uT;
   const root = new THREE.Group(); root.rotation.order = 'YXZ'; scene.add(root);
   /* the lie of the land: woods stand on hills (their mask, blurred), everything the ride passes is level */
@@ -170,7 +170,7 @@ export function makeSkyCity({ scene, mob, noise, front, label }) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform sampler2D tN; uniform float uCap, uT, uShade;').replace('#include <map_fragment>', `#include <map_fragment>
 	{ float a = texture2D( tN, vP / 620. ).r, b = texture2D( tN, vP / 90. ).g, c = texture2D( tN, vP / 17. ).g; diffuseColor.rgb *= ( .6 + .34 * a + .3 * b + .16 * c ) * ( 1. - uShade * smoothstep( .54, .66, texture2D( tN, vP / 3400. + uT * .0016 ).r ) ); float gr = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) * 14., 0., 1. ); diffuseColor.rgb *= mix( 1., .45 + 1.1 * texture2D( tN, vP / 48. ).b * ( .5 + texture2D( tN, vP / 9. ).g ), gr ); }`)
         .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('float hazeThin', 'fogFactor = min( fogFactor, 1. - exp( - vFogDepth * uCap ) );\n\tfloat hazeThin')); }; m.customProgramCacheKey = () => 'skyground'; return m; };
-  const base = new THREE.Mesh(lay(-.6, 2), detail(new THREE.MeshStandardMaterial({ map: paint(.16, SM.BOX, [0, 0], 0), roughness: 1, vertexColors: true }))); base.frustumCulled = false; root.add(base);
+  const base = new THREE.Mesh(lay(-.6, 2), cut(detail(new THREE.MeshStandardMaterial({ map: paint(.16, SM.BOX, [0, 0], 0), roughness: 1, vertexColors: true })))); base.frustumCulled = false; root.add(base);
 
   /* what is there only from the air */
   const air = new THREE.Group(); root.add(air); let built = false, parts = null;
