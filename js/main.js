@@ -54,6 +54,7 @@ import { makeWheelFx } from './wheelfx.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
+import { trickFits, flick } from './ride.js';
 BEND.install(THREE);
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
@@ -1098,7 +1099,7 @@ const GRAV = () => P.air && RD.big ? 15 : 20;
 const landIn = () => { const g = GRAV(), h = Math.max(0, P.y); return (P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * g * h))) / g; };   // seconds until the wheels are down
 // a trick asked for by a key or a flick; not begun when the ground is too near for it
 function trick(k) {
-  if (mode !== 'play' || !P.air || P.walk || landIn() < MV.T[k].t * .62) return false;
+  if (mode !== 'play' || !P.air || P.walk || !trickFits(MV.T[k].t, MV.now ? (1 - MV.u) * MV.T[MV.now].t : 0, landIn())) return false;
   if (!MV.trick(k)) return false; A.SFX.whoosh(k === 'flip' ? 1.3 : 1, k === 'spinL' ? -1 : k === 'spinR' ? 1 : 0); return true;
 }
 function moveEvent(e) {
@@ -1111,7 +1112,7 @@ const OR = new Orders();
 const EV_BUSY = () => false;   // where nothing of the lines may be put (a mission's own pieces)
 const CARVE_COL = [0xffc070, 0x66c8ff, 0xffa030, 0xff5ad0];
 function landed(vy) {
-  const e = MV.land(RD.air), hard = Math.min(1, -vy / 14); RD.air = 0; RD.big = 0;
+  const e = MV.land(RD.air), hard = Math.min(1, -vy / 14); RD.air = 0; RD.big = 0; RD.landT = .4;
   if (e.k === 'wobble') { RD.wob = 1; RD.kick = 0; speed *= .72; A.SFX.wobble(); shake = Math.max(shake, .5); FEEL.r.kick(.35 * CALM); if (e.lost) pop('착지 실패 · 연속 끊김', '#ff8a6a', 1.1); burst(P.x, P.gy + .1, .3, 30, 1.8); }
   else if (e.k === 'clean') { goal('flip', e.n); RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); gauge = Math.min(1, gauge + .16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(`${e.name} +${e.pts}`, '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
   if (hard > .6) { burst(P.x, P.gy + .08, .2, 26, 2.4, 0xe8dcc4); try { navigator.vibrate?.(18); } catch (x) { } }
@@ -1163,7 +1164,7 @@ addEventListener('keydown', e => {
   if (mode === 'play') {
     if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); if (!e.repeat) P.walk ? setWalk(false) : jump(); }
     if (P.air && !P.walk && !e.repeat && !RD.rail) { const k = { ArrowLeft: 'spinL', KeyA: 'spinL', ArrowRight: 'spinR', KeyD: 'spinR', ArrowDown: 'flip', KeyS: 'flip' }[e.code]; if (k) trick(k); }
-    else if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat) setWalk(!P.walk);
+    else if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat && !(RD.landT > 0)) setWalk(!P.walk);   // just landed: it was meant for a flip
     if (['ShiftLeft', 'ShiftRight', 'KeyB'].includes(e.code)) { e.preventDefault(); useBoost(); }
     if (e.code === 'KeyQ' && !e.repeat) ringBell();
     if (e.code === 'KeyR' && !e.repeat) RIDE.retry();   // the event's strip: once more from its start
@@ -1188,14 +1189,14 @@ hud.addEventListener('pointermove', e => {
   // in the air a quick flick turns the rider (left, right: spin, down: flip, up: another jump, then a grab); the finger may stay down
   if (P.air && !RD.rail && !P.walk) {
     const q = touch.q || (touch.q = []); q.push([nowT, e.clientX, e.clientY]); while (q.length > 1 && nowT - q[0][0] > 130) q.shift();
-    const fx = e.clientX - q[0][1], fy = e.clientY - q[0][2], m = Math.max(Math.abs(fx), Math.abs(fy));
-    if (m > 34 && nowT > (touch.rest || 0)) { touch.rest = nowT + 230; touch.q = []; touch.moved = touch.jumped = touch.boosted = 1; Math.abs(fx) > Math.abs(fy) ? trick(fx < 0 ? 'spinL' : 'spinR') : fy > 0 ? trick('flip') : jump(); touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.steerX = touch.px; return; }
+    const fl = nowT > (touch.rest || 0) && flick(q);
+    if (fl) { touch.rest = nowT + 230; touch.q = []; touch.moved = touch.jumped = touch.boosted = 1; fl === 'up' ? jump() : trick({ left: 'spinL', right: 'spinR', down: 'flip' }[fl]); touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.steerX = touch.px; return; }
   } else if (touch.q) { touch.q = null; touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.jumped = touch.boosted = 1; }
   touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
   if (dy < 20 && dy > -20 && !P.air && touch.jumped && nowT - touch.t > 200) touch.jumped = 0;   // back at its height: the next swipe up jumps again without lifting the finger
   if (Math.abs(dy) > 40 && !(dy > 2 * Math.abs(dx)) || nowT - touch.t > 350) touch.boosted = 1;   // only one plain quick pull down, from where the finger was set, gets the rider off: steering that sags does not
-  if (dy > 110 && !touch.boosted && !P.air) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
+  if (dy > 110 && !touch.boosted && !P.air && !(RD.landT > 0)) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
 const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); touch = null; };
 hud.addEventListener('pointerup', e => lift(e, true));
@@ -1665,7 +1666,7 @@ function stepIn(dt) {
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   P.down = Math.max(0, (P.down || 0) - dt);   // getting up after a fall: no speed until then, and a step aside
   if (P.down > 0 && P.down < .55 && P.clear !== undefined) P.x += clamp(P.clear - P.x, -4.2 * dt, 4.2 * dt); else if (P.down <= 0) P.clear = undefined;
-  RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt);
+  RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt); RD.landT = Math.max(0, (RD.landT || 0) - dt);
   const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 11 : 4);   // flow is speed: up to 40 km/h more on an open road
   const target = P.down > 0 ? 0 : P.walk ? (P.block > 0 ? 0 : 1.7) : capK + fl + RD.kick * (free ? 1 : .6) + (boost > 0 ? 14 : 0);
   speed = P.down > 0 ? 0 : speed + (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
@@ -1676,7 +1677,7 @@ function stepIn(dt) {
   if (batt <= 0) { batt = 0; crash('batt'); return; }
   // zone & weather
   const z = zoneIdx(dist);
-  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(ROAD.sign(ZONES[z].name), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
+  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   banner = Math.max(0, banner - dt); warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
   if (weatherNext <= 0 && !run) { weather = pick(['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
@@ -1694,7 +1695,7 @@ function stepIn(dt) {
   let targetVx = input * vLat * ramp, self = false;
   if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
   if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
-  if (!self && !P.walk && !P.air && !(P.down > 0)) targetVx -= clamp(P.bend * .34, -1.7, 1.7);   // a bend carries the rider outward: it has to be ridden
+  if (!self && !P.walk && !P.air && !(P.down > 0)) targetVx -= clamp(P.bend * .5, -3.2, 3.2);   // a bend carries the rider outward: it has to be ridden
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
@@ -1706,7 +1707,7 @@ function stepIn(dt) {
   if (P.walk) { /* bounds handled above */ } else if (P.x - cx > hw) { if (P.vx > 3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x + .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.min(P.vx, 0); P.x = Math.max(cx + hw, P.x - 9 * dt); }
   if (!P.walk && P.x - cx < -hw) { if (P.vx < -3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x - .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.max(P.vx, 0); P.x = Math.min(cx - hw, P.x + 9 * dt); }
   // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
-  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8, -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
+  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
   // tricks, carving, the chain
   for (const e of MV.step(dt, { lat: self || P.walk || P.down > 0 ? 0 : P.vx / vLat * 1.15, ground: !P.air, grind: RD.rail ? dz : 0 })) moveEvent(e);
   if (LN && !TW.active()) railStep(dt, dz);
@@ -1823,8 +1824,8 @@ function stepIn(dt) {
       const y0 = g.position.y, y1 = y0 + tall(o);
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
       if (Math.abs(oz) < hz + .55 && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
-        if (veh && P.air && P.vy < 0 && pa > y1 - .85) {   // come down on its roof: off it again, higher
-          P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); gauge = Math.min(1, gauge + .12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
+        if (veh && P.air && pa > y1 - (P.vy < 0 ? .85 : .5)) {   // come down on its roof, or nearly up on it: off it again, higher
+          RD.ey = pa - y1; P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); gauge = Math.min(1, gauge + .12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
         else if (P.inv > 0) { }
         else if (!run && veh && !P.shield && !(boost > 0) && scrape(dx, hxw + .28, oz, hz)) {   // along its side: the rider bounces off it, slower, and rides on
           const s = Math.sign(P.x - ox) || 1; P.vx = s * 6; P.ax = 0; P.x = ox + s * (hxw + .34); speed *= .8; P.inv = .5; o.passed = 1; batt = Math.max(1, batt - 4); pulse.batt = 1; MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide('긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
@@ -2053,7 +2054,7 @@ function updatePlayerVisual(dt, look) {
   wheelFx(dt, look);
   if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root;
-  r.position.set(P.x, P.gy + P.y, viewZ); r.rotation.order = 'YXZ';
+  RD.ey = (RD.ey || 0) * Math.exp(-dt * 26); r.position.set(P.x, P.gy + P.y + Math.min(0, RD.ey), viewZ); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
   const pitch = Math.atan(CO.slopeY(dist));
   r.rotation.set((P.air && !RD.rail ? .02 + clamp(P.vy * .024, -.2, .3) : -Math.min(.04, (speed - 16) * .002)) + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw + MV.yaw - (P.air ? 0 : MV.side * clamp(MV.carve * .9, 0, 1) * .2) + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0));
@@ -2124,7 +2125,7 @@ function camAside(x, y, z) {
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;
 const FEEL = { x: new Spring(1.9, .38), y: new Spring(2.3, .42), z: new Spring(1.1, .75), r: new Spring(1.7, .36), dan: 0, last: null, beat: 0, go: 0, was: 0, flickT: 0 };
 // something went by close on this side (-1 left, 1 right): the air it pushes sways the camera away and rocks it back
-function brush(side, k) { FEEL.x.kick(-side * .34 * k * CALM); FEEL.r.kick(side * .045 * k * CALM); FEEL.y.kick(-.05 * k * CALM); if (k > .5 && A.sfxOn) try { navigator.vibrate?.(k > .9 ? [16, 24, 30] : 14); } catch (e) { } }
+function brush(side, k) { FEEL.x.kick(-side * .14 * k * CALM); FEEL.r.kick(side * .045 * k * CALM); FEEL.y.kick(-.05 * k * CALM); if (k > .5 && A.sfxOn) try { navigator.vibrate?.(k > .9 ? [16, 24, 30] : 14); } catch (e) { } }
 const _thr = [];
 function feelTick(rdt) {
   const on = mode === 'play' && !P.walk && !CR.busy && !AIR.k && !P.indoor; _thr.length = 0;
@@ -2156,7 +2157,7 @@ function updateCamera(dt, rdt) {
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
   airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += airK * 5 * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
-  const back = CAM_B + sp * 1.5 + bo * .5 - camPunch * .5 + airK * 1.6 + Math.min(2.6, P.y * .42) + railK * .5;
+  const back = CAM_B + sp * 1.5 + bo * .5 - camPunch * .5 + airK * .6 + Math.min(1.6, P.y * .42) + railK * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
@@ -2205,7 +2206,7 @@ function updateCamera(dt, rdt) {
   cam.lookAt(look); cam.position.z += viewZ;
   // yaw into the turn and roll with the lean (banking like a bike cam)
   camYaw += (-P.vx * .011 - camYaw) * k(4); camRoll += ((play ? clamp((P.lean * .34 - P.vx * .003) * lerp(1, 1.25, sp), -.23, .23) * CALM : 0) - camRoll) * k(6.5);
-  if (play) { cam.position.x += FEEL.x.x; cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
+  if (play) { cam.position.x += clamp(FEEL.x.x, -.35, .35); cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
   let hold = 0;   // however far the way swings aside, the rider never nears the edge of the picture: the camera turns after them
   if (play && camIntro >= CAM_IN) { const to = Math.atan2(look.x - cam.position.x, cam.position.z - viewZ - look.z) - camYaw, r = Math.atan2(P.x - cam.position.x, cam.position.z - viewZ), m = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .6); hold = Math.max(0, r - to - m) + Math.min(0, r - to + m); }
   cam.rotateY(camYaw - hold); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0));
@@ -2390,8 +2391,9 @@ function drawHud(look) {
     edge = Math.max(0, edge - 1 / 60 * 2.4);
   }
   for (const f of fly) {
-    f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = lerp(34, 18, u);
-    icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - Math.sin(u * Math.PI) * 50 - z / 2, z);
+    const cup = f.k === 'coffee'; f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = cup ? lerp(20, 16, u) : lerp(34, 18, u);
+    if (cup && !f.off) { const l = Math.hypot(tx2 - f.x, ty2 - f.y) || 1, a = Math.min(l, HH * .11); f.off = 1; f.x += (tx2 - f.x) / l * a; f.y += (ty2 - f.y) / l * a; }   // a cup goes straight there, from beside the rider: never over their back
+    icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - (cup ? 0 : Math.sin(u * Math.PI) * 50) - z / 2, z);
     if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: '+35%', x: tx2, y: ty2 + 22, l: 1, c: '#c8f25a' }); }
   }
   if (fly.length) fly = fly.filter(f => !f.done);

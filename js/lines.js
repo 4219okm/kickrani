@@ -2,6 +2,7 @@
    coffee over each ramp. The footbridge's and the boardwalk's own handrails are rails too; on the roads there are guard rails at the kerb
    and along the centre line. The layout is plain numbers (tests/unit/lines.test.mjs); createLines puts it on the street as it comes near. */
 import { besides } from './junctions.js';
+import { RAMPS, flightTime } from './ride.js';
 export const HOLD = { bridge: 1.15, deck: 1.15, guard: .82, log: .62 };   // how high each kind of rail's top is over the way
 const NAMES = { bridge: '육교 난간', deck: '데크 난간', guard: '가드레일', log: '통나무 난간' };
 
@@ -14,8 +15,8 @@ export function layout(CO, J = []) {   // J: the junctions, which stay free (js/
   // the square: over the two streets that cross it, in front of everybody
   ramp(S(74), 0, 1); ramp(S(196), -1.6, 0); ramp(S(276), 0, 1); ramp(S(596), 0, 0);
   // the roads: a rail, a ramp, a rail on the other side, a big ramp; the ramps stand on the lane lines, between the cars
-  const at = (d, len) => besides(d, len, J);
-  const road = (a, b, k0) => { let d = a, k = k0; const SEQ = [() => { ramp(at(d), 1.5); return 95; }, () => { rail('guard', at(d, 46), 46, 4.3, 1); return 125; }, () => { ramp(at(d), -1.5, 1); return 120; }, () => { rail('guard', at(d, 58), 58, -4.3, 1); return 140; }, () => { ramp(at(d), 1.5, 1); return 72; }, () => { rail('guard', at(d, 40), 40, 4.3, 1); return 130; }];
+  const at = (d, len) => besides(d, len, J), lip = (d, r) => at(d - r.len, r.len) + r.len;   // a ramp stands before its lip
+  const road = (a, b, k0) => { let d = a, k = k0; const SEQ = [() => { ramp(lip(d, RAMPS.line), 1.5); return 95; }, () => { rail('guard', at(d, 46), 46, 4.3, 1); return 125; }, () => { ramp(lip(d, RAMPS.big), -1.5, 1); return 120; }, () => { rail('guard', at(d, 58), 58, -4.3, 1); return 140; }, () => { ramp(lip(d, RAMPS.big), 1.5, 1); return 72; }, () => { rail('guard', at(d, 40), 40, 4.3, 1); return 130; }];
     while (d < b - 70) d += SEQ[k++ % SEQ.length](); };
   let k = 0;
   for (const s of SG) {
@@ -26,6 +27,8 @@ export function layout(CO, J = []) {   // J: the junctions, which stay free (js/
   }
   return out.sort((a, b) => a.d - b.d);
 }
+// is something that hangs over the road at d in the way of a rider flying off a ramp at one of D (15 to 80 m on)
+export const flight = (d, D, loop = 7788) => D.some(r => { const u = ((d - r) % loop + loop) % loop; return u > 15 && u < 80; });
 // on a rail's first and last metres its top comes down to the ground: ridden onto from the front, it takes the wheels up by itself
 export const EASE = 2.2;
 export function railTop(r, u) { const e = Math.max(0, Math.min(1, u / EASE, r.made ? (r.len - u) / EASE : 1)); return r.made ? r.h * e * (2 - e) : r.h; }
@@ -57,7 +60,7 @@ export function createLines(ctx) {
     for (let i = 1; i <= m; i++) { const t = T * i / (m + 1), dd = d + sp * t; addItem('coffee', CO.wasX(dd) + f.off * (1 - t / T), CO.py(dd) + 1 + v * t - G / 2 * t * t, ctx.dist - dd); }
   };
   return {
-    L, near: () => near,
+    L, near: () => near, flight: d => flight(d, L.filter(f => f.big).map(f => f.d), CO.LOOP),
     // the ride begins at distance d: what lies from there to the horizon is put down at once
     reset(d) { near = []; lap = Math.floor(d / CO.LOOP); n = 0; while (n < L.length && L[n].d + lap * CO.LOOP < d + 40) n++; if (n >= L.length) { n = 0; lap++; } },
     step() {   // up to the horizon, but not where a mission's own pieces stand
