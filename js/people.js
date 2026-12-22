@@ -24,7 +24,7 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math
 const bump = (v, c, w) => Math.max(0, 1 - ((v - c) / w) ** 2);
 
 export function initPeople(rig, hero, folk = {}) {
-  SRC = rig; HERO = modelled(hero);
+  SRC = rig; HERO = modelled(hero); if (HERO) dressable(HERO);
   for (const n in FOLK_SET) { const f = modelled(folk[n]); if (!f) continue; const [kind, h] = FOLK_SET[n]; f.tall = h / f.dim.height; f.name = n; (FOLK[kind] = FOLK[kind] || []).push(f); }
   const r = cloneRig(); r.root.updateMatrixWorld(true);
   for (const n of KEEP) { J[n] = r.b[n].getWorldPosition(new THREE.Vector3()); INV.push(r.b[n].matrixWorld.clone().invert()); }
@@ -49,6 +49,25 @@ function modelled(h) {
   // the bounds come from the skinned mesh, not from its raw positions. A walking person reaches a little further than that
   src.geometry.userData.shared = 1; h.gltf.scene.updateMatrixWorld(true); src.computeBoundingSphere(); const sphere = src.boundingSphere.clone(); sphere.radius += .15 * dim.height;
   return { scene: h.gltf.scene, src, dim, sphere, mat: new THREE.MeshStandardMaterial({ map: h.map, roughnessMap: h.roughnessMap || null, normalMap: h.normalMap || null, roughness: 1, metalness: 0 }) };
+}
+// the rider's hoodie and helmet can be worn in other colours (js/looks.js): which part a point belongs to comes from the bones that move
+// it (body and arms, or the head above the ears); what is grey there takes the colour, skin, hair, glasses and the black pack keep theirs
+export const WEAR = { hood: { value: new THREE.Color(1, 1, 1) }, helm: { value: new THREE.Color(1, 1, 1) }, on: { value: new THREE.Vector2(0, 0) } };
+export function wear(part, css) { WEAR.on.value[part === 'hood' ? 'x' : 'y'] = css ? 1 : 0; if (css) WEAR[part].value.set(css); }
+function dressable(F) {
+  const g = F.src.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, names = F.src.skeleton.bones.map(b => b.name.slice(PRE.length)), n = g.attributes.position.count, part = new Float32Array(n * 2);
+  const body = names.map(k => /^(Spine|Spine1|Spine2|Hips|(Left|Right)(Shoulder|Arm|ForeArm))$/.test(k)), head = names.map(k => /^Head/.test(k)), top = names.indexOf('Hips');
+  const v = new THREE.Vector3(), ear = F.src.skeleton.bones[names.indexOf('Head')].getWorldPosition(new THREE.Vector3()).y + .085 * F.dim.height / 1.75;
+  for (let i = 0; i < n; i++) { let b = 0, h = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k), j = si.getComponent(i, k); if (body[j]) b += j === top ? w * .5 : w; if (head[j]) h += w; }
+    part[i * 2] = b; if (h > .6) { F.src.getVertexPosition(i, v).applyMatrix4(F.src.matrixWorld); part[i * 2 + 1] = sst(ear - .01, ear + .015, v.y); } }
+  g.setAttribute('part', new THREE.BufferAttribute(part, 2));
+  F.mat.onBeforeCompile = sh => { sh.uniforms.wHood = WEAR.hood; sh.uniforms.wHelm = WEAR.helm; sh.uniforms.wOn = WEAR.on;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 part; varying vec2 vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPart = part;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wHood, wHelm; uniform vec2 wOn; varying vec2 vPart;').replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 c = diffuseColor.rgb; float l = dot( c, vec3( .3, .59, .11 ) ), hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), grey = 1. - smoothstep( .28, .5, sat );
+        float a = wOn.x * smoothstep( .35, .65, vPart.x ) * smoothstep( .035, .1, l ) * grey, b = wOn.y * vPart.y * smoothstep( .16, .34, l ) * grey;
+        c = mix( c, wHood * pow( l * 3.2, .8 ), a ); c = mix( c, wHelm * min( 1.25, l * 1.5 ), b ); diffuseColor.rgb = c; }`); };
+  F.mat.customProgramCacheKey = () => 'rider';
 }
 function modelFigure(F, tall) {
   const b = {}, rec = o => { if (o.isMesh) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name.slice(PRE.length)] = c; return c; };

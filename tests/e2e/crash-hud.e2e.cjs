@@ -28,9 +28,9 @@ test('crashSlowMotion: the first part of the flight runs slower than real time',
   const late = r.out[149].t - r.out[119].t;   // the last half second runs at full speed again
   assert.ok(late > .45, 'back to normal speed: ' + late);
 }));
-test('crashPanelWaits: the result panel shows after the flight, not during it', () => withGame(async p => {
+test('crashPanelWaits: the result panel lets the crash be seen first', () => withGame(async p => {
   await p.evaluate(() => { __K.start(); __K.clearAhead(); __K.crash('car'); });
-  await p.waitForTimeout(1300);
+  await p.waitForTimeout(700);
   assert.equal(await p.evaluate(() => document.getElementById('over').hidden), true);
   await p.waitForTimeout(1500);
   assert.equal(await p.evaluate(() => document.getElementById('over').hidden), false);

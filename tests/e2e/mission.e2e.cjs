@@ -41,12 +41,14 @@ test('fallBlocks: hitting a cone on a mission stops the rider in front of it; ri
   const r = await p.evaluate(() => {
     __K.setAuto(false); __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0;
     const g = __K.ACT.cone(); g.position.set(__K.P.x, __K.P.gy, -8); __K.scene.add(g); __K.dynList.push({ g, t: 'cone', v: 0, x: __K.P.x });
-    let passed = false, vAfter = null, f0 = __K.run.falls;
-    for (let i = 0; i < 240; i++) { __K.sim(1 / 60); if (g.position.z > .5) passed = true; if (vAfter == null && __K.run.falls > f0) vAfter = __K.st.speed; }
-    return { passed, vAfter, falls: __K.run.falls - f0, z: g.position.z };
+    let passed = false, z0 = -8, x0 = __K.P.x, back = 0, jumped = 0, vAfter = null, f0 = __K.run.falls;
+    for (let i = 0; i < 240; i++) { __K.sim(1 / 60); if (z0 <= .5 && g.position.z > .5 && Math.abs(__K.P.x - g.position.x) < .55) passed = true; z0 = g.position.z;   // beside it is fine: a bend carries a rider who steers nowhere aside
+      if (vAfter == null && __K.run.falls > f0) { vAfter = __K.st.speed; back = g.position.z; jumped = Math.abs(__K.P.x - x0); } x0 = __K.P.x; }
+    return { passed, vAfter, back, jumped, falls: __K.run.falls - f0, z: g.position.z };
   });
   assert.ok(r.falls >= 1, 'it hit the cone ' + JSON.stringify(r));
   assert.ok(r.vAfter < .5, 'stopped at the fall ' + JSON.stringify(r));
+  assert.ok(r.back < -1, 'thrown back clear of it ' + JSON.stringify(r)); assert.ok(r.jumped < .3, 'gets up where they fell, not in the middle of the way ' + JSON.stringify(r));
   assert.equal(r.passed, false, 'never rode through it ' + JSON.stringify(r));
 }));
 test('fallTwice: two falls add 6 s and keep the rider at or past the start', () => withGame(async p => {

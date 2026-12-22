@@ -360,8 +360,8 @@ export class Post {
     this.U = { tScene: { value: null }, tBloom: { value: black }, tAO: { value: white }, tRays: { value: black }, expo: { value: 1 }, raysCol: { value: new THREE.Color(0, 0, 0) },
       amt: { value: 0 }, ca: { value: 0 }, vig: { value: .3 }, time: { value: 0 }, flash: { value: 0 }, wet: { value: 0 }, lens: { value: 0 }, hit: { value: 0 }, warm: { value: 0 }, night: { value: 0 },
       sunUV: { value: new THREE.Vector2(-9, -9) }, sunI: { value: 0 }, aspect: { value: 1.7 }, aoK: { value: 0 },
-      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 } };
-    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
+      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 }, uPix: { value: new THREE.Vector2(.001, .001) }, sharp: { value: .5 } };
+    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec2 uPix; uniform float sharp; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
   float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   vec3 fit( vec3 v ){ vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
   vec3 filmic( vec3 c ){   // the ACES fit three.js uses for its filmic tone mapping
@@ -369,6 +369,16 @@ export class Post {
     c = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 ) * c;
     c = fit( c );
     return clamp( mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 ) * c, 0., 1. );
+  }
+  // what stands still in the picture is drawn a little crisper than it was sampled (after AMD's contrast adaptive sharpening): most where
+  // there is little contrast, not at all across hard edges, so that nothing gets a halo; weighed as the eye will see it, not in the light's own numbers
+  vec3 seen( vec2 uv ){ vec3 c = max( texture2D( tScene, uv ).rgb, 0. ); return c / ( 1. + max( c.r, max( c.g, c.b ) ) ); }
+  vec3 crisp( vec2 uv, float k ){
+    vec3 e = seen( uv ), a = seen( uv - vec2( uPix.x, 0. ) ), b = seen( uv + vec2( uPix.x, 0. ) ), c = seen( uv - vec2( 0., uPix.y ) ), d = seen( uv + vec2( 0., uPix.y ) );
+    vec3 lo = min( e, min( min( a, b ), min( c, d ) ) ), hi = max( e, max( max( a, b ), max( c, d ) ) );
+    vec3 w = -.2 * k * sqrt( clamp( min( lo, 1. - hi ) / max( hi, 1e-4 ), 0., 1. ) );
+    vec3 o = clamp( ( ( a + b + c + d ) * w + e ) / ( 1. + 4. * w ), lo * .8, hi + ( 1. - hi ) * .2 );
+    return o / max( 1. - max( o.r, max( o.g, o.b ) ), 1e-3 );
   }
   void main(){
     // raindrops on the lens: cells with a drop that slides down and refracts the image
@@ -410,7 +420,7 @@ export class Post {
       col = vec3( 0. ); float w = 0., j = h( gl_FragCoord.xy * .017 ) - .5;
       for ( int i = 0; i < 9; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / 8. * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.15, 1.6, s4.a ); col += s4.rgb * q; w += q; }
       col /= w;
-    } else col = texture2D( tScene, uv0 ).rgb;
+    } else col = sharp > .01 ? crisp( uv0, sharp * ( 1. - len * r / .0012 ) ) : texture2D( tScene, uv0 ).rgb;
     // creases keep their shade where the light is indirect; full sun washes most of it out
     float ao = texture2D( tAO, uv0 ).r; float l0 = dot( col, vec3( .2126, .7152, .0722 ) );
     col *= mix( 1., mix( ao, 1., smoothstep( .25, 1.2, l0 ) * .55 ), aoK );
@@ -443,7 +453,7 @@ export class Post {
   }
   setSize(w, h, pr) {
     const W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr));
-    this.sceneRT.setSize(W, H); this.bloom.setSize(W, H);
+    this.sceneRT.setSize(W, H); this.bloom.setSize(W, H); this.U.uPix.value.set(1 / W, 1 / H);
     this.aoA.setSize(W >> 1, H >> 1); this.aoB.setSize(W >> 1, H >> 1); this.rayA.setSize(W >> 2, H >> 2); this.rayB.setSize(W >> 2, H >> 2);
     this.aoMat.uniforms.uPx.value.set(1 / W, 1 / H); this.aoMat.uniforms.uRes.value.set(W, H); this.aoBlur.uniforms.uPx.value.set(2 / W, 2 / H);
   }

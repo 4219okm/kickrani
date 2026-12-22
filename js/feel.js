@@ -37,8 +37,9 @@ export function steerPush(v, a, want, w, dt) {
   a += (w * w * (want - v) - 2 * w * a) * dt; const over = want * v < -.01, less = !over && Math.abs(want) < Math.abs(v);
   const lim = over ? 38 : less ? 25 : Math.abs(v) < 2 ? 70 : 21; a = Math.max(-lim, Math.min(lim, a)); return [v + a * dt, a];
 }
-// the sideways speed to ask for so as to come to rest dx to the side, top speed at most
-export const steerFor = (dx, top) => Math.sign(dx) * Math.min(top, 5.5 * Math.abs(dx), Math.sqrt(2 * 13 * Math.abs(dx)));
+// the sideways speed to ask for so as to come to rest dx to the side, top speed at most; v: the speed sideways now (looked a moment ahead, so as
+// not to swing past)
+export const steerFor = (dx, top, v = 0) => { dx -= v * .05; return Math.sign(dx) * Math.min(top, 6.5 * Math.abs(dx), Math.sqrt(2 * 14 * Math.abs(dx))); };
 // touching a car along its side (not running into its back or front): dx apart across, reach of the two together, oz the car's
 // middle ahead (-) or behind (+), hz half its length
 export const scrape = (dx, reach, oz, hz) => reach - dx < .42 && Math.abs(oz) < hz + .1;

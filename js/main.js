@@ -44,6 +44,8 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import { WAY } from './station.js';
 import { makeWheelFx } from './wheelfx.js';
+import { LOOKS, Locker, needText } from './looks.js';
+import { wear } from './people.js';
 import * as BEND from './bend.js';
 BEND.install(THREE);
 
@@ -1064,7 +1066,7 @@ let rider = null, lobbyNear = null, lobbyBusy = false;
 // air: seconds since the wheels left the ground; rail: the one being ridden; kick: m/s a carve, a clean landing or a slipstream has thrown in
 const MV = new Moves(); let LN = null;
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
-const linesOn = () => LN && !run && !TW.active() && !CR.busy;
+const linesOn = () => LN && !run && !zoneRide && !TW.active() && !CR.busy;   // zoneRide: a mission's street is laid out before its run begins
 const GRAV = () => P.air && RD.big ? 15 : 20;
 const landIn = () => { const g = GRAV(), h = Math.max(0, P.y); return (P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * g * h))) / g; };   // seconds until the wheels are down
 // a trick asked for by a key or a flick; not begun when the ground is too near for it
@@ -1120,6 +1122,7 @@ const keys = {};
 addEventListener('keydown', e => {
   if (!$('result').hidden) { if (!e.repeat && resultKey(e.code)) e.preventDefault(); return; }
   if (!$('missions').hidden) { if (e.code === 'Escape') $('mBack').click(); return; }
+  if (!$('looks').hidden) { if (e.code === 'Escape') $('lookBack').click(); return; }
   if (!$('zones').hidden) { if (e.code === 'Escape') $('zBack').click(); return; }
   if (diving()) { if (!e.repeat) airSkip(); e.preventDefault(); return; }
   if (CR.busy && mode === 'play') { e.preventDefault(); if (!e.repeat) CR.skip(); return; }   // the coffee run: any key skips its cinematic
@@ -1231,8 +1234,26 @@ function useBoost() { if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.wal
 function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2, t0: T }); if (pops.length > 2) pops.shift(); }
 // the day's three goals (js/goals.js): only the free ride counts towards them
 const GL = new Goals((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date())); let goalKm = 0, goalN = 0;
+// what free rides add up to opens colours for the hoodie, the helmet and the wheels' light, one after another (js/looks.js)
+const WR = new Locker((() => { try { return localStorage; } catch (e) { return null; } })()); let fresh = [], dressing = 0;
+const PARTS = { hood: ['후드티', 'Hoodie'], helm: ['헬멧', 'Helmet'], light: ['바퀴 불빛', 'Wheel light'] }, lookName = (p, i) => LANG === 'en' ? `${LOOKS[p][i][1]} ${PARTS[p][1].toLowerCase()}` : `${LOOKS[p][i][0]} ${PARTS[p][0]}`;
+function dress() { for (const p of ['hood', 'helm']) wear(p, LOOKS[p][WR.on[p]][2]); WFX?.tint(LOOKS.light[WR.on.light][2]); }
+const swatch = c => c === 'rainbow' ? 'conic-gradient(#ff5a5a,#ffd23f,#7dff5a,#3fc8ff,#a06bff,#ff5a5a)' : c || '#c9ccd2';
+// the page of colours: a row for each part, what is still closed with what opens it
+function lookRows() {
+  const box = $('lookRows'); box.textContent = ''; const en = LANG === 'en';
+  for (const p in LOOKS) { const h = document.createElement('p'), r = document.createElement('div'); h.className = 'gHead'; h.textContent = PARTS[p][en ? 1 : 0]; r.className = 'sw';
+    LOOKS[p].forEach((l, i) => { const b = document.createElement('button'), open = WR.open(p, i); b.style.setProperty('--c', swatch(l[2])); b.className = (WR.on[p] === i ? 'on ' : '') + (open ? '' : 'shut'); b.setAttribute('aria-pressed', WR.on[p] === i); b.setAttribute('aria-label', lookName(p, i) + (open ? '' : ' · ' + needText(l[3], en)));
+      b.onclick = () => { if (WR.wear(p, i)) { dress(); A.ainit(); A.SFX.coffee(); lookRows(); $('lookNote').textContent = lookName(p, i); } else { const n = l[3], f = Math.floor(WR.life[n[0]] * 10) / 10; $('lookNote').textContent = `${lookName(p, i)} · ${needText(n, en)} (${f.toLocaleString('en-US')}/${n[1].toLocaleString('en-US')})`; } }; r.append(b); });
+    box.append(h, r); }
+}
+function openLooks() { if (AIR.k) airDone(); fresh = []; dressing = 1; mode = 'title'; $('start').hidden = $('over').hidden = true; document.body.classList.add('menu'); document.body.classList.remove('over'); lookRows(); lookNext($('lookNote')); $('looks').hidden = false; $('lookBack').focus(); }
+function lookNext(el) { const n = WR.next(); el.textContent = n ? L('다음에 열릴 색') + ': ' + lookName(n[0], n[1]) + ' · ' + needText(LOOKS[n[0]][n[1]][3], LANG === 'en') : ''; }
+// the end of a ride: what it opened, else what is next
+function lookNews() { const f = fresh, el = $('lookNew'); WR.save(); el.classList.toggle('got', f.length > 0); if (f.length) el.textContent = L('새 색이 열렸어요') + ': ' + f.map(([p, i]) => lookName(p, i)).join(', '); else lookNext(el); el.style.setProperty('--c', f.length ? swatch(LOOKS[f[0][0]][f[0][1]][2]) : swatch(WR.next() && LOOKS[WR.next()[0]][WR.next()[1]][2])); el.hidden = !el.textContent; }
 function goal(kind, v = 1) {
   if (run || mode !== 'play' || auto) return;
+  for (const o of WR.add(kind, v)) { fresh.push(o); pop(L('새 색') + ` · ${lookName(...o)}`, '#ffd23f', 1.1); A.SFX.zone(); }
   for (const g of GL.add(kind, v)) { score += 1000; gauge = 1; batt = Math.min(100, batt + 20); pulse.batt = 1; A.SFX.best(); flash = .15; pop(`목표 달성! ${GL.text(g, LANG === 'en')}`, '#c8f25a', 1.2); if (GL.done === 3) setTimeout(() => pop(GL.streak > 1 ? `오늘의 목표 모두 달성 · ${GL.streak}일 연속` : '오늘의 목표 모두 달성', '#ffd23f', 1.3), 1300); }
 }
 function goalTick(dt) { goalKm += speed * dt / 1000; if (goalKm > .05) { goal('km', goalKm); goalKm = 0; goal('score', Math.floor(score)); } if (MV.n > goalN) goal('chain', MV.n); goalN = MV.n; }
@@ -1349,7 +1370,7 @@ function crash(r, o, last_) {   // last_: the end of the ride, whatever the batt
 let overT = 0, overTimer = 0;
 function overShow() { clearTimeout(overTimer); if (mode !== 'over' || run || !$('over').hidden) return; $('over').hidden = false; $('again').focus(); }
 function overSkip() { if (performance.now() - overT > 350) overShow(); }
-function goal2() { mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); }
+function goal2() { mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); if (GL.done === 3) for (const o of WR.add('streak', GL.streak)) fresh.push(o); lookNews(); }
 // back to the first screen from the end of a ride: the square at exit 1 again
 function toTitle() {
   start(CO.START); tut.rides--; try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } A.musicStop(); RIDE.off(); dropHand(); mode = 'title'; tut.i = 9; titlePanel(); $('start').hidden = false; $('go').focus();
@@ -1487,7 +1508,7 @@ function doFall() {
     P.clear = ox == null || Math.abs(x - ox) >= wide ? x : r1 && l1 ? (x >= ox ? R : Lx) : r1 ? R : l1 ? Lx : x; }
   if (touch) { touch.fell = 1; touch.steerX = undefined; }
   speed = 0; boost = 0; combo = 0;
-  Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, inv: 2.4, down: .8 });
+  Object.assign(P, { x, cx: c, vx: 0, vy: Math.min(P.vy, 0), lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, inv: 2.4, down: .8 });
   shake = .6; hitFx = .6; A.SFX.crash(); pop(run ? '넘어짐 +3초' : `넘어짐 · 배터리 -${FALL}`, '#ff5a6e');
 }
 function finishMission() {
@@ -1564,7 +1585,8 @@ function resultKey(code) {   // Enter / R again, N the next mission, Esc the lis
   if (code === 'Escape') { openList(run ? run.def.zone : listZone); return true; }
   return false;
 }
-$('missionsBtn').onclick = openZones;
+$('missionsBtn').onclick = openZones; $('looksBtn').onclick = $('overLooks').onclick = () => { if (mode === 'over') toTitle(); openLooks(); };
+$('lookBack').onclick = () => { dressing = 0; WR.save(); $('looks').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; titlePanel(); mode = 'title'; $('looksBtn').focus(); };
 $('mBack').onclick = () => { $('missions').hidden = true; openZones(); };
 $('zBack').onclick = () => { $('zones').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; titlePanel(); mode = 'title'; $('missionsBtn').focus(); };
 // share the result: the system share sheet on a phone, else the clipboard. The game sends nothing itself.
@@ -1643,7 +1665,7 @@ function stepIn(dt) {
   const vAuto = P.walk ? 2.6 : clamp(2.2 + hw * .9, 3.6, 5.8), vLat = P.walk ? 2.6 : vAuto + Math.max(0, hw - 3) * 2.6;   // the auto-drive plans with the narrow one
   P.bend = sideG(dist);
   let targetVx = input * vLat * ramp, self = false;
-  if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat);
+  if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
   if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
   if (!self && !P.walk && !P.air && !(P.down > 0)) targetVx -= clamp(P.bend * .34, -1.7, 1.7);   // a bend carries the rider outward: it has to be ridden
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
@@ -1983,7 +2005,7 @@ function updateParticles(dt) {
 // the wheels' light, dust, sparks and marks (js/wheelfx.js). The street moves in whole steps, so what lies on it goes by the step's distance (dist + viewZ)
 let WFX = null, wfxD = 0, FLOW = null;
 function initWheels() {
-  const [f, b] = [-.478, .445]; WFX = makeWheelFx(scene, { dot: softDot, front: f, rear: b, r: .135 }); for (const m of WFX.parts) rider.scooter.add(m);
+  const [f, b] = [-.478, .445]; WFX = makeWheelFx(scene, { dot: softDot, front: f, rear: b, r: .135 }); for (const m of WFX.parts) rider.scooter.add(m); dress();
 }
 function wheelFx(dt, look) {
   if (!WFX) return;
@@ -2126,6 +2148,7 @@ function updateCamera(dt, rdt) {
   if (AIR.k) { const go = mode === 'play' ? 1 : 0; if (!go || AIR.t < 0) { airCam(rdt, want, look, 72); return; } camIntro = CAM_IN; }
   if (mode === 'title') {   // (after a ride) the square from in front of the rider: exit 1, the ring walkway and the towers behind them. The panel lies on the left of a wide screen, so the picture's things stand to the right of it
     const w = clamp((cam.aspect - .8) / .8, 0, 1), a = Math.sin(T * .16) * .5; want.set(P.x + lerp(.4, 1.6, w) + a * lerp(.5, 1, w), P.gy + lerp(1.4, 1.5, w), lerp(-7.4, -7.6, w)); look.set(want.x + lerp(6.2, 7.6, w) - a * .6, want.y + lerp(.8, 4.7, w), want.z + 22); fovT = lerp(76, 77, w);
+    if (dressing) { const b = 2.5 + Math.sin(T * .4) * .75, r = 3.1; want.set(P.x + Math.sin(b) * r, P.gy + 1.35, Math.cos(b) * r); look.set(P.x - w * 1.1 * Math.cos(b), P.gy + lerp(.35, .95, w), w * 1.1 * Math.sin(b)); fovT = 50; }   // choosing colours: close to the rider, who stands above the panel (beside it on a wide screen)
   }
   if (mode === 'over') { // slow orbit around the crash
     if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 4.6 + Math.min(1.4, camCrashT * .7);
@@ -2152,7 +2175,9 @@ function updateCamera(dt, rdt) {
   // yaw into the turn and roll with the lean (banking like a bike cam)
   camYaw += (-P.vx * .011 - camYaw) * k(4); camRoll += ((play ? clamp((P.lean * .34 - P.vx * .003) * lerp(1, 1.25, sp), -.23, .23) * CALM : 0) - camRoll) * k(6.5);
   if (play) { cam.position.x += FEEL.x.x; cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
-  cam.rotateY(camYaw); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0));
+  let hold = 0;   // however far the way swings aside, the rider never nears the edge of the picture: the camera turns after them
+  if (play && camIntro >= CAM_IN) { const to = Math.atan2(look.x - cam.position.x, cam.position.z - viewZ - look.z) - camYaw, r = Math.atan2(P.x - cam.position.x, cam.position.z - viewZ), m = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .6); hold = Math.max(0, r - to - m) + Math.min(0, r - to + m); }
+  cam.rotateY(camYaw - hold); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0));
   shake = Math.max(0, shake - rdt * 1.6);
 }
 
@@ -2241,8 +2266,10 @@ function tanHud(r) {
 // the chain: what it holds and its multiplier over the road's end, with the time left to add to it; then what it was banked for
 let chN = 0, chP = 0, chS = 0, scP = 0, scS = 0;
 const boostAt = () => { const b = boostEl; return b.offsetWidth ? [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2] : [HW - 60, HH - 60]; };
+// where the words of what just happened stand: over the road's end, clear of it and of the rider; on a phone held sideways there is no room there: to the left
+const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, HH * .4] : [HW / 2, HW > HH ? Math.max(HH * .2, 158) : HH * .2];
 function chainHud(sm) {
-  if (mode !== 'play') return; const y = cam.aspect < 1 ? HH * .235 : Math.max(HH * .2, 158), x = HW / 2;
+  if (mode !== 'play') return; const [x, y] = wordsAt();
   if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;
   hx.save();
   if (MV.n > 0) {
@@ -2320,9 +2347,9 @@ function drawHud(look) {
     const ax = x + w - 24, ay = my + h / 2; hx.fillStyle = on ? '#16210a' : '#c8f25a'; hx.beginPath(); if (on) { hx.moveTo(ax, ay - 8); hx.lineTo(ax + 8, ay + 6); hx.lineTo(ax - 8, ay + 6); } else { const s = Math.sign(sx) * (1 + .15 * Math.sin(T * 9)); hx.moveTo(ax + 9 * s, ay); hx.lineTo(ax - 6 * s, ay - 8); hx.lineTo(ax - 6 * s, ay + 8); } hx.closePath(); hx.fill();
   } else if (hint && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
   // what just happened: big words under the chain, the newest lowest; and by the rider's shoulder what passed there
-  { const y0 = (cam.aspect < 1 ? HH * .235 : Math.max(HH * .2, 158)) + (MV.n > 0 ? (sm ? 84 : 98) : 30);
-    pops.forEach((p, i) => { const fs = (sm ? 19 : 24) * Math.min(1.35, p.s), a = clamp(1.2 - p.l, 0, 1), k = a < .14 ? lerp(1.5, 1, a / .14) : 1; hx.globalAlpha = clamp(p.l * 3, 0, 1); otx(p.t, mid, y0 + i * (sm ? 30 : 38), fs * k, p.c, 'center', 900, undefined, HW - 24); hx.globalAlpha = 1;
-      hudLog?.push({ k: 'pop', x0: mid - 60, x1: mid + 60, y: y0 + i * (sm ? 30 : 38) }); });
+  { const [wx, wy] = wordsAt(), y0 = wy + (MV.n > 0 ? (sm ? 84 : 98) : 30);
+    pops.forEach((p, i) => { const fs = (sm ? 19 : 24) * Math.min(1.35, p.s), a = clamp(1.2 - p.l, 0, 1), k = a < .14 ? lerp(1.5, 1, a / .14) : 1; hx.globalAlpha = clamp(p.l * 3, 0, 1); otx(p.t, wx, y0 + i * (sm ? 30 : 38), fs * k, p.c, 'center', 900, undefined, HH < 500 && HW > HH ? HW * .28 : HW - 24); hx.globalAlpha = 1;
+      hudLog?.push({ k: 'pop', x0: wx - 60, x1: wx + 60, y: y0 + i * (sm ? 30 : 38) }); });
     if (sideWord) { const w = sideWord, a = .8 - w.l, k = a < .12 ? lerp(1.6, 1, a / .12) : 1; _v.set(P.x + w.side * .75, P.gy + P.y + 1.5, viewZ).project(cam); const x = clamp((_v.x * .5 + .5) * HW, w.side > 0 ? 20 : 130, w.side > 0 ? HW - 130 : HW - 20), y = (.5 - _v.y * .5) * HH - a * 34; hx.globalAlpha = clamp(w.l * 5, 0, 1); otx(w.t, x, y, (sm ? 21 : 26) * k, w.c, w.side > 0 ? 'left' : 'right'); hx.globalAlpha = 1; } }
   if (hudLog && hudLog.length > 200) hudLog.splice(0, 100);
   // pick-ups: a glow round the edge of the screen, the icon flying to its gauge, a ring where it lands
@@ -2435,7 +2462,7 @@ function loop(now) {
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
-  const dt = rdt * (stop > 0 ? .12 : slow > 0 ? .45 : 1); stop = Math.max(0, stop - rdt);
+  const dt = rdt * (stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .1, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
   if (mode === 'play' && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
@@ -2490,7 +2517,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  CITY.drawBatched(scenery, cam, sun.shadow.autoUpdate ? sun : null);
+  CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   if (plazaShot && scene.environment) { plazaShot = 0; rider.root.visible = false; PZ.capture(R, scene, -4, 14, 40); rider.root.visible = true; }
   R.info.reset(); POST.render(viewScene, cam);
@@ -2553,10 +2580,11 @@ Promise.all(loads).then(async () => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+if (location.hash === '#dev') window.__K = { LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
+  goal, WR, openLooks,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
@@ -2564,7 +2592,7 @@ if (location.hash === '#dev') window.__K = { LK, SHL, POST, PROBE, GFX, SU, sun,
     if (mode === 'play') airDone();   // ridden from here, not watched
     const n = Math.round(sec / dt), xr = this._xr || (this._xr = []); let i = 0;
     const ev = this._ev || (this._ev = { boosts: 0, smash: 0, boostT: 0, near: 0, jumps: 0 });
-    for (; i < n && mode === 'play'; i++) { const b = boost, inv0 = P.inv, cb0 = combo, air0 = P.air; lastHit = null; autoX = { o: [] }; step(dt); if (b > 0 && boost <= 0) this._bEnd = T;
+    for (; i < n && mode === 'play'; i++) { const b = boost, inv0 = P.inv, cb0 = combo, air0 = P.air; if (!freePending && !(run && run.fallPending)) lastHit = null; autoX = { o: [] }; step(dt); if (b > 0 && boost <= 0) this._bEnd = T;
       if (boost > b) ev.boosts++; if (boost > 0) ev.boostT += dt; if (b > 0 && P.inv > inv0 + .3) ev.smash++; if (combo > cb0) ev.near++; if (!air0 && P.air) ev.jumps++;
       xr.push({ T: +T.toFixed(3), x: +(P.x - P.cx).toFixed(2), vx: +P.vx.toFixed(2), y: +P.y.toFixed(2), sp: +speed.toFixed(1), bo: +boost.toFixed(2), inv: +P.inv.toFixed(2), hw: +CO.phw(dist).toFixed(2), ...autoX }); if (xr.length > 120) xr.shift(); autoX = null; }
     const r = { t: +(i * dt).toFixed(2), mode, dist: Math.round(dist), T: +T.toFixed(2), sinceBoost: +(T - (this._bEnd ?? -99)).toFixed(2), seg: CO.segAt(dist).kind, ev: { ...ev, boostT: +ev.boostT.toFixed(1) }, batt: Math.round(batt), zone: ZONES[Math.max(0, zi)].name, wet: +wet.toFixed(2), speed: +speed.toFixed(1), base: +Math.min(42, 24 + dist * .003).toFixed(1) };

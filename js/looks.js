@@ -1,0 +1,32 @@
+// What the rider wears: colours of the hoodie, the helmet and the wheels' light, opened one after another by what free rides add up to
+// (kept on this device). Pure: no drawing. need: [what is counted, how much]; best = the highest value of one ride counts, not the sum
+export const BEST = new Set(['perfect', 'chain', 'score', 'streak']);
+export const LOOKS = {
+  hood: [['회색', 'Grey', null], ['남색', 'Navy', '#2f4f8f', ['order', 3]], ['숲 초록', 'Forest', '#3f7a4c', ['km', 6]], ['벽돌', 'Brick', '#b5523c', ['near', 40]], ['겨자', 'Mustard', '#d9a02c', ['flip', 12]], ['보라', 'Violet', '#7a5cc0', ['chain', 14]], ['먹색', 'Ink', '#2b2f38', ['streak', 3]]],
+  helm: [['흰색', 'White', null], ['노랑', 'Yellow', '#ffd23f', ['near', 10]], ['하늘', 'Sky', '#58b8f0', ['order', 12]], ['산호', 'Coral', '#ff7a66', ['roof', 5]], ['민트', 'Mint', '#5fd9b0', ['grind', 500]], ['금빛', 'Gold', '#e0b040', ['score', 40000]]],
+  light: [['연두', 'Lime', '#9eff14'], ['파랑', 'Blue', '#2f8cff', ['km', 2]], ['주황', 'Orange', '#ff7a1a', ['flip', 4]], ['분홍', 'Pink', '#ff4fa0', ['perfect', 4]], ['얼음', 'Ice', '#9fe8ff', ['grind', 200]], ['무지개', 'Rainbow', 'rainbow', ['order', 40]]],
+};
+const NEED = {
+  order: [n => `배달 ${n}번`, n => `${n} deliveries`], km: [n => `모두 ${n}km 달리기`, n => `Ride ${n} km in all`], near: [n => `아슬아슬 ${n}번`, n => `${n} close calls`], flip: [n => `공중 회전 ${n}번 착지`, n => `Land ${n} spins`],
+  chain: [n => `연속 ×${n}`, n => `A ×${n} chain`], roof: [n => `지붕 점프 ${n}번`, n => `${n} roof bounces`], grind: [n => `난간 타기 ${n}m`, n => `Grind ${n} m`], perfect: [n => `완벽한 전달 ${n}번 연속`, n => `${n} perfect hand-offs in a row`],
+  score: [n => `한 번에 ${n.toLocaleString('en-US')}점`, n => `${n.toLocaleString('en-US')} points in one ride`], streak: [n => `오늘의 목표 ${n}일 연속`, n => `All goals ${n} days in a row`],
+};
+export const needText = (need, en) => NEED[need[0]][en ? 1 : 0](need[1]);
+const KEY = 'kickrani-looks', num = v => Number.isFinite(v) && v >= 0 ? v : 0;
+export class Locker {
+  constructor(store) {
+    this.store = store; let s = null; try { s = JSON.parse(store?.getItem(KEY) || 'null'); } catch (e) { }
+    this.life = {}; for (const k in NEED) this.life[k] = num(s?.life?.[k]); this.on = {}; for (const k in LOOKS) { const i = s?.on?.[k]; this.on[k] = Number.isInteger(i) && LOOKS[k][i] && this.open(k, i) ? i : 0; }
+  }
+  open(part, i) { const n = LOOKS[part][i][3]; return !n || this.life[n[0]] >= n[1]; }
+  save() { try { this.store?.setItem(KEY, JSON.stringify({ life: this.life, on: this.on })); } catch (e) { } }
+  // something happened: what it has just opened, as [part, index]
+  add(kind, v = 1) {
+    if (!(kind in this.life)) return []; const was = this.life[kind], now = this.life[kind] = BEST.has(kind) ? Math.max(was, v) : was + v, out = [];
+    if (now !== was) for (const part in LOOKS) LOOKS[part].forEach((l, i) => { const n = l[3]; if (n && n[0] === kind && was < n[1] && now >= n[1]) out.push([part, i]); });
+    if (out.length) this.save(); return out;
+  }
+  wear(part, i) { if (!LOOKS[part][i] || !this.open(part, i)) return false; this.on[part] = i; this.save(); return true; }
+  // the nearest thing still closed: [part, index, how far along 0..1]
+  next() { let b = null; for (const part in LOOKS) LOOKS[part].forEach((l, i) => { if (this.open(part, i)) return; const k = this.life[l[3][0]] / l[3][1]; if (!b || k > b[2]) b = [part, i, k]; }); return b; }
+}

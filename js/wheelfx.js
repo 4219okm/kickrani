@@ -29,15 +29,17 @@ export function makeWheelFx(scene, { dot, rear, front, r }) {
   const dust = cloud(DUST, new THREE.PointsMaterial({ map: dot, size: .55, vertexColors: true, transparent: true, depthWrite: false })), sparks = cloud(SPK, new THREE.PointsMaterial({ map: dot, size: .07, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   const puff = (C, x, y, z, vx, vy, vz, life, col, a) => { const i = C.i++ % C.n, k = i * 3; C.p[k] = x; C.p[k + 1] = y; C.p[k + 2] = z; C.v[k] = vx; C.v[k + 1] = vy; C.v[k + 2] = vz; C.l[i] = C.L[i] = life; C.c.set([col[0], col[1], col[2], a], i * 4); C.a = a; };
   const fly = (C, dt, dz, g, drag, a0) => { C.live = 0; for (let i = 0; i < C.n; i++) { if (C.l[i] <= 0) continue; const k = i * 3; C.l[i] -= dt; if (C.l[i] <= 0) { C.p[k + 1] = -99; C.c[i * 4 + 3] = 0; continue; } C.live++; const q = 1 - Math.min(1, drag * dt); C.v[k] *= q; C.v[k + 1] = C.v[k + 1] * q - g * dt; C.v[k + 2] *= q; C.p[k] += C.v[k] * dt; C.p[k + 1] += C.v[k + 1] * dt; C.p[k + 2] += C.v[k + 2] * dt + dz; const t = C.l[i] / C.L[i]; C.c[i * 4 + 3] = a0 * Math.min(1, t * 1.4) * (C.c[i * 4 + 3] > 0 ? 1 : 1); } C.m.visible = C.live > 0; if (C.live) { C.m.geometry.attributes.position.needsUpdate = true; C.m.geometry.attributes.color.needsUpdate = true; } };
-  const LIME = [.62, 1, .08], GOLD = [1, .62, .12]; let mix = 0, show = 0, debt = 0, sdebt = 0, wasAir = false, info = { trail: 0, dust: 0, sparks: 0, mark: 0 };
+  let hue = null; const LIME = [.62, 1, .08], _hc = new THREE.Color(), GOLD = [1, .62, .12]; let mix = 0, show = 0, debt = 0, sdebt = 0, wasAir = false, info = { trail: 0, dust: 0, sparks: 0, mark: 0 };
   return {
     parts: [...rings, under], info,
+    // the light's colour (js/looks.js): any css colour, or 'rainbow', which runs through them all
+    tint(css) { hue = css === 'rainbow' ? 0 : null; if (hue === null) { _hc.set(css); [LIME[0], LIME[1], LIME[2]] = [_hc.r, _hc.g, _hc.b]; } },
     clear() { n = 0; since = 0; for (const C of [dust, sparks]) { C.l.fill(0); C.p.fill(-99); } },
     // s: x, y (where the rear wheel meets the ground), z, dz (metres moved this frame), dt, on (rolling), air, boost, hard (0..1: how hard it is turning), speed, wet, night, ground [r,g,b], loose (0..1: how much dust the ground gives)
     tick(s) {
       const { x, y, z, dz, dt } = s; mix += ((s.boost ? 1 : 0) - mix) * Math.min(1, dt * 6);
       for (let i = 0; i < n; i++) past[i].z += dz;
-      since += dz;
+      since += dz; if (hue !== null) { hue = (hue + dt * .22) % 1; _hc.setHSL(hue, 1, .52); [LIME[0], LIME[1], LIME[2]] = [_hc.r, _hc.g, _hc.b]; }
       if (s.on && (n === 0 || since >= STEP)) { const p = past.pop(); p.x = x; p.y = y; p.z = z; p.s = s.air ? 0 : s.hard; p.cut = s.air ? 1 : 0; past.unshift(p); n = Math.min(N, n + 1); since = 0; }
       if (!s.on) n = 0;
       show += ((s.on && !s.air ? clamp((s.hard - .35) * 2.2, 0, 1) : 0) - show) * Math.min(1, dt * 5);   // the light is for a hard turn and the boost: riding along, the wheel only leaves a hint of it

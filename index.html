@@ -104,14 +104,14 @@ body.menu #evBanner,body.menu #evStrip{display:none}
 #start h2 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 .28em;border-radius:.16em;margin-left:.18em;transform:rotate(-3deg);font-size:.5em;vertical-align:middle;text-shadow:none}
 #start.ready{background:linear-gradient(90deg,rgba(8,10,16,.7),rgba(8,10,16,.46) 30%,rgba(8,10,16,0) 52%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
 #start.ready .pn{max-width:400px}
-@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px;flex-wrap:nowrap;width:min(420px,calc(100vw - 28px))}#start.ready #go{flex:2.2;min-height:60px;font-size:21px}#start.ready #missionsBtn{flex:1;min-height:60px;padding:0 10px}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}#start.ready .goals{margin:9px 0 2px;gap:4px}#start.ready .goals li{padding:4px 11px;font-size:13px}#start.ready .gHead{margin:4px 0 -6px!important}}
+@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px;width:min(420px,calc(100vw - 28px))}#start.ready #go{flex:1 0 100%;min-height:60px;font-size:21px}#start.ready .row2 .alt{flex:1;padding:0 10px;margin-top:0}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}#start.ready .goals{margin:9px 0 2px;gap:4px}#start.ready .goals li{padding:4px 11px;font-size:13px}#start.ready .gHead{margin:4px 0 -6px!important}}
 .goals{list-style:none;margin:12px 0 4px;padding:0;display:grid;gap:5px;text-align:left}
 .goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:6px 12px;border-radius:9px;background:rgba(8,12,24,.55);font-size:14px;line-height:1.35}
 .goals i{position:absolute;left:0;top:0;bottom:0;background:rgba(166,214,8,.3)}.goals b,.goals span{position:relative;font-weight:700}.goals span{font-variant-numeric:tabular-nums;opacity:.9}
 .goals .met b,.goals .met span{color:#c8f25a;opacity:1}
 .gHead{font-size:13px;font-weight:700;margin:12px 0 -6px!important;opacity:.85}
 @media(pointer:coarse){.hKey{display:none}}@media(pointer:fine){.hTouch{display:none}}
-#over .pn{width:min(420px,100%)}#over #again{width:100%;min-height:56px;font-size:19px;margin-top:10px}#over .row2 button{flex:1;margin-top:8px}#over .res{display:flex;justify-content:center;gap:18px;align-items:baseline}
+#looks{place-items:end center;background:linear-gradient(rgba(8,10,16,0) 44%,rgba(8,10,16,.88) 62%)}@media(min-width:900px){#looks{place-items:center start;padding-left:6vw;background:linear-gradient(90deg,rgba(8,10,16,.86) 26%,rgba(8,10,16,0) 52%)}}#looks .pn{width:min(420px,100%)}#looks h2{font-size:24px;margin:0 0 4px}.sw{display:flex;gap:9px;margin:4px 0 8px}.sw button{position:relative;flex:1;max-width:48px;aspect-ratio:1;min-height:0;padding:0;margin:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}.sw .on{box-shadow:0 0 0 2px #10131a,0 0 0 5px var(--lime)}.sw .shut{opacity:.42}.sw .shut:after{content:'';position:absolute;inset:32% 36% 30%;background:#fff;border-radius:2px;clip-path:polygon(0 42%,14% 42%,14% 18%,34% 0,66% 0,86% 18%,86% 42%,100% 42%,100% 100%,0 100%,0 42%,32% 42%,68% 42%,68% 24%,58% 16%,42% 16%,32% 24%,32% 42%,0 42%)}#lookNote{min-height:20px;font-size:13px;margin:2px 0 6px}#lookBack{width:100%;margin-top:4px}#lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;margin:6px 0 0;opacity:.85}#lookNew[hidden]{display:none}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:#ffd23f;font-weight:700;font-size:15px}#over .pn{width:min(420px,100%)}#over #again{width:100%;min-height:56px;font-size:19px;margin-top:10px}#over .row2 button{flex:1;margin-top:8px}#over .res{display:flex;justify-content:center;gap:18px;align-items:baseline}
 #over,#result{align-items:end;padding-bottom:max(20px,4vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
@@ -152,10 +152,16 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p class="hKey" data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
 <p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
 <ul class="goals" id="goalsStart"></ul>
-<div class="row2"><button id="go" data-en="Ride">출발</button><button id="missionsBtn" class="alt" data-en="Missions">임무</button></div>
+<div class="row2"><button id="go" data-en="Ride">출발</button><button id="missionsBtn" class="alt" data-en="Missions">임무</button><button id="looksBtn" class="alt" data-en="Style">꾸미기</button></div>
 <p><button id="langBtn" class="lang">English</button></p>
 <p class="credit" data-en="Map data © OpenStreetMap contributors (ODbL)">지도 데이터 © OpenStreetMap contributors (ODbL)</p>
 </div>
+</div></div>
+<div class="ov" id="looks" hidden><div class="pn">
+<h2 data-en="Style">꾸미기</h2>
+<div id="lookRows"></div>
+<p id="lookNote"></p>
+<button id="lookBack" data-en="Done">완료</button>
 </div></div>
 <div class="ov" id="zones" hidden><div class="pn">
 <h2 data-en="Pick a zone">구역 고르기</h2>
@@ -189,8 +195,9 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div class="big" id="res">0km</div>
 <p id="best"></p>
 <ul class="goals" id="goalsOver"></ul>
+<p id="lookNew" hidden></p>
 <button id="again" data-en="Ride again">다시 달리기</button>
-<div class="row2"><button id="overMissions" class="alt" data-en="Missions">임무</button><button id="overHome" class="alt" data-en="Title">처음으로</button></div>
+<div class="row2"><button id="overMissions" class="alt" data-en="Missions">임무</button><button id="overLooks" class="alt" data-en="Style">꾸미기</button><button id="overHome" class="alt" data-en="Title">처음으로</button></div>
 </div></div>
 </div>
 <ol class="route" id="route"></ol>

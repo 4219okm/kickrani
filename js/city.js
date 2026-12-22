@@ -306,28 +306,34 @@ const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = Object.assign(
 // o: cast, recv (shadows), depth (the shadow's own material), order (renderOrder)
 function batch(k, geo, mat, o = {}) {
   let b = TB[k];
-  if (!b) { b = TB[k] = { geo, mat, o, m: null, n: 0 }; grow(b, 32); }
+  if (!b) { b = TB[k] = { geo, mat, o, m: null, n: 0, s: 0 }; grow(b, 32); }
   return b;
 }
-// the phone's light shadows: a tree near by throws the shadow of its plainer far shape (the same tree with fewer, larger cards)
-export function plainShadows(on) { for (const k in TB) { const b = TB[k]; if (b.o.low && b.m) b.m.geometry = on ? b.o.low : b.geo; } }
+// the phone's light shadows: a tree near by throws the shadow of its plainer far shape (the same tree with fewer, larger cards), and
+// only what reaches into the shadows' field is drawn there (those stand first in each batch: add)
+export function plainShadows(on) { for (const k in TB) { const b = TB[k]; if (!b.m) continue; if (b.o.low) b.m.geometry = on ? b.o.low : b.geo; b.m.count = on ? b.s : b.n; b.m.visible = b.m.count > 0; } }
 function grow(b, cap) {   // a bigger batch: a new mesh with room for twice as many, the old one handed back to the GPU
   const m = new THREE.InstancedMesh(b.geo, b.mat, cap), o = b.o; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.frustumCulled = false; m.castShadow = !!o.cast; m.receiveShadow = !!o.recv; if (o.depth) m.customDepthMaterial = o.depth; if (o.order) m.renderOrder = o.order;
   if (b.m) { m.instanceMatrix.array.set(b.m.instanceMatrix.array); batchLayer.remove(b.m); b.m.dispose(); }
   b.m = m; batchLayer.add(m);
 }
-function add(b, mx) { if (b.n === b.m.instanceMatrix.count) grow(b, b.n * 2); mx.toArray(b.m.instanceMatrix.array, b.n++ * 16); }
+let _sun = false;   // whether what is being added stands in the shadows' field
+function add(b, mx) {
+  if (b.n === b.m.instanceMatrix.count) grow(b, b.n * 2); const a = b.m.instanceMatrix.array;
+  if (_sun && b.s < b.n) { a.copyWithin(b.n * 16, b.s * 16, b.s * 16 + 16); mx.toArray(a, b.s * 16); } else mx.toArray(a, b.n * 16);
+  b.n++; if (_sun) b.s++;
+}
 const at = (mx, p, x, y, z) => mx.makeTranslation(p.x + x, p.y + y, p.z + z);
 // list: what stands in the street; sun: the light whose shadow map is drawn this frame, or nothing when shadows are off
 export function drawBatched(list, cam, sun) {
-  for (const k in TB) TB[k].n = 0;
+  for (const k in TB) TB[k].n = TB[k].s = 0;
   cam.updateMatrixWorld(); _vf.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _tc.setFromMatrixPosition(cam.matrixWorld);
   if (sun) {   // the shadow camera as the shadow pass will place it (the sun and its target stand in the scene's root)
     const sc = sun.shadow.camera; sc.position.copy(sun.position); sc.lookAt(sun.target.position); sc.updateMatrixWorld();
     _sf.setFromProjectionMatrix(_pm.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
   }
-  const seen = () => _vf.intersectsSphere(_tsp) || sun && _sf.intersectsSphere(_tsp);
+  const seen = () => (_sun = !!sun && _sf.intersectsSphere(_tsp)) || _vf.intersectsSphere(_tsp);
   const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .02, 1.4); q.userData.shared = 1; return q; });
   const lit = C.poolMat.visible;   // after dark: the lights' glows, pools and cones
   {   // and the crowns by them

@@ -31,7 +31,7 @@ test('let go, the rider glides on a little; thrown over, it takes a moment', () 
   const o = steer(-8, 1, 8); const zero = o.findIndex(q => q < 0); assert.ok(zero > 9 && zero < 20, `through the middle after ${zero} frames`);
 });
 test('led to a place by the finger it stops there, without swinging past by more than a hand', () => {
-  let v = 0, a = 0, x = 0, top = 0; for (let i = 0; i < 150; i++) { [v, a] = steerPush(v, a, steerFor(3 - x, 8.2), 15, 1 / 60); x += v / 60; top = Math.max(top, x); } assert.ok(Math.abs(x - 3) < .03, `ends at ${x}`); assert.ok(top < 3.25, `as far as ${top}`);
+  let v = 0, a = 0, x = 0, top = 0; for (let i = 0; i < 150; i++) { [v, a] = steerPush(v, a, steerFor(3 - x, 8.2, v), 15, 1 / 60); x += v / 60; top = Math.max(top, x); } assert.ok(Math.abs(x - 3) < .03, `ends at ${x}`); assert.ok(top < 3.25, `as far as ${top}`);
 });
 
 test('a car is scraped along its side, but run into at its back', () => {
