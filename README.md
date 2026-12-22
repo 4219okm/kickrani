@@ -80,11 +80,11 @@ python3 -m http.server 8000   # http://localhost:8000
 
 ## 에셋 출처
 - HDRI, 아스팔트(`clean_asphalt`)·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`)·화강석 포장(`granite_tile_03`)·흰 벽(`white_stucco_02`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
-- 광장 바닥(`plaza_*`)과 유리 건물 외벽(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
+- 광장 바닥(`plaza_*`)과 하늘에서 본 도시의 건물 창(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
 - 하늘 사진(`assets/sky`)과 나무 스캔(`assets/tree`): [Poly Haven](https://polyhaven.com) (CC0). `tools/sky.py`, `tools/trees/bake.mjs`로 줄여서 넣었습니다.
 - 운중천 산책로의 잔디(`Grass004`): [ambientCG](https://ambientcg.com) (CC0), 냇바닥 자갈(`ganges_river_pebbles`)과 돌(`mossy_rock`): Poly Haven (CC0)
 - 스캔 모델(Poly Haven, CC0): 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.
-- 가로수(느티나무·은행나무)는 코드로 만든 모델입니다. 잎이 카메라 눈높이보다 위에서 시작해 길을 가리지 않습니다.
+- 가로수는 스캔한 나무의 잎과 가지를 카드로 옮겨 만든 모델입니다(`js/trees.js`). 잎이 카메라 눈높이보다 위에서 시작해 길을 가리지 않습니다.
 - 행인은 코드로 만든 모델입니다. 뼈대와 걷기·달리기·서 있기 동작만 three.js 예제에 포함된 Mixamo 샘플(Xbot)에서 가져와 `assets/bin/rig.glb.txt`에 담았습니다.
 - 주인공(킥보드 타는 판교 개발자)은 3D 생성 도구 [Tripo](https://www.tripo3d.ai)로 만들고 자동 리깅한 모델입니다. 청바지·후드티·트레일 러닝화·안경 차림은 코드로 입히고 칠했습니다. 게임 뼈대에 맞게 다시 묶고 삼각형을 2만 4천 개로 줄여 넣었습니다. 만든 글(프롬프트)과 변환 도구는 [`tools/character/`](tools/character/README.md)에 있습니다.
 - 라이더가 타는 킥보드도 Tripo로 만든 모델입니다. 삼각형을 1만 개로 줄이고, 발판·손잡이·등 자리를 재어 모델에 담았습니다. 만든 글과 변환 도구는 [`tools/props/`](tools/props/README.md)에 있습니다.

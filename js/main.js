@@ -762,7 +762,7 @@ function autoDrive(cx, hw, vLat, dt) {
     put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, tall(o), !!o.path, false);
   }
   for (const o of scenery) {
-    const cs = o.userData.cols; if (!cs || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
+    const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
     for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, 0, c.h, true, true);
   }
   // 3. the cheapest sideways route, worked out from the far end back to now (moving sideways costs a little, more the later it is left)
@@ -1714,7 +1714,7 @@ function stepIn(dt) {
   // static colliders: trees, lamp posts, signal poles, benches, bollards
   if (P.inv <= 0 && Math.abs(P.gy - .16) < .5 || P.inv <= 0 && P.gy < .1) {
     for (const o of scenery) {
-      const cs = o.userData.cols; if (!cs || o.position.z < -9 || o.position.z > 9) continue;
+      const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -9 || o.position.z > 9) continue;
       for (const c of cs) {
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
         if ((P.shield || boost > 0) && c.why !== 'water') { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
@@ -2096,7 +2096,7 @@ function camAside(x, y, z) {
   const out = (ox, oz, hx, hz, top) => { const r = (hx + .55) * clamp((hz + 6.7 - Math.abs(oz - z)) / 6, 0, 1); if (top > y - .2 && Math.abs(ox - x) < r) x = ox + (x >= ox ? r : -r); };
   // sizes as the hit test has them: a private car is as tall as its model (most pass under the camera, a van does not)
   for (const o of dyn) { const D = DIM[o.t], g = o.g, u = g.userData; if (D && !o.dead) out(g.position.x, g.position.z, Math.max(D[0], (u.w || 0) / 2), u.len ? u.len / 2 : D[1], g.position.y + tall(o)); }
-  for (const o of scenery) { const cs = o.userData.cols; if (cs && Math.abs(o.position.z - z) < 16) for (const c of cs) out(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz, o.position.y + c.h); }
+  for (const o of scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost && Math.abs(o.position.z - z) < 16) for (const c of cs) out(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz, o.position.y + c.h); }
   return x;
 }
 // what throws the camera about (js/feel.js): springs for a sway aside, a dip, a push back, a roll; dan: how near the worst thing ahead is to
@@ -2111,7 +2111,7 @@ function feelTick(rdt) {
   if (on) {
     for (const o of dyn) { const D = DIM[o.t], z = -o.g.position.z; if (!D || o.dead || z < .5 || z > 55) continue; const u = o.g.userData; _thr.push({ z: z - (u.len ? u.len / 2 : D[1]) - .5, v: speed - (o.v || 0), gap: Math.abs(o.g.position.x - P.x) - (u.w ? u.w / 2 : D[0]) - .28 }); }
     // what stands still by the way: the danger of what is in line, the flick of what goes past the ear
-    for (const o of scenery) { const cs = o.userData.cols; if (!cs || o.position.z < -34 || o.position.z > 3) continue; for (let i = 0; i < cs.length; i++) { const c = cs[i], z = -(o.position.z + (c.z || 0)), dx = o.position.x + (c.x || 0) - P.x, gap = Math.abs(dx) - c.hx - .28;
+    for (const o of scenery) { const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -34 || o.position.z > 3) continue; for (let i = 0; i < cs.length; i++) { const c = cs[i], z = -(o.position.z + (c.z || 0)), dx = o.position.x + (c.x || 0) - P.x, gap = Math.abs(dx) - c.hx - .28;
       if (gap < 1 && z > .4 && c.h > P.y) _thr.push({ z, v: speed, gap: gap + .35 });
       if (z < 0 && z > -speed * .06 && c.h > 1.6 && gap < 3.2 && !((o.userData.flick >> i) & 1) && FEEL.flickT <= 0) { o.userData.flick |= 1 << i; FEEL.flickT = .09; A.SFX.flick(clamp(1.1 - gap * .3, .1, 1) * clamp((speed - 14) / 22, 0, 1), Math.sign(dx)); } } }
   }
