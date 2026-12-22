@@ -185,9 +185,11 @@ export function noiseTex(size = 256) {
 // lighter and darker asphalt, stained pavers, greener and drier grass, and when it rains, water standing in the low spots
 // (dark, smooth, mirroring the sky). `scroll`: metres travelled, modulo 96 (every pattern repeats a whole number of times in that).
 export const GROUND = { scroll: { value: 0 }, wet: { value: 0 }, noise: { value: null } };
+const ASPHALT2 = `diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, vec2( vGXZ.x * .8 - vGXZ.y * .6, vGXZ.x * .6 + vGXZ.y * .8 ) / 9.6 ).rgb, .3 + .4 * smoothstep( .3, .7, gB.r ) );
+   `;   // a second layer, larger and turned, so that no tile is seen to repeat
 const GROUND_TONE = [
   // asphalt
-  `float gT = gA.r * .6 + gB.g * .4; diffuseColor.rgb *= mix( .78, 1.14, gT );
+  ASPHALT2 + `float gT = gA.r * .6 + gB.g * .4; diffuseColor.rgb *= mix( .78, 1.14, gT );
    gPud = smoothstep( .54, .66, gA.b * .6 + gB.r * .4 ) * uGWet; diffuseColor.rgb *= 1. - gPud * .4;`,
   // pavers
   `float gT = gA.g * .5 + gB.r * .5; diffuseColor.rgb *= mix( vec3( .74, .73, .7 ), vec3( 1.1, 1.09, 1.06 ), gT );
@@ -198,6 +200,8 @@ const GROUND_TONE = [
    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.3, 1.1, .6 ), smoothstep( .52, .8, gA.b ) * .5 );
    diffuseColor.rgb *= 1. - smoothstep( .62, .9, gB.b ) * .3;`
 ];
+// asphalt with traffic on it: the wheels' tracks in each lane are smoother and a little darker, the middle of the lane is oiled
+GROUND_TONE.push( GROUND_TONE[ 0 ] + ` { float u = vGXZ.x - 3. * floor( vGXZ.x / 3. + .5 ), t = exp( - pow( ( abs( u ) - .78 ) / .3, 2. ) ) * ( .55 + gB.g * .6 ); gSlk = t * .2; diffuseColor.rgb *= 1. - t * .1 - .07 * exp( - u * u / .05 ) * gB.b; }`);
 export function uneven(mat, kind) {
   if (!GROUND.noise.value) GROUND.noise.value = noiseTex();
   mat.onBeforeCompile = sh => {
@@ -205,8 +209,8 @@ export function uneven(mat, kind) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGXZ;\nuniform float uGScroll;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\t{ vec4 gw = modelMatrix * vec4( position, 1. ); vGXZ = vec2( gw.x, uGScroll - gw.z ); }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGXZ;\nuniform sampler2D tGNoise;\nuniform float uGWet;')
-      .replace('#include <map_fragment>', `#include <map_fragment>\n\tvec3 gA = texture2D( tGNoise, vGXZ / 96. ).rgb, gB = texture2D( tGNoise, vGXZ / 19.2 + .37 ).rgb; float gPud = 0.;\n\t${GROUND_TONE[kind]}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .03, gPud );')
+      .replace('#include <map_fragment>', `#include <map_fragment>\n\tvec3 gA = texture2D( tGNoise, vGXZ / 96. ).rgb, gB = texture2D( tGNoise, vGXZ / 19.2 + .37 ).rgb; float gPud = 0., gSlk = 0.;\n\t${GROUND_TONE[kind]}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor * ( 1. - gSlk ), .03, gPud );')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( mix( normal, nonPerturbedNormal, gPud ) );');
   };
   mat.customProgramCacheKey = () => 'uneven' + kind;

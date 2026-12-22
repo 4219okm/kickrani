@@ -1,11 +1,12 @@
 /* 킥라니 — the lines to ride on the 판교 loop: launch ramps and rails, laid out by the metre so that they can be learnt, with a run of
    coffee over each ramp. The footbridge's and the boardwalk's own handrails are rails too; on the roads there are guard rails at the kerb
    and along the centre line. The layout is plain numbers (tests/unit/lines.test.mjs); createLines puts it on the street as it comes near. */
+import { besides } from './junctions.js';
 export const HOLD = { bridge: 1.15, deck: 1.15, guard: .82, log: .62 };   // how high each kind of rail's top is over the way
 const NAMES = { bridge: '육교 난간', deck: '데크 난간', guard: '가드레일', log: '통나무 난간' };
 
 // CO: what the course knows of itself (js/course.js). Returns features in order along the loop: {k: 'ramp', d, off, big} or {k: 'rail', kind, d, len, off, h, made}
-export function layout(CO) {
+export function layout(CO, J = []) {   // J: the junctions, which stay free (js/junctions.js)
   const out = [], S = CO.S, SG = CO.SEGS, rail = (kind, d, len, off, made) => out.push({ k: 'rail', kind, name: NAMES[kind], d, len, off, h: HOLD[kind], made: made ? 1 : 0 }), ramp = (d, off, big) => out.push({ k: 'ramp', d, off, big: big ? 1 : 0 });
   // the handrails that are there already
   { const b = SG.filter(s => s.bridge), a = b[0].d0 + 6, e = b[b.length - 1].d1 - 8; for (const s of [-1, 1]) rail('bridge', a, e - a, s * 1.93); }
@@ -13,7 +14,8 @@ export function layout(CO) {
   // the square: over the two streets that cross it, in front of everybody
   ramp(S(74), 0, 1); ramp(S(196), -1.6, 0); ramp(S(276), 0, 1); ramp(S(596), 0, 0);
   // the roads: a rail, a ramp, a rail on the other side, a big ramp; the ramps stand on the lane lines, between the cars
-  const road = (a, b, k0) => { let d = a, k = k0; const SEQ = [() => { ramp(d, 1.5); return 95; }, () => { rail('guard', d, 46, 4.3, 1); return 125; }, () => { ramp(d, -1.5, 1); return 120; }, () => { rail('guard', d, 58, -4.3, 1); return 140; }, () => { ramp(d, 1.5, 1); return 72; }, () => { rail('guard', d, 40, 4.3, 1); return 130; }];
+  const at = (d, len) => besides(d, len, J);
+  const road = (a, b, k0) => { let d = a, k = k0; const SEQ = [() => { ramp(at(d), 1.5); return 95; }, () => { rail('guard', at(d, 46), 46, 4.3, 1); return 125; }, () => { ramp(at(d), -1.5, 1); return 120; }, () => { rail('guard', at(d, 58), 58, -4.3, 1); return 140; }, () => { ramp(at(d), 1.5, 1); return 72; }, () => { rail('guard', at(d, 40), 40, 4.3, 1); return 130; }];
     while (d < b - 70) d += SEQ[k++ % SEQ.length](); };
   let k = 0;
   for (const s of SG) {
@@ -29,7 +31,7 @@ export const EASE = 2.2;
 export function railTop(r, u) { const e = Math.max(0, Math.min(1, u / EASE, r.made ? (r.len - u) / EASE : 1)); return r.made ? r.h * e * (2 - e) : r.h; }
 
 export function createLines(ctx) {
-  const { CO, THREE, place, addDyn, addItem, ACT, mat } = ctx, L = layout(CO); let n = 0, lap = 0, near = [];
+  const { CO, THREE, place, addDyn, addItem, ACT, mat } = ctx, L = layout(CO, ctx.junctions); let n = 0, lap = 0, near = [];
   const geo = r => {   // a made rail: a round top on posts, a beam under it on the road, following the way
     const g = new THREE.Group(), T = CO.wrap ? 1 : 0, A = r.d, pts = [], Y = d => CO.py(d), at = (d, y, o = 0) => { const sx = CO.slopeX(d), l = Math.hypot(1, sx); return new THREE.Vector3(CO.px(d) + (r.off + o) / l, Y(d) + y, -(d - A) + (r.off + o) * sx / l); };
     for (let u = 0; u <= r.len + .001; u += u < EASE || u > r.len - EASE - .4 ? .3 : 1.5) pts.push(at(A + Math.min(u, r.len), railTop(r, u) - .045));

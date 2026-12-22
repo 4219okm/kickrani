@@ -70,7 +70,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `assets/` | 텍스처(jpg), 모델·HDRI(base64 `.txt`: 호스팅이 바이너리를 막아서 메모리에서 디코딩) |
 
 ## 에셋 출처
-- HDRI, 아스팔트·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
+- HDRI, 아스팔트(`clean_asphalt`)·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
 - 광장 바닥(`plaza_*`)과 유리 건물 외벽(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
 - 하늘 사진(`assets/sky`)과 나무 스캔(`assets/tree`): [Poly Haven](https://polyhaven.com) (CC0). `tools/sky.py`, `tools/trees/bake.mjs`로 줄여서 넣었습니다.
 - 운중천 산책로의 잔디(`Grass004`): [ambientCG](https://ambientcg.com) (CC0), 냇바닥 자갈(`ganges_river_pebbles`)과 돌(`mossy_rock`): Poly Haven (CC0)
