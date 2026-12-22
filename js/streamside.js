@@ -87,7 +87,7 @@ function materials() {
   };
   const willow = C.leaves[1].clone(); willow.onBeforeCompile = C.leaves[1].onBeforeCompile; willow.customProgramCacheKey = C.leaves[1].customProgramCacheKey; willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
   return {
-    ground, trail, willow, blossom: leaf([['color', '#f0b3bd'], ['color-dodge', '#c6babb'], ['screen', '#6d5c60']], 0xffece4, 1.05), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
+    ground, trail, willow, blossom: leaf([['color', '#e2587f'], ['color-dodge', '#a8989c'], ['screen', '#4a2a36']], 0xffd6de, 1), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: .85 }), water: waterMat(T.pebble), bird: birdMat(), sign: signMat(), mist: mistMat()
   };
 }
@@ -183,7 +183,7 @@ function strip(f, h, rows, parts, skirt, mat) {
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
 }
 function trails(out) {
-  const H = WAY.HALF, white = [1.15, 1.15, 1.12], red = [.4, .075, .058], green = [.27, .335, .27], yel = [1.2, .78, .07], rows = [];
+  const H = WAY.HALF, white = [1.15, 1.15, 1.12], red = [.29, .062, .047], green = [.27, .335, .27], yel = [1.2, .78, .07], rows = [];
   for (let d = WAY.IN - 4; d < WAY.OUT + 4; d += 5) rows.push(d, d + 2, d + 3.5); rows.push(WAY.OUT + 4);
   const dash = d => (Math.round((d - WAY.IN + 4) * 2) / 2) % 5 < 1.9 ? yel : red;
   out.add(strip(WAY.x, d => WAY.y(d) + .022, rows, [[-H, -H + .1, white], [-H + .1, -1.17, red], [-1.17, -1.07, dash], [-1.07, -.05, red], [-.05, .05, white], [.05, H - .1, green], [H - .1, H, white]], .4, M.trail));
@@ -273,9 +273,11 @@ function plants(out, r) {
     for (let i = 0, n = len * (MOB ? 20 : 52); i < n; i++) { const d = d0 + r() * len, X = WAY.x(d), t = r(), x = t < .42 ? mix(WAY.EDGE + .5, X - 2.8, r()) : t < .74 ? X + 2.8 + Math.pow(r(), 1.5) * 20 : t < .86 ? X - 2.8 - r() * r() * 5 : X + 20 + r() * 26, a = WAY.water(x, d).a, k = patch(x, d); if (a < .1 || r() > .05 + sm((k - .02) / .3) * .95) continue; const h = (.2 + r() * .22 + .4 * sm((k - .15) / .6)) * (Math.abs(x - X) < 4 ? .75 : 1); put(x, d, .55 + r() * .5, h, Math.floor(r() * 4), .78 + r() * .34, r() < .1 ? .8 : .08); }
     // reeds along the water: tall on the far side, lower toward the trail so that the water shows
     for (const p of WAY.LINE) { if (p.d < d0 || p.d >= d0 + len || p.x > 110 || p.s < 6) continue;
-      for (const e of [-1, 1]) { const k = .5 + .5 * Math.sin(p.s / 8.3 + e * 1.7) * Math.sin(p.s / 21 + e), n = (MOB ? 1.6 : 3.6) * (e < 0 ? .5 + k * 1.2 : .15 + k * k * 1.7); for (let i = 0; i < n; i++) { if (i + r() > n) break; const x = p.x + e * (p.w - .1 + r() * 1.4), d = p.d + (r() - .5) * 1.6, h = (e < 0 ? .75 + r() * r() * 1.25 : .5 + r() * .6) * (.7 + .5 * k); if (WAY.water(x, d).a > -.2) put(x, d, .7 + r() * .5, h, r() < .12 ? 6 : Math.floor(r() * 4), .7 + r() * .4, r() < .2 ? .6 : .1); } } }
+      for (const e of [-1, 1]) { const k = .5 + .5 * Math.sin(p.s / 8.3 + e * 1.7) * Math.sin(p.s / 21 + e), n = (MOB ? 3 : 6) * (e < 0 ? .55 + k * 1.2 : .12 + k * k * 1.8); for (let i = 0; i < n; i++) { if (i + r() > n) break; const x = p.x + e * (p.w - .1 + r() * (e < 0 ? 3 : 2.2)), d = p.d + (r() - .5) * 1.6, h = (e < 0 ? 1 + r() * r() * 1.2 : .7 + r() * .75) * (.7 + .5 * k); if (WAY.water(x, d).a > -.2) put(x, d, .7 + r() * .5, h, r() < .12 ? 6 : Math.floor(r() * 4), .7 + r() * .4, r() < .2 ? .6 : .1); } } }
     // flowers in drifts, stands of silver grass on the shoulder
     for (let p = 0; p < 7; p++) { const d = d0 + r() * len, X = WAY.x(d), e = r(), x = e < .45 ? X + 3.2 + r() * 6 : e < .7 ? X - 3.2 - r() * 3 : WAY.EDGE + 2 + r() * 5, cell = r() < .6 ? 4 : 5; for (let i = 0, n = 14 + r() * 16; i < n; i++) { const a = x + (r() + r() - 1) * 2.4, b = d + (r() + r() - 1) * 5; if (WAY.water(a, b).a > .8) put(a, b, .24 + r() * .1, .15 + r() * .13, cell, 1, 1); } }
+    // stands of silver grass, taller than a child, up the slope beyond the trail
+    for (let p = 0; p < (MOB ? 5 : 8); p++) { const d = d0 + r() * len, X = WAY.x(d), x = X + 5.5 + r() * 9, L = 5 + r() * 9; for (let i = 0, n = L * (MOB ? 3 : 6); i < n; i++) { const b = d + (r() - .5) * L * 2, a = x + (r() + r() - 1) * 1.8 + WAY.x(b) - X; if (Math.abs(a - WAY.x(b)) < 4.2) continue; put(a, b, .7 + r() * .6, 1.05 + r() * .85, r() < .4 ? 6 : Math.floor(r() * 4), .72 + r() * .3, r() < .4 ? .8 : .16); } }
     for (let p = 0; p < 4; p++) { const d = d0 + r() * len, x = WAY.rim(d) - 3 + r() * 5; for (let i = 0; i < 8; i++) put(x + (r() - .5) * 2.4, d + (r() - .5) * 3, .8 + r() * .5, .9 + r() * .7, 6, .95, 1); }
     const g = F.done(); if (g) for (const c of [...g.children]) out.add(c);
   }
@@ -308,7 +310,8 @@ function bushes(out, r) {
   heap(y, D + 166, D + 196, () => WAY.EDGE + 2.6, 1.7, .5); heap(y, D + 206, D + 238, () => WAY.EDGE + 2.8, 1.7, .52); heap(y, D + 392, D + 420, d => WAY.rim(d) + .4, 1.6, .56); heap(y, D + 428, D + 462, d => WAY.rim(d) + .2, 1.6, .56); heap(y, D + 100, D + 118, d => WAY.rim(d) + 1, 1.8, .5);
   heap(g, D + 60, D + 150, d => WAY.rim(d) + 1, 6, .5); heap(g, D + 200, D + 390, d => WAY.rim(d) + 2.6, 7, .5); heap(g, D + 250, D + 500, () => WAY.EDGE + 2.4, 8, .42); heap(g, D + 470, D + 600, d => WAY.rim(d) + 2, 6, .5); heap(g, D + 230, D + 480, d => WAY.x(d) + 9 + r() * 4, 21, .3); heap(g, D + 70, D + 104, () => WAY.EDGE + 3, 5, .4);
   heap(g, D + 90, D + 500, d => WAY.x(d) + 13 + r() * 7, 13, .34); heap(g, D + 130, D + 500, d => { const p = WAY.LINE.find(q => q.d >= d); return p.x - p.w - 1.7; }, 9, .3);
-  inst(out, CITY.crown(3), M.forsythia, y, !MOB); inst(out, CITY.crown(4), C.hedge, g, !MOB);
+  for (const o of y) { o[3] = o[2] * .3; o[5] = -o[2] * .32; } inst(out, CITY.crown(3), M.forsythia, y, false);   // golden coreopsis: low drifts, not bushes
+  inst(out, CITY.crown(4), C.hedge, g, !MOB);
 }
 // the trees along the banks' tops, handed out for the street's own drawing of trees (city.js drawBatched), a stretch at a time
 function treesAt(d0, d1) {

@@ -75,7 +75,7 @@ export function leafMat(map, alpha, nor, tint, wind) {
   m.alphaToCoverage = true; m.normalScale.set(.85, .85);
   m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: alpha, alphaTest: .4, side: THREE.DoubleSide });
   const LB = THREE.ShaderChunk.lights_fragment_begin, cut = LB.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), head = LB.slice(0, cut), tail = LB.slice(cut).replace('RE_Direct( directLight,', `{ float thr = saturate( dot( geometryViewDir, - directLight.direction ) ), wrap = saturate( .35 - .65 * dot( geometryNormal, directLight.direction ) );
-			reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * 1.1 + wrap * .5 ) * RECIPROCAL_PI * vColor.r; }
+			reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .7 + wrap * .34 ) * RECIPROCAL_PI * vColor.r; }
 		RE_Direct( directLight,`);
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = wind; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;

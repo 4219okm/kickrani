@@ -221,12 +221,12 @@ function interior(K, type, x0, x1, zb, zi, y0, yc, q = {}) {
 
 /* ---------- a shop house: three bays on the ground floor, flats above ---------- */
 const SPEC = {
-  cafe: { W: 11, floors: 3, wall: 'red', trim: 0x1c1e21, stone: 0xcbc5b8, wood: 0xd9a878, awn: [0, 1, 2, 3], balcony: 1, roof: 'garden', sign: ['#1c1e21', '#f6ead2'], names: ['카페 판교', '백현 커피집', '카페 운중', '동네 커피', '아침 카페'], enter: 1 },
-  bakery: { W: 9, floors: 2, wall: 'cream', trim: 0x6b3a2a, stone: 0xf1e7d2, wood: 0xb98a5a, awn: [1], roof: 'plain', sign: ['#6b3a2a', '#f6ead2'], names: ['빵굽는 판교', '운중 빵집', '동네 빵집'], enter: 1 },
-  books: { W: 10, floors: 3, wall: 'char', trim: 0x23262b, stone: 0x8d8a84, wood: 0x8a6a4a, roof: 'plain', sign: ['#e8e2d2', '#23262b'], names: ['백현 서점', '골목 책방', '동네 책방'] },
-  flowers: { W: 8, floors: 2, wall: 'sage', trim: 0xf1efe6, stone: 0xf1efe6, wood: 0xc9a878, awn: [0], roof: 'garden', sign: ['#2f4a3a', '#f3efe2'], names: ['동네 꽃집', '판교 꽃집', '운중 화원'] },
-  store: { W: 12, floors: 4, wall: 'tile', trim: 0x2a2d33, stone: 0xd8d8d4, wood: 0xcbb89a, roof: 'plain', sign: ['#1f6b4a', '#ffffff'], names: ['편의점', '판교 마트', '24시 편의점'] },
-  ramen: { W: 9, floors: 3, wall: 'timber', trim: 0x1a1512, stone: 0x4a443e, wood: 0x8a5a3a, balcony: 1, roof: 'plain', sign: ['#1a1512', '#f2e6cf'], names: ['백현 라멘집', '국수집', '판교 우동', '밤참 국수'] }
+  cafe: { W: 11, floors: 3, wall: 'red', trim: 0x1c1e21, stone: 0xcbc5b8, wood: 0xd9a878, awn: [0, 1, 2, 3], balcony: 1, roof: 'garden', sign: ['#1c1e21', '#f6ead2'], names: ['카페', '커피', '커피 · 디저트', '로스터리', '브런치'], enter: 1 },
+  bakery: { W: 9, floors: 2, wall: 'cream', trim: 0x6b3a2a, stone: 0xf1e7d2, wood: 0xb98a5a, awn: [1], roof: 'plain', sign: ['#6b3a2a', '#f6ead2'], names: ['빵집', '베이커리', '갓 구운 빵'], enter: 1 },
+  books: { W: 10, floors: 3, wall: 'char', trim: 0x23262b, stone: 0x8d8a84, wood: 0x8a6a4a, roof: 'plain', sign: ['#e8e2d2', '#23262b'], names: ['서점', '책방', '중고 책'] },
+  flowers: { W: 8, floors: 2, wall: 'sage', trim: 0xf1efe6, stone: 0xf1efe6, wood: 0xc9a878, awn: [0], roof: 'garden', sign: ['#2f4a3a', '#f3efe2'], names: ['꽃집', '화원', '꽃 · 화분'] },
+  store: { W: 12, floors: 4, wall: 'tile', trim: 0x2a2d33, stone: 0xd8d8d4, wood: 0xcbb89a, roof: 'plain', sign: ['#1f6b4a', '#ffffff'], names: ['편의점', '슈퍼마켓', '24시 편의점'] },
+  ramen: { W: 9, floors: 3, wall: 'timber', trim: 0x1a1512, stone: 0x4a443e, wood: 0x8a5a3a, balcony: 1, roof: 'plain', sign: ['#1a1512', '#f2e6cf'], names: ['라멘', '국수', '우동', '칼국수'] }
 };
 export const SHOP_TYPES = Object.keys(SPEC);
 function houseTpl(type) {
@@ -418,8 +418,8 @@ export const cafeHouse = (side, name) => shopHouse(side, 'cafe', name);
 export const BAY = { W: 12, H: 5.75, head: 4.4 };
 const BAYS = {
   fashion: { band: 0x23262b, sign: ['#23262b', '#f2efe6'], names: ['여성 캐주얼', '남성 정장', '캐주얼 의류'] }, fashion2: { type: 'fashion', accent: 0xd9c7b8, band: 0xe8e2d6, sign: ['#e8e2d6', '#23262b'], names: ['리넨 · 니트', '홈 패브릭'] },
-  beauty: { band: 0xf0d5d9, sign: ['#f0d5d9', '#7a2f45'], names: ['화장품', '판교 뷰티'] }, books: { band: 0x3d423e, sign: ['#3d423e', '#e8e2d2'], names: ['서점', '판교 문고'] },
-  cafe: { band: 0x5a4030, sign: ['#5a4030', '#f6ead2'], names: ['카페 아트리움', '커피 바'] }, bakery: { band: 0xe9d9bb, sign: ['#e9d9bb', '#6b3a2a'], names: ['베이커리', '갓 구운 빵'] },
+  beauty: { band: 0xf0d5d9, sign: ['#f0d5d9', '#7a2f45'], names: ['화장품', '향수'] }, books: { band: 0x3d423e, sign: ['#3d423e', '#e8e2d2'], names: ['서점', '문구'] },
+  cafe: { band: 0x5a4030, sign: ['#5a4030', '#f6ead2'], names: ['카페', '커피 바'] }, bakery: { band: 0xe9d9bb, sign: ['#e9d9bb', '#6b3a2a'], names: ['베이커리', '갓 구운 빵'] },
   flowers: { band: 0x2f4a3a, sign: ['#2f4a3a', '#f3efe2'], names: ['꽃 시장', '꽃집'] }
 };
 export const BAY_TYPES = Object.keys(BAYS);

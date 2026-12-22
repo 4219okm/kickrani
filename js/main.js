@@ -40,6 +40,7 @@ import { Orders, FALL, drain } from './orders.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
 import { thin } from './thin.js';
+import * as CROWD from './crowd.js';
 import * as ROAD from './roads.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
@@ -108,7 +109,7 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
 // morning in the square, noon by the cafe street, a long low sun over 테크노밸리, dusk on 판교로, and the night on the way back
-const DAY_T = [[0, .16], [900, .2], [2400, .34], [4200, .46], [4850, .545], [5500, .59], [5850, .66], [6080, .73], [PG.LEN, .8], [PG.LEN + 280, .92], [PG.LEN + 390, .97], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
+const DAY_T = [[0, .16], [900, .2], [2400, .32], [4200, .42], [4850, .46], [5500, .505], [5850, .565], [6080, .62], [PG.LEN, .7], [PG.LEN + 280, .9], [PG.LEN + 390, .97], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
 function dayT(d) {
   const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
@@ -265,8 +266,8 @@ function buildGround() {
   { const m = {}; for (const k in grass) { const t = grass[k].clone(); if (grass[k].image) t.needsUpdate = true; else grass[k].userData.clones.push(t); m[k] = t; }
     CITY.C.mound = GFX.uneven(new THREE.MeshStandardMaterial({ ...m, color: 0xb8c8a8 }), 2); }
   for (const x of [4.6, -13.6]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.24, .18, PLANE_L, 1, 1, PLANE_N), CITY.C.concrete); c.position.set(x, .09, PLANE_Z); c.receiveShadow = true; c.castShadow = false; scene.add(c); }
-  // bike lane marking (white dashes) on the red lane
-  const bl = TX.canvasTex(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(245,245,240,.85)'; g.fillRect(w / 2 - 3, 0, 6, h * .5); }, { repeat: 1 });
+  // bike lane marking on the red lane: yellow dashes down the middle, as where both directions share it
+  const bl = TX.canvasTex(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(222,172,42,.9)'; g.fillRect(w / 2 - 3, 0, 6, h * .5); }, { repeat: 1 });
   bl.repeat.set(1, PLANE_L / 6); scrollers.push({ t: bl, per: 1 / 6 });
   const bp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, PLANE_L, 1, PLANE_N).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: bl, transparent: true, depthWrite: false, roughness: .6 }));
   bp.position.set(5.7, .172, PLANE_Z); scene.add(bp);
@@ -374,7 +375,7 @@ function clearOfSets(d, r = 45) { for (let k = -r; k <= r; k += 10) { const s = 
 function sideFree(s, z) { return !CO.blocked(s, dist - z); }
 function dispose(o) { scene.remove(o); if (o.userData.reuse) return; if (o.userData.knoll) { const i = knolls.indexOf(o); if (i >= 0) knolls.splice(i, 1); } if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
 const side = { '-1': 0, '1': 0 }; let propNext = 0, lampFlip = 0, decoNext = 0, farNext = 0, treeNext = 0;
-const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '판교 타워', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
+const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '업무동', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
 const SHOPMIX = ['cafe', 'cafe', 'cafe', 'bakery', 'bakery', 'books', 'flowers', 'store', 'ramen', 'ramen'], lastShop = { '-1': '', '1': '' };
 function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
@@ -488,7 +489,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   STREAM.init({ mob: MOB, uneven: GFX.uneven, tex: { lawn: TL('grass_004_diff.jpg'), lawnN: TL('grass_004_nor.jpg'), pebble: TL('ganges_river_pebbles_diff.jpg'), rock: TL('mossy_rock_diff.jpg') } }); PIECES.push(...STREAM.pieces());   // 운중천 산책로
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
-  PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
+  PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페'); g.userData.lobby = { side: 1, d, name: '카페', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
   PIECES.push(...PR.init({ mob: MOB }));   // the cafe street
@@ -814,6 +815,12 @@ function thinDyn(o) {
   const l = []; o.g.traverse(m => { const g = m.geometry; if (!m.isMesh || !g.index || g.index.count < 1500 || g.userData.own) return; l.push([m, g]); if (!thinned.has(g)) { thinned.add(g); THINJ.push(g); } });
   if (l.length) { o.thin = l; o.lod = 0; o.near = NEARK * (o.g.userData.len ? 2.6 : o.t === 'item' ? .8 : 1.15); }
 }
+// the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
+const CROWDENV = { on: true, night: 0, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d),
+  clear(x, d, r) {
+    const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
+    if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1);
+  } };
 function thinTick() {
   if (THINJ.length) { const g = THINJ.shift(); g.userData.far = [g, thin(g, .25, .015), thin(g, .11, .04)]; }
   for (const o of dyn) { if (!o.thin) continue; const p = o.g.position, d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) / o.near, k = d > (o.lod === 2 ? 2.4 : 2.6) ? 2 : d > (o.lod ? .92 : 1) ? 1 : 0; if (k === o.lod) continue;
@@ -840,7 +847,7 @@ function spawnTraffic(ours, z = SP, lane) {
   if (CO.crossNear(dist)) return null;
   const g = isBus ? ACT.bus(null, ACT.busKind(bu)) : ACT.car({});
   g.rotation.y = Math.PI; const l = pick([-6, -9, -12]); g.position.set(l, 0, z);
-  return addDyn({ g, t: 'oncoming', v: -rnd(12, 19), x: l });
+  rnd(12, 19); ROAD.flowTake(l, dist - z); return addDyn({ g, t: 'oncoming', v: -ROAD.flowV(l), x: l });
 }
 // the road ends at the station square and at the pond park: cars going there turn off to their right into the street across (js/plaza.js)
 function leaveRoad(o, dt) {
@@ -1739,7 +1746,7 @@ function stepIn(dt) {
   // spawning
   nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : 1); }
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
-  nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(.6, 2.2); }
+  nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(2.4, 5); }   // the rest of the stream is drawn (ROAD.flow)
   // dynamic actors
   { const cars = dyn.filter(o => (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead);
     for (const a of cars) for (const b of cars) { if (a === b || Math.abs(a.g.position.x - b.g.position.x) > 1.6) continue; const gap = a.g.position.z - b.g.position.z - (a.g.userData.len + b.g.userData.len) / 2; if (gap > 0 && gap < 5 && a.v > b.v) a.v = b.v; } }
@@ -2542,7 +2549,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  thinTick(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  thinTick(); ROAD.flow(dist, odt, TW.active()); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -2580,6 +2587,7 @@ Promise.all(loads).then(async () => {
   if (AS.tufts) CITY.setTufts(...AS.tufts);
   if (AS.trees) CITY.setTrees(...AS.trees);
   PR.build({ tex: { grass, planks, asphalt, brick, ...cafeTex }, uneven: GFX.uneven });
+  CROWD.init({ scene, mob: MOB });
   rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();
@@ -2605,7 +2613,7 @@ Promise.all(loads).then(async () => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },

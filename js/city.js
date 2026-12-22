@@ -286,7 +286,7 @@ export function setTrees(data, leaf, alpha, nor, bark, twig) {
   SCAN.data = data; for (const t of [leaf, alpha, nor]) t.anisotropy = 4;
   C.bark = new THREE.MeshStandardMaterial({ map: barkSheet(bark.image, twig.image), roughness: .95 }); bark.dispose(); twig.dispose();
   // two greens of a zelkova, a yellower ginkgo, a deeper green
-  C.leaves = [0xffffff, 0xdfeccb, 0xfff2a8, 0xc9dcc0].map(c => leafMat(leaf, alpha, nor, new THREE.Color(c).multiplyScalar(1.35), C.wind));
+  C.leaves = [0xffffff, 0xdfeccb, 0xeff2bc, 0xc9dcc0].map(c => leafMat(leaf, alpha, nor, new THREE.Color(c).multiplyScalar(1.06), C.wind));
   C.hedge = leafMat(leaf, alpha, nor, new THREE.Color(0xc4dcb4).multiplyScalar(1.15), C.wind); crowns.length = 0;
 }
 // bg: a background tree, away from where anyone rides or walks. What it returns is only a marker: where the tree stands, its
@@ -375,7 +375,7 @@ export function drawBatched(list, cam, sun) {
       const q = u.prop, M = PROPS[q.k]; if (!M) continue;
       _tsp.center.set(p.x + q.c[0], p.y + q.c[1], p.z + q.c[2]); _tsp.radius = q.r;
       if (_tsp.center.distanceTo(_tc) > q.far || !seen()) continue;
-      const pf = _tsp.center.distanceTo(_tc) - q.r > (PROPS.mob ? 14 : 38), b = batch('prop' + q.k + (pf ? 'f' : ''), pf ? M.far : M.geo, M.mat, { cast: M.cast, recv: 1 });
+      const pf = _tsp.center.distanceTo(_tc) - q.r > (PROPS.mob ? 14 : 38), b = batch('prop' + q.k + (pf ? 'f' : ''), pf ? M.far || (M.far = farOf(M.geo)) : M.geo, M.mat, { cast: M.cast, recv: 1 });
       // an item's fifth number leans it over to its left about its own length (a scooter on its stand)
       for (const [x, y, z, ry, lean] of q.items) add(b, _tm.compose(_tp.set(p.x + x, p.y + y, p.z + z), lean ? _tq.setFromEuler(_te.set(0, ry, lean, 'YXZ')) : _tq.setFromAxisAngle(_ty, ry), _ts.set(1, 1, 1)));
     }
@@ -437,6 +437,8 @@ export function propOf(s) {
   const t = s.tex || {}, orm = t.ormMap || null;
   return { geo, mat: new THREE.MeshStandardMaterial({ map: t.map || null, normalMap: t.normalMap || null, roughnessMap: orm || t.roughnessMap || null, metalnessMap: orm, roughness: 1, metalness: orm ? 1 : 0 }) };
 }
+// how a model is drawn in the distance (js/thin.js)
+const farOf = geo => geo.index && geo.index.count > 1500 ? thin(geo, .25, .02) : geo;
 // src: name -> such a model;
 // mob: on a phone the bikes and the parked scooters cast no shadow (they are the most triangles of anything on the pavement)
 export function setProps(src, mob) {
@@ -446,7 +448,7 @@ export function setProps(src, mob) {
     const { geo, mat } = p;
     if (k === 'bins') { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; }   // the slots open onto an inside the model left out
     if (k === 'hydrant') { mat.roughnessMap = null; mat.roughness = .42; }   // its paint came out as a mirror
-    PROPS[k] = { geo, far: geo.index.count > 1500 ? thin(geo, .25, .02) : geo, mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
+    PROPS[k] = { geo, far: farOf(geo), mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
   }
   for (const d in LAMPS) delete LAMPS[d];   // the lights take the model from now on
 }

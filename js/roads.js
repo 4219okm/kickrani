@@ -294,7 +294,7 @@ const cabinets = (S, x, z, n, s) => { for (let i = 0; i < n; i++) { const w = i 
 const MASTS = [[5.6, -11.2, -Math.PI / 2, 1], [-14.6, 11.2, Math.PI / 2, 1], [-15.5, -9.8, 0, 0], [6.5, 9.8, Math.PI, 0]], REACH = [3.769, 4.375, 4.982, 5.595, 6.202];
 
 /* ---------- the blue signs over the road ---------- */
-// up, right, left: [Korean, English] of where each way leads; no: the number on the green shield. A pole on the right pavement, its arm over the lanes
+// up, right, left: [Korean, English] of where each way leads; no: the number of the provincial road to the right (a yellow plate with blue figures). A pole on the right pavement, its arm over the lanes
 const EN = { '판교역': 'Pangyo Stn', '판교역로': 'Pangyoyeok-ro', '동판교로': 'Dongpangyo-ro', '서현로': 'Seohyeon-ro', '서현': 'Seohyeon', '분당': 'Bundang', '대왕판교로': 'Daewangpangyo-ro', '판교로': 'Pangyo-ro', '분당내곡로': 'Bundangnaegok-ro', '운중천': 'Unjungcheon', '백현동': 'Baekhyeon-dong', '백현동 카페거리': 'Baekhyeon Café St', '운중천 산책로': 'Unjungcheon Trail', '판교테크노밸리': 'Pangyo Techno Valley', '삼평동': 'Sampyeong-dong', '운중동': 'Unjung-dong', '탄천': 'Tancheon', '서울': 'Seoul', '성남시청': 'Seongnam City Hall' };
 const SIGNS = [[1010, '백현동', '동판교로', '판교역'], [1290, '백현동 카페거리', '서현', null], [1535, '백현동 카페거리', null, '운중동'], [2425, '동판교로', '서현', '판교역로', 57], [2715, '운중천', '서현', '백현동'], [3025, '운중천', '분당', null], [3275, '운중천', '서현로', '판교역', 57], [3520, '운중천', '분당', '삼평동'], [3762, '대왕판교로', '탄천', '삼평동'], [3985, '운중천 산책로', '탄천', '판교역'], [5245, '판교로', '분당', '삼평동', 57], [5580, '판교역로', '서현', '운중동'], [5850, '판교역', '삼평동', '분당내곡로', 57], [6112, '판교역', '판교로', '서울'], [6480, '판교역', '서현', '성남시청']];
 function signTex(up, right, left, no) {
@@ -306,11 +306,11 @@ function signTex(up, right, left, no) {
     if (sides) {   // the ways as a drawing: straight on, and off to the sides
       g.lineWidth = 34; g.strokeStyle = '#f4f6f8'; g.beginPath(); g.moveTo(cx, base); g.lineTo(cx, 236); g.stroke(); tri(cx, 186, 0);
       g.lineWidth = 26; if (right) { g.beginPath(); g.moveTo(cx, yb); g.lineTo(cx + 96, yb); g.stroke(); tri(cx + 142, yb, 1); } if (left) { g.beginPath(); g.moveTo(cx, yb); g.lineTo(cx - 96, yb); g.stroke(); tri(cx - 142, yb, -1); }
-      word(up, cx + (no ? 60 : 0), 76, no ? 560 : 860, 92); if (right) word(right, 838, yb - 30, 330, 80); if (left) word(left, 186, yb - 30, 330, 80);
-      if (no) shield(cx - 330, 84, no);
-    } else { g.lineWidth = 40; g.beginPath(); g.moveTo(150, 420); g.lineTo(150, 190); g.stroke(); tri(150, 130, 0, 1.3); word(up, 590, 200, 720, 150); if (no) shield(870, 420, no); }
+      word(up, cx, 76, 860, 92); if (right) word(right, 838, yb - 30, 330, 80); if (left) word(left, 186, yb - 30, 330, 80);
+      if (no) shield(838, yb - 128, no);
+    } else { g.lineWidth = 40; g.beginPath(); g.moveTo(150, 420); g.lineTo(150, 190); g.stroke(); tri(150, 130, 0, 1.3); word(up, 590, 200, 720, 150); }
     function tri(x, y, d, s = 1) { g.save(); g.translate(x, y); g.rotate(d * Math.PI / 2); g.beginPath(); g.moveTo(0, -30 * s); g.lineTo(44 * s, 62 * s); g.lineTo(0, 46 * s); g.lineTo(-44 * s, 62 * s); g.closePath(); g.fill(); g.restore(); }
-    function shield(x, y, n) { g.save(); g.fillStyle = '#1d7a45'; g.strokeStyle = '#f4f6f8'; g.lineWidth = 7; g.beginPath(); g.roundRect(x - 62, y - 44, 124, 88, 40); g.fill(); g.stroke(); g.fillStyle = '#f4f6f8'; g.font = `800 58px ${font}`; g.fillText(n, x, y + 3); g.restore(); }
+    function shield(x, y, n) { g.save(); g.fillStyle = '#f2c21a'; g.strokeStyle = '#143f86'; g.lineWidth = 7; g.beginPath(); g.roundRect(x - 62, y - 40, 124, 80, 12); g.fill(); g.stroke(); g.fillStyle = '#143f86'; g.font = `800 60px ${font}`; g.fillText(n, x, y + 3); g.restore(); }
   });
   return t;
 }
@@ -376,7 +376,7 @@ function build() {
   cars();
 }
 // the cars that wait in the side streets and stand along them: each model with one paint is one mesh (body and wheels), its near and its far form
-const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['citycar', 'silver'], ['bigsuv', 'black'], ['truck', 'white']];
+const SHAPES = []; const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['citycar', 'silver'], ['bigsuv', 'black'], ['truck', 'white']];
 function cars() {
   CARS = [];
   { const t = TX.canvasTex(64, 128, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.max(0, 1 - Math.pow(Math.abs(x / w - .5) * 2, 5)) * Math.max(0, 1 - Math.pow(Math.abs(y / h - .5) * 2, 9)); im.data[(y * w + x) * 4 + 3] = 225 * a; } g.putImageData(im, 0, 0); });
@@ -387,6 +387,7 @@ function cars() {
     c.traverse(m => { if (!m.isMesh || m.material !== body.material) return; const a = m.geometry.attributes, b = p.length / 3; nm.getNormalMatrix(m.matrixWorld); for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrixWorld); p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); n.push(v.x, v.y, v.z); t.push(a.uv.getX(i), a.uv.getY(i)); } for (let i = 0; i < m.geometry.index.count; i++) ix.push(m.geometry.index.getX(i) + b); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix);
     const N = lighter(g, O.mob ? .22 : .5, O.mob ? .012 : .006), F = lighter(g, O.mob ? .07 : .12, .05), won = N !== g;
+    SHAPES.push({ N, F, mat: body.material, len: c.userData.len });
     CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), body.material, 24);
   });
 }
@@ -414,7 +415,7 @@ function carry(m, i, dyn, dist) {
   const across = J || junctionAt(m, 21) || notes.some(n => n[0] === 'x' && Math.abs(n[1] - m) < 6.6) || dyn.some(o => !o.dead && !o.path && (o.t === 'ped' || o.t === 'gorani') && Math.abs(dist - o.g.position.z - m) < 4.6);
   if (across) return b;
   let railL = false, railR = false; for (const f of RAILS) if (w > f.d - 5 && w < f.d + f.len + 5) f.off < 0 ? railL = true : railR = true;
-  if (!railL) { b |= 1; const q = Math.floor(w / 52); if (h01(q) < .36) b |= 2; if (i % 3 === 0) b |= 128; }
+  if (!railL) { b |= 1; const q = Math.floor(w / 52); if (h01(q) < .36) b |= 2; if (i % 2 === 0) b |= 128; }
   const sec = Math.floor(w / 36); if (!railR && h01(sec + 400) < .5 && !nearTo(POSTS, w, 14) && !notes.some(n => n[0] === 'b' && Math.abs(n[1] - m) < 11)) b |= 4; if (h01(sec + 900) < .55) b |= 8;
   if (h01(i * 3 + 77) < .045) b |= 64; return b;
 }
@@ -424,7 +425,7 @@ function add(k, x, y, d, ry = 0, sx = 1, sz = 1) { const p = P[k]; if (!p || p.n
 let seen = -1;
 export function step(dist, dyn, place) {
   if (!O || !on()) return; if (!built) build();
-  let fresh = false; while (next * CELL < dist + AHEAD) { const m = next * CELL + 2, b = carry(m, next, dyn, dist); cells.push([next, b]); if (b & 128) { const t = CITY.tree(-4.6, 1, 3 + next % 2, false, false), u = t.userData.tree; u.sc = .5 + h01(next) * .1; u.sy = .74 + h01(next + 5) * .12; t.userData.road = 1; place(t, dist - m); } next++; fresh = true; }
+  let fresh = false; while (next * CELL < dist + AHEAD) { const m = next * CELL + 2, b = carry(m, next, dyn, dist); cells.push([next, b]); if (b & 128) { const t = CITY.tree(-4.6, 1, next % 3, false, false), u = t.userData.tree; u.sc = .5 + h01(next) * .08; u.sy = .54 + h01(next + 5) * .08; u.lm = 0; t.userData.road = 1; place(t, dist - m); } next++; fresh = true; }
   while (cells.length && (cells[0][0] + 1) * CELL < dist - BEHIND) { cells.shift(); fresh = true; }
   if (dist - anchor > 1024) { anchor += 1024; fresh = true; }
   const st = stamp * 1e6 + Math.floor(dist / 6); if (!fresh && st === seen) return; seen = st;
@@ -439,7 +440,44 @@ export function step(dist, dyn, place) {
   const lap = CO.LOOP; for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) JUNCTIONS.forEach((j, i) => {
     const d = j.d + k * lap, a = d - dist; if (a < -50 || a > 330) return;
     for (const [x, z, t] of MASTS) add(P.mast && a < (O.mob ? 75 : 130) ? 'mast' : 'mastF', x, TOP, d - z, t);
-    for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) { if (a > 150 && Math.abs(x) > 34) continue; add('under', x, .025, d - z, t, 1, CARS[c].len + .35); add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t); }
+    for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) { if (a > 150 && Math.abs(x) > 34 || x < 0 && z > 0 && OUT.has(j.d)) continue; add('under', x, .025, d - z, t, 1, CARS[c].len + .35); add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t); }
   });
   for (const k in P) { const p = P[k]; p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) { p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
 }
+
+/* ---------- the other carriageway ----------
+   A steady stream of cars across the median, three lanes of it: the light cars of the side streets again, one draw a model, moved here every
+   frame. Each lane keeps one speed, so nobody runs into anybody; the few cars that main.js itself puts there keep to it (flowV) and take a
+   gap (flowTake). A stretch ends at a real side street: the cars turn off into it, and at its far end they come out of one. */
+const FL = [-6, -9, -12], FV = [15.5, 14, 12.6], FS = 23, FARC = 8, AT = 3 + FARC, LAP = () => CO.LOOP;
+const STRETCH = [[7478, 7788 + 470], [1140, 1645], [2568, 4103], [5064, 6794]], OUT = new Set([1645, 4103]);
+let ft = 0, FP = null; const TAKEN = new Set(), FX = {};
+export const flowV = l => FV[Math.max(0, FL.indexOf(l))];
+const slotOf = (q, d) => Math.round((d + FV[q] * ft) / FS), jit = (q, k) => (h01(k * 3 + q * 101) - .5) * 9;
+export function flowTake(l, d) { const q = FL.indexOf(l); if (q < 0) return; const k = slotOf(q, d); for (let i = -1; i <= 1; i++) if (Math.abs((k + i) * FS + jit(q, k + i) - FV[q] * ft - d) < 12) TAKEN.add(q + ':' + (k + i)); if (TAKEN.size > 60) for (const x of TAKEN) { TAKEN.delete(x); if (TAKEN.size < 40) break; } }
+function flowBuild() {
+  FP = []; const mk = (geo, mat, cap, o = {}) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = !!o.recv; m.count = 0; m.visible = false; m.name = 'flow'; if (o.order) m.renderOrder = o.order; O.scene.add(m); return { m, n: 0 }; };
+  for (const s of SHAPES) FP.push({ N: mk(s.N, s.mat, 12, { recv: 1 }), F: mk(s.F, s.mat, 30, { recv: 1 }), len: s.len });
+  FX.shade = mk(P.under.m.geometry, P.under.m.material, 60, { order: 2 });
+  const g = new THREE.PlaneGeometry(1, 1), one = [-.68, .68].map(x => g.clone().translate(x / 1.5, 0, 0)), lamp = one[0], P2 = [...one[0].attributes.position.array, ...one[1].attributes.position.array], U2 = [...g.attributes.uv.array, ...g.attributes.uv.array];
+  const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); G2.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); G2.setIndex([...g.index.array, ...[...g.index.array].map(i => i + 4)]); lamp.dispose(); G2.userData.shared = 1;
+  const m = new THREE.MeshBasicMaterial({ map: CITY.C.glowTex, color: 0xfff0d2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }); CITY.night.glows.push(m); FX.lamp = mk(G2, m, 60);
+}
+const fput = (p, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { if (p.n >= p.m.instanceMatrix.count) return; p.m.setMatrixAt(p.n++, im.compose(iv.set(x, y, z), iq.setFromAxisAngle(Y1, ry), it.set(sx, sy, sz))); };
+// how far along its stretch a place is, and the stretch's length (null between stretches)
+function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of STRETCH) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
+export function flow(dist, dt, busy) {
+  if (!O || !on() || !built || !SHAPES.length) return; if (!FP) flowBuild(); ft += dt; const list = [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]; for (const p of list) p.n = 0;
+  const far = O.mob ? 190 : 300, near = O.mob ? 42 : 80;
+  if (!busy) for (let q = 0; q < 3; q++) { const V = FV[q]; for (let k = Math.floor((dist - 24 + V * ft) / FS); ; k++) {
+    let d = k * FS + jit(q, k) - V * ft; if (d > dist + far) break; if (h01(k * 7 + q * 57 + 3) > .66 || TAKEN.has(q + ':' + k)) continue; const e = stretchAt(d); if (!e) continue;
+    const [r, L] = e, low = AT - r, high = r - (L - AT); let x = FL[q], yaw = Math.PI, a = 0, rest = 0;
+    if (low > 0) { a = Math.min(Math.PI / 2, low / FARC); rest = Math.max(0, low - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += low - FARC * Math.sin(a); yaw -= a; }
+    else if (high > 0) { a = Math.min(Math.PI / 2, high / FARC); rest = Math.max(0, high - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += FARC * Math.sin(a) - high; yaw += a; }
+    const i = Math.floor(h01(k * 11 + q * 23 + 5) * FP.length), f = FP[i], z = dist - d; if (z > 14) continue; const s = Math.min(1, (dist + far - d) / 12);
+    fput(d - dist < near ? f.N : f.F, x, 0, z, yaw, s, s, s); if (d - dist < 90) fput(FX.shade, x, .03, z, yaw, 1, 1, f.len + .35);
+    if (FX.lamp.m.material.visible && !a) fput(FX.lamp, x, .72, z + f.len / 2 + .04, 0, 1.5, 1.5, 1);
+  } }
+  for (const p of list) { p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) p.m.instanceMatrix.needsUpdate = true; }
+}
+export const flowCount = () => FP ? FP.reduce((s, f) => s + f.N.n + f.F.n, 0) : 0;

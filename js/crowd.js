@@ -1,0 +1,99 @@
+// The people of the town who never come into the rider's way: along both pavements, about the square, past the cafes, on the far bank of
+// the stream. Each figure is one of the modelled people caught in four moments of a step, its triangles thinned out (js/thin.js); all who
+// wear the same figure are one draw, and the shader blends from moment to moment, so a hundred people cost about ten draws.
+// They stand and walk only where the rider can never be, clear of trees and furniture. Dice of their own: nothing here touches a ride's.
+import * as THREE from 'three';
+import * as PPL from './people.js';
+import * as CO from './course.js';
+import * as VALLEY from './streamway.js';
+import * as TX from './tex.js';
+import { thin } from './thin.js';
+import { M } from './actors.js';
+
+const POSES = 4, CELL = 8, U = { t: { value: 0 } }, CAP = 40;
+let KIND = null, shade = null, MOB = false, cells = [], next = 0, built = false;
+export const stats = { n: 0, kinds: 0 };
+// a figure in the moments of a clip, as one shape with four positions a point
+function still(name, clip, keep) {
+  const f = PPL.folkFigure(name); if (!f) return null;
+  const c = PPL.clip(clip), g = new THREE.Group(); f.root.scale.setScalar(f.tall); g.add(f.root);
+  const mix = new THREE.AnimationMixer(f.root), act = mix.clipAction(c); act.play();
+  const G0 = f.mesh.geometry, src = thin(G0, keep, .03).index.array, used = new Map(), idx = new Uint16Array(src.length), from = [];
+  for (let i = 0; i < src.length; i++) { let j = used.get(src[i]); if (j === undefined) { j = from.length; used.set(src[i], j); from.push(src[i]); } idx[i] = j; }
+  const geo = new THREE.BufferGeometry(), P = G0.attributes.position, v = new THREE.Vector3(), n = from.length;
+  for (let k = 0; k < POSES; k++) {
+    act.time = k / POSES * c.duration; mix.update(0); g.updateMatrixWorld(true); f.mesh.skeleton.update(); f.mesh.updateMatrixWorld(true);
+    const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, from[i]); f.mesh.applyBoneTransform(from[i], v); v.applyMatrix4(f.mesh.matrixWorld).toArray(p, i * 3); }
+    if (clip !== 'idle') { let x = 0, z = 0; for (let i = 0; i < n; i++) { x += p[i * 3]; z += p[i * 3 + 2]; } x /= n; z /= n; for (let i = 0; i < n; i++) { p[i * 3] -= x; p[i * 3 + 2] -= z; } }   // on the spot: the walk itself is the instance's
+    geo.setAttribute(k ? 'pose' + k : 'position', new THREE.BufferAttribute(p, 3));
+  }
+  if (G0.attributes.uv) { const u = G0.attributes.uv, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = u.getX(from[i]); a[i * 2 + 1] = u.getY(from[i]); } geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
+  geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals(); f.mesh.skeleton.dispose();
+  return { geo, mat: f.mesh.material, dur: c.duration };
+}
+function alive(mat, dur) {   // the picture of the figure, its shape blended between the four moments
+  const m = new THREE.MeshStandardMaterial({ map: mat.map, roughness: .9, metalness: 0, envMapIntensity: mat.envMapIntensity ?? 1 }), hz = (1 / dur).toFixed(4); m.name = 'crowd';
+  m.onBeforeCompile = sh => { sh.uniforms.uStep = U.t;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pose1, pose2, pose3; attribute vec2 iStep; uniform float uStep;').replace('#include <begin_vertex>', `float stepW = fract( iStep.x + uStep * iStep.y * ${hz} ) * 4., stepF = fract( stepW );
+      vec3 transformed = stepW < 1. ? mix( position, pose1, stepF ) : stepW < 2. ? mix( pose1, pose2, stepF ) : stepW < 3. ? mix( pose2, pose3, stepF ) : mix( pose3, position, stepF );`); };
+  m.customProgramCacheKey = () => 'crowd' + hz; return m;
+}
+// [figure, clip, where]: w walks the pavements, s stands about, j runs along the stream
+const CAST = [['office_m', 'walk', 'w'], ['office_f', 'walk', 'w'], ['casual_m2', 'walk', 'w'], ['casual_f', 'walk', 'w'], ['office_f2', 'idle', 's'], ['office_m2', 'idle', 's'], ['jog_f', 'run', 'j'], ['elder_m', 'walk', 'e'], ['office_m2', 'walk', 'w'], ['elder_f', 'walk', 'e'], ['casual_m', 'idle', 's'], ['jog_m', 'run', 'j'], ['office_f2', 'walk', 'w']];
+export function init({ scene, mob }) {
+  MOB = !!mob; KIND = [];
+  for (const [name, clip, at] of CAST.slice(0, MOB ? 8 : 13)) {
+    let s = null; try { s = still(name, clip, MOB ? .2 : .4); } catch (e) { console.warn('crowd', name, e); } if (!s) continue;
+    const m = new THREE.InstancedMesh(s.geo, alive(s.mat, s.dur), CAP), st = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 2), 2); st.setUsage(THREE.DynamicDrawUsage);
+    s.geo.setAttribute('iStep', st); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.receiveShadow = true; m.count = 0; m.visible = false; m.name = 'crowd'; scene.add(m);
+    KIND.push({ m, st, at, n: 0 });
+  }
+  shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), M.blob, CAP * 8); shade.frustumCulled = false; shade.renderOrder = 1; shade.count = 0; shade.visible = false; shade.name = 'crowd'; scene.add(shade); stats.kinds = KIND.length;
+}
+const some = (r, at) => { const l = KIND.filter(k => at.includes(k.at)); return l.length ? l[Math.floor(r() * l.length)] : null; };
+/* who is out in one stretch of 8 m: { k figure, x, d, y, yaw, v (m/s along the way, + away from the rider's start), ph, s size, c colour }
+   env.clear(x, d, r): no tree, post or bench stands there */
+function people(i, env) {
+  const d0 = i * CELL, d = d0 + CELL / 2, w = CO.wrap(d), s = CO.segAt(d), out = [], r = TX.rng((Math.floor(w / CELL) * 7919 + 13) % 2147483647 || 1); r(); r();
+  const day = 1 - .62 * env.night, hw = CO.phw(d), px = CO.px(d);
+  const put = (k, x, dd, yaw, v, y) => { if (!k || !env.clear(x, dd, .42)) return; if (v && !(env.clear(x, dd + Math.sign(v) * 3, .42) && env.clear(x, dd + Math.sign(v) * 6, .42))) return;
+    const b = .86 + r() * .28; out.push({ k, x, d: dd, y, yaw, v, ph: r(), s: .95 + r() * .1, c: [b * (.96 + r() * .08), b, b * (.96 + r() * .08)] }); };
+  const walk = (x, at, y, sp = 1) => { const k = some(r, at), dir = r() < .5 ? 1 : -1, v = dir * (k && k.at === 'j' ? 2.9 + r() * .7 : k && k.at === 'e' ? .8 + r() * .2 : 1.15 + r() * .35) * sp; put(k, x, d0 + r() * CELL, dir > 0 ? Math.PI : 0, v, y); if (r() < .3) { const q = some(r, at); if (q && q.at === k.at) put(q, x + (x > px ? .62 : -.62), out.length ? out[out.length - 1].d + .2 : d, dir > 0 ? Math.PI : 0, v, y); } };
+  const group = (x, y, n) => { const dd = d0 + r() * CELL, a0 = r() * 6.28; for (let q = 0; q < n; q++) { const a = a0 + q / n * 6.28 + r() * .4, gx = x + Math.cos(a) * .62, gd = dd - Math.sin(a) * .62; put(some(r, 's'), gx, gd, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, y); } };
+  if (s.indoor || s.kind === 'door' || s.bridge) return out;
+  if (s.pl) {   // the square and the pond park: people cross it on both sides of the riders' way
+    if (s.deck) return out;
+    for (const e of [-1, 1]) { const x0 = px + e * (hw + 1.4), n = (MOB ? 1.1 : 1.7) * day; for (let q = 0; q < 2; q++) if (r() < n / 2) walk(x0 + e * r() * 17, 'wwe', env.floor(d)); if (r() < .3 * day) group(x0 + e * (2 + r() * 14), env.floor(d), 2 + Math.floor(r() * 3)); }
+    return out;
+  }
+  if (CO.inCafe(d, 4)) {   // the cafe street is thick with people, on both banks
+    const [a, b] = env.foot(d); for (const [lo, hi] of [[a, px - hw - .7], [px + hw + .7, b]]) if (hi - lo > .5) { for (let q = 0; q < 2; q++) if (r() < .62 * day) walk(lo + r() * (hi - lo), 'we', env.promY(lo, d)); if (hi - lo > 1.8 && r() < .3 * day) group(lo + .8 + r() * (hi - lo - 1.6), env.promY(lo, d), 2 + Math.floor(r() * 2)); }
+    return out;
+  }
+  if (s.way) {   // the stream: walkers and runners on the upper walk of the far bank
+    if (VALLEY.inValley(w, -20) && r() < .5 * day) { const x = VALLEY.upper(w) + (r() - .5) * 1.4; walk(x, 'jje', VALLEY.ground(x, w) + .07); } return out;
+  }
+  const kd = env.kind(d), n = { station: 1.3, tech: 1.15, cafe: 1.2, park: .5, stream: .4 }[kd] ?? .8;
+  for (const e of [1, -1]) { if (CO.blocked(e, d) || CO.riding(e, d) || CO.blocked(e, d + 16) || CO.blocked(e, d - 16)) continue;
+    for (let q = 0; q < 2; q++) if (r() < n * day * (MOB ? .42 : .55)) walk(e > 0 ? (r() < .4 ? 6.2 + r() * .6 : 8.05 + r() * .4) : -17.2 + r() * 2.1, kd === 'park' || kd === 'stream' ? 'jew' : 'wwwe', .16);
+    if (e > 0 && r() < .12 * n * day) group(8.2, .16, 2); }
+  return out;
+}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
+export function clear() { cells = []; built = false; }
+export function tick(dist, t, dt, env) {
+  if (!KIND) return; U.t.value = t % 4096; const AHEAD = MOB ? 120 : 200, on = env.on && CO.COURSE === 'pangyo';
+  const last = Math.floor((dist + AHEAD) / CELL), first = Math.floor((dist - 14) / CELL);
+  if (!built || next > last + 2 || next < first - 2) { cells = []; next = first; built = true; }
+  let made = 0; while (on && next <= last && made < 40) { cells.push([next, people(next, env)]); next++; made++; }
+  while (cells.length && cells[0][0] < first) cells.shift();
+  for (const k of KIND) k.n = 0; let b = 0;
+  if (on) for (const [, l] of cells) for (const o of l) {
+    if (o.v) o.d += o.v * dt; const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
+    const e = Math.min(1, (AHEAD - a) / 6);   // the furthest grow in: no one stands there all at once
+    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v ? Math.max(.8, Math.abs(o.v) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
+    if (a < 60 && b < shade.instanceMatrix.count) shade.setMatrixAt(b++, _m.makeScale(1.05, 1, 1.05).setPosition(o.x, o.y + .02, -a));
+  }
+  stats.n = 0; for (const k of KIND) { k.m.count = k.n; k.m.visible = k.n > 0; stats.n += k.n; if (k.n) { k.m.instanceMatrix.needsUpdate = k.st.needsUpdate = k.m.instanceColor.needsUpdate = true; } }
+  shade.count = b; shade.visible = b > 0; if (b) shade.instanceMatrix.needsUpdate = true;
+}

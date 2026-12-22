@@ -62,7 +62,7 @@ function litWhite() {
 }
 export function init({ mob, water, pave }) {
   MOB = mob; const [map, normalMap] = diamonds();
-  M = { skin: new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.8, .8), color: 0xdde1e4, roughness: .4, metalness: .35, envMapIntensity: 1.35 }), white: litWhite(), water, brick: pave,
+  M = { skin: new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(.8, .8), color: 0xe4e7e9, roughness: .42, metalness: .12, envMapIntensity: 1.35 }), white: litWhite(), water, brick: pave,
     round: FC.patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8, metalness: 0, emissive: 0xffffff }), {}, '', ROUND, 'round1'),
     glass: FC.patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .4, metalness: .4, emissive: 0xffffff }), {}, '', GALLERY, 'gallery1') };
 }

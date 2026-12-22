@@ -35,8 +35,8 @@ float wv( vec2 p ) { return wn( p * vec2( .55, 1.1 ) + uT * vec2( .22, .13 ) ) *
 	normal = normalize( ( viewMatrix * vec4( wN, 0. ) ).xyz );`)
       .replace('#include <emissivemap_fragment>', `{ vec3 V = normalize( vWP - cameraPosition ), R = reflect( V, wN ); float F = .03 + .72 * pow( 1. - max( - dot( V, wN ), 0. ), 4. );
 	vec3 sky = mix( mix( uHaze, uZen, .45 ), uZen, smoothstep( .0, .5, R.y + .12 ) ); sky = mix( vec3( .05, .075, .05 ), sky, smoothstep( .015, .16, R.y + ( w0 - .5 ) * .14 ) * .75 + .25 );   // the trees and walls of the far bank stand in the flattest of it
-	vec3 bed = mix( vec3( .035, .075, .055 ), vec3( .09, .12, .075 ), wn( vMU * .13 ) ) * ( uDay * 1.3 + .04 );
-	totalEmissiveRadiance = mix( bed, sky * .8, F ) + vec3( .9, .7, .45 ) * uNight * F * .06; }`);
+	vec3 bed = mix( vec3( .03, .048, .03 ), vec3( .066, .078, .046 ), wn( vMU * .13 ) ) * ( uDay * 1.3 + .04 );
+	totalEmissiveRadiance = mix( bed, sky * vec3( .62, .66, .62 ), F ) + vec3( .9, .7, .45 ) * uNight * F * .06; }`);
   };
   m.customProgramCacheKey = () => 'pzwater'; return m;
 }
@@ -69,6 +69,10 @@ function paving(g, s0, s1, sRef, x0 = -170, x1 = 170) {
   const b = new Build(); b.rect(x0, x1, -(s1 - sRef), -(s0 - sRef), Y, 6); const m = b.mesh(M.pave); g.add(m); return m;
 }
 const STREETS = [{ s: 102, w: 13 }, { s: 306, w: 15 }];
+export const streetAt = s => STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2);
+// raised beds out on the square, well beside the way: [s, x, half their length along the way, half their width]
+const BEDS = [[-118, -15, 5.5, 2.6], [-118, 15, 5.5, 2.6], [-118, -28, 5.5, 3.4], [-118, 28, 5.5, 3.4], [-12, 23, 8, 2.8], [64, 19, 7, 2.8], [64, -18, 7, 2.8], [80, 29, 6, 3.6], [80, -29, 6, 3.6], [156, 26, 12, 3.4], [184, 26, 11, 3.4], [206, -22, 6, 3.2], [206, 26, 6, 3.2], [276, -20, 9, 3], [282, -34, 9, 4], [320, -18, 3.4, 5], [320, 18, 3.4, 5]].filter(b => [-1, 0, 1].every(k => LM.clear(b[1], b[0] + k * b[2], b[3] + 1)));
+export const inBed = (x, s, m = .6) => BEDS.some(b => Math.abs(s - b[0]) < b[2] + m && Math.abs(x - b[1]) < b[3] + m);
 function squarePiece() {
   const s0 = -138, g = group(330 + 130), z = s => -(s - s0), dark = new Build(), st = new Build(), tac = new Build(), road = new Build(), wh = new Build();
   let a = s0; for (const q of STREETS) { paving(g, a, q.s - q.w / 2, s0); a = q.s + q.w / 2; } paving(g, a, 326, s0);
@@ -95,9 +99,20 @@ function squarePiece() {
   }
   for (const s of [-150 + 14, 93, 111, 296, 316]) for (let x = -14; x <= 14; x += 2) if (Math.abs(x) > 3.9) { pole.box(x, Y, Y + .85, z(s), .09, .09); }
   g.add(seat.mesh(M.stone, true), soil.mesh(C.soil), pole.mesh(C.darkMetal, true), wood.mesh(M.deck));
+  // the raised beds: a granite rim one can sit on, grasses and low shrubs, three or four trees
+  { const F = CITY.flora(), q = lcg(407), rim = new Build(), bed = new Build(), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sh = [];
+    for (const [s, x, hs, hx] of BEDS) {
+      for (const e of [-1, 1]) { rim.box(x + e * (hx - .22), Y, Y + .46, z(s), .22, hs); rim.box(x, Y, Y + .46, z(s) + e * (hs - .22), hx - .44, .22); } bed.rect(x - hx + .4, x + hx - .4, z(s) - hs + .4, z(s) + hs - .4, Y + .4, 3);
+      const put = (n, f) => { for (let i = 0; i < n; i++) f(x + (q() - .5) * 2 * (hx - .75), z(s) + (q() - .5) * 2 * (hs - .75)); }, A = hs * hx * 4;
+      put(A * (MOB ? .9 : 2), (a, b) => { const v = .7 + q() * .35; F.tuft(a, Y + .36, b, .5 + q() * .4, .3 + q() * .42, q() < .14 ? 4 + Math.floor(q() * 2) : Math.floor(q() * 4), [v * .9, v, v * .72], q() * 3.14, (q() - .5) * .2); });
+      put(A * .16, (a, b) => sh.push([a, b, .3 + q() * .16, q() * 6.28]));
+      const n = Math.max(2, Math.round(hs / 2.6)); for (let i = 0; i < n; i++) { const t = CITY.tree(x + (q() - .5) * (hx - 1.6), .95 + q() * .2, Math.floor(q() * 3), Math.abs(x) > 25, false); t.position.y = Y + .3; ex.push([t, z(s) + ((i + .5) / n - .5) * 2 * (hs - 1) + (q() - .5)]); }
+    }
+    const im = new THREE.InstancedMesh(CITY.crown(3), C.hedge, sh.length); sh.forEach(([a, b, k, ry], i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(a, Y + .3 + k * .9, b), qt.setFromAxisAngle(up, ry), new THREE.Vector3(k, k * .75, k)))); im.computeBoundingSphere(); im.castShadow = !MOB; im.receiveShadow = true; im.customDepthMaterial = C.hedge.userData.depth; CITY.crown(3).userData.shared = 1;
+    const fl = F.done(); if (fl) g.add(fl); g.add(rim.mesh(M.granite, true), bed.mesh(C.soil), im); }
   // people about, and cars waiting at the crossings
   const who = [];
-  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if (Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) who.push(w); }
+  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if ((Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) && !(w.walk ? BEDS.some(b => Math.abs(w.x - b[1]) < b[3] + .6) : inBed(w.x, s))) who.push(w); }
   for (const [s, x, q] of [[-6, -6.4, 1.3], [-8.5, -7.3, 2.6], [-13, 5.6, -1.6], [-22, -9.5, .4], [-23, -10.4, 2.2]]) who.push({ s, x, walk: false, turn: q, r: .3 });
   const cars = []; for (const q of STREETS) for (const [e, lane] of [[1, 1], [-1, -1]]) for (let i = 0; i < 3; i++) if (i < 1 || r() < .6) cars.push({ s: q.s + lane * q.w / 4, x: e * (10.4 + i * 6.6), yaw: e > 0 ? Math.PI / 2 : -Math.PI / 2 });
   return { g, d0: CO.S(s0), extra: ex, who, cars };
@@ -188,10 +203,17 @@ function waterPiece() {
     const a = P[i], b = P[(i + 1) % P.length], L = a.distanceTo(b), ux = (b.x - a.x) / L, uz = -(b.y - a.y) / L;
     bank.quad([a.x, WATER - .1, z(a.y)], [b.x, WATER - .1, z(b.y)], [b.x, LAWN, z(b.y)], [a.x, LAWN, z(a.y)], [-uz, 0, ux]); bank.quad([b.x, WATER - .1, z(b.y)], [a.x, WATER - .1, z(a.y)], [a.x, LAWN, z(a.y)], [b.x, LAWN, z(b.y)], [uz, 0, -ux]);
     for (let t = .5; t < L; t += .9 + r() * .7) { const x = a.x + ux * t, zz = z(a.y) + uz * t; if (Math.abs(x) < 3.4) continue; if (Math.abs(x) < 75) st.box(x, WATER - .1, LAWN + .04 + r() * .12, zz, .3 + r() * .25, .25 + r() * .15, ux, uz);
-      if (Math.abs(x) < 60 && Math.sin(x * .21 + zz * .13) > -.2) for (let k = 0; k < (MOB ? 1 : 2); k++) { const v = .7 + r() * .35; F.tuft(x + (r() - .5) * 2.2, LAWN - .12, zz + (r() - .5) * 2.2, .9 + r() * .6, 1.1 + r() * .9, 6, [v, v * .98, v * .8], r() * 3.14, (r() - .5) * .2); } }
+      if (Math.abs(x) < 70 && Math.sin(x * .16 + zz * .11) > -.62) { const thick = .6 + .4 * Math.sin(x * .33 - zz * .2); for (let k = 0; k < (MOB ? 5 : 10) * thick; k++) {   // reeds stand out from the edge, two or three metres of them
+        const w = r() * (1.4 + 1.8 * thick), v = .62 + r() * .4, dry = r() < .22, rx = x + uz * w + (r() - .5) * .9, rz = zz - ux * w + (r() - .5) * .9; if (Math.abs(rx) < 3.6) continue;
+        F.tuft(rx, WATER - .08, rz, .7 + r() * .6, 1.05 + r() * 1.05, dry ? 6 : Math.floor(r() * 4), dry ? [v, v * .96, v * .74] : [v * .62, v * .84, v * .42], r() * 3.14, (r() - .5) * .24); } } }
   }
   for (let i = 0; i < (MOB ? 260 : 560); i++) { const s = 374 + r() * 31, x = (r() - .5) * 90; if (Math.abs(x) < 3.6) continue; const v = .75 + r() * .35; F.tuft(x, LAWN, z(s), .5 + r() * .5, .26 + r() * .4, r() < .12 ? 4 + Math.floor(r() * 2) : Math.floor(r() * 4), [v * .98, v, v * .82], r() * 3.14, (r() - .5) * .16); }
   { const f = F.done(); if (f) g.add(f); }
+  { // lily pads, in rafts off the reeds; here and there one in flower
+    const pad = new THREE.CircleGeometry(.24, 9, .25, 5.9).rotateX(-Math.PI / 2), L = [], q = lcg(77), poly = P.map(p => [p.x, p.y]), inside = (x, s) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [u, v] = poly[j]; if ((b > s) !== (v > s) && x < (u - a) * (s - b) / (v - b) + a) c = !c; } return c; };
+    for (let k = 0; k < 26; k++) { const cx = (q() - .5) * 96, cs = 408 + q() * 80; for (let i = 0, n = (MOB ? 9 : 18) * (.5 + q()); i < n; i++) { const a = q() * 6.28, m = Math.sqrt(q()) * 3.4, x = cx + Math.cos(a) * m, s = cs + Math.sin(a) * m; if (Math.abs(x) > 3.7 && inside(x, s)) L.push([x, z(s), .7 + q() * .9, q() * 6.28, q()]); } }
+    const im = new THREE.InstancedMesh(pad, new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide }), L.length), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    L.forEach(([x, zz, k, ry, t], i) => { im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, WATER + .015 + t * .012, zz), qt.setFromAxisAngle(up, ry), new THREE.Vector3(k, 1, k))); im.setColorAt(i, t > .95 ? c.setRGB(.72, .36, .44) : c.setRGB(.045 + t * .06, .13 + t * .08, .03 + t * .02)); }); im.computeBoundingSphere(); im.receiveShadow = true; g.add(im); }
   g.add(bank.mesh(M.lawn), wt.mesh(M.water, false, true), st.mesh(M.rock, true)); for (const m of deckPiece(326, 496, 2.7, s0)) g.add(m);
   g.add(rampPiece(496, 506, s0, 3.6));
   { const e = new Build(); for (const q of [-1, 1]) e.quad([q > 0 ? 3.6 : -170, LAWN, z(494)], [q > 0 ? 170 : -3.6, LAWN, z(494)], [q > 0 ? 170 : -3.6, .02, z(505)], [q > 0 ? 3.6 : -170, .02, z(505)], [0, 1, 0], [0, 0, 28, 0, 28, 2, 0, 2]); g.add(e.mesh(M.lawn)); }
@@ -214,7 +236,7 @@ export function init({ mob, tex, uneven }) {
   MOB = mob; const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), cl = set => { const o = {}; for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; o[k] = t; } return o; };
   const pave = cl(tex.plaza);
   M = {
-    pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xf2ebe0, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x7d756c, envMapIntensity: .6 }), 1),
+    pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xe2e0dc, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x7d756c, envMapIntensity: .6 }), 1),
     asphalt: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.asphalt), color: 0x8a8a8a }), 0), lawn: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.grass), color: 0xb8c8a8 }), 2), deck: new THREE.MeshStandardMaterial({ ...cl(tex.planks), color: 0xc9b9a4 }),
     stone: std(0xc2b7a4, { roughness: .7 }), rock: std(0x8d8a82, { roughness: .95 }), white: std(0xeef0f1, { roughness: .35, metalness: .1 }), tactile: std(0xe0b23a, { roughness: .75 }), paint: std(0xe9e9e4, { roughness: .7 }),
     rail: new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: .05, metalness: .1, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false }), railBar: std(0xb9bec4, { roughness: .35, metalness: .85, side: THREE.DoubleSide }),
