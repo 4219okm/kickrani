@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from '../../js/streamway.js';
+import { layout } from '../../js/lines.js';
 
 test('the trail leaves the pavement and comes back to it at the pavement\'s height, without a jump', () => {
   for (const d of [W.IN, W.OUT]) { assert.ok(Math.abs(W.x(d) - 7.7) < 1e-6); assert.ok(Math.abs(W.y(d) - .16) < 1e-6); }
@@ -35,4 +36,10 @@ test('the old line, by which the trees\' dice are thrown, is still what it was',
   assert.equal(W.was(W.D0 + 25), f(7.7 * sm(.5))); assert.equal(W.was(W.IN + 25), f(7.7 + 16.3 * sm(.5)));
   const i = W.IN + 50 + 200, q = 200; assert.equal(W.was(i), f(24 + 7 * Math.sin(q / 42) + 2.5 * Math.sin(q / 17 + 1)));
   assert.equal(W.was(W.D1), f(0));
+});
+test('no ramp throws the rider into a foot bridge, no log rail runs into the rails of the crossing', () => {
+  const CO = { S: s => 9000 + s, SEGS: [{ d0: 0, d1: 9, kind: 'ramp', bridge: 1 }, { d0: W.IN + 50, d1: W.OUT - 50, kind: 'park', wig: 1 }] };   // the stretch as js/course.js lays it
+  const L = layout(CO).filter(f => f.d > W.IN && f.d < W.OUT), R = L.filter(f => f.k === 'ramp'), G = L.filter(f => f.kind === 'log'); assert.ok(R.length && G.length);
+  for (const f of R) for (const b of W.BRIDGES) assert.ok(b < f.d - 3 || b > f.d + 48, `ramp ${f.d}, bridge ${b}`);
+  for (const f of G) assert.ok(f.d + f.len < W.CROSS - 11 || f.d > W.CROSS + 11, 'log rail ' + f.d);
 });
