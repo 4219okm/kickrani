@@ -24,6 +24,7 @@ import * as HO from './handoff.js';
 import { createFeatures } from './mfeat.js';
 import { makeBadges } from './badges.js';
 import * as PG from './pangyo.js';
+import * as LM from './landmark.js';
 import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
 import * as SKY from './sky.js';
@@ -375,8 +376,8 @@ function sceneryAt(s, z) {
   if (!CO.lotFree(s, d, d + 24)) return 12;
   if (k === 'station' || k === 'tech') { // the real buildings come from the map (spawnReal); street trees and hedges fill the open lots
     if (realBusy(s, d, d + 16)) return 8;
-    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2), t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
-    if (sim.rand() < .3 && sideFree(s, z - 8)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
+    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2); if (!LM.free(x, dist - tz)) continue; const t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
+    if (sim.rand() < .3 && sideFree(s, z - 8) && LM.free(s > 0 ? 11.6 : -19.6, d + 8) && LM.free(s > 0 ? 12.6 : -21.6, d + 4) && LM.free(s > 0 ? 12.6 : -21.6, d + 12)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
     return 16;
   }
   if (k === 'park') {
@@ -482,7 +483,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
-  PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, front, asphalt, grass, planks }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
+  PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   STREET.init(MOB);
   PIECES.sort((a, b) => a.d - b.d);
 }
@@ -544,6 +545,7 @@ let realK = 0, realLoop = 0;
 const FSP = -170, FQ = 16; let floraQ = 0;
 const RB = { '1': new Map(), '-1': new Map() };   // real buildings by 16 m stretch of their side
 for (const r of REAL) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }
+for (const r of LM.lots()) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
 function floraAt(q) {
   const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);
@@ -2083,7 +2085,6 @@ function camAside(x, y, z) {
   for (const o of scenery) { const cs = o.userData.cols; if (cs && Math.abs(o.position.z - z) < 16) for (const c of cs) out(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz, o.position.y + c.h); }
   return x;
 }
-let plazaShot = 0;   // 1: take the picture of the square its glass shows, once the first frame has set the light
 // what throws the camera about (js/feel.js): springs for a sway aside, a dip, a push back, a roll; dan: how near the worst thing ahead is to
 // being hit, eased; last: the pass before this one; go: the kick of a boost just begun
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;
@@ -2514,7 +2515,6 @@ function drawFrame(dt, rdt) {
   warmTick();
   CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
-  if (plazaShot && scene.environment) { plazaShot = 0; rider.root.visible = false; PZ.capture(R, scene, -4, 14, 40); rider.root.visible = true; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
 }
@@ -2566,7 +2566,7 @@ Promise.all(loads).then(async () => {
   for (const d of [CO.START, CO.START + 420, 0, 400, 800, 1200, 1600]) {
     dist = d; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); jobs.push(compileFor(scene));
   }
-  dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false; plazaShot = 1;
+  dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
   { const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); }   // the sky's own pictures too: no plain sky for the first moments
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);

@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import * as PZ from './plaza.js';
 import * as CITY from './city.js';
+import * as FC from './facade.js';
+import * as LM from './landmark.js';
+import { BUILDINGS } from './pangyo.js';
 import { GROUND, noiseTex } from './gfx.js';
 
 const { Build, ring } = PZ, hx = c => new THREE.Color(c);
@@ -112,43 +115,50 @@ float gGlass; vec3 gGlow;`)
   m.customProgramCacheKey = () => 'streetwall1'; return m;
 }
 
-let S = null;
+let S = null, WEAR = null, HOME = null;
 export function init(mob) {
   if (!GROUND.noise.value) GROUND.noise.value = noiseTex();
-  const metal = (c, r = .5, m = .3) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), flat = o => wall({ bay: 4.4, floor: 2.9, base: 3.4, deep: .22, win: [1.65, .12, 2.45], ledge: .16, kind: 0, ...o });
+  const metal = (c, r = .5, m = .3) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   const villa = o => wall({ bay: 3.3, floor: 3, base: 2.9, deep: .2, win: [.95, .85, 2.35], kind: 1, brick: 1, ...o }), shop = o => wall({ bay: 3, floor: 3.7, base: 4.3, deep: .14, win: [1.32, .95, 2.95], ledge: .12, kind: 2, ...o });
-  const tex = sheet(), signs = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: .2, alphaTest: .5, roughness: .5 }); CITY.night.signs.push(signs);
-  const num = new THREE.MeshStandardMaterial({ map: tex, color: 0x4d443c, alphaTest: .5, roughness: .8 });
-  S = { mob, signs, num, trim: { a: [], h: metal(0x6d6a66, .8, 0), o: metal(0xdadcdb, .6, .1), s: metal(0xd8d2c4, .8, 0) },
-    a: [flat({ a: '#e9e3d6', b: '#a89c8a', c: '#8d6f55' }), flat({ a: '#eceae4', b: '#8f9396', c: '#5f7488' }), flat({ a: '#e2dccf', b: '#9b8f80', c: '#6e7a62' }), flat({ a: '#f0ede6', b: '#a39a8e', c: '#4d5560' })],
+  const tex = sheet(), signs = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: .2, alphaTest: .5, roughness: .5 }); CITY.night.signs.push(signs); LM.signs.mat = signs;
+  const num = new THREE.MeshStandardMaterial({ map: tex, color: 0xf0eee8, alphaTest: .5, roughness: .8 }), numD = new THREE.MeshStandardMaterial({ map: tex, color: 0x4d443c, alphaTest: .5, roughness: .8 });   // light on the dark end walls, dark on white
+  S = { mob, signs, num, numD, trim: { h: metal(0x6d6a66, .8, 0), o: metal(0xdadcdb, .6, .1), s: metal(0xd8d2c4, .8, 0) },
     h: [villa({ a: '#a05a43', b: '#8d8a84', c: '#5a3a2e', fr: '#3a3c40' }), villa({ a: '#e9e6df', b: '#77746f', c: '#444444', fr: '#33363a', brick: 0 }), villa({ a: '#8c8781', b: '#6f6c68', c: '#444444', fr: '#2c2e31' }), villa({ a: '#c9a184', b: '#928c84', c: '#5a3a2e', fr: '#e6e6e2' })],
     o: [shop({ a: '#dcd6ca', b: '#8f8a82', c: '#555555' }), shop({ a: '#b9bdc0', b: '#76797c', c: '#555555', fr: '#3a3f45' }), shop({ a: '#b4745a', b: '#8b857d', c: '#555555', fr: '#3b3d40', brick: 1 }), shop({ a: '#efeee9', b: '#9a958c', c: '#555555' })],
     s: [wall({ a: '#e6d9c0', b: '#a8644c', c: '#a8644c', bay: 3.2, floor: 3.6, base: 3.8, deep: .18, win: [1.4, .9, 2.8], ledge: .3, kind: 3 }), wall({ a: '#d9dedd', b: '#7f8a94', c: '#5f7488', bay: 3.2, floor: 3.6, base: 3.8, deep: .18, win: [1.4, .9, 2.8], ledge: .3, kind: 3 })] };
-  S.trim.a = ['#a8866a', '#7488a0', '#87927a', '#626b78'].map(c => metal(c, .85, 0));
+  // what each block of the map wears (js/facade.js): no two offices alike side by side, every apartment tower its own paint and number
+  const all = BUILDINGS.map((b, i) => ({ i, t: b[4], h: b[3], d: b[0], x: b[1], side: b[1] > 0 ? 1 : -1 }));
+  WEAR = FC.dress(all.filter(r => r.t === 'o' && r.h > 17)); HOME = FC.plan(all.filter(r => r.t === 'a'));
 }
 
 const signQuad = (b, at, y0, y1, t0, t1, out, n, uv) => { const [ax, az] = at(t0, out), [bx, bz] = at(t1, out); b.quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], n, [uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]]); };   // seen from outside, a wall runs from b on the left to a
 
+// boards for the shops at the towers' feet (js/landmark.js)
+LM.signs.quads = (b, at, i, y, h, t, w, n) => signQuad(b, at, y, y + h, t - w / 2, t + w / 2, .46, n, cell(...(k => [k % 4 * 256, (k >> 2) * 64, 256, 64])(i % N)));
+// an apartment tower (js/facade.js) with its number high on the end wall that faces the way the rider comes
+function home(r, f, front, cr, sr) {
+  const { v, no } = HOME.get(r.i), { g, ends } = FC.flats(f, r.h, r.i, v, front), k = q => (-q.nx * sr + q.nz * cr) + (q.short ? .5 : 0) - Math.max(0, q.L - 20) * .02 + q.H * .004, e = ends.filter(q => -q.nx * sr + q.nz * cr > .5).sort((a, b) => k(b) - k(a))[0];
+  if (e && r.h > 20) {
+    const nm = new Build(), { a, b, L, H } = e, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, at = (t, o) => [a[0] + ux * t + e.nx * o, a[1] + uz * t + e.nz * o], n = no.length, w = Math.min(1.9, (L - 1.6) / n / 1.05), h = w * 1.55, y = H - 7.6 - h;
+    for (let c = 0; c < n; c++) signQuad(nm, at, y, y + h, L / 2 + (n / 2 - 1 - c) * w, L / 2 + (n / 2 - c) * w, .07, [e.nx, 0, e.nz], cell(+no[c] * 102 + 2, 768, 98, 162)); g.add(nm.mesh(e.short ? S.num : S.numD, false, false));
+  } return g;
+}
 // r: { t: kind, h, i: number on the map, side, near: metres from the road's middle, b: [.., outline or width, depth] }; front: it stands on the street
 export function make(r, front) {
   const f = r.b.length === 7 ? [-r.b[5] / 2, -r.b[6] / 2, r.b[5] / 2, -r.b[6] / 2, r.b[5] / 2, r.b[6] / 2, -r.b[5] / 2, r.b[6] / 2] : r.b[5], k = hsh(r.i), j = Math.floor(k * 997);
-  if (r.t === 'o' && r.h > 17) return PZ.office(f, r.h, j, front);
+  const cr = Math.cos(r.rot || 0), sr = Math.sin(r.rot || 0), road = [-r.side * cr, -r.side * sr];   // the way to the street, as the block sees it
+  if (r.t === 'o' && r.h > 17) return FC.office(f, r.h, r.i, WEAR.get(r.i), { rich: front, road, out: Math.max(.6, Math.min(2.6, r.near - (r.side > 0 ? 11.2 : 20.6))) });
+  if (r.t === 'a') return home(r, f, front, cr, sr);
   const type = r.t === 'r' ? 'o' : S[r.t] ? r.t : 'o', set = S[type], style = j % set.length, o = ring(f), g = new THREE.Group(); g.userData.own = 1; g.userData.baked = 1;
-  const wl = new Build(), tr = new Build(), sg = new Build(), nm = new Build(), aw = [], H = r.h, cr = Math.cos(r.rot || 0), sr = Math.sin(r.rot || 0);
-  let long = 0, end = -1, endL = 1e9; o.forEach((a, i) => { const b = o[(i + 1) % o.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); long = Math.max(long, L); });
+  const wl = new Build(), tr = new Build(), sg = new Build(), aw = [], H = r.h;
   for (let i = 0; i < o.length; i++) {
     const [ax, az] = o[i], [bx, bz] = o[(i + 1) % o.length], L = Math.hypot(bx - ax, bz - az); if (L < .05) continue;
     const ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux, n3 = [nx, 0, nz], at = (t, out) => [ax + ux * t + nx * out, az + uz * t + nz * out];
-    wl.quad([bx, 0, bz], [ax, 0, az], [ax, H, az], [bx, H, bz], n3, [L, 0, 0, 0, 0, H, L, H]); const sd = hsh(r.i * 31 + i); for (let c = 0; c < 4; c++) aw.push(L, H, sd);
-    const box = (t, w, y0, y1, out, d) => { const [x, z] = at(t, out); tr.box(x, y0, y1, z, w / 2, d / 2, ux, uz, true); };
+    const sd = hsh(r.i * 31 + i), ns = Math.max(1, Math.ceil(L / 12)); for (let c = 0; c < ns; c++) { const t0 = L * c / ns, t1 = L * (c + 1) / ns, [px, pz] = at(t0, 0), [qx, qz] = at(t1, 0); wl.quad([qx, 0, qz], [px, 0, pz], [px, H, pz], [qx, H, qz], n3, [t1, 0, t0, 0, t0, H, t1, H]); for (let k = 0; k < 4; k++) aw.push(L, H, sd); }   // in lengths the road's bend can follow
+    const box = (t, w, y0, y1, out, d) => { const [x, z] = at(t, out); tr.bar(x, y0, y1, z, w / 2, d / 2, ux, uz); };
     box(L / 2, L + .3, H - .2, H + .95, .1, .3);   // parapet
     const wx = nx * cr + nz * sr, wz = -nx * sr + nz * cr, road = wx * -r.side, back = wz;   // how far the wall faces the road, and the rider coming up
-    if (type === 'a') {
-      if (front && L > 16.5) { const n = Math.floor((L - .8) / 4.4), mg = (L - n * 4.4) / 2; for (let c = 0; c <= n; c += 3) box(mg + c * 4.4, .55, 3.4, H, .12, .24); }   // piers up the front
-      if (L > 7 && L < 24 && back > .5 && H > 24) {   // the block's number, high on the wall that faces the way the rider comes
-        const no = `${1 + Math.floor(r.d / 2200) + (r.side > 0 ? 0 : 4)}${String(1 + r.i % 28).padStart(2, '0')}`, w = Math.min(2.3, (L - 2) / 3.2), h = w * 1.55, y = H - 9.5 - h; for (let c = 0; c < 3; c++) signQuad(nm, at, y, y + h, L / 2 + (.5 - c) * w, L / 2 + (1.5 - c) * w, .06, n3, cell(+no[c] * 102 + 2, 768, 98, 162));
-      }
-    } else if (type === 'o' && L > 5 && (road > .4 || back > .5)) {
+    if (type === 'o' && L > 5 && (road > .4 || back > .5)) {
       const n = Math.max(1, Math.floor((L - .8) / 4.5)), mg = (L - n * 4.5) / 2, nf = Math.max(0, Math.floor((H - .9 - 4.3) / 3.7));
       for (let c = 0; c < n; c++) for (let y = 0; y <= Math.min(nf, 4); y++) { const q = hsh(r.i * 97 + i * 13 + c * 7 + y * 41); if (y ? q > .5 - y * .06 : q > .94) continue; const y0 = y ? 4.3 + y * 3.7 - .78 + .06 : 3.42, hh = y ? .78 : .95, ww = y ? 2.3 + q * 2.6 : 3.9, u = cell(...(w => [w % 4 * 256, (w >> 2) * 64, 256, 64])(Math.floor(q * 9973) % N)), t = mg + (c + .5) * 4.5; box(t, ww + .1, y0 - .04, y0 + hh + .04, .09, .18); signQuad(sg, at, y0, y0 + hh, t - ww / 2, t + ww / 2, .2, n3, u); }
       if (road > .6 && nf > 0) for (let y = 0; y < Math.min(nf * 2 + 1, 6); y++) { const q = Math.floor(hsh(r.i * 7 + y * 3 + i) * 10), u = cell(q * 102 + 1, 939, 98, 84), y0 = 4.5 + y * 1.25, t = r.side > 0 ? .5 : L - .5, [x, z] = at(t, .75); tr.box(x, y0, y0 + 1.15, z, .1, .55, ux, uz, true);   // signs standing out from the corner, one over the other
@@ -159,10 +169,9 @@ export function make(r, front) {
   // the roof: lift houses; on tall flats the frame that crowns them
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of o) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   PZ.flat(o, H, tr); const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = x1 - x0, sz = z1 - z0;
-  if (r.b.length === 7 && type === 'a') { const along = sx > sz; for (const e of [-.27, .27]) { const x = cx + (along ? e * sx : 0), z = cz + (along ? 0 : e * sz), w = Math.min(4, (along ? sx : sz) * .16), d = (along ? sz : sx) * .4; tr.box(x, H, H + 4.2, z, along ? w : d, along ? d : w); tr.box(x, H + 4.2, H + 4.6, z, (along ? w : d) + .7, (along ? d : w) + .7, 1, 0, true); } }
-  else if (H > 8) tr.box(cx + sx * (k - .5) * .3, H, H + 2.8, cz, Math.min(2.4, sx * .2), Math.min(3, sz * .2));
-  const W = wl.mesh(set[style], true, true); W.geometry.setAttribute('aw', new THREE.Float32BufferAttribute(aw, 3)); g.add(W, tr.mesh(type === 'a' ? S.trim.a[style] : S.trim[type], false, true));
-  if (sg.p.length) g.add(sg.mesh(S.signs)); if (nm.p.length) { const m = nm.mesh(S.num); g.add(m); }
+  if (H > 8) tr.box(cx + sx * (k - .5) * .3, H, H + 2.8, cz, Math.min(2.4, sx * .2), Math.min(3, sz * .2));
+  const W = wl.mesh(set[style], true, true); W.geometry.setAttribute('aw', new THREE.Float32BufferAttribute(aw, 3)); g.add(W, tr.mesh(S.trim[type], false, true));
+  if (sg.p.length) g.add(sg.mesh(S.signs));
   return g;
 }
-export const materials = () => S ? [...S.a, ...S.h, ...S.o, ...S.s, ...S.trim.a, S.trim.h, S.trim.o, S.trim.s, S.signs, S.num] : [];
+export const materials = () => S ? [...S.h, ...S.o, ...S.s, S.trim.h, S.trim.o, S.trim.s, S.signs, S.num, ...FC.materials()] : [];
