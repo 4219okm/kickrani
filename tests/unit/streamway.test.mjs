@@ -43,3 +43,6 @@ test('no ramp throws the rider into a foot bridge, no log rail runs into the rai
   for (const f of R) for (const b of W.BRIDGES) assert.ok(b < f.d - 3 || b > f.d + 48, `ramp ${f.d}, bridge ${b}`);
   for (const f of G) assert.ok(f.d + f.len < W.CROSS - 11 || f.d > W.CROSS + 11, 'log rail ' + f.d);
 });
+test('what crosses the trail stands on it, also over the stream', () => {
+  for (let d = W.IN; d < W.OUT; d += 1) for (const o of [-2.2, 0, 2.2]) assert.ok(Math.abs(W.footing(W.x(d) + o, d) + .07 - W.y(d)) < .12, `at ${d}: ${W.footing(W.x(d) + o, d) - W.y(d)}`);
+});

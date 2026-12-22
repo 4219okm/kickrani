@@ -114,13 +114,13 @@ float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) *
 	diffuseColor.rgb = mix( bed * ( 1. - wF ), vec3( .66, .7, .7 ), fo );`)
       .replace('#include <normal_fragment_maps>', '\tnormal = normalize( ( viewMatrix * vec4( wN, 0. ) ).xyz );')
       .replace('#include <emissivemap_fragment>', `{ vec3 R = reflect( wV, wN ); R.y = abs( R.y ); float hz = length( R.xz ), el = R.y / max( hz, .02 );
-	vec3 sky = mix( uHaze, uZen * 1.1, .34 + .66 * smoothstep( .02, .5, R.y ) ) * .86; float sd = max( dot( R, uSun ), 0. ); sky += uSunC * ( pow( sd, 12. ) * .035 + pow( sd, 160. ) * .2 );
+	vec3 sky = mix( uHaze, uZen * 1.1, .34 + .66 * smoothstep( .02, .5, R.y ) ) * ( .86 - .56 * uNight ); float sd = max( dot( R, uSun ), 0. ); sky += uSunC * ( pow( sd, 12. ) * .035 + pow( sd, 160. ) * .2 );
 	float run = ( R.x > 0. ? vS.x - vRU.x : vS.x + vRU.x ) * hz / max( abs( R.x ), .035 ), top = ( 1.6 + 3.4 * wn( vec2( vRU.y * .22, R.x > 0. ? 3. : 9. ) ) ) / ( run + 1.6 );
 	vec3 bank = mix( vec3( .045, .07, .016 ), vec3( .1, .135, .035 ), wn( vRU * vec2( .3, 1.4 ) ) ) * ( uDay * 1.6 + .03 ) + uHaze * .04;
 	sky = mix( bank, sky, smoothstep( top * .62, top * 1.05, el + ( w0 - .5 ) * .05 ) );
 	vec2 gq = vRU * vec2( 13., 8. ) + uT * vec2( .6, 3.4 ), gc = floor( gq ), gu = fract( gq ) - .5; vec2 gt = vec2( wh( gc ), wh( gc + 17.3 ) ) - .5;
 	float gd = max( dot( reflect( wV, normalize( vec3( gt.x * .34, 1., gt.y * .34 ) ) ), uSun ), 0. ), gl = mix( smoothstep( .996, .9995, gd ) * smoothstep( .3, .02, dot( gu, gu ) * 1.6 ) * smoothstep( 1.5, 9., wd ), .09 * pow( gd, 60. ), smoothstep( 30., 80., wd ) );
-	totalEmissiveRadiance = sky * wF + uSunC * gl * 4. * uDay * ( 1. - fo ) + vec3( .9, .7, .45 ) * uNight * wF * .05; }`)
+	totalEmissiveRadiance = sky * wF + uSunC * gl * 4. * uDay * ( 1. - fo ) + vec3( .9, .7, .45 ) * uNight * wF * .012; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .9, fo );');
   };
   m.customProgramCacheKey = () => 'streamwater'; return m;
@@ -255,7 +255,7 @@ function stones(out, r) {
   const g0 = new THREE.IcosahedronGeometry(1, 1), P = g0.attributes.position, seen = new Map(), v = new THREE.Vector3(), uv = [];
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const k = v.toArray().map(q => q.toFixed(3)).join(); if (!seen.has(k)) seen.set(k, .78 + r() * .4); v.multiplyScalar(seen.get(k)); v.y *= .62; P.setXYZ(i, v.x, v.y, v.z); uv.push(v.x * .4 + v.y * .3, v.z * .4 + v.y * .2); }
   g0.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g0.deleteAttribute('normal'); g0.computeVertexNormals();
-  const L = WAY.LINE.filter(p => p.d < WAY.CROSS + 20 && p.x < 70), n = MOB ? 230 : 460, S = [[], []];
+  const L = WAY.LINE.filter(p => p.d < WAY.CROSS + 20 && p.x < 70), n = MOB ? 170 : 460, S = [[], []];
   const add = (x, y, d, s, k) => S[d < A + 300 ? 0 : 1].push([x, y, d, s, k]);
   for (let i = 0; i < n; i++) { const p = L[Math.floor(r() * L.length)], e = r() < .5 ? -1 : 1, mid = r() < .3, u = mid ? (r() - .5) * 1.4 * p.w : e * (p.w + .5 - r() * 1.2), x = p.x + u, s = (.13 + r() * r() * .42) * (mid ? .9 : 1.1), y = mid || Math.abs(u) < p.w ? p.y - s * .28 : WAY.ground(x, p.d) + s * .12; add(x, y, p.d + (r() - .5), s, .7 + r() * .5); }
   { const w = WAY.LINE.find(p => p.e >= 0); for (let u = -w.w - .3; u < w.w + .5; u += .5) for (const [q, h] of [[-.2, .02], [-.95, -.2]]) add(w.x + u + r() * .2, w.y + h - .1 + r() * .08, w.d + q + (r() - .5) * .35, .3 + r() * .2, .65 + r() * .4); }   // the weir: two rows of stones
@@ -284,7 +284,7 @@ function plants(out, r) {
 function willowGeo(r) {
   const wood = new Solid(), P = [], N = [], U = [], K = [], I = [], bark = [.15, .115, .085], D = SCAN.data, cards = D ? D.cards.near : null; wood.tube([[0, -.4, 0], [.12, 1.1, .05], [.3, 2.3, .02], [.38, 3.1, -.1]], [.34, .27, .24, .2], bark, 8);
   const NB = 13; for (let b = 0; b < NB; b++) {
-    const a = b * 2.39996 + r() * .5, reach = 1.6 + r() * 2.5, hi = 5.4 + r() * 2, bx = Math.cos(a), bz = Math.sin(a), pts = [], n = 6; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([.38 + bx * reach * Math.pow(t, 1.15), 2.8 + (hi - 2.8) * Math.sin(t * 2.05) / .99, -.1 + bz * reach * Math.pow(t, 1.15)]); } wood.tube(pts, pts.map((_, i) => .11 * (1 - i / (n + 1)) + .012), bark, 4);
+    const a = b * 2.39996 + r() * .5, reach = 1.6 + r() * 2.5, hi = 5.4 + r() * 2, bx = Math.cos(a), bz = Math.sin(a), pts = [], n = MOB ? 4 : 6; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([.38 + bx * reach * Math.pow(t, 1.15), 2.8 + (hi - 2.8) * Math.sin(t * 2.05) / .99, -.1 + bz * reach * Math.pow(t, 1.15)]); } wood.tube(pts, pts.map((_, i) => .11 * (1 - i / (n + 1)) + .012), bark, MOB ? 3 : 4);
     const S = MOB ? 11 : 19; for (let s = 0; s < S; s++) {
       const t = .16 + .84 * (s + r()) / S, i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, q = pts[i], e = pts[i + 1], x0 = mix(q[0], e[0], f) + (r() - .5) * 1.1, y0 = mix(q[1], e[1], f) + .25, z0 = mix(q[2], e[2], f) + (r() - .5) * .9, drop = Math.min(y0 - .7, 1.2 + r() * r() * 3 + t * 1.5), m = Math.max(2, Math.round(drop / .95)), out = .2 + r() * .35, face = r() * 3.14, w = .17 + r() * .13;
       const at = h => [x0 + bx * out * h * (1.4 - h * .6), y0 - drop * h, z0 + bz * out * h * (1.4 - h * .6)];
@@ -304,7 +304,7 @@ function bushes(out, r) {
   const w = [], y = [], g = [], T = willowGeo(r);
   for (const [d, e, o] of [[D + 146, -1, 3.2], [D + 178, -1, 2.6], [D + 232, -1, 3], [D + 262, 1, 1.4], [D + 304, -1, 2.4], [D + 330, -1, 2.8], [D + 388, -1, 3.4], [D + 402, -1, 4.6], [D + 452, -1, 3], [D + 494, 1, 2.6]]) { const p = WAY.LINE.reduce((b, q) => Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b), k = .95 + r() * .4; w.push([e < 0 ? p.x - p.w - o : Math.max(p.x + p.w - .2, Math.min(p.x + p.w + o, WAY.x(d) - 5.2)), d, k, k * (.95 + r() * .15), r() * 6.28, .1]); }
   inst(out, T.leaf, M.willow, w, true); inst(out, T.wood, M.solid, w, true);
-  const heap = (l, d0, d1, f, step, s) => { for (let d = d0; d < d1; d += step * (.7 + r() * .6)) { const x = f(d) + (r() - .5) * 1.4; const k = s * (.75 + r() * .5); if (WAY.BRIDGES.some(b => Math.abs(b - d) < 3.2) || Math.abs(x - WAY.x(d)) < 3.4 + k * 2.6) continue; l.push([x, d, k, k * (.62 + r() * .25), r() * 6.28, -k * 1.15]); } };
+  const heap = (l, d0, d1, f, step, s) => { for (let d = d0; d < d1; d += step * (.7 + r() * .6)) { const x = f(d) + (r() - .5) * 1.4; const k = s * (.75 + r() * .5); if (WAY.BRIDGES.some(b => Math.abs(b - d) < 3.2) || Math.abs(x - WAY.x(d)) < 3.4 + k * 2.6 || MOB && l === g && r() < .45) continue; l.push([x, d, k, k * (.62 + r() * .25), r() * 6.28, -k * 1.15]); } };
   heap(y, D + 166, D + 196, () => WAY.EDGE + 2.6, 1.7, .5); heap(y, D + 206, D + 238, () => WAY.EDGE + 2.8, 1.7, .52); heap(y, D + 392, D + 420, d => WAY.rim(d) + .4, 1.6, .56); heap(y, D + 428, D + 462, d => WAY.rim(d) + .2, 1.6, .56); heap(y, D + 100, D + 118, d => WAY.rim(d) + 1, 1.8, .5);
   heap(g, D + 60, D + 150, d => WAY.rim(d) + 1, 6, .5); heap(g, D + 200, D + 390, d => WAY.rim(d) + 2.6, 7, .5); heap(g, D + 250, D + 500, () => WAY.EDGE + 2.4, 8, .42); heap(g, D + 470, D + 600, d => WAY.rim(d) + 2, 6, .5); heap(g, D + 230, D + 480, d => WAY.x(d) + 9 + r() * 4, 21, .3); heap(g, D + 70, D + 104, () => WAY.EDGE + 3, 5, .4);
   heap(g, D + 90, D + 500, d => WAY.x(d) + 13 + r() * 7, 13, .34); heap(g, D + 130, D + 500, d => { const p = WAY.LINE.find(q => q.d >= d); return p.x - p.w - 1.7; }, 9, .3);
@@ -326,7 +326,7 @@ function treesAt(d0, d1) {
 function skyline(out) {
   const L = [['o', 122, 156, 36, 54, 42], ['o', 196, 146, 32, 48, 54], ['o', 262, 162, 46, 42, 34], ['o', 326, 148, 34, 56, 48], ['o', 500, 154, 38, 48, 46], ['o', 650, 146, 40, 54, 40],
     ['a', 214, -104, 15, 46, 62], ['a', 282, -122, 15, 48, 70], ['a', 352, -108, 15, 46, 58], ['a', 436, -100, 15, 46, 66]], S = new Map(), g = new THREE.Group();
-  L.forEach(([t, d, x, w, l, h], i) => { const rot = t === 'a' ? (i % 2 ? .5 : -.35) : i % 2 ? .12 : -.08, b = STREET.make({ i: [900, 912, 903, 920, 904, 928, 903, 917, 923, 911][i], d: D + d, x, rot, h, t, side: x > 0 ? 1 : -1, half: l / 2, near: 90, b: [D + d, x, rot, h, t, w, l] }, false); b.position.set(x, 0, Z(D + d)); b.rotation.y = rot; g.add(b); });
+  L.forEach(([t, d, x, w, l, h], i) => { const rot = t === 'a' ? (i % 2 ? .5 : -.35) : i % 2 ? .12 : -.08, b = STREET.make({ i: [921, 991, 924, 1049, 933, 1092, 955, 983, 1010, 1011][i], d: D + d, x, rot, h, t, side: x > 0 ? 1 : -1, half: l / 2, near: 90, b: [D + d, x, rot, h, t, w, l] }, false); b.position.set(x, 0, Z(D + d)); b.rotation.y = rot; g.add(b); });
   g.updateMatrixWorld(true); g.traverse(m => { if (!m.isMesh) return; const k = m.material; if (!S.has(k)) S.set(k, []); m.geometry.applyMatrix4(m.matrixWorld); S.get(k).push(m.geometry); });
   // the glass of the valley's offices is blue: the sky lies on it, not the square
   const blue = m => { if (!/^pzglass/.test(m.customProgramCacheKey())) return m; const c = m.clone(), was = m.onBeforeCompile, key = m.customProgramCacheKey(); c.onBeforeCompile = (sh, q) => { was(sh, q); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '\toutgoingLight = mix( outgoingLight, dot( outgoingLight, vec3( .3, .6, .1 ) ) * vec3( .5, .86, 1.24 ), .8 * uDay );\n#include <opaque_fragment>'); }; c.customProgramCacheKey = () => key + 'blue'; return c; };
