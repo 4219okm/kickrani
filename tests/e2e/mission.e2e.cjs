@@ -29,7 +29,7 @@ test('noBatteryDrainInMission: the battery stays full on a mission', () => withG
 test('fallInPlace: a crash on a mission throws the rider on, off-centre stays off-centre, and they are off again within 1.7 s', () => withGame(async p => {
   const r = await p.evaluate(() => {
     __K.setAuto(false); __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0; const clear = () => { for (const o of __K.dynList) o.g.position.z = 60; }; clear();
-    const c = __K.P.cx, x0 = c + 1.2; __K.P.x = __K.P.cx = x0; const d = __K.st.dist, v0 = __K.st.speed; __K.crash('ped'); let worst = 0, was = v0, t = 0, slid = null;
+    const c = __K.P.cx, x0 = c + 1.2; __K.P.x = x0; const d = __K.st.dist, v0 = __K.st.speed; __K.crash('ped'); let worst = 0, was = v0, t = 0, slid = null;
     while (__K.P.down > 0 && t < 5) { clear(); __K.sim(1 / 60); t += 1 / 60; worst = Math.max(worst, was - __K.st.speed); was = __K.st.speed; if (slid === null && __K.st.speed === 0) slid = t; }
     return { mode: __K.st.mode, falls: __K.run.falls, dd: __K.st.dist - d, pen: __K.run.penalty, x: __K.P.x - __K.P.cx, v0, worst, slid, t, v: __K.st.speed, inv: __K.P.inv };
   });
