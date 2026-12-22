@@ -830,7 +830,7 @@ const rampMat = () => MAT1('kicker', () => { const t = TX.canvasTex(512, 1024, (
   g.fillStyle = '#f6f3ea'; g.fillRect(0, 0, 384, 26); g.fillStyle = '#d8492c'; g.fillRect(0, 26, 384, 12);
   g.fillStyle = '#1d1d1f'; g.fillRect(384, 0, 128, h); g.fillStyle = '#ffd23f'; for (let y = -128; y < h + 128; y += 128) { g.beginPath(); g.moveTo(384, y + 128); g.lineTo(512, y); g.lineTo(512, y + 64); g.lineTo(384, y + 192); g.fill(); } });
   return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .1, roughness: .72 }); });
-export function ramp(kind = 'road') {
+export function ramp(kind = 'line') {
   const r = RAMPS[kind], w = r.half, ge = G('ramp-' + kind, () => {
     const P = [], N = [], U = [], I = [], quad = (a, b, c, d, n, uv) => { const i = P.length / 3; for (const p of [a, b, c, d]) { P.push(...p); N.push(...n); } U.push(...uv); I.push(i, i + 1, i + 2, i, i + 2, i + 3); };
     const at = []; for (let u = 0; u < r.ease - .01; u += r.ease / 4) at.push(u); for (let k = 0; k <= 4; k++) at.push(r.ease + (r.len - r.ease) * k / 4);

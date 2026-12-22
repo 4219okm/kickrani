@@ -1152,7 +1152,7 @@ function rampStep(dt, dz) {
 }
 // off a ramp. k: how far up it (1 the lip)
 function leap(q, k) {
-  const { o, r } = q, v = clamp(speed / 17, .3, 1); if (P.fall) { RD.ramp = null; P.vy = 1; return; } RD.ramp = null; P.vy = (k < 1 ? Math.max(7.6, r.up * (.55 + .45 * k)) : r.up) * v; P.air = true; P.jumps = 1; RD.air = 0; RD.big = r.G === 15 && k > .5 ? 1 : 0; RD.lip = 1; RD.rail = null; if (P.walk) return; A.SFX.ramp(); o.used = 1;
+  const { o, r } = q, v = clamp(speed / 17, .3, 1); if (P.fall) { RD.ramp = null; P.vy = 1; return; } RD.ramp = null; P.vy = (k < 1 ? Math.max(7.6, r.up * (.55 + .45 * k)) : r.up) * v; P.air = true; P.jumps = 1; RD.air = 0; RD.big = r.G === 15 && k > .5 ? 1 : 0; RD.lip = 1; RD.rail = null; if (P.walk) { P.vy = 1; return; } A.SFX.ramp(); o.used = 1;
   if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + P.y + .1, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); if (!run) score += 30; }
 }
 function railOff(vy) {
@@ -1837,7 +1837,7 @@ function stepIn(dt) {
       for (const b of g.userData.blink) b.visible = false; const bi = o.tx > o.x ? 1 : 0; if (g.userData.blink[bi]) g.userData.blink[bi].visible = on;
       if (o.blinkT > .9) { g.position.x += Math.sign(o.tx - g.position.x) * 2.6 * dt; g.rotation.y = -Math.sign(o.tx - g.position.x) * .08; if (Math.abs(g.position.x - o.tx) < .05) { g.position.x = o.tx; o.x = o.tx; o.lc = 2; g.rotation.y = 0; for (const b of g.userData.blink) b.visible = false; } }
     }
-    if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && g.position.z > 0 && g.position.z < 30) {   // someone down on the road, or only just up: those behind brake and wait
+    if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.mf && g.position.z > 0 && g.position.z < 30) {   // someone down on the road, or only just up: those behind brake and wait
       const gap = g.position.z - g.userData.len / 2 - 1.6, held = (fell || RD.prot > 0 || o.v0) && Math.abs(g.position.x - P.x) < g.userData.w / 2 + .9 && gap < 16; if (held && gap > -1.2) { const v = Math.max(speed * .9, Math.sqrt(16 * Math.max(0, gap))); if (v < o.v) { o.v0 = o.v0 || o.v; o.v = v; } else if (o.v0) o.v = Math.min(o.v0, v, o.v + 5 * dt); } else if (o.v0) { o.v += 4 * dt; if (o.v >= o.v0) { o.v = o.v0; o.v0 = 0; } } }
     if (!run && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.off && o.lc !== 1 && g.position.z < 20) {   // a ramp between the lanes: a little further over while they pass it
       let to = o.x; const hl = g.userData.len / 2; for (const q of dyn) if (q.t === 'ramp' && q.r) { const z = q.g.position.z - g.position.z; if (z + q.r.len > -hl - 16 && z < hl + 1) { to += giveWay(o.x, q.x); break; } }
@@ -1892,11 +1892,12 @@ function stepIn(dt) {
       const hxw = veh ? g.userData.w / 2 : D[0];
       const y0 = g.position.y, y1 = y0 + tall(o);
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
-      const ram = veh && boost > 0 && P.inv <= 0 && !(P.air && pa > y1 - .95) ? Math.min(2.2, Math.max(0, speed - o.v) * .045) : 0;   // flat out it starts to give as the rider gets there, not a picture later
+      const ram = veh && boost > 0 && !P.fall && !(P.air && pa > y1 - .95) ? Math.min(2.2, Math.max(0, speed - o.v) * .045) : 0;   // flat out it starts to give as the rider gets there, not a picture later
       if (Math.abs(oz) < hz + .55 + (oz < 0 ? ram : 0) && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
-        if (veh && P.air && pa > y1 - (P.vy < 0 ? .95 : .65)) {   // come down on its roof, or nearly up on it: off it again, higher
+        if (veh && P.air && pa > y1 - (P.vy < 0 ? .85 : .55)) {   // come down on its roof, or nearly up on it: off it again, higher
           RD.ey = pa - y1; P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); gauge = Math.min(1, gauge + .12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
-        else if (P.inv > 0 && !(RD.prot > 0 && !P.fall && boost > 0 && launchable(o.t))) { if (isPerson(o.t) && (P.fall || RD.prot > 0)) stepAside(o); }
+        else if (P.inv > 0 && !((RD.prot > 0 || veh) && !P.fall && boost > 0 && launchable(o.t))) {   // the next car in the row is shoved too, not ridden through
+          if (isPerson(o.t) && (P.fall || RD.prot > 0)) stepAside(o); }
         else if (!run && veh && !P.shield && !(boost > 0) && scrape(dx, hxw + .28, oz, hz)) {   // along its side: the rider bounces off it, slower, and rides on
           const s = Math.sign(P.x - ox) || 1; P.vx = s * 6; P.ax = 0; P.x = ox + s * (hxw + .34); speed *= .8; P.inv = .5; o.passed = 1; batt = Math.max(1, batt - 4); pulse.batt = 1; MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide('긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
         }
