@@ -2459,7 +2459,7 @@ function loop(now) {
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
-  const dt = rdt * (stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .1, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
+  const dt = rdt * (stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
   if (mode === 'play' && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
