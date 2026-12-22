@@ -1,0 +1,47 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver } from '../../js/ride.js';
+const DT = 1 / 60;
+
+test('a ramp is climbed: from the road to its lip without a step, a quarter of a second for the big one', () => {
+  for (const k in RAMPS) { const r = RAMPS[k]; assert.equal(rampY(r, 0), 0); assert.ok(Math.abs(rampY(r, r.len) - r.h) < 1e-9, k);
+    for (let u = 0, y = 0; u <= r.len; u += 33 * DT) { const n = rampY(r, u); assert.ok(n >= y && n - y < .13, `${k}: ${(n - y).toFixed(2)} m in one picture at ${u}`); y = n; }
+    const deg = Math.atan(rampSlope(r)) * 57.3; assert.ok(deg > 10 && deg < 12.5, `${k} is ${deg.toFixed(1)} degrees steep`); }
+  assert.ok(RAMPS.big.len / 33 > .24 && RAMPS.big.len / 33 < .3); assert.ok(flightTime(RAMPS.big) > 1.6 && flightTime(RAMPS.big) < 1.85, 'as long in the air as before (1.8 s)');
+  assert.ok(airPitch(12) > .16 && airPitch(-14) === -.14, 'nose up off the lip, 8 degrees down at the landing');
+});
+test('the kerb pushes back over the last metre instead of stopping the wheel in one picture', () => {
+  let x = 0, v = 8.4, was = v, worst = 0, n = 0; const edge = 2; while (v > .3 && n++ < 200) { v = kerbHold(8.4, edge - x); worst = Math.max(worst, was - v); was = v; x = Math.min(edge, x + v * DT); }
+  assert.ok(worst * 60 < 80, `braked at ${(worst * 60).toFixed(0)} m/s2`); assert.ok(x > edge - .1 && x <= edge); assert.equal(kerbHold(3, 2), 3, 'free in the middle of the way');
+  let s = 30; for (let i = 0; i < 60; i++) s = kerbDrag(s, DT); assert.ok(Math.abs(s / 30 - .88) < .005, `a second along it leaves ${(s / .3).toFixed(1)} %`);
+});
+test('a trick is only begun when there is room for most of it, the running one counted', () => {
+  assert.equal(trickFits(.5, 0, .41), true); assert.equal(trickFits(.5, 0, .39), false); assert.equal(trickFits(.5, .3, .6), false); assert.equal(trickFits(.5, .3, .71), true);
+});
+test('a flick is 40 px within 90 ms; a slower swipe steers', () => {
+  const swipe = (px, ms) => { const l = []; for (let t = 0; t <= ms; t += 8) l.push([t, 100 + px * t / ms, 300]); let r = null; for (let i = 1; i <= l.length; i++) r = r || flick(l.slice(0, i)); return r; };
+  assert.equal(swipe(60, 200), null, '60 px in .2 s is steering'); assert.equal(swipe(100, 300), null); assert.equal(swipe(60, 80), 'right'); assert.equal(swipe(-70, 90), 'left'); assert.equal(flick([]), null);
+  assert.equal(flick([[0, 0, 0], [60, 4, 55]]), 'down');
+});
+test('a car the boost hits is shoved clear of the rider and turned, within .3 s', () => {
+  for (const off of [0, .3, -.8, 1.1]) { const s = shove(off, 0, 1.86, 4.7); s.t = SHOVE.t; const e = shoveAt(s), x = off + e.x, half = 1.86 / 2 * Math.cos(e.yaw) + 4.7 / 2 * Math.sin(Math.abs(e.yaw)) * 0;
+    assert.ok(Math.abs(e.x) >= 2 && Math.abs(e.x) <= 3.4); assert.ok(Math.abs(x) - half > .28, `${x}`); assert.ok(Math.abs(e.yaw * 57.3) > 24 && Math.abs(e.yaw * 57.3) < 26); assert.equal(Math.sign(e.yaw), Math.sign(e.x), 'its tail goes away from the rider'); }
+});
+
+// a fall ridden out: boxes move with their own speed; returns the state and how deep the body ever went into any of them
+const fall = (v, x, boxes = [], lo = -4, hi = 4) => { const s = fallNew(v, x, 1); let deep = 0, worst = 0, was = v; const B = boxes.map(b => ({ v: 0, ...b })); for (let i = 0; !fallOver(s) && i < 200; i++) { const dz = fallStep(s, DT, B, lo, hi); for (const b of B) { b.z += dz - b.v * DT; if (b.v < 0) b.v = b.v; deep = Math.max(deep, Math.min(b.hx + .3 - Math.abs(s.x - b.x), b.hz + .3 - Math.abs(b.z))); } if (i) worst = Math.max(worst, Math.abs(was - s.v)); was = s.v; } return { s, deep, worst, B }; };
+test('a fall on open road slides the rider 5 to 8 m on and is over in time', () => {
+  for (const v of [24, 30, 37, 50]) { const { s, worst } = fall(v, 0); assert.ok(s.path > 5 && s.path < 8, `${v} m/s: ${s.path.toFixed(1)} m`); assert.ok(worst < v * .15, 'no stop in one picture'); assert.equal(s.v, 0); }
+  assert.ok(FALL.stop + FALL_LEN < 1.7, `${FALL.stop + FALL_LEN} s`);
+});
+test('a fall never goes through what was hit: back off the tail of a car, off along a pole or a person', () => {
+  const car = { x: .2, z: -(2.35 + .5), hx: .93, hz: 2.35, v: 11 }, wall = { x: 0, z: -.65, hx: 2.4, hz: .35 }, pole = { x: .1, z: -.8, hx: .3, hz: .3 }, bus = { x: 0, z: -6.5, hx: 1.25, hz: 6 };
+  for (const [n, b] of Object.entries({ car, wall, pole, bus })) for (const v of [18, 30, 40]) for (const x of [-.6, 0, .5]) { const r = fall(v, x, [b]); assert.ok(r.deep < .1, `${n} at ${v} m/s, ${x} m off: ${r.deep.toFixed(2)} m inside`); if (n === 'wall' || n === 'bus') assert.ok(r.B[0].z < -b.hz - .8, `${n}: room to get up in front of it, ${r.B[0].z.toFixed(2)}`); if (n === 'pole') assert.ok(Math.abs(r.s.x - b.x) > .55, 'beside the pole'); }
+});
+test('the rider stays on the way, and where they fell across it', () => {
+  const r = fall(30, 2.4); assert.ok(r.s.x > 2.2 && r.s.x < 3.6, `${r.s.x}`); const e = fall(30, 3.9, [{ x: 3.6, z: -.9, hx: .3, hz: .3 }]); assert.ok(e.s.x <= 4 && e.deep < .15, JSON.stringify([e.s.x, e.deep]));
+});
+test('the tumble begins and ends in the saddle, and does not jump in between', () => {
+  for (const bounced of [0, 1]) { const s = { ...fallNew(30, 0, 1), bounced }; let was = fallPose(s); assert.ok(Math.abs(was.y - .95) < 1e-9 && Math.abs(was.rx) < 1e-9 && was.cam === 0);
+    for (let t = DT; t <= FALL_LEN; t += DT) { s.t = t; const p = fallPose(s); assert.ok(Math.abs(p.y - was.y) < .13 && Math.abs(p.rx - was.rx) < .55 && Math.abs(p.z - was.z) < .09, `${bounced} at ${t.toFixed(2)}`); assert.ok(p.y > .2); was = p; }
+    s.t = FALL_LEN; const p = fallPose(s), turn = p.rx / (2 * Math.PI); assert.ok(Math.abs(p.y - .95) < 1e-6 && Math.abs(turn - Math.round(turn)) < 1e-6 && p.sc.roll === 0 && p.cam === 0); }
+});
