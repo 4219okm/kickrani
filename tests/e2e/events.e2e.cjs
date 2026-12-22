@@ -65,13 +65,13 @@ test('rideLap1KeepsCafeStreet: on lap 1 no event starts in or spans 1700-2300, 1
   await p.click('#go');
   const ev = await p.evaluate(() => {
     window.__god = 1; __K.setAuto(true); const seen = []; let cur = null;   // each event as it comes up: where the rider is then
-    for (let t = 0; t < 420 && __K.st.dist < 6308 + 1200; t += .25) { __K.sim(.25); const c = __K.RIDE.cur; if (c && c !== cur) seen.push({ id: c.id, at: Math.min(Math.round(__K.st.dist), c.d0), d1: c.d1 }); cur = c; }
+    for (let t = 0; t < 560 && __K.st.dist < __K.CO.LOOP + 1200; t += .25) { __K.sim(.25); const c = __K.RIDE.cur; if (c && c !== cur) seen.push({ id: c.id, at: Math.min(Math.round(__K.st.dist), c.d0), d1: c.d1 }); cur = c; }
     return seen;
   });
   assert.ok(ev.length >= 2, JSON.stringify(ev));
-  for (const e of ev) if (e.at < 6308) assert.ok(e.at >= 2300 || e.d1 <= 1700, JSON.stringify(e));
+  for (const e of ev) if (e.at < 7788) assert.ok(e.at >= 2300 || e.d1 <= 1700, JSON.stringify(e));
   assert.equal(ev[0].id, '1-1');
-  const two = ev.find(e => e.id === '1-2'); assert.ok(two && two.at > 6308, JSON.stringify(ev));
+  const two = ev.find(e => e.id === '1-2'); assert.ok(two && two.at > 7788, JSON.stringify(ev));
 }, { init: () => {} }));
 test('rideNextAfterOne: with 1-1 done, lap 1 offers the next fitting event, not 1-2', () => withGame(async p => {
   await p.click('#go');

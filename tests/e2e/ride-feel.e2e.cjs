@@ -15,7 +15,7 @@ const init = () => {
 // is drawn, the same for the game's own state, lean, heading, and the rider's place in the picture
 const film = (p, ms, drive, frames) => p.evaluate(async ([ms, drive, frames]) => {
   const K = __K, P = K.P, v = new K.THREE.Vector3(), rows = [], { px } = await import('/js/course.js');
-  window.__ql = 5; K.seed(7); K.start(); K.R.setSize(64, 36, false); K.clearAhead(); K.sim(4); K.clearAhead(); for (let i = 0; i < 300; i++) K.camStep(1 / 60);
+  window.__ql = 5; K.seed(7); K.start(0); K.R.setSize(64, 36, false); K.clearAhead(); K.sim(4); K.clearAhead(); for (let i = 0; i < 300; i++) K.camStep(1 / 60);
   __clock.start(); await new Promise(r => setTimeout(r, 150));
   if (drive === 'auto') { K.set({ dist: 900 }); K.setAuto(true); }
   let t = 0;
@@ -59,7 +59,7 @@ test('rideAuto: the auto-drive steers in one line too, not in steps', () => with
 
 test('rideTouch: the scooter goes to where the finger points and settles there', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    const K = __K, P = K.P; K.start(); K.clearAhead(); K.sim(1); K.clearAhead(); const h = document.getElementById('hud'), b = document.getElementById('box').clientWidth, x0 = P.x - P.cx;
+    const K = __K, P = K.P; K.start(0); K.clearAhead(); K.sim(1); K.clearAhead(); const h = document.getElementById('hud'), b = document.getElementById('box').clientWidth, x0 = P.x - P.cx;
     h.setPointerCapture = () => {}; const ev = (t, x) => h.dispatchEvent(new PointerEvent(t, { pointerId: 1, clientX: x, clientY: 100, bubbles: true }));
     ev('pointerdown', b / 2); ev('pointermove', b / 2 + b * .2); let top = 0, at = -1;
     for (let i = 0; i < 90; i++) { K.clearAhead(); K.sim(1 / 60); const x = P.x - P.cx - x0; top = Math.max(top, x); if (at < 0 && x > 1.8) at = i; }

@@ -93,9 +93,11 @@ body.menu #evBanner,body.menu #evStrip{display:none}
 #start::before{top:0}#start::after{bottom:0}
 #start.ready::before,#start.ready::after{display:none}
 #start h2 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 .28em;border-radius:.16em;margin-left:.18em;transform:rotate(-3deg);font-size:.5em;vertical-align:middle;text-shadow:none}
-#start.ready{background:linear-gradient(90deg,rgba(8,10,16,.8),rgba(8,10,16,.42) 42%,rgba(8,10,16,0) 68%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
+#start.ready{background:linear-gradient(90deg,rgba(8,10,16,.7),rgba(8,10,16,.46) 30%,rgba(8,10,16,0) 52%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
 #start.ready .pn{max-width:400px}
-@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,.05) 34%,rgba(8,10,16,.86) 70%);place-items:end center;text-align:center;padding:16px 16px 84px}}
+@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}}
+@media(max-width:700px){.box:has(#start:not([hidden])) .ctl{display:none}}
+@media(pointer:coarse){.hKey{display:none}}@media(pointer:fine){.hTouch{display:none}}
 #over,#result{align-items:end;padding-bottom:max(64px,8vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
@@ -133,8 +135,8 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
 <div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
 <div id="startPanel" hidden>
-<p data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
-<p data-en="Phone: drag left/right to steer, tap to jump, swipe down to walk">휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
+<p class="hKey" data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
+<p class="hTouch" data-en="Phone: drag left/right to steer, tap to jump, swipe down to walk">휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
 <p class="evHint" data-en="Delivery requests come in on the way: ride on and take them">달리다 보면 배달 요청이 들어와요. 멈추지 말고 받아 가세요</p>
 <div class="row2"><button id="go" data-en="Ride">출발</button><button id="missionsBtn" class="alt" data-en="Missions">임무</button></div>
 <p><button id="langBtn" class="lang">English</button></p>

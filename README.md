@@ -43,6 +43,9 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/main.js` | 렌더러, 월드 스트리밍, 교통/장애물, 주행 물리, 카메라, HUD |
 | `js/gfx.js` | 화면의 빛과 마무리: 게임 하늘에서 뽑는 주변광(그늘은 푸르게, 유리는 하늘을 비춤), 해 쪽으로 따뜻해지는 안개, 빛내림, 구석 그늘(AO), 빛번짐, 필름 패스. 모두 휴대폰 성능에 맞춘 근사이고 화질 단계마다 켜고 끔 |
 | `js/course.js` | 코스 경로(구간별 x·높이·폭)와 세트피스(육교, 백화점, 공원 산책로, 연못·정자) |
+| `js/station.js` | 실제 지도에서 뽑은 판교역 광장·저류지·사옥 앞 건물 윤곽과 길 (`tools/map/station.py`가 만듦, ODbL) |
+| `js/plaza.js` | 출발 구간의 광장·유리 건물·1번 출구·다리·데크길 |
+| `js/wheelfx.js` | 바퀴 이펙트 (빛줄기·흙먼지·불꽃·타이어 자국) |
 | `js/pangyo.js` | 실제 판교 지도에서 뽑은 코스 구간·건물·미니맵 (`tools/map/build.py`가 만듦, ODbL) |
 | `js/lobby.js` | 걸어서 들어가는 실내(오피스 로비, 카페): 자동문, 게이트, 엘리베이터 |
 | `js/city.js` | 건물·가로등·나무·정류장 등 도시 소품과 재질 |
@@ -54,7 +57,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `assets/` | 텍스처(jpg), 모델·HDRI(base64 `.txt`: 호스팅이 바이너리를 막아서 메모리에서 디코딩) |
 
 ## 에셋 출처
-- HDRI, 아스팔트·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
+- HDRI, 아스팔트·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`)·광장 화강석(`granite_tile`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
 - 스캔 모델(Poly Haven, CC0): 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.
 - 가로수(느티나무·은행나무)는 코드로 만든 모델입니다. 잎이 카메라 눈높이보다 위에서 시작해 길을 가리지 않습니다.
 - 행인은 코드로 만든 모델입니다. 뼈대와 걷기·달리기·서 있기 동작만 three.js 예제에 포함된 Mixamo 샘플(Xbot)에서 가져와 `assets/bin/rig.glb.txt`에 담았습니다.

@@ -5,7 +5,7 @@ const { withGame } = require('./lib.cjs');
 
 // start a classic ride, clear the road ahead, put one thing in front of (or beside) the rider and ride on for a second
 const scene = (p, what, { boost = 0, dx = 0 } = {}) => p.evaluate(([what, boost, dx]) => {
-  __K.start(); __K.clearAhead(); __K.P.inv = 0; __K.hitLog.length = 0;
+  __K.start(0); __K.clearAhead(); __K.P.inv = 0; __K.hitLog.length = 0;
   const x = __K.P.x + dx;
   const o = what === 'walker' ? __K.walker(x, -4, 1) : __K.spawnTraffic(true, -6, x);
   o.v = 0;   // stands still: the rider reaches it in a fraction of a second

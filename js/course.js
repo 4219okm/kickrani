@@ -6,16 +6,21 @@ import { C, mesh, labelMesh, night, furniture, MODELS, scanned } from './city.js
 import * as HERO from './hero.js';
 
 import { LEN, LEGS } from './pangyo.js';
+import { TURN } from './station.js';
 import * as TC from './tancheon.js';
 
 // one lap = the real loop drawn from OpenStreetMap (tools/map): 판교역로 -> 카페거리 -> 동판교로 -> 운중천 -> 테크노밸리
-export const LOOP = LEN;
+// Before it comes the way the ride starts on (js/station.js): from 판교역 exit 1 across the station square, over the 운중천 and the
+// 봇들저류지 to the offices, and down 판교역로 to where the loop begins. It lies at the end of the lap, after the loop has come back
+// round to the square, so every place on the loop keeps its distance. A ride starts INTRO metres before 0 (START, a negative distance)
+export const BACK = 650, INTRO = 830, LOOP = LEN + BACK + INTRO, START = -INTRO;
 export const WR = 7.7, WL = -16.8, MX = -34, MALL_FRONT = -23, MALL_BACK = -50;
 const smooth = t => t * t * (3 - 2 * t);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+export let COURSE;
 /* ---------------- segments ---------------- */
 // kind: road | curb (road <-> sidewalk) | walk | ramp | deck | door | mall | cross | park
 // bR/bL: the path crosses that side's sidewalk -> no street furniture there. onR/onL: riding on that sidewalk.
@@ -54,7 +59,26 @@ for (const lg of LEGS) {
     seg(50, 'curb', 0, 0, 2.6, 24, { bR: 1 });
   }
 }
-if (D < LOOP) seg(LOOP - D, 'road', 0, 0, 4, 99);
+if (D < LEN) seg(LEN - D, 'road', 0, 0, 4, 99);
+// back to the station, then the square (pl: a paved slab laid over the road, js/plaza.js), the two streets across it, the bridge, the
+// boardwalk over the pond, the offices' pavement and the road. S(s): the distance of a place s metres past exit 1
+export const SLAB = .6, S = s => LOOP - INTRO + s;
+{
+  const to = (s, kind, x, y, hw, vmax, o) => seg(S(s) - D, kind, x, y, hw, vmax, o), pl = { pl: 1, bR: 1, bL: 1 }, wet = { ...pl, deck: 1, col: '#4aa3df' };
+  to(-178, 'road', 0, 0, 4, 99); to(-150, 'road', 0, 0, 4, 99, { bR: 1, bL: 1 });   // the street across, where the cars leave
+  to(-138, 'walk', 0, SLAB, 3.4, 24, { ...pl, edge: 1, hint: '판교역 광장 진입' });
+  to(326, 'walk', 0, SLAB, 3.4, 24, pl);
+  to(352, 'walk', 0, 1.7, 2.6, 24, { ...wet, hint: '운중천 보행교' }); to(396, 'walk', 0, 1.7, 2.6, 24, wet);
+  to(420, 'walk', 0, 1.05, 2.6, 24, { ...wet, hint: '저류지 데크길' }); to(486, 'walk', 0, 1.05, 2.4, 24, wet);
+  to(496, 'walk', 0, SLAB, 3, 24, { ...pl, col: '#2e9b57' }); to(TURN + 1, 'walk', 0, 0, 3.4, 24, { ...pl, edge: 1 });
+  to(546, 'curb', WR, .16, 2.6, 24, { bR: 1, hint: '사옥 앞 인도로' });
+  to(650, 'walk', WR, .16, 2.4, 22, { onR: 1 });
+  to(700, 'curb', 0, 0, 2.6, 24, { bR: 1 });
+  seg(LOOP - D, 'road', 0, 0, 4, 99);
+}
+export const PLAZA = { d0: S(-150), d1: S(TURN + 1) };
+// on the square's slab, or within m metres of it (there is no road there)
+export const inPlaza = (d, m = 0) => { if (COURSE !== 'pangyo') return false; const w = ((d % LOOP) + LOOP) % LOOP; return w > PLAZA.d0 - m && w < PLAZA.d1 + m; };
 
 const legAt = k => LEGS.find(l => l.kind === k).d0;
 export const ZONES = [
@@ -69,7 +93,11 @@ export const ZONES = [
   { name: '운중천 산책로', sub: '고라니 출몰 지역', at: legAt('park'), kind: 'park', gantry: 1 },
   { name: '판교테크노밸리', sub: '분당내곡로 · IT 캠퍼스', at: LEGS.find(l => l.name === '분당내곡로').d0 + 50, kind: 'tech', gantry: 1 },
   { name: '판교로', sub: '테크노밸리 북쪽 대로', at: LEGS.find(l => l.name === '판교로').d0, kind: 'tech' },
-  { name: '판교역로 북', sub: '운중천 다리 건너 출발점으로', at: LEGS.find(l => l.name === '판교역로 북').d0, kind: 'tech' }
+  { name: '판교역로 북', sub: '운중천 다리 건너 출발점으로', at: LEGS.find(l => l.name === '판교역로 북').d0, kind: 'tech' },
+  { name: '판교역 방면', sub: '판교역로 남쪽 · 광장으로', at: LEN, kind: 'station' },
+  { name: '판교역 광장', sub: '판교역 1번 출구 · 신분당선 · 경강선', at: S(-150), kind: 'plaza' },
+  { name: '봇들저류지공원', sub: '운중천 다리 건너 저류지 데크길', at: S(312), kind: 'plaza' },
+  { name: '테크노밸리 사옥 앞', sub: '저류지 앞 유리 사옥 · 인도 주행', at: S(TURN + 1), kind: 'tech' }
 ];
 function ZONES_P() { return ZONES.slice(); }
 
@@ -110,7 +138,7 @@ const TZONES = (() => {
   for (const [d, name] of TC.CONF) if (name === '운중천') z.push({ name: '운중천 합류부', sub: '운중천이 탄천으로', at: d - 80, kind: 'river' });
   return z.sort((a, b) => a.at - b.at).slice(0, 12);
 })();
-export let COURSE = 'pangyo';
+COURSE = 'pangyo';   // the corridor being ridden
 // switch the corridor everything samples: 'pangyo' (the loop) or 'tancheon' (the trail). ZONES keeps its identity, its entries swap
 export function setCourse(k) {
   if (k === COURSE) return;
@@ -134,7 +162,8 @@ export function riding(side, d) { const s = segAt(d); return side > 0 ? !!(s.onR
 // building lots reserved by set pieces (the department store occupies the left lots)
 export const CAFE_AT = 290; // landmark cafe on the right walk
 const SG = k => SEGS.find(s => s.kind === k);
-const LOTS = [{ side: -1, d0: SG('door').d0 - 20, d1: SG('cross').d0 + 25 }, { side: 1, d0: CAFE_AT - 10, d1: CAFE_AT + 10 }];
+const LOTS = [{ side: -1, d0: SG('door').d0 - 20, d1: SG('cross').d0 + 25 }, { side: 1, d0: CAFE_AT - 10, d1: CAFE_AT + 10 },
+  { side: 1, d0: PLAZA.d0 - 24, d1: S(646) }, { side: -1, d0: PLAZA.d0 - 24, d1: S(530) }];   // the square, the park and the offices (js/plaza.js)
 export function lotFree(side, d0, d1) {
   for (const l of LOTS) { if (l.side !== side) continue; const a = wrap(d0), b = a + (d1 - d0); if (b > l.d0 && a < l.d1) return false; }
   return true;

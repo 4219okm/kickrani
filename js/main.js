@@ -31,6 +31,9 @@ import * as BELL from './bell.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
+import * as PZ from './plaza.js';
+import { WAY } from './station.js';
+import { makeWheelFx } from './wheelfx.js';
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
 const $ = id => document.getElementById(id);
@@ -52,11 +55,14 @@ $('langBtn').textContent = LANG === 'ko' ? 'English' : '한국어'; $('langBtn')
 /* ================= zones, time of day, weather ================= */
 const ZONES = CO.ZONES;
 const LOOP = CO.LOOP;
-const renderRoute = () => { $('route').innerHTML = ZONES.map((z, i) => `<li id="z${i}"><b>${L(z.name)}</b>${(z.at / 1000).toFixed(1)}km</li>`).join(''); }; renderRoute();
+// the list starts where the ride does (판교역 exit 1), its distances counted from there
+const wayAt = z => { if (CO.COURSE !== 'pangyo') return z.at; const v = (z.at + CO.INTRO) % LOOP; return v > LOOP - 200 ? 0 : v; };
+const renderRoute = () => { $('route').innerHTML = ZONES.map((z, i) => [wayAt(z), i, z]).sort((a, b) => a[0] - b[0]).map(([d, i, z]) => `<li id="z${i}"><b>${L(z.name)}</b>${(d / 1000).toFixed(1)}km</li>`).join(''); }; renderRoute();
 const zoneIdx = d => { const m = ((d % LOOP) + LOOP) % LOOP; let k = 0; ZONES.forEach((z, i) => { if (m >= z.at) k = i; }); return k; };
 const kindAt = d => ZONES[zoneIdx(d)].kind;
 
-// day cycle keyed to distance: 07:30 at the start, night around 5 km, dawn at the loop
+// day cycle keyed to distance: mid-morning on the square where the ride starts, night on the way back, dawn at the end of the loop.
+// DAY_T: which hour (t) it is at which distance; the way back to the square and the square itself lie past 1, in the next morning
 // envI scales the light of the live sky probe (1 = as the sky is). When the sun is low the street lies in shade: expo opens up,
 // and hemiI and envI rise to stand in for the light that sunlit walls throw into it
 // The road runs toward -z and az 0 is straight down it: the sun rises ahead on the right, passes overhead and sets ahead on
@@ -71,13 +77,18 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
   [.78, -20, 340, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
   [.92, -20, 30, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
   [.97, -4, 33, '#b98aa0', .4, .2, '#6a6070', 1.3, 1.45],
-  [1, 14, 30, '#ffd8a8', 2.4, .45, '#c9d6e2', 1.25, 1.25]
+  [1, 14, 30, '#ffd8a8', 2.4, .45, '#bfd0e2', 1.25, 1.25]
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
+const DAY_T = [[0, .16], [900, .2], [2400, 2400 / PG.LEN], [PG.LEN, 1], [CO.S(-150), 1.02], [CO.S(0), 1.03], [CO.S(506), 1.09], [LOOP, 1.16]];
+function dayT(d) {
+  const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
+  const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
+}
 function dayState(d) {
   if (skyP) return SKY.skyState(skyP, SKY.headingAt(d, CO.COURSE));
-  const t = window.__tod ?? (((d % LOOP) + LOOP) % LOOP) / LOOP; // __tod: dev override of the time of day
+  const t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
   const a = DAY[i], b = DAY[i + 1], f = smooth((t - a[0]) / (b[0] - a[0]));
   const col = (x, y) => tmpC1.set(x).lerp(tmpC2.set(y), f).getHex();
@@ -189,6 +200,7 @@ const asphalt = { map: TL('asphalt_02_diff.jpg'), normalMap: TL('asphalt_02_nor.
 const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL('interlocking_concrete_pavers_nor.jpg'), roughnessMap: TL('interlocking_concrete_pavers_rough.jpg') };
 const grass = { map: TL('leafy_grass_diff.jpg'), normalMap: TL('leafy_grass_nor.jpg'), roughnessMap: TL('leafy_grass_rough.jpg') };
 const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
+const plaza = { map: TL('plaza_diff.jpg'), normalMap: TL('plaza_nor.jpg'), roughnessMap: TL('plaza_rough.jpg') };   // Poly Haven granite_tile, lightened
 const planks = { map: TL('brown_planks_03_diff.jpg'), normalMap: TL('brown_planks_03_nor.jpg'), roughnessMap: TL('brown_planks_03_rough.jpg') };
 for (const s of [asphalt, pavers, grass, brick, planks]) s.map.colorSpace = THREE.SRGBColorSpace;
 
@@ -399,6 +411,7 @@ function knollAt(s, z, inner = 27) {
   const g = F.done(); if (g) { g.userData.span = rz; place(g, z); }
 }
 function streetProps(z) {
+  if (CO.inPlaza(dist - z, 26)) return;
   const k = kindAt(dist - z);
   // furniture on the right walk (between lamp and trees) and the left walk
   const r = sim.rand();
@@ -421,7 +434,7 @@ function streetProps(z) {
 const XCOL = [{ x: 5.6, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: 5.4, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }, { x: -14.4, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: -14.2, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }];
 function roadDeco(z) {
   const d = dist - z, k = kindAt(d);
-  if (k === 'park' || k === 'stream' || !clearOfSets(d, 60) || CO.blocked(1, d) || CO.blocked(-1, d)) { decoNext = k === 'park' || k === 'stream' ? rnd(220, 300) : 40; return; }
+  if (k === 'park' || k === 'stream' || CO.inPlaza(d, 110) || !clearOfSets(d, 60) || CO.blocked(1, d) || CO.blocked(-1, d)) { decoNext = k === 'park' || k === 'stream' ? rnd(220, 300) : 40; return; }
   place(CITY.crossing(), z, XCOL);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.diamond, x, 1.4, 3.4), z + 30);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.arrow, x, 1.4, 3.4), z + 14);
@@ -443,17 +456,20 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페 판교'); g.userData.lobby = { side: 1, d, name: '카페 판교', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
+  PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, asphalt, grass, planks }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.sort((a, b) => a.d - b.d);
 }
 let pieceK = 0, pieceLoop = 0;
 function spawnPieces(back = 0) {
-  for (let n = 0; n < 20; n++) {
+  for (let n = 0; n < 60; n++) {
     const p = PIECES[pieceK], abs = p.d + pieceLoop * LOOP;
     if (abs > dist - SP + 40) break;
     const o = p.make(); const g = o.g;
     if (abs + (g.userData.span || 0) + 30 >= dist - back) {
       if (!g.userData.baked) { const keep = new Set(g.userData.keep || []); bake(g, keep.size ? keep : null); g.userData.own = 1; if (g.userData.reuse) g.userData.baked = 1; }
-      place(g, -(o.d0 + pieceLoop * LOOP - dist), o.cols);
+      const z = -(o.d0 + pieceLoop * LOOP - dist); place(g, z, o.cols);
+      if (o.extra) for (const [t, dz] of o.extra) place(t, z + dz);
+      if (o.who) spawnSquare(o);
     }
     if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; }
   }
@@ -462,12 +478,14 @@ function spawnPieces(back = 0) {
    Each one stands at its real distance along the loop, at its real setback and angle; only the road width is the game's.
    half = how far it reaches along the course from its centre, near = its game distance from the road centre. */
 const LOTX = { '1': 13, '-1': 22 };
-const REAL = PG.BUILDINGS.map((b, i) => {
+// The way back to the square runs down the same 판교역로 as the loop's first stretch, past the same buildings (keep: they stay for a
+// look back from the square, where the ride starts)
+const REAL = [...PG.BUILDINGS, ...PG.BUILDINGS.filter(b => b[0] < 430).map(b => Object.assign([b[0] + PG.LEN, ...b.slice(1)], { keep: 640 }))].map((b, i) => {
   const [d, x, rot, h, t] = b, side = x > 0 ? 1 : -1;
   let half, near;
   if (b.length === 7) { const c = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot)); half = b[6] / 2 * c + b[5] / 2 * sn; near = Math.abs(x) - (b[5] / 2 * c + b[6] / 2 * sn); }
   else { const p = b[5]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); z0 = Math.min(z0, p[k + 1]); z1 = Math.max(z1, p[k + 1]); } half = Math.max(-z0, z1); near = side > 0 ? x + x0 : -(x + x1); }
-  return { i, d, x, rot, h, t, side, half, near, b };
+  return { i: i % PG.BUILDINGS.length, d, x, rot, h, t, side, half, near, b, keep: b.keep || 0 };
 }).filter(r => {   // set pieces and the procedural shop rows own the front lots there
   if (!CO.lotFree(r.side, r.d - r.half, r.d + r.half)) return false;
   const k = kindAt(r.d);
@@ -489,7 +507,7 @@ function makeReal(r, lp) {
     g = CITY.building({ side: r.side, w: b[5], h: r.h, d: b[6], mat, label: lbl, x: r.x }); g.rotation.y = r.rot;
     if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: lbl || COMPANIES[(r.i + 3) % COMPANIES.length], kind: 'office' };
   } else { g = CITY.footprint(b[5], r.h, mat); g.position.x = r.x; }
-  g.userData.span = r.half; g.userData.real = r.i;
+  g.userData.span = r.half + r.keep; g.userData.real = r.i;
   place(g, -(r.d + lp * LOOP - dist));
 }
 let realK = 0, realLoop = 0;
@@ -540,9 +558,18 @@ function spawnReal(back = 0) {
   for (let n = 0; n < 60; n++) {
     const r = REAL[realK], a = realLoop * LOOP;
     if (r.d - r.half + a > dist - SP) break;
-    if (r.d + r.half + a >= dist - back) makeReal(r, realLoop);
+    if (r.d + r.half + r.keep + a >= dist - back) makeReal(r, realLoop);
     if (++realK >= REAL.length) { realK = 0; realLoop++; }
   }
+}
+// the people about the square and the cars waiting at its crossings (js/plaza.js: s, x, who stands and who walks)
+function spawnSquare(o) {
+  for (const w of o.who) {
+    const z = -(CO.S(w.s) + pieceLoop * LOOP - dist); if (!AS.rig || z < SP - 60 || z > 40) continue;
+    const g = ACT.person(w.r < .55 ? 'office' : 'any', w.walk ? 'walk' : 'idle'); g.position.set(w.x, w.y ?? CO.SLAB, z); g.rotation.y = w.walk ? (w.dir > 0 ? 0 : Math.PI) : w.turn ?? w.r * 6.28;
+    addDyn({ g, t: w.walk ? 'walker' : 'decor', v: w.walk ? -w.dir * (1.2 + w.r * .4) : 0, x: w.x });
+  }
+  for (const c of o.cars) { const g = ACT.car({}); g.rotation.y = c.yaw; g.position.set(c.x, CO.SLAB - .03, -(CO.S(c.s) + pieceLoop * LOOP - dist)); addDyn({ g, t: 'decor', v: 0, x: c.x }); }
 }
 function fillScenery(dz) {
   if (TW.active()) { TW.fill(dz); return; }
@@ -561,11 +588,11 @@ function seedWorld() {
   if (TW.active()) { TW.seed(); return; }   // zone 2: the 탄천 trail (tanworld.js)
   for (const s of [-1, 1]) { let p = SP; while (p < 30) p += sceneryAt(s, p); side[s] = 0; }
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
-  pieceLoop = Math.floor((dist - 400) / LOOP); pieceK = 0;
-  while (PIECES[pieceK].d + pieceLoop * LOOP < dist - 400) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } }
+  pieceLoop = Math.floor((dist - 1000) / LOOP); pieceK = 0;
+  while (PIECES[pieceK].d + pieceLoop * LOOP < dist - 1000) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } }
   spawnPieces(400);
-  realLoop = Math.floor((dist - 400) / LOOP); realK = 0;
-  while (REAL[realK].d + REAL[realK].half + realLoop * LOOP < dist - 120) { if (++realK >= REAL.length) { realK = 0; realLoop++; } }
+  realLoop = Math.floor((dist - 1100) / LOOP); realK = 0;
+  while (REAL[realK].d + REAL[realK].half + REAL[realK].keep + realLoop * LOOP < dist - 120) { if (++realK >= REAL.length) { realK = 0; realLoop++; } }
   spawnReal(120);
   floraQ = Math.floor((dist - 40) / FQ); while (floraQ * FQ < dist - FSP) floraAt(floraQ++);
   if (CO.wrap(dist) < 60) { // the start: just over the 운중천 bridge on 판교역로, heading for the station
@@ -744,6 +771,7 @@ const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   if (TW.active() || CR.busy) return null;
+  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170)) return null;   // no road there, or it ends just ahead
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const bu = sim.rand() / .14, isBus = bu < 1, isTaxi = !isBus && sim.rand() < .25;
@@ -761,10 +789,18 @@ function spawnTraffic(ours, z = SP, lane) {
   g.rotation.y = Math.PI; const l = pick([-6, -9, -12]); g.position.set(l, 0, z);
   return addDyn({ g, t: 'oncoming', v: -rnd(12, 19), x: l });
 }
+// the road ends at the station square and at the pond park: cars going there turn off to their right into the street across (js/plaza.js)
+function leaveRoad(o, dt) {
+  const g = o.g, on = o.t === 'oncoming', at = CO.S(PZ.TURN_S[on ? 1 : 0]), left = on ? CO.wrap(dist - g.position.z) - at : at - CO.wrap(dist - g.position.z);
+  if (o.off === undefined) { const b = g.userData.blink; if (left < 60 && left > -8 && b && b[1]) b[1].visible = Math.floor(T * 3) % 2 === 0; if (left > 7 || left < -30) return; o.off = 0; o.v0 = 6; }
+  o.off = Math.min(Math.PI / 2, o.off + dt * .95); const s = on ? -1 : 1;
+  g.rotation.y = (on ? Math.PI : 0) - o.off; o.v = s * o.v0 * Math.cos(o.off); g.position.x += s * o.v0 * Math.sin(o.off) * dt; o.x = o.tx = g.position.x;
+  if (Math.abs(g.position.x) > 62) g.position.y = -30;   // out of sight: let go of it
+}
 function spawnWalker(z) {
   if (!AS.rig) return;
   const s = sim.rand() < .5 ? 1 : -1, d = dist - z, k = kindAt(d);
-  if (CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25)) return;
+  if (CO.inPlaza(d, 30) || CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25)) return;
   if (CO.riding(s, d) && sim.rand() < .45) return;
   const x = walkBand(s), dir = sim.rand() < .5 ? 1 : -1;
   // now and then a delivery robot in the office streets instead; and some walkers take a dog out
@@ -811,13 +847,14 @@ function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.px(dd), hw = CO.phw(dd), y = CO.py(dd);
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
-  const pool = s.indoor ? ['shopper', 'shopper', 'kiosk', 'planter', 'shopper', 'kiosk'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
+  if (s.pl && CO.wrap(dd) < CO.S(100) && CO.wrap(dd) > CO.S(-20)) return;   // the first stretch out of the exit is clear
+  const pool = s.pl ? s.deck ? ['pwalk', 'jogger', 'pwalk'] : ['pwalk', 'pwalk', 'jogger', 'pbike'] : s.indoor ? ['shopper', 'shopper', 'kiosk', 'planter', 'shopper', 'kiosk'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
   const t = pick(pool);
   if ((t === 'pwalk' || t === 'shopper' || t === 'jogger') && AS.rig) {
     const jog = t === 'jogger', o = off(), toward = sim.rand() < .6;
     const g = ACT.person(jog ? 'jog' : s.indoor ? 'casual' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, SP);
     const face = toward ? 0 : Math.PI; g.rotation.y = face;
-    addDyn({ g, t: 'pwalk', why: s.indoor ? 'shopper' : jog ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
+    addDyn({ g, t: 'pwalk', why: s.indoor ? 'shopper' : jog && !s.pl ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
     return;
   }
   if (t === 'pbike') { const o = off(); const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(cx + o, y, SP); addDyn({ g, t: 'bike', why: 'pbike', v: -rnd(4, 6), x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
@@ -858,7 +895,7 @@ const walkBand = s => s > 0 ? pick([rnd(6.15, 6.9), rnd(8.05, 8.45)]) : rnd(-17.
 function spawnObstacle() {
   if (TW.active() || CR.busy) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js)
   if (!CO.onRoad(dist - SP)) { spawnPathObstacle(dist - SP); return; }
-  const k = kindAt(dist);
+  const kd = kindAt(dist), k = kd === 'plaza' ? 'tech' : kd;   // riding on the square with the horizon already on 판교역로
   const pool = {
     station: ['car', 'car', 'car', 'taxi', 'bus', 'cone', 'fence', 'ped', 'jersey'],
     tech: ['car', 'car', 'car', 'taxi', 'taxi', 'bus', 'bike', 'fence', 'ped', 'jersey', 'cone'],
@@ -956,6 +993,7 @@ const SPR = 300, sprPos = new Float32Array(SPR * 3), sprVel = new Float32Array(S
 spray.geometry.setAttribute('position', new THREE.BufferAttribute(sprPos, 3)); spray.frustumCulled = false; scene.add(spray);
 
 /* ================= game state ================= */
+let rideFrom = CO.START;   // where this ride began: the distance on screen counts from there
 let mode = 'load', dist = 0, speed = 24, batt = 100, coffee = 0, score = 0, T = 0, zi = -1, banner = 0;
 let boost = 0, gauge = 0, combo = 0, comboT = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', pops = [];
 // a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
@@ -1073,14 +1111,15 @@ function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === 
 
 function start(d0) {
   if (mode === 'load') return;
-  if (typeof d0 !== 'number') d0 = 0;   // a button's click event is no start distance
+  if (typeof d0 !== 'number') d0 = CO.START;   // a button's click event is no start distance: the ride starts at 판교역 exit 1
+  rideFrom = d0;
   CR.newRide(mode);   // started again from the game-over screen: a retry, the coffee run goes by without its cinematic
   run = null; skyP = null; dropHand(); MFX.end(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
   { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
-  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
+  weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -1140,7 +1179,7 @@ function crash(r, o) {
   if (run && run.state === 'run') { if (inStep) run.fallPending = run.fallPending || r; else doFall(); return; }   // on a mission a crash is a fall
   RIDE.off(); mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
-  const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
+  const m = Math.floor(dist - rideFrom), s = Math.floor(score), nb = s > best;
   if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
   const RR = r === 'bus' && o && o.g && REASON['bus_' + o.g.userData.bus] || REASON[r] || REASON.car;
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
@@ -1171,7 +1210,7 @@ function autoTo(vx, dt) {
 // cruising speed at distance d: the base pace grows with distance; off-road sections ease it instead of braking hard
 // (their cap grows with the base speed, is read far enough ahead to start slowing early, and is approached gently)
 function cruise(d, v) {
-  const base = Math.min(42, 24 + d * .003), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
+  const base = clamp(24 + d * .003, 24, 42), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
   return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
 }
 /* ---------- missions: a ride with a start, an end and customers to hand laptops to (js/missions.js) ----------
@@ -1410,7 +1449,7 @@ function stepIn(dt) {
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
   const wall = sg.bridge || sg.indoor;
   let lo = cx - hw, hi = cx + hw;
-  if (P.walk && ['road', 'walk', 'curb', 'cross'].includes(sg.kind)) { lo = Math.min(lo, -19.4); hi = Math.max(hi, 10.2); }
+  if (P.walk && ['road', 'walk', 'curb', 'cross'].includes(sg.kind) && !sg.deck) { lo = Math.min(lo, -19.4); hi = Math.max(hi, 10.2); }
   if (P.x > hi) { if (P.vx > 1) { shake = .15; } P.vx = Math.min(P.vx, 0); P.x = Math.max(hi, P.x - 9 * dt); }
   if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   if (P.walk) { /* bounds handled above */ } else if (P.x - cx > hw) { if (P.vx > 3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x + .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.min(P.vx, 0); P.x = Math.max(cx + hw, P.x - 9 * dt); }
@@ -1467,7 +1506,8 @@ function stepIn(dt) {
       const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
       if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
-    if (o.lc === 1) {
+    if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus' || o.t === 'oncoming') && !o.dead && CO.COURSE === 'pangyo') leaveRoad(o, dt);
+    if (o.lc === 1 && !o.off) {
       o.blinkT += dt; const on = Math.floor(o.blinkT * 3) % 2 === 0;
       for (const b of g.userData.blink) b.visible = false; const bi = o.tx > o.x ? 1 : 0; if (g.userData.blink[bi]) g.userData.blink[bi].visible = on;
       if (o.blinkT > .9) { g.position.x += Math.sign(o.tx - g.position.x) * 2.6 * dt; g.rotation.y = -Math.sign(o.tx - g.position.x) * .08; if (Math.abs(g.position.x - o.tx) < .05) { g.position.x = o.tx; o.x = o.tx; o.lc = 2; g.rotation.y = 0; for (const b of g.userData.blink) b.visible = false; } }
@@ -1674,6 +1714,7 @@ function updateLook(dt, rdt) {
     if (u.refl) for (const m of u.refl) m.visible = reflK > .02;
   }
   if (rider) { if (!rider.refl) { rider.refl = new THREE.Mesh(reflGeo, M_REFL.r); rider.refl.position.set(0, .03, rider.sc.tail[1] + .04); rider.refl.scale.set(.6, 1, .5); rider.scooter.add(rider.refl); } rider.refl.visible = reflK > .02; rider.scooter.userData.headFlare.visible = lampOn > .05; rider.scooter.userData.tailFlare.visible = lampOn > .05 || rainAmt > .3; }
+  PZ.light(clamp((ds.el + 4) / 16, 0, 1) * lerp(1, .62, cl), lampOn, fogCol, tmpC2.copy(SU.zen.value).multiplyScalar(.8));
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
   SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: sp ? sp.low : lerp(.22, .9, cl), high: sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
@@ -1712,7 +1753,20 @@ function updateParticles(dt) {
   spray.geometry.attributes.position.needsUpdate = true; spray.visible = wet > .3;
 }
 
+// the wheels' light, dust, sparks and marks (js/wheelfx.js). The street moves in whole steps, so what lies on it goes by the step's distance (dist + viewZ)
+let WFX = null, wfxD = 0;
+function initWheels() {
+  const [f, b] = [-.478, .445]; WFX = makeWheelFx(scene, { dot: softDot, front: f, rear: b, r: .135 }); for (const m of WFX.parts) rider.scooter.add(m);
+}
+function wheelFx(dt, look) {
+  if (!WFX) return;
+  const D = dist + viewZ, dz = D - wfxD; wfxD = D; if (Math.abs(dz) > 8) WFX.clear();
+  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.park || sg.trail ? [.66, .57, .43] : sg.pl ? [.74, .73, .71] : [.58, .57, .55];
+  WFX.tick({ x: P.x + Math.sin(P.yaw) * .445, z: viewZ + Math.cos(P.yaw) * .445, y: CO.py(dist - .4), dz: Math.abs(dz) > 8 ? 0 : dz, dt, on: mode === 'play' && !P.walk && !CR.busy && speed > 2, air: P.air, boost: boost > 0, speed, wet, night: look.nightK,
+    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.park || sg.trail ? .9 : .3 });
+}
 function updatePlayerVisual(dt, look) {
+  wheelFx(dt, look);
   if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root;
   r.position.set(P.x, P.gy + P.y, viewZ); r.rotation.order = 'YXZ';
@@ -1741,13 +1795,14 @@ function camAside(x, y, z) {
   for (const o of scenery) { const cs = o.userData.cols; if (cs && Math.abs(o.position.z - z) < 16) for (const c of cs) out(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz, o.position.y + c.h); }
   return x;
 }
+let plazaShot = 0;   // 1: take the picture of the square its glass shows, once the first frame has set the light
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
   camIntro += rdt; camPunch = Math.max(0, camPunch - rdt * 2.2);
   const sp = clamp((speed - 24) / 30, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 3 + .3) : 0;
-  let fovT = 72 + (speed - 24) * .4 + bo * 8 - camPunch * 4 - (mode === 'title' ? 12 : 0);   // down here the road already rushes past: less widening than from above
+  let fovT = 72 + (speed - 24) * .4 + bo * 8 - camPunch * 4;   // down here the road already rushes past: less widening than from above
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
@@ -1768,7 +1823,9 @@ function updateCamera(dt, rdt) {
     want.set(lerp(P.x + Math.sin(a) * r, want.x, t), lerp(P.gy + 1.3, want.y, t), lerp(Math.cos(a) * r, want.z, t));
     look.set(lerp(P.x, look.x, lt), lerp(P.gy + 1.1, look.y, lt), lerp(0, look.z, lt)); fovT = lerp(50, fovT, t);
   }
-  if (mode === 'title') { const a = T * .15; want.set(P.x + Math.sin(a) * 4.5, P.gy + 1.7, 4.6 + Math.cos(a) * 1.2); look.set(P.x, P.gy + 1.1, 0); }
+  if (mode === 'title') {   // the square from in front of the rider: exit 1, the ring walkway and the towers behind them. The panel lies on the left of a wide screen, so the picture's things stand to the right of it
+    const w = clamp((cam.aspect - .8) / .8, 0, 1), a = Math.sin(T * .16) * .5; want.set(P.x + lerp(.4, 1.6, w) + a * lerp(.5, 1, w), P.gy + lerp(1.4, 1.5, w), lerp(-7.4, -7.6, w)); look.set(want.x + lerp(6.2, 7.6, w) - a * .6, want.y + lerp(.8, 4.7, w), want.z + 22); fovT = lerp(76, 77, w);
+  }
   if (mode === 'over') { // slow orbit around the crash
     if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 4.6 + Math.min(1.4, camCrashT * .7);
     // follows the rider through the air, and keeps them in the upper half of the picture: the result panel sits in the lower half
@@ -1830,8 +1887,11 @@ const MAP = (() => {
   // the real loop from the map (js/pangyo.js), north up, scaled into the box without stretching
   const pts = PG.MAP.p.map(p => [p[0], p[1]]), AW = PG.MAP.w, AH = PG.MAP.h;
   pts.push(pts[0]); const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const STEP = 10, N = Math.round(LOOP / STEP), U = new Float32Array(N + 1), V = new Float32Array(N + 1), tot = cum[cum.length - 1];
-  for (let k = 0, j = 0; k <= N; k++) { const L0 = tot * k / N; while (j < cum.length - 2 && cum[j + 1] < L0) j++; const f = (L0 - cum[j]) / (cum[j + 1] - cum[j] || 1); U[k] = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f; V[k] = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f; }
+  const STEP = 10, N = Math.round(LOOP / STEP), U = new Float32Array(N + 1), V = new Float32Array(N + 1);
+  // the loop, then the way back to the square and from its exit 1 round to the loop's beginning (js/station.js, in metres)
+  const M0 = Math.max(490 + 150, 980 + 1200), uv = p => [(p[0] + 150) / M0, (980 - p[1]) / M0], K0 = Math.round(PG.LEN / STEP), K1 = Math.round(CO.S(0) / STEP);
+  lay(pts, cum, 0, K0); for (const [w, a, b] of [[WAY.back, K0, K1], [WAY.intro, K1, N]]) { const p = w.map(uv), c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); lay(p, c, a, b); }
+  function lay(pts, cum, a, b) { const tot = cum[cum.length - 1]; for (let k = a, j = 0; k <= b; k++) { const L0 = tot * (k - a) / (b - a); while (j < cum.length - 2 && cum[j + 1] < L0) j++; const f = (L0 - cum[j]) / (cum[j + 1] - cum[j] || 1); U[k] = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f; V[k] = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f; } }
   const col = k => { const s = CO.segAt(k * STEP + 1); return s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
   let layer = null, key = '';
   return {
@@ -1844,13 +1904,13 @@ const MAP = (() => {
         g.fillStyle = 'rgba(10,12,18,.58)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill();
         g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = r.w < 140 ? 3 : 4;
         for (let k = 0; k < N;) { const c = col(k); g.beginPath(); g.moveTo(...at(k)); let j = k; while (j < N && col(j) === c) g.lineTo(...at(++j)); g.strokeStyle = c; g.stroke(); k = j; }
-        { const [x0, y0] = at(0), [x1, y1] = at(1), [x2, y2] = at(N - 1), tx = x1 - x2, ty = y1 - y2, l = Math.hypot(tx, ty) || 1, nx = -ty / l * 6, ny = tx / l * 6;   // start line across the route
+        { const [x0, y0] = at(K1), [x1, y1] = at(K1 + 1), [x2, y2] = at(K1 - 1), tx = x1 - x2, ty = y1 - y2, l = Math.hypot(tx, ty) || 1, nx = -ty / l * 6, ny = tx / l * 6;   // start line across the route
           g.beginPath(); g.moveTo(x0 - nx, y0 - ny); g.lineTo(x0 + nx, y0 + ny); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.lineCap = 'butt'; g.stroke(); }
       }
       hx.drawImage(layer, r.x, r.y, r.w, r.h);
       const m = CO.wrap(dist), k = Math.min(N, Math.floor(m / STEP)), o = (x, y) => [r.x + x, r.y + y];
       hx.save(); hx.lineCap = 'round'; hx.lineJoin = 'round'; hx.lineWidth = r.w < 140 ? 3 : 4; hx.strokeStyle = '#a6d608';
-      hx.beginPath(); hx.moveTo(...o(...at(0))); for (let i = 1; i <= k; i++) hx.lineTo(...o(...at(i))); hx.stroke();
+      hx.beginPath(); { let i = K1; hx.moveTo(...o(...at(i))); if (k < K1) { while (++i <= N) hx.lineTo(...o(...at(i))); i = -1; } while (++i <= k) hx.lineTo(...o(...at(i))); } hx.stroke();
       for (const z of ZONES) { const [x, y] = o(...at(Math.round(z.at / STEP))); hx.beginPath(); hx.arc(x, y, 2.6, 0, 7); hx.fillStyle = '#fff'; hx.fill(); hx.lineWidth = 1.2; hx.strokeStyle = '#0c0e13'; hx.stroke(); }
       const nz = (zoneIdx(dist) + 1) % ZONES.length, za = ZONES[nz].at, left = Math.round(((za - m) % LOOP + LOOP) % LOOP || LOOP);
       { const [x, y] = o(...at(Math.round(za / STEP))); hx.beginPath(); hx.arc(x, y, 5, 0, 7); hx.lineWidth = 1.5; hx.strokeStyle = '#fff'; hx.stroke(); }
@@ -1861,7 +1921,7 @@ const MAP = (() => {
       hx.font = `700 ${big ? 12 : 11}px "Noto Sans KR",sans-serif`; const dw = hx.measureText(d).width;
       txt(d, r.x + r.w - pad, ty, big ? 12 : 11, '#c8f25a', 'right', 700);
       txt((big ? '다음 ' : '') + ZONES[nz].name, r.x + pad, ty, big ? 12 : 11, '#fff', 'left', 700, undefined, r.w - pad * 2 - dw - 6);
-      const lap = Math.floor(dist / LOOP) + 1; if (lap > 1) txt(lap + '바퀴째', r.x + r.w - 8, r.y + 14, 10, '#cfd5df', 'right', 700);
+      const lap = Math.floor((dist - CO.START) / LOOP) + 1; if (lap > 1) txt(lap + '바퀴째', r.x + r.w - 8, r.y + 14, 10, '#cfd5df', 'right', 700);
       hx.restore();
     }
   };
@@ -1896,7 +1956,7 @@ function drawHud(look) {
     txt(secs(MS.score(run)), tx, 40, sm ? 24 : 32, '#fff');
     txt(run.hs.length ? `손님 ${run.next}/${run.hs.length} · 남은 ${Math.max(0, Math.round(run.def.d1 - dist))}m` : `남은 ${Math.max(0, Math.round(run.def.d1 - dist))}m`, tx, sm ? 60 : 64, sm ? 13 : 15, '#e6e9ef', 'left', 700);
   } else {
-    txt((dist / 1000).toFixed(2) + 'km', tx, 40, sm ? 24 : 32, '#fff');
+    txt((Math.max(0, dist - rideFrom) / 1000).toFixed(2) + 'km', tx, 40, sm ? 24 : 32, '#fff');
     txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), tx, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
   }
   const ds = dayState(dist);
@@ -2077,7 +2137,7 @@ function loop(now) {
     flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash; FX.uniforms.time.value = T; FX.uniforms.warm.value = .2; FX.uniforms.night.value = 0;
     R.toneMappingExposure = .58; bloom.strength = .1; bloom.threshold = 1; POST.U.raysCol.value.setScalar(0);
     A.drive(0, 0, false, 0, false); A.musicTick(0, 0, false);
-    R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
+  R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
   if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
   between(() => drawFrame(dt, rdt));
@@ -2107,6 +2167,7 @@ function drawFrame(dt, rdt) {
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
   CITY.drawBatched(scenery, cam, sun.shadow.autoUpdate ? sun : null);
+  if (plazaShot && scene.environment) { plazaShot = 0; rider.root.visible = false; PZ.capture(R, scene, -4, 14, 40); rider.root.visible = true; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
 }
@@ -2138,7 +2199,7 @@ Promise.all(loads).then(async () => {
   CITY.setProps({ ...AS.props, ...AS.scooter && { kick: { scene: AS.scooter.gltf.scene, tex: { map: AS.scooter.map, normalMap: AS.scooter.normalMap, roughnessMap: AS.scooter.roughnessMap } } } }, MOB);
   if (AS.tufts) CITY.setTufts(...AS.tufts);
   rider = new ACT.Rider(); scene.add(rider.root);
-  { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); }
+  { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();
   // the first lap's cast, one of each, set up now behind the loading bar so their shaders and textures are ready before the ride
   const cast = new THREE.Group(); cast.position.set(0, -200, -2000);
@@ -2150,21 +2211,21 @@ Promise.all(loads).then(async () => {
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
   // kind comes into view (city.js), each a shader of its own; set up here, they are ready when the ride gets there
   const jobs = [];
-  for (const d of [0, 400, 800, 1200, 1600]) {
+  for (const d of [CO.START, CO.START + 420, 0, 400, 800, 1200, 1600]) {
     dist = d; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); jobs.push(compileFor(scene));
   }
-  dist = 0; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
+  dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false; plazaShot = 1;
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g); MALL_G.g.position.set(0, 0, 0);
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, cam, R, get st() { return { lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페 판교' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, P, scene, CO, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
-  hud: hudLog, hudText, get fly() { return fly; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
+  hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {

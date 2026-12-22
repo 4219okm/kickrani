@@ -35,7 +35,7 @@ function place(m, lap, loop) {
 export function plan(list, rec, dist, loop) {
   const ms = order(list, rec); if (!ms.length) return null;
   const ahead = p => p && p.at >= dist + GAP;
-  let lap = Math.floor(dist / loop);
+  let lap = Math.max(0, Math.floor(dist / loop));   // a ride starts before 0 (판교역 exit 1): still its first lap
   if (lap === 0) for (const m of ms) { const p = place(m, 0, loop); if (ahead(p)) return p; }
   for (lap = Math.max(1, lap); ; lap++) { const p = place(ms[0], lap, loop); if (ahead(p)) return p; }
 }

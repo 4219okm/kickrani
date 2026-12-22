@@ -5,7 +5,7 @@ const { withGame } = require('./lib.cjs');
 
 test('busKinds: every kind of bus comes along, about one vehicle in seven in all', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    const K = __K, n = {}; K.seed(3); K.start();
+    const K = __K, n = {}; K.seed(3); K.start(0);
     for (let i = 0; i < 500; i++) { K.clearAhead(); const o = K.spawnTraffic(true, -60, [-3, 0, 3][i % 3]); if (!o) continue; const k = o.t === 'bus' ? o.g.userData.bus : 'other'; n[k] = (n[k] || 0) + 1; }
     return n;
   });
@@ -23,6 +23,6 @@ test('busVillage: the village bus is smaller, and is as wide, long and high to h
 }));
 
 test('busReason: the end of a ride names the bus that was hit', () => withGame(async p => {
-  const hit = k => p.evaluate(async k => { const K = __K; K.start(); K.sim(4); K.clearAhead(); const g = K.ACT.bus(null, k); K.crash('bus', { t: 'bus', g }); for (let i = 0; i < 300; i++) K.crashStep(1 / 60); return document.getElementById('over').textContent; }, k);
+  const hit = k => p.evaluate(async k => { const K = __K; K.start(0); K.sim(4); K.clearAhead(); const g = K.ACT.bus(null, k); K.crash('bus', { t: 'bus', g }); for (let i = 0; i < 300; i++) K.crashStep(1 / 60); return document.getElementById('over').textContent; }, k);
   assert.match(await hit('village'), /마을버스/); assert.match(await hit('city'), /시내버스/); assert.match(await hit('red'), /광역버스/);
 }));

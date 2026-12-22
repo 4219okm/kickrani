@@ -30,7 +30,12 @@ const EN = {
   '분당내곡로 · IT 캠퍼스': 'Bundangnaegok-ro · IT campus', '판교로': 'Pangyo-ro', '테크노밸리 북쪽 대로': 'The avenue north of Techno Valley',
   '판교역로 북': 'North Pangyoyeok-ro', '운중천 다리 건너 출발점으로': 'Over the stream back to the start', '운중천 산책로 진입': 'Onto the stream trail',
   '판교역 · 판교 백화점 직진': 'Pangyo Station · Dept. store ahead',
+  '판교역 방면': 'Towards the station', '판교역로 남쪽': 'South Pangyoyeok-ro', '광장으로': 'Back to the square', '판교역로 남쪽 · 광장으로': 'South Pangyoyeok-ro · back to the square',
+  '판교역 광장': 'Pangyo Station Square', '판교역 1번 출구': 'Station exit 1', '판교역 1번 출구 · 신분당선 · 경강선': 'Station exit 1 · Shinbundang Line · Gyeonggang Line',
+  '봇들저류지공원': 'Botdeul Pond Park', '운중천 다리 건너 저류지 데크길': 'Over the stream, along the pond boardwalk',
+  '테크노밸리 사옥 앞': 'Techno Valley Offices', '저류지 앞 유리 사옥 · 인도 주행': 'Glass offices by the pond · on the sidewalk',
   // hints
+  '판교역 광장 진입': 'Station square ahead', '운중천 보행교': 'Stream footbridge', '저류지 데크길': 'Pond boardwalk', '사옥 앞 인도로': 'Onto the office sidewalk',
   '인도로 올라갑니다': 'Up onto the sidewalk', '나드리육교 진입': 'Footbridge ahead', '백화점 정문 진입': 'Into the department store',
   '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 인도 진입': 'Onto the cafe street sidewalk',
   // HUD

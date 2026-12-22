@@ -40,6 +40,10 @@ test('plan: lap 1 never starts or spans an event inside 1700-2300, whatever is d
     }
   }
 });
+test('plan: a ride that starts before the loop (exit 1, a negative distance) is on its first lap', () => {
+  const p = plan(MISSIONS, recs({}), -830, 7788);
+  assert.equal(p.def.id, '1-1'); assert.equal(p.lap, 0); assert.ok(p.at >= KEEP[1]);
+});
 test('plan: never offers an event that starts behind or right on top of the rider', () => {
   const p = plan(MISSIONS, recs({}), 2250, LOOP);   // 1-1's start is too close: it waits a lap
   assert.ok(p.at >= 2250 + 150, JSON.stringify(p));

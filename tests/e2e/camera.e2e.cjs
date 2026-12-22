@@ -7,8 +7,9 @@ const { withGame } = require('./lib.cjs');
 // ride a clear road for a moment, let the camera settle, and say where things are in the picture (x, y from -1 to 1, y up)
 const view = (p, speed, boost) => p.evaluate(([speed, boost]) => {
   const K = __K, T = K.THREE, P = K.P, v = new T.Vector3();
-  K.start(); K.clearAhead(); K.sim(1); if (speed) K.set({ speed, boost: boost || 0 }); K.clearAhead();
+  K.start(0); K.clearAhead(); K.sim(1); if (speed) K.set({ speed, boost: boost || 0 }); K.clearAhead();
   for (let i = 0; i < 360; i++) K.camStep(1 / 60);   // past the opening swoop, and settled
+  K.rider.root.position.set(P.x, P.gy + P.y, 0);   // no frame has been drawn since the title screen, which stands on the square's slab
   K.scene.updateMatrixWorld(true); K.cam.updateMatrixWorld(true);
   const at = (x, y, z) => { v.set(x, y, z).project(K.cam); return [+v.x.toFixed(3), +v.y.toFixed(3)]; };
   const fwd = K.cam.getWorldDirection(new T.Vector3()), top = K.rider.b.HeadTop_End.getWorldPosition(new T.Vector3());
@@ -48,7 +49,7 @@ test('rideCameraBoost: at top speed with a boost the camera is still low and the
 }));
 test('rideCameraClear: the camera is never inside a bus the rider has just pulled in front of', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    const K = __K, P = K.P; K.start(); K.clearAhead(); K.sim(1); K.clearAhead();
+    const K = __K, P = K.P; K.start(0); K.clearAhead(); K.sim(1); K.clearAhead();
     for (let i = 0; i < 240; i++) K.camStep(1 / 60);
     const o = K.spawnTraffic(true, 9, P.x); o.t = 'bus'; delete o.g.userData.len;   // 12 m of bus from 3 m behind the rider: right where the camera rides
     for (let i = 0; i < 90; i++) K.camStep(1 / 60);
@@ -58,7 +59,7 @@ test('rideCameraClear: the camera is never inside a bus the rider has just pulle
 }));
 test('rideCameraRamp: climbing the overpass ramp the camera stays above the rider, not down at the wheels', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    const K = __K, P = K.P; window.__god = 1; K.seed(1234); K.setAuto(true); K.start(); K.sim(1); for (let i = 0; i < 200; i++) K.camStep(1 / 60);
+    const K = __K, P = K.P; window.__god = 1; K.seed(1234); K.setAuto(true); K.start(0); K.sim(1); for (let i = 0; i < 200; i++) K.camStep(1 / 60);
     let low = 9, top = 0, n = 0, airT = 1;   // a hop's landing takes the camera a moment: not what this is about
     for (let i = 0; i < 1500 && K.st.dist < 420; i++) { K.sim(1 / 60); K.camStep(1 / 60); airT = P.air ? 0 : airT + 1 / 60; if (K.st.seg === 'ramp' && airT > .5) { n++; const up = K.cam.position.y - P.gy; low = Math.min(low, up); top = Math.max(top, up); } }
     return { low: +low.toFixed(2), top: +top.toFixed(2), n };
@@ -80,7 +81,7 @@ test('ringGoneOncePassed: the hand-off ring and its light pillar are not drawn o
 }));
 test('rideCameraSmooth: squeezing past a bus the camera eases aside, it does not jump', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    const K = __K, P = K.P; K.start(); K.clearAhead(); K.sim(1); K.clearAhead();
+    const K = __K, P = K.P; K.start(0); K.clearAhead(); K.sim(1); K.clearAhead();
     for (let i = 0; i < 240; i++) K.camStep(1 / 60);
     const o = K.spawnTraffic(true, -14, P.x + 1.6); o.t = 'bus'; delete o.g.userData.len;   // a bus 1.6 m to the side: a near miss
     let step = 0, last = K.cam.position.x, min = 9;
@@ -93,10 +94,10 @@ test('rideCameraSmooth: squeezing past a bus the camera eases aside, it does not
 }));
 test('rideCameraTurn: where the way swings into the store door the rider stays in the picture on a phone', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    const K = __K, P = K.P, v = new K.THREE.Vector3(); window.__god = 1; K.seed(2); K.setAuto(true); K.start(); K.set({ dist: 6790 });
+    const K = __K, P = K.P, v = new K.THREE.Vector3(); window.__god = 1; K.seed(2); K.setAuto(true); K.start(0); K.set({ dist: K.CO.LOOP + 482 });
     for (let i = 0; i < 200; i++) K.camStep(1 / 60);
     let worst = 0, n = 0;
-    for (let i = 0; i < 900 && K.st.dist < 6900; i++) { K.sim(1 / 60); K.camStep(1 / 60); K.cam.updateMatrixWorld(true); v.set(P.x, P.gy + P.y + 1.2, 0).project(K.cam); worst = Math.max(worst, Math.abs(v.x)); if (K.st.seg === 'door') n++; }
+    for (let i = 0; i < 900 && K.st.dist < K.CO.LOOP + 592; i++) { K.sim(1 / 60); K.camStep(1 / 60); K.cam.updateMatrixWorld(true); v.set(P.x, P.gy + P.y + 1.2, 0).project(K.cam); worst = Math.max(worst, Math.abs(v.x)); if (K.st.seg === 'door') n++; }
     return { worst: +worst.toFixed(2), n };
   });
   assert.ok(r.n > 20, 'rode through the door: ' + r.n);
