@@ -801,6 +801,10 @@ function rampModel(one) {
     const fit = new THREE.Matrix4().makeScale(1.2 / sz.x, .55 / sz.y, 3.2 / sz.z).multiply(new THREE.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2)).multiply(at);
     RAMP = { geo: ge, fit, mat: new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: 1 }) }; }
   const g = new THREE.Group();
+  // a striped plate on either side: in shade the bare steel is a black wedge, and nobody sees that it is a ramp
+  const w = one ? .612 : 1.215, sm = MAT1('rside', () => { const t = TX.stripes('#ffd23f', '#1d1d1f').clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .16, roughness: .55, side: THREE.DoubleSide }); });
+  const sg = G('rside', () => { const b = new THREE.BufferGeometry(), v = [-1, 1].flatMap(x => [x, .015, 1.5, x, .015, -1.58, x, .5, -1.58]); b.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute([-1, 1].flatMap(x => [x, 0, 0, x, 0, 0, x, 0, 0]), 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2.2, 0, 2.2, .36, 0, 0, 2.2, 0, 2.2, .36], 2)); return b; });
+  { const o = new THREE.Mesh(sg, sm); o.scale.x = w; g.add(o); }
   for (const s of one ? [0] : [-1, 1]) { const o = new THREE.Mesh(RAMP.geo, RAMP.mat); o.matrixAutoUpdate = false; o.matrix.makeTranslation(s * .61, 0, 0).multiply(RAMP.fit); o.castShadow = true; o.receiveShadow = true; g.add(o); }
   return g;
 }
