@@ -1581,7 +1581,7 @@ function doFall() {
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
   if (run) MS.fall(run); TW.fell();
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
-  const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : P.x > P.cx ? -1 : 1;
+  const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
   if (touch) { touch.fell = 1; touch.steerX = undefined; }
   P.fall = fallNew(speed, P.x, side, P.lean); P.clear = undefined; boost = 0; combo = 0; if (RD.rail) { RD.rail = null; A.SFX.grind(0); } RD.lip = RD.kerb = 0;
   Object.assign(P, { vx: 0, vy: Math.min(P.vy, 0), ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, hold: 0, air: false, jumps: 0, inv: FALL_LEN + FALLT.guard, down: FALL_LEN }); RD.prot = FALLT.guard; RD.falls = (RD.falls || 0) + 1;
@@ -2235,7 +2235,7 @@ function feelTick(rdt) {
 const camCarry = { on: 0, v: 0, x: 0 };
 let airK = 0, railK = 0, airSide = 1, railS = 1, fallK = 0, fallSide = 1;
 // a car the camera is about to run into (shoved aside by a boost, or squeezed past) thins out of the picture over its last 2.5 m: drawn with
-// see-through copies of its materials while it is that near, with its own again after
+// see-through copies of its materials while it is that near, with its own again after. One only ridden past stays solid until it all but touches the lens
 const FADES = new Map(), faded = new Set();
 function fadeMat(m) { let c = FADES.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; c.userData = { ...m.userData, o: m.opacity }; FADES.set(m, c); warm({ traverse: f => f({ material: c }) }); } return c; }
 function fadeCar(o, k) {
@@ -2247,7 +2247,7 @@ function nearFade() {
   const c = cam.position; for (const o of faded) if (o.gone) { fadeCar(o, 1); }
   for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
     const a = g.rotation.y, dx = g.position.x - c.x, dz = g.position.z - c.z, lx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - u.w / 2, lz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - u.len / 2, up = c.y - g.position.y - tall(o);
-    const d = Math.hypot(Math.max(0, lx) * 4, Math.max(0, lz), Math.max(0, up) * 1.6); fadeCar(o, dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1)); }
+    const d = Math.hypot(Math.max(0, lx) * (o.shove ? 1 : 4), Math.max(0, lz), Math.max(0, up) * 1.6); fadeCar(o, dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1)); }
 }
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0;
 function updateCamera(dt, rdt) {

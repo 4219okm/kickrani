@@ -34,7 +34,7 @@ test('fallInPlace: a crash on a mission throws the rider on, off-centre stays of
     return { mode: __K.st.mode, falls: __K.run.falls, dd: __K.st.dist - d, pen: __K.run.penalty, x: __K.P.x - __K.P.cx, v0, worst, slid, t, v: __K.st.speed, inv: __K.P.inv };
   });
   assert.equal(r.mode, 'play'); assert.equal(r.falls, 1); assert.equal(r.pen, 3); const all = JSON.stringify(r);
-  assert.ok(r.dd > 4 && r.dd < 9, 'thrown on ' + all); assert.ok(Math.abs(r.x - 1.2) < 1 && Math.abs(r.x) > .5, 'not put back in the middle ' + all);
+  assert.ok(r.dd > 4 && r.dd < 9, 'thrown on ' + all); assert.ok(r.x > 1 && r.x < 2.6, 'not put back in the middle ' + all);
   assert.ok(r.worst < r.v0 * .15 && r.slid > .3 && r.slid < .6, 'braked over about .45 s ' + all); assert.ok(r.t > .9 && r.t < 1.6, 'up again ' + all); assert.ok(r.v > 5, 'rolling ' + all); assert.ok(r.inv > 1.8 && r.inv < 2.2, all);
 }));
 test('fallBlocks: what is hit on a mission is never ridden through: a fence throws the rider back, a cone goes flying', () => withGame(async p => {
