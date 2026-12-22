@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { PHOTO_PARS, PHOTO_USE, uniforms as photoUniforms } from './skyphoto.js';
 
 /* ================= haze and shadow range: one patch for every built-in material ================= */
 // three copies a material's uniform table when it compiles a shader, but passes typed arrays by reference:
@@ -67,14 +68,15 @@ export function patchShaders() {
 // several times darker and bluer, and that falloff is what makes the sky look deep instead of milky. The stock sky also goes
 // black the moment the sun sets: `glow` is the light that stays (twilight blue, then the city's own glow, brightest low down)
 // and `aft` the band of afterglow on the horizon where the sun went.
-const SKY_PARS = 'uniform float mieDirectionalG;\nuniform float gain;\nuniform float sat;\nuniform vec3 zen;\nuniform vec3 glow;\nuniform vec3 aft;';
+const SKY_PARS = 'uniform float mieDirectionalG;\nuniform float gain;\nuniform float sat;\nuniform vec3 zen;\nuniform vec3 glow;\nuniform vec3 aft;\n' + PHOTO_PARS;
 const SKY_CURVE = `vec3 c = ( 1. - exp( -retColor * gain ) ) * 1.25; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, sat );
 				float hz = 1. - max( direction.y, 0. ), hz3 = hz * hz * hz;
 				c *= mix( vec3( 1. ), zen, sqrt( 1. - hz ) );
+				${PHOTO_USE}
 				c += glow * ( .3 + .7 * hz3 ) + aft * hz3 * hz3 * pow( max( dot( normalize( direction.xz + 1e-5 ), normalize( vSunDirection.xz + 1e-5 ) ), 0. ), 3. );`;
 export function makeSky() {
   const sky = new Sky(), U = sky.material.uniforms;
-  U.gain = { value: 1 }; U.sat = { value: 1 }; U.alpha = { value: 1 }; U.zen = { value: new THREE.Color(1, 1, 1) }; U.glow = { value: new THREE.Color(0, 0, 0) }; U.aft = { value: new THREE.Color(0, 0, 0) };
+  U.gain = { value: 1 }; U.sat = { value: 1 }; U.alpha = { value: 1 }; U.zen = { value: new THREE.Color(1, 1, 1) }; U.glow = { value: new THREE.Color(0, 0, 0) }; U.aft = { value: new THREE.Color(0, 0, 0) }; Object.assign(U, photoUniforms());
   sky.material.fragmentShader = sky.material.fragmentShader
     .replace('uniform float mieDirectionalG;', SKY_PARS + '\nuniform float alpha;')
     .replace('gl_FragColor = vec4( retColor, 1.0 );', `{ ${SKY_CURVE} retColor = c + max( retColor - 8., 0. ); }\n\t\t\tgl_FragColor = vec4( retColor, alpha );`);
@@ -337,7 +339,7 @@ export class Post {
       void main(){
         vec2 d = ( vUv - sunUV ) * vec2( aspect, 1. ); float r2 = dot( d, d );
         float open = clamp( 1. - texture2D( tScene, vUv ).a, 0., 1. );   // glows and sprites stack the scene's alpha past 1: never a negative shaft
-        gl_FragColor = vec4( open * ( exp( -r2 * 5. ) * .55 + exp( -r2 * 40. ) ) );
+        gl_FragColor = vec4( open * ( exp( -r2 * 5. ) * .24 + exp( -r2 * 40. ) ) );
       }`);
     this.rayBlur = mat({ tIn: { value: null }, sunUV: { value: new THREE.Vector2() }, uStep: { value: 1 } }, `uniform sampler2D tIn; uniform vec2 sunUV; uniform float uStep; varying vec2 vUv;
       void main(){

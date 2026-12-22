@@ -97,9 +97,14 @@ const EN = {
   '백현교': 'Baekhyeon Bridge', '수내교': 'Sunae Bridge', '서현교': 'Seohyeon Bridge', '이매교': 'Imae Bridge', '방아교': 'Banga Bridge', '하탑교': 'Hatap Bridge', '야탑교': 'Yatap Bridge', '사송교': 'Sasong Bridge',
   '분당천': 'Bundang Stream', '여수천': 'Yeosu Stream', '마루공원': 'Maru Park',
   '자전거와 충돌': 'Hit a cyclist', '탄천 자전거길은 벨을 울리고 넉넉히 비켜 가세요.': 'On the Tancheon bike path, ring the bell and pass wide.',
-  '물에 빠짐': 'Splash!', '징검다리 사이는 점프로 건너요.': 'Jump the gaps between the stepping stones.', '벨': 'Bell', '사진': 'Photo'
+  '물에 빠짐': 'Splash!', '징검다리 사이는 점프로 건너요.': 'Jump the gaps between the stepping stones.', '벨': 'Bell', '사진': 'Photo',
+  '백플립': 'Backflip', '더블 백플립': 'Double backflip', '트리플 백플립': 'Triple backflip', '슈퍼맨': 'Superman', '더블 슈퍼맨': 'Double Superman', '트리플 슈퍼맨': 'Triple Superman',
+  '카빙': 'Carve', '딥 카빙': 'Deep carve', '풀 카빙': 'Full carve', '점프': 'Jump', '대점프': 'Big air', '지붕 점프': 'Roof bounce', '슬립스트림': 'Slipstream', '아슬아슬': 'Close call', '초근접': 'So close', '틈새 돌파': 'Threaded the gap',
+  '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
+  [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],
+  [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+(\d+)$/, (m, a, c) => `${L(a)} +${c}`],
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
   [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
   [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],

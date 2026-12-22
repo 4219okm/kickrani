@@ -207,14 +207,15 @@ export class Rider {
     const crouchT = st.crouch + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0);
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
     const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
-    this.model.position.set(0, this.seat - this.crouch * .5, sc.hip);
+    const gr = st.grab || 0, tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // gr: held out flat behind the bars; tk: drawn up small for a turn
+    this.model.position.set(0, this.seat - this.crouch * .5 + gr * .5, sc.hip + gr * .55);
     this.model.rotation.set(0, Math.PI + .28, 0);
     this.root.updateMatrixWorld(true);
     const W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s;
     // lean the torso forward over the bars
     const right = V().set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q()));
     const fwd = V().set(0, 0, -1).applyQuaternion(this.root.getWorldQuaternion(Q()));
-    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0);
+    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95;
     rotWorld(b.Hips, V().set(0, 1, 0), -.28);
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3);
     rotWorld(b.Spine1, fwd, -st.lean * .25);
@@ -222,12 +223,17 @@ export class Rider {
     rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
     // legs: front foot forward on the deck, rear foot back
     const bob = Math.sin(this.t * 14) * .004, fy = sc.foot + ank + bob;
+    if (gr > .02) {   // the legs fly out behind
+      twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(-.035 - gr * .16, fy + gr * .95, zf + gr * 1.35)), W(V(-.3, .5, .2 + gr)));
+      twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(.05 + gr * .2, fy + gr * 1.05, zr + gr * 1.05)), W(V(.4, .5, .2 + gr)));
+    } else {
     twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(-.035, fy, zf)), W(V(-.1, .9, -1.2)));
     twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(.05, fy, zr)), W(V(.2, .9, -1.0)));
     // soles flat on the deck: the toe joint goes where it sits from the ankle at rest, along the way the foot points
     const flat = (foot, toe, ax, az, hx, hz) => { const l = Math.hypot(hx, hz); aim(foot, toe, W(V(ax + hx / l * this.toeF, fy - this.toeD, az + hz / l * this.toeF))); };
     flat(b.LeftFoot, b.LeftToeBase, -.035, zf, -.005, -.22);
     flat(b.RightFoot, b.RightToeBase, .05, zr, .08, -.18);
+    }
     // hands on grips
     if (this.dim.grip) { this.hold('Left', -gx, V(-.7, .9, .2)); this.hold('Right', gx, V(.7, .9, .2)); return; }
     twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(.04 - gx, by + .015, bz + .015)), W(V(-.7, .9, .2)));
@@ -785,7 +791,7 @@ export function jersey(asset) {
 // stand side by side, each squeezed to half the course's ramp (1.2 m wide, 3.2 m long, 0.55 m high), which also keeps the
 // diamond plate less stretched than one would be
 let RAMP = null;
-function rampModel() {
+function rampModel(one) {
   const A = M.assets.obst && M.assets.obst.ramp; if (!A) return null;
   if (!RAMP) { let src = null; A.scene.traverse(o => { if (o.isMesh && !src) src = o; }); if (!src) return null; src.geometry.userData.shared = 1;
     src.updateWorldMatrix(true, false); const at = src.matrixWorld.clone(), ge = src.geometry; if (!ge.boundingBox) ge.computeBoundingBox();
@@ -793,10 +799,12 @@ function rampModel() {
     const fit = new THREE.Matrix4().makeScale(1.2 / sz.x, .55 / sz.y, 3.2 / sz.z).multiply(new THREE.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2)).multiply(at);
     RAMP = { geo: ge, fit, mat: new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.ormMap, metalnessMap: t.ormMap, roughness: 1, metalness: 1 }) }; }
   const g = new THREE.Group();
-  for (const s of [-1, 1]) { const o = new THREE.Mesh(RAMP.geo, RAMP.mat); o.matrixAutoUpdate = false; o.matrix.makeTranslation(s * .61, 0, 0).multiply(RAMP.fit); o.castShadow = true; o.receiveShadow = true; g.add(o); }
+  for (const s of one ? [0] : [-1, 1]) { const o = new THREE.Mesh(RAMP.geo, RAMP.mat); o.matrixAutoUpdate = false; o.matrix.makeTranslation(s * .61, 0, 0).multiply(RAMP.fit); o.castShadow = true; o.receiveShadow = true; g.add(o); }
   return g;
 }
-export function ramp() {
+// size: 0 a narrow one (to stand on a lane line), over 1 a bigger one; none: the course's
+export function ramp(size) {
+  if (size !== undefined) { const mo = rampModel(!size), g = mo || new THREE.Group(); if (!mo) g.add(ramp()); const l = labelMesh('▲', .9, .9, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .19; l.position.set(0, .34, .25); g.add(l); if (size) g.scale.setScalar(size); else if (!mo) g.scale.x = .5; const o = new THREE.Group(); o.add(g); return o; }
   const mo = rampModel();
   if (mo) { const l = labelMesh('점프!', 1.4, .5, null, '#ffd23f'); l.rotation.x = -Math.PI / 2 + .19; l.position.set(0, .36, .2); mo.add(l); return mo; }
   const g = new THREE.Group();

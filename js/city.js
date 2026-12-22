@@ -1,6 +1,7 @@
 // City dressing for 판교역로: towers with reflective curtain walls, trees, street lights,
 // crossings with signals, bus stops, overpass, landmark buildings, distant skyline.
 import * as THREE from 'three';
+import { SCAN, scanBush, scanTree, leafMat, barkSheet } from './trees.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
 import * as GFX from './gfx.js';
@@ -55,6 +56,7 @@ export function initCity(aniso) {
   C.roof = std(0x6f747a, { roughness: .9 });
   C.roofDark = std(0x3d4248, { roughness: .8 });
   C.metal = std(0xb9bec4, { roughness: .35, metalness: .85 });
+  C.treeGrate = std(0x6b6862, { map: TX.grate(), roughness: .8, metalness: 0, envMapIntensity: .4 });
   C.darkMetal = std(0x30353c, { roughness: .4, metalness: .8 });
   C.pole = std(0x7c838c, { roughness: .35, metalness: .9 });
   C.concrete = std(0xbab6ad, { roughness: .9 });
@@ -181,7 +183,7 @@ function crownGeo(seed, size) {
   return mergeGeometries(parts);
 }
 const crowns = [];
-export function crown(i) { return crowns[i] || (crowns[i] = crownGeo(1000 + i * 77, 2.3)); }
+export function crown(i) { return crowns[i] || (crowns[i] = SCAN.data ? scanBush(1000 + i * 77, 2.3) : crownGeo(1000 + i * 77, 2.3)); }
 
 /* ---------- street and park trees ---------- */
 // Built once as a few templates (bark mesh + one leaf mesh: a dark leafy core wrapped in leaf cards) and instanced.
@@ -263,10 +265,25 @@ const TREE_KINDS = [['zelkova', 11, [0, 1, 3]], ['zelkova', 23, [0, 1, 3]], ['ze
 // a kind of tree, near and far, with the sphere that holds both (centre on the trunk's axis, for any turn) and the distance
 // from which it is drawn far
 function treeKind(kind, seed, bg) {
-  const near = buildTree(kind, seed, false, bg), far = buildTree(kind, seed, true, bg), box = new THREE.Box3(), b = new THREE.Box3();
+  const make = SCAN.data ? far => scanTree(scanShape(kind, seed, bg), far) : far => buildTree(kind, seed, far, bg);
+  const near = make(false), far = make(true), box = new THREE.Box3(), b = new THREE.Box3();
   for (const g of [near.bark, near.leaf, far.bark, far.leaf]) { g.computeBoundingBox(); box.union(b.copy(g.boundingBox)); }
   const c = box.getCenter(new THREE.Vector3()), h = box.getSize(new THREE.Vector3()).multiplyScalar(.5);
   return { near, far, cy: c.y, r: h.length() + Math.hypot(c.x, c.z), d: bg ? 45 : 65 };
+}
+// the scanned tree as each kind wears it (js/trees.js): a zelkova spreads, a ginkgo stands narrow and tall
+function scanShape(kind, seed, bg) {
+  const r = TX.rng(seed), zel = kind === 'zelkova';
+  return { s: (zel ? 1.95 : 1.9) * (.95 + r() * .1), fat: zel ? .98 + r() * .16 : .66 + r() * .1, tall: zel ? 1 : 1.18, stem: bg ? 1 + r() * .15 : 1.42 + r() * .1, turn: 1.7 + r() * 2.6 };
+}
+// the baked tree and its pictures (AS.trees); without them the trees stay as drawn in code
+export function setTrees(data, leaf, alpha, nor, bark, twig) {
+  for (const t of [alpha, nor]) t.colorSpace = THREE.NoColorSpace; leaf.colorSpace = THREE.SRGBColorSpace;
+  SCAN.data = data; for (const t of [leaf, alpha, nor]) t.anisotropy = 4;
+  C.bark = new THREE.MeshStandardMaterial({ map: barkSheet(bark.image, twig.image), roughness: .95 }); bark.dispose(); twig.dispose();
+  // two greens of a zelkova, a yellower ginkgo, a deeper green
+  C.leaves = [0xffffff, 0xdfeccb, 0xfff2a8, 0xc9dcc0].map(c => leafMat(leaf, alpha, nor, new THREE.Color(c).multiplyScalar(1.35), C.wind));
+  C.hedge = leafMat(leaf, alpha, nor, new THREE.Color(0xc4dcb4).multiplyScalar(1.15), C.wind); crowns.length = 0;
 }
 // bg: a background tree, away from where anyone rides or walks. What it returns is only a marker: where the tree stands, its
 // size and its turn (drawBatched draws it)
@@ -308,7 +325,7 @@ export function drawBatched(list, cam, sun) {
     _sf.setFromProjectionMatrix(_pm.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
   }
   const seen = () => _vf.intersectsSphere(_tsp) || sun && _sf.intersectsSphere(_tsp);
-  const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .06, 1.4); q.userData.shared = 1; return q; });
+  const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .02, 1.4); q.userData.shared = 1; return q; });
   const lit = C.poolMat.visible;   // after dark: the lights' glows, pools and cones
   for (const o of list) {
     const u = o.userData, p = o.position;
@@ -319,8 +336,8 @@ export function drawBatched(list, cam, sun) {
       const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
       _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
       add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1 }), _tm);
-      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, depth: lm.userData.depth }), _tm);
-      if (t.grate) add(batch('grate', grate, C.darkMetal, { recv: 1 }), at(_tm, p, 0, .17, 0));
+      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data && lv === 'n', depth: lm.userData.depth }), _tm);
+      if (t.grate) add(batch('grate', grate, C.treeGrate, { recv: 1 }), at(_tm, p, 0, .17, 0));
     } else if (u.lamp) {
       const l = u.lamp, d = l.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d));
       _tsp.center.set(p.x + K.c.x, p.y + K.c.y, p.z + K.c.z); _tsp.radius = K.r;

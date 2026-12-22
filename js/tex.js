@@ -172,7 +172,7 @@ export function roadMarkings() {
     };
     // worn paint: draw then knock out speckles
     for (const x of [-10.5, -7.5, -1.5, 1.5]) line(x, .15, 'rgba(242,242,236,.92)', 1);
-    line(-13.3, .15, 'rgba(242,242,236,.9)'); line(4.3, .15, 'rgba(242,242,236,.9)');
+    for (const x of [-13.32, -13.02, 3.98, 4.28]) line(x, .11, 'rgba(236,170,38,.93)');   // no stopping at the kerb: two yellow lines
     line(-4.68, .15, 'rgba(244,176,28,.95)'); line(-4.32, .15, 'rgba(244,176,28,.95)');
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .6})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
@@ -195,7 +195,7 @@ export function roadGrime() {
       g.fillStyle = `rgba(0,0,0,${Math.random() * .12})`;
       g.beginPath(); g.ellipse(Math.random() * W, Math.random() * H, 10 + Math.random() * 40, 6 + Math.random() * 30, Math.random() * 3, 0, 7); g.fill();
     }
-    for (let i = 0; i < 14; i++) { // crack-seal lines
+    for (let i = 0; i < 4; i++) { // crack-seal lines
       g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.beginPath();
       let x = Math.random() * W, y = Math.random() * H; g.moveTo(x, y);
       for (let k = 0; k < 6; k++) { x += (Math.random() - .5) * 60; y += Math.random() * 40; g.lineTo(x, y); }

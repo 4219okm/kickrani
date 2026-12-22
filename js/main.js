@@ -27,12 +27,15 @@ import * as LB from './lobby.js';
 import * as GFX from './gfx.js';
 import * as SKY from './sky.js';
 import { makeSkyFx } from './skyfx.js';
+import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
+import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
+import { createLines, railTop } from './lines.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
@@ -72,21 +75,25 @@ const kindAt = d => ZONES[zoneIdx(d)].kind;
 // and hemiI and envI rise to stand in for the light that sunlit walls throw into it
 // The road runs toward -z and az 0 is straight down it: the sun rises ahead on the right, passes overhead and sets ahead on
 // the left, so the low sun stands in view at the end of the street (long shadows, glare, shafts through the trees).
+// The sun stands ahead and to one side for most of the day (right in the morning, left from noon on), never behind: what the rider
+// sees is lit from the side and from behind, with the long shadows of trees and towers lying toward the lens.
 const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
-  [0, 14, 30, '#ffd8a8', 2.4, .45, '#bfd0e2', 1.25, 1.25],
-  [.18, 38, 120, '#fff0d8', 3.5, .55, '#b4cfea', 1.45, 1],
-  [.38, 55, 180, '#fff8ec', 3.7, .5, '#b2cfee', 1.4, .95],
-  [.55, 18, 318, '#ffcf98', 2.8, .45, '#d9c4ae', 1.25, 1.25],
-  [.64, 2, 335, '#ff8a4c', 1.6, .36, '#d79a78', 1.3, 1.45],
-  [.70, -6, 340, '#7a6aa0', .25, .2, '#3b3a5c', 1.3, 1.5],
-  [.78, -20, 340, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
-  [.92, -20, 30, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
-  [.97, -4, 33, '#b98aa0', .4, .2, '#6a6070', 1.3, 1.45],
-  [1, 14, 30, '#ffd8a8', 2.4, .45, '#bfd0e2', 1.25, 1.25]
+  [0, 9, 44, '#ffcf96', 3.4, .3, '#c9c2bc', 1.05, 1.2],
+  [.16, 33, 58, '#fff0d6', 5.2, .3, '#b9cbe0', 1, .92],
+  [.34, 42, 52, '#fff6e6', 5.6, .3, '#b4c9e4', 1, .88],
+  [.46, 30, -40, '#ffeccc', 5.2, .3, '#bccbdc', 1, .92],
+  [.56, 13, -38, '#ffc98a', 4.2, .28, '#c9c0b0', 1.05, 1.1],
+  [.64, 3, -30, '#ff9350', 2.6, .26, '#c98f76', 1.15, 1.3],
+  [.70, -5, -26, '#8a6aa0', .3, .2, '#4a3a55', 1.3, 1.45],
+  [.78, -20, -20, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
+  [.92, -20, 34, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
+  [.97, -3, 40, '#c08a90', .5, .2, '#7a6470', 1.25, 1.4],
+  [1, 9, 44, '#ffcf96', 3.4, .3, '#c9c2bc', 1.05, 1.2]
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
-const DAY_T = [[0, .16], [900, .2], [2400, 2400 / PG.LEN], [PG.LEN, 1], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
+// morning in the square, noon by the cafe street, a long low sun over 테크노밸리, dusk on 판교로, and the night on the way back
+const DAY_T = [[0, .16], [900, .2], [2400, .34], [4200, .46], [4850, .545], [5500, .59], [5850, .66], [6080, .73], [PG.LEN, .8], [PG.LEN + 280, .92], [PG.LEN + 390, .97], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
 function dayT(d) {
   const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
@@ -119,7 +126,7 @@ const headLight = new THREE.SpotLight(0xfff1d6, 0, 55, .42, .7, 1.4); scene.add(
 
 const sky = GFX.makeSky(); sky.scale.setScalar(1800); scene.add(sky);
 const SU = sky.material.uniforms; SU.mieCoefficient.value = .004; SU.mieDirectionalG.value = .82;
-const sunDir = new THREE.Vector3();
+const sunDir = new THREE.Vector3(), SKYP = makeSkyPhoto(R, SU);
 const stars = (() => {
   const g = new THREE.BufferGeometry(), p = [];
   for (let i = 0; i < 1500; i++) { const a = fxRnd(0, 6.28), e = Math.asin(fxRnd(.05, 1)), r = 1500; p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
@@ -193,6 +200,8 @@ const loads = [
   gltfBin(VEH('dog') + '.glb').then(g => AS.dog = { scene: g.scene, tex: modelTex(VEH('dog')) }, e => console.warn('dog', e)),
   // the grass cards' sheet drawn from real grass (city.js setTufts); without it they keep the one drawn in code
   Promise.all(['tufts_diff.jpg', 'tufts_alpha.png'].map(n => texL.loadAsync('assets/tex/' + n))).then(([m, a]) => { for (const t of [m, a]) t.anisotropy = R.capabilities.getMaxAnisotropy(); AS.tufts = [m, a]; }, e => console.warn('tufts', e)),
+  // the street's trees, from a scanned one (js/trees.js); without them they are drawn up in code
+  Promise.all([fetch('assets/tree/zelkova.json.txt').then(r => r.json()), ...['leaf.jpg', 'alpha.png', 'nor.jpg', 'bark.jpg', 'twig.jpg'].map(n => texL.loadAsync('assets/tree/zelkova_' + n))]).then(a => { AS.trees = a; }, e => console.warn('trees', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
@@ -442,6 +451,7 @@ function streetProps(z) {
 const XCOL = [{ x: 5.6, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: 5.4, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }, { x: -14.4, z: -4, hx: .34, hz: .3, h: 99, why: 'pole' }, { x: -14.2, z: 3.2, hx: .2, hz: .2, h: 99, why: 'pole' }];
 function roadDeco(z) {
   const d = dist - z, k = kindAt(d);
+  if (linesOn() && LN.covers(d, 14)) { decoNext = 30; return; }   // no crossing through a guard rail
   if (k === 'park' || k === 'stream' || CO.inPlaza(d, 110) || !clearOfSets(d, 60) || CO.blocked(1, d) || CO.blocked(-1, d)) { decoNext = k === 'park' || k === 'stream' ? rnd(220, 300) : 40; return; }
   place(CITY.crossing(), z, XCOL);
   for (const x of [-3, 0, 3]) place(CITY.decal(CITY.C.diamond, x, 1.4, 3.4), z + 30);
@@ -585,7 +595,7 @@ function fillScenery(dz) {
   for (const s of [-1, 1]) { side[s] -= dz; while (side[s] <= 0) side[s] += sceneryAt(s, SP + side[s]); }
   propNext -= dz; while (propNext <= 0) { streetProps(SP + propNext); propNext += 17; }
   decoNext -= dz; if (decoNext <= 0) roadDeco(SP);
-  spawnPieces(); spawnReal();
+  spawnPieces(); spawnReal(); if (linesOn()) LN.step();
   while (floraQ * FQ < dist - FSP) floraAt(floraQ++);
   const dd = dist - SP, sg = CO.segAt(dd);
   { const k = kindAt(dd); const dens = k === 'cafe' ? .09 : k === 'station' || k === 'tech' ? .06 : k === 'park' ? .04 : .015; if (sim.rand() < dz * dens) spawnWalker(SP + rnd(0, 20)); }
@@ -599,7 +609,7 @@ function seedWorld() {
   for (let p = SP; p < 30; p += 17) streetProps(p); propNext = 0;
   pieceLoop = Math.floor((dist - 1000) / LOOP); pieceK = 0;
   while (PIECES[pieceK].d + pieceLoop * LOOP < dist - 1000) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } }
-  spawnPieces(400);
+  spawnPieces(400); if (LN) { LN.reset(dist); if (linesOn()) LN.step(); }
   realLoop = Math.floor((dist - 1100) / LOOP); realK = 0;
   while (REAL[realK].d + REAL[realK].half + REAL[realK].keep + realLoop * LOOP < dist - 120) { if (++realK >= REAL.length) { realK = 0; realLoop++; } }
   spawnReal(120);
@@ -988,14 +998,15 @@ const RN = MOB ? 900 : 2200;
 const rain = new THREE.InstancedMesh(new THREE.PlaneGeometry(.03, 1.2), new THREE.MeshBasicMaterial({ map: TX.rainStreak(), transparent: true, depthWrite: false, opacity: 0, fog: false, color: 0xdfe9f5 }), RN);
 rain.frustumCulled = false; scene.add(rain);
 const rnData = []; for (let i = 0; i < RN; i++) rnData.push({ x: rnd(-25, 25), y: rnd(0, 22), z: rnd(-60, 12), v: rnd(14, 18) });
-const sparkGeo = new THREE.BufferGeometry(); const SPK = 220; const spkPos = new Float32Array(SPK * 3), spkVel = new Float32Array(SPK * 3), spkLife = new Float32Array(SPK);
-sparkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3));
+const sparkGeo = new THREE.BufferGeometry(); const SPK = 420; const spkPos = new Float32Array(SPK * 3), spkVel = new Float32Array(SPK * 3), spkLife = new Float32Array(SPK);
+const spkCol = new Float32Array(SPK * 3).fill(1); sparkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(spkCol, 3));
 const softDot = TX.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64);
-const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot, color: 0xffc070, size: .1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot, vertexColors: true, size: .1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 sparks.frustumCulled = false; scene.add(sparks); let spkI = 0;
+const _sc = new THREE.Color();
 function burst(x, y, z, n, spread, col) {
-  sparks.material.color.set(col || 0xffc070);
-  for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread; spkLife[k] = fxRnd(.3, .7); }
+  _sc.set(col || 0xffc070);
+  for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkCol[k * 3] = _sc.r; spkCol[k * 3 + 1] = _sc.g; spkCol[k * 3 + 2] = _sc.b; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread; spkLife[k] = fxRnd(.3, .7); }
 }
 const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .09, transparent: true, opacity: .45, depthWrite: false }));
 const SPR = 300, sprPos = new Float32Array(SPR * 3), sprVel = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR); let sprI = 0;
@@ -1004,7 +1015,7 @@ spray.geometry.setAttribute('position', new THREE.BufferAttribute(sprPos, 3)); s
 /* ================= game state ================= */
 let rideFrom = CO.START;   // where this ride began: the distance on screen counts from there
 let mode = 'load', dist = 0, speed = 24, batt = 100, coffee = 0, score = 0, T = 0, zi = -1, banner = 0;
-let boost = 0, gauge = 0, combo = 0, comboT = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', pops = [];
+let boost = 0, gauge = 0, combo = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', pops = [];
 // a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
 let fly = [], edge = 0, edgeC = '#fff', tags = [];
 const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
@@ -1019,6 +1030,58 @@ let nextObs = 0, nextItem = 0, nextOncoming = 0, nextOurs = 0;
 let best = 0; try { best = +localStorage.getItem('kickrani-best3') || 0; } catch (e) { }
 const P = { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, steer: 0, brake: 0, cx: 0, ax: 0, vxWas: 0, ex: 0, sv: 0, sa: 0, gy: 0, yaw: 0, indoor: false, walk: false };
 let rider = null, lobbyNear = null, lobbyBusy = false;
+// tricks, rails, carving, the chain and the flow (js/moves.js), and what there is to ride them on (js/lines.js).
+// air: seconds since the wheels left the ground; rail: the one being ridden; kick: m/s a carve, a clean landing or a slipstream has thrown in
+const MV = new Moves(); let LN = null;
+const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
+const linesOn = () => LN && !run && !TW.active() && !CR.busy;
+const GRAV = () => P.air && RD.big ? 15 : 20;
+const landIn = () => { const g = GRAV(), h = Math.max(0, P.y); return (P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * g * h))) / g; };   // seconds until the wheels are down
+// a trick asked for by a key or a flick; not begun when the ground is too near for it
+function trick(k) {
+  if (mode !== 'play' || !P.air || P.walk || landIn() < MV.T[k].t * .62) return false;
+  if (!MV.trick(k)) return false; A.SFX.whoosh(k === 'flip' ? 1.3 : 1, k === 'spinL' ? -1 : k === 'spinR' ? 1 : 0); return true;
+}
+function moveEvent(e) {
+  if (e.k === 'charge') { A.SFX.charge(e.level); if (e.level > 1) try { navigator.vibrate?.(8); } catch (x) { } }
+  else if (e.k === 'carve') { RD.kick = Math.max(RD.kick, e.kick); gauge = Math.min(1, gauge + .03 * e.level); A.SFX.carve(e.level); A.SFX.chain(MV.n); burst(P.x, P.gy + .08, .5, 14 * e.level, 1.6, CARVE_COL[e.level]); FEEL.z.kick(.5 * e.level * CALM); if (e.level > 1) pop(`${MV.last} +${e.pts}`, '#7ff0ff', 1.1); }
+  else if (e.k === 'turned') A.SFX.turned(MV.done.length);
+  else if (e.k === 'bank') { score += e.pts; RD.bank = e; RD.bankT = 1.5; if (e.n > 2) A.SFX.bank(Math.min(8, e.n)); }
+}
+const EV_BUSY = () => false;   // where nothing of the lines may be put (a mission's own pieces)
+const CARVE_COL = [0xffc070, 0x66c8ff, 0xffa030, 0xff5ad0];
+function landed(vy) {
+  const e = MV.land(RD.air), hard = Math.min(1, -vy / 14); RD.air = 0; RD.big = 0;
+  if (e.k === 'wobble') { RD.wob = 1; RD.kick = 0; speed *= .72; A.SFX.wobble(); shake = Math.max(shake, .5); FEEL.r.kick(.35 * CALM); if (e.lost) pop('착지 실패 · 연속 끊김', '#ff8a6a', 1.1); burst(P.x, P.gy + .1, .3, 30, 1.8); }
+  else if (e.k === 'clean') { RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); gauge = Math.min(1, gauge + .16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(`${e.name} +${e.pts}`, '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
+  if (hard > .6) { burst(P.x, P.gy + .08, .2, 26, 2.4, 0xe8dcc4); try { navigator.vibrate?.(18); } catch (x) { } }
+}
+// the rails near the rider: caught from the air, or ridden onto over their sloped ends; held to the end, a jump, or a hard steer away
+function railStep(dt, dz) {
+  const h = P.gy + P.y;
+  if (RD.rail) {
+    const r = RD.rail, u = dist - r.d, away = Math.abs(P.vx) > 3.2 && Math.sign(P.vx) === -Math.sign(r.off) ? RD.railT += dt : RD.railT = 0;
+    const x = CO.px(dist) + r.off; if (u > r.len - .6 || away > .16) { railOff(away > .16 ? 4.2 : 5.6); return; }
+    P.y = CO.py(dist) + railTop(r, u) - P.gy; P.vy = 0; P.air = true; P.jumps = 0; RD.air = 0; P.x += (x - P.x) * Math.min(1, dt * 14);
+    RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .03; burst(P.x, P.gy + P.y + .03, .42, 3, 1.5, r.kind === 'log' ? 0xd8b080 : 0xffc060); }
+    A.SFX.grind(r.kind === 'log' ? 2 : 1, speed); FEEL.r.kick(fxRnd(-.02, .02) * CALM); return;
+  }
+  for (const r of LN.near()) {
+    const u = dist - r.d; if (u < -.2 || u > r.len - 3) continue; const x = CO.px(dist) + r.off, top = CO.py(dist) + railTop(r, u);
+    const front = r.made && u < 2.4 && !P.air && Math.abs(P.x - x) < .75, over = P.air && RD.air > .1 && railCatch({ x, y: top }, P.x, h, P.vy, 1.05);
+    if (front || over) { if (MV.now) landed(P.vy); RD.rail = r; RD.railT = 0; MV.grindOn(r.name); P.vy = 0; P.air = true; P.lean *= .3; A.SFX.railOn(); shake = Math.max(shake, .16); burst(P.x, h + .05, .3, 16, 2, 0xffd890); try { navigator.vibrate?.(12); } catch (x) { } return; }
+  }
+}
+function railOff(vy) {
+  const e = MV.grindOff(), r = RD.rail; RD.rail = null; RD.air = 0; A.SFX.grind(0); P.vy = vy; P.air = true; P.jumps = 1; P.y += .02; P.vx = -Math.sign(r.off) * 1.6;
+  if (e) { gauge = Math.min(1, gauge + .05 + e.m * .004); RD.kick = Math.max(RD.kick, 2 + e.m * .06); A.SFX.chain(MV.n); pop(`${e.name} 그라인드 ${Math.round(e.m)}m +${e.pts}`, '#ffd23f', 1.2); }
+}
+// tucked in close behind a vehicle its wake draws the rider along; pulled out from behind it after long enough, it slings them past
+function draftStep(dt) {
+  let v = null; if (!P.air && speed > 12) for (const o of dyn) { const z = -o.g.position.z, u = o.g.userData; if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && z > 2 && z < 15 + u.len / 2 && Math.abs(o.g.position.x - P.x) < 1.05) { v = o; break; } }
+  if (v) { RD.draft = Math.min(1.2, RD.draft + dt * (v.t === 'bus' ? 1.5 : 1.1)); gauge = Math.min(1, gauge + dt * .05); RD.dv = v; }
+  else if (RD.draft > 0) { if (RD.draft > .55 && RD.dv && !RD.dv.passed) { const p = MV.add('draft', '슬립스트림', 80); RD.kick = Math.max(RD.kick, 5.5); A.SFX.sling(); A.SFX.chain(MV.n); FEEL.z.kick(.8 * CALM); pop(`슬립스트림 +${p}`, '#9affd0', 1.15); } RD.draft = 0; RD.dv = null; }
+}
 const camPos = new THREE.Vector3(0, 2, 5), camLook = new THREE.Vector3();
 
 /* ================= input ================= */
@@ -1038,7 +1101,8 @@ addEventListener('keydown', e => {
   keys[e.code] = 1;
   if (mode === 'play') {
     if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); if (!e.repeat) P.walk ? setWalk(false) : jump(); }
-    if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat) setWalk(!P.walk);
+    if (P.air && !P.walk && !e.repeat && !RD.rail) { const k = { ArrowLeft: 'spinL', KeyA: 'spinL', ArrowRight: 'spinR', KeyD: 'spinR', ArrowDown: 'flip', KeyS: 'flip' }[e.code]; if (k) trick(k); }
+    else if (['ArrowDown', 'KeyS'].includes(e.code) && !e.repeat) setWalk(!P.walk);
     if (['ShiftLeft', 'ShiftRight', 'KeyB'].includes(e.code)) { e.preventDefault(); useBoost(); }
     if (e.code === 'KeyQ' && !e.repeat) ringBell();
     if (e.code === 'KeyR' && !e.repeat) RIDE.retry();   // the event's strip: once more from its start
@@ -1053,11 +1117,18 @@ hud.addEventListener('pointerdown', e => { e.preventDefault(); if (diving()) ret
 hud.addEventListener('pointermove', e => {
   if (touch && mode === 'lobby') { LB.joy.x = clamp((e.clientX - touch.x) / 70, -1, 1); LB.joy.y = clamp(-(e.clientY - touch.y) / 70, -1, 1); return; }
   if (!touch || mode !== 'play') return;
-  const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y, nowT = performance.now();
   if (Math.abs(dx) > 8) touch.moved = 1;
+  // in the air a quick flick turns the rider (left, right: spin, down: flip, up: another jump, then a grab); the finger may stay down
+  if (P.air && !RD.rail && !P.walk) {
+    const q = touch.q || (touch.q = []); q.push([nowT, e.clientX, e.clientY]); while (q.length > 1 && nowT - q[0][0] > 130) q.shift();
+    const fx = e.clientX - q[0][1], fy = e.clientY - q[0][2], m = Math.max(Math.abs(fx), Math.abs(fy));
+    if (m > 34 && nowT > (touch.rest || 0)) { touch.rest = nowT + 230; touch.q = []; touch.moved = touch.jumped = touch.boosted = 1; Math.abs(fx) > Math.abs(fy) ? trick(fx < 0 ? 'spinL' : 'spinR') : fy > 0 ? trick('flip') : jump(); touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.steerX = touch.px; return; }
+  } else if (touch.q) { touch.q = null; touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.jumped = touch.boosted = 1; }
   touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
-  if (dy > 60 && !touch.boosted) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
+  if (dy < 20 && dy > -20 && !P.air && touch.jumped && nowT - touch.t > 200) touch.jumped = 0;   // back at its height: the next swipe up jumps again without lifting the finger
+  if (dy > 60 && !touch.boosted && !P.air) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
 hud.addEventListener('pointerup', () => { LB.joy.x = LB.joy.y = 0; if (mode === 'lobby') { touch = null; return; } if (touch && !touch.moved && performance.now() - touch.t < 300) P.walk ? setWalk(false) : jump(); touch = null; });
 hud.addEventListener('pointercancel', () => { LB.joy.x = LB.joy.y = 0; touch = null; });   // the browser took the touch over: let go of the steering, no tap action
@@ -1081,8 +1152,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { A.s
 
 function jump() {
   if (mode !== 'play') return;
-  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; A.SFX.jump(); }
-  else if (P.jumps < 2) { P.vy = 6.8; P.jumps = 2; A.SFX.jump2(); }
+  if (RD.rail) { railOff(8.4); A.SFX.jump(); return; }
+  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; A.SFX.jump(); }
+  else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; A.SFX.jump2(); }
+  else trick('grab');
 }
 // get off and push the scooter by hand (down key), get back on (down again / jump)
 function setWalk(on) {
@@ -1129,7 +1202,8 @@ function start(d0) {
   { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
-  dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = []; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
+  dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; slow = 0; pops = []; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
+  MV.flow = 0; MV.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
@@ -1186,6 +1260,7 @@ function updateCrash(rdt) {
 }
 function crash(r, o) {
   lastHit = { r, o };
+  if (!window.__god) { MV.hit(); RD.rail = null; RD.kick = RD.draft = 0; A.SFX.grind(0); }
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
   if (run && run.state === 'run') { if (inStep) run.fallPending = run.fallPending || r; else doFall(); return; }   // on a mission a crash is a fall
@@ -1263,7 +1338,7 @@ const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, 
   },
   begin(def, retry) {
     if (retry) {   // back at the start in a blink: no banner, no swoop, the event's traffic as on its first try
-      dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; combo = 0; comboT = 0; banner = 0; warnT = 0;
+      dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; MV.flow = 0; MV.reset(); RD.rail = null; RD.kick = RD.air = RD.big = 0; combo = 0; banner = 0; warnT = 0;
       Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, ax: 0, ex: 0, sv: 0, sa: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
       dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; camIntro = CAM_IN;
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
@@ -1301,7 +1376,7 @@ function doFall() {
   if (k > 0) { dist -= k; for (const s of scenery) s.position.z -= k; for (const d of dyn) d.g.position.z -= k; }
   const c = CO.px(dist), half = Math.max(.6, CO.phw(dist) - .6);
   const away = ox == null ? 0 : P.x >= ox ? .3 : -.3, x = Math.min(c + half, Math.max(c - half, P.x + away));
-  speed = 0; boost = 0; combo = 0; comboT = 0;
+  speed = 0; boost = 0; combo = 0;
   Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, inv: .8, down: .8 });
   shake = .6; hitFx = .6; A.SFX.crash(); pop('넘어짐 +3초', '#ff5a6e');
 }
@@ -1430,10 +1505,12 @@ function stepIn(dt) {
   const capK = cruise(run && run.off ? dist - run.off : dist, speed);   // an event on a later lap keeps its mission's pace
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   P.down = Math.max(0, (P.down || 0) - dt);   // getting up after a fall on a mission: no speed until then
-  const target = P.down > 0 ? 0 : P.walk ? (P.block > 0 ? 0 : 1.7) : capK + (boost > 0 ? 14 : 0);
-  speed = P.down > 0 ? 0 : speed + (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : 1.6) : P.walk ? 2.6 : .9));
+  RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt);
+  const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 11 : 4);   // flow is speed: up to 40 km/h more on an open road
+  const target = P.down > 0 ? 0 : P.walk ? (P.block > 0 ? 0 : 1.7) : capK + fl + RD.kick * (free ? 1 : .6) + (boost > 0 ? 14 : 0);
+  speed = P.down > 0 ? 0 : speed + (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
-  const dz = speed * dt; dist += dz; score += dz * (1 + combo * .1);
+  const dz = speed * dt; dist += dz; score += dz * (1 + MV.flow);
   const pb = batt; if (!P.walk && !run) batt -= dt * (.85 + speed / 60 + (boost > 0 ? 1 : 0));
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
   if (batt <= 0) { batt = 0; crash('batt'); return; }
@@ -1468,9 +1545,14 @@ function stepIn(dt) {
   if (!P.walk && P.x - cx < -hw) { if (P.vx < -3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x - .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.max(P.vx, 0); P.x = Math.min(cx - hw, P.x + 9 * dt); }
   // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
   P.lean += ((P.walk ? 0 : clamp(-P.sv * .05 - P.sa * .009, -.42, .42) - CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 16);
+  // tricks, carving, the chain
+  for (const e of MV.step(dt, { lat: self || P.walk || P.down > 0 ? 0 : P.vx / vLat, ground: !P.air, grind: RD.rail ? dz : 0 })) moveEvent(e);
+  if (LN && !TW.active()) railStep(dt, dz);
+  if (!self && !P.walk && !P.indoor) draftStep(dt);
   // vertical (P.y is the height above the course surface)
-  P.vy -= 20 * dt; P.y += P.vy * dt;
-  if (P.y <= 0) { if (P.air) { A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); FEEL.y.kick(Math.max(-.5, P.vy * .045) * CALM); FEEL.r.kick(P.lean * .12 * CALM); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
+  if (P.air) RD.air += dt;
+  if (!RD.rail) { P.vy -= GRAV() * dt; P.y += P.vy * dt; }
+  if (P.y <= 0 && !RD.rail) { if (P.air) { landed(P.vy); A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); FEEL.y.kick(Math.max(-.5, P.vy * .045) * CALM); FEEL.r.kick(P.lean * .12 * CALM); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
   P.inv = Math.max(0, P.inv - dt);
   // ground scroll
   for (const s of scrollers) s.t.offset.y += dz * s.per;
@@ -1558,13 +1640,13 @@ function stepIn(dt) {
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
-        if (o.kind === 'coffee') { coffee++; score += 10 * (1 + combo * .1); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
+        if (o.kind === 'coffee') { coffee++; score += 10 * (1 + MV.flow); if (P.air) MV.left = Math.max(MV.left, 1.6); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
         if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
     }
     if (o.t === 'ramp') {
-      if (!o.used && Math.abs(g.position.z) < 1.4 && Math.abs(o.x - P.x) < 1.25 && P.y < .3) { o.used = 1; P.vy = 11.5; P.air = true; P.jumps = 1; A.SFX.ramp(); pop('점프대!', '#ffd23f'); score += 30; }
+      if (!o.used && Math.abs(g.position.z) < 1.4 && Math.abs(o.x - P.x) < (o.w || 1.25) && P.y < .3) { o.used = 1; P.vy = o.vy || 11.5; P.air = true; P.jumps = 1; RD.air = 0; RD.big = o.big ? 1 : 0; RD.rail = null; A.SFX.ramp(); if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + .3, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); score += 30; } }
     }
     // collisions & near misses with things on our carriageway
     const D = DIM[o.t];
@@ -1576,7 +1658,9 @@ function stepIn(dt) {
       const y0 = g.position.y, y1 = y0 + tall(o);
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
       if (Math.abs(oz) < hz + .55 && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
-        if (P.inv > 0) { }
+        if (veh && P.air && P.vy < 0 && pa > y1 - .85) {   // come down on its roof: off it again, higher
+          P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; const p = MV.add('roof', '지붕 점프', 200); gauge = Math.min(1, gauge + .12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
+        else if (P.inv > 0) { }
         else if ((P.shield || boost > 0) && launchable(o.t)) {
           P.shield = boost > 0 ? P.shield : false; P.inv = .8; o.dead = 1; o.dvy = boost > 0 ? 9 : 6; o.dvx = (ox - P.x || 1) * 4; A.SFX.block(); shake = .5; flash = .2; burst(ox, y0 + 1, oz, 40, 3);
           pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); hitLog.push({ t: o.t, launched: true, fell: false });
@@ -1594,7 +1678,7 @@ function stepIn(dt) {
         if (o.bell && BELL.passed(o, gap)) bellChain();   // a warned person passed with room to spare: manners, never points
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
           const side = Math.sign(ox - P.x) || 1, tier = nearTier(gap) || 1, between = threaded(FEEL.last, T, side); FEEL.last = { t: T, side };
-          combo++; comboT = 3; const pts = 50 * combo * (between ? 3 : tier); score += pts; gauge = Math.min(1, gauge + .14);
+          const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); gauge = Math.min(1, gauge + .14);
           slow = between || tier > 1 ? .26 : .16; camPunch = 1; A.SFX.near(between ? 2 : tier, side); pop(`${between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!'} +${pts}`, between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#7ff0ff', between || tier > 1 ? 1.35 : 1.15); shake = Math.max(shake, tier > 1 ? .24 : .14); brush(side, between ? 1.2 : tier > 1 ? 1 : .6);
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') { const side = Math.sign(ox - P.x) || 1; A.SFX.pass(clamp(1.6 - dx / 4, .2, 1), side); if (gap < 2.6 && gap > 0) brush(side, (o.t === 'bus' ? .55 : .25) * (1.4 - gap * .4)); }
       }
@@ -1615,7 +1699,7 @@ function stepIn(dt) {
     for (const o of scenery) { const L = o.userData.lobby; if (L && L.side === sd && Math.abs(o.position.z) < L.d / 2 - .8) { lobbyNear = L; break; } }
   }
   $('lobbyBtn').classList.remove('in'); $('lobbyBtn').hidden = !lobbyNear; if (lobbyNear) $('lobbyBtn').textContent = L((MOB ? '' : 'E · ') + lobbyNear.name + (lobbyNear.kind === 'cafe' ? ' 들어가기' : ' 로비 들어가기'));
-  comboT -= dt; if (comboT <= 0 && combo > 0) { combo = 0; }
+  combo = MV.n;
   // the gauge has just filled (coffee or near misses): say so once, until the boost is spent
   if (gauge >= 1 && !fullNoted) { fullNoted = true; pop(MOB ? '부스트 준비 완료 · 부스트 버튼' : '부스트 준비 완료 · Shift', '#ffd23f'); } else if (gauge < 1) fullNoted = false;
   for (const p of pops) p.l -= dt; pops = pops.filter(p => p.l > 0);
@@ -1641,7 +1725,7 @@ function addReflections(g) {
   if (u.tailF) for (const f of u.tailF) add(f, M_REFL.r);
 }
 let envTex = null, weatherK = { rain: 0, cloud: .15 }, indoorK = 0, probeT = 0;
-const _c3 = new THREE.Color(), AMBK = .5, RAYK = 1;   // AMBK: mean sky radiance as a share of the horizon colour
+const _c3 = new THREE.Color(), AMBK = .5, RAYK = .45;   // AMBK: mean sky radiance as a share of the horizon colour
 // the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
 // given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
 // stall of seconds on a phone, on the first lap and partly on the second, until every variant was cached)
@@ -1656,7 +1740,7 @@ function updateLook(dt, rdt) {
   const cl = weatherK.cloud, nightK = clamp((-ds.el + 2) / 14, 0, 1);
   // sun / sky
   const el = THREE.MathUtils.degToRad(ds.el), az = THREE.MathUtils.degToRad(ds.az);
-  if (ds.dir) sunDir.fromArray(ds.dir); else sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az) * .6 - .4).normalize();
+  if (ds.dir) sunDir.fromArray(ds.dir); else sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
   SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
@@ -1679,7 +1763,7 @@ function updateLook(dt, rdt) {
   // haze: warm and bright toward the sun, by the hour
   { const hz = GFX.HAZE, k = clamp(sunDir.y * 5 + .35, 0, 1) * (1 - cl * .85) * (1 - nightK);
     hz.sun[0] = sunDir.x; hz.sun[1] = sunDir.y; hz.sun[2] = sunDir.z; hz.sun[3] = k;
-    tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.55, .3, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
+    tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.42, .12, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
   for (const [i, l] of inLights.entries()) { l.intensity = indoorK > .02 ? indoorK * 26 : 0; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
@@ -1730,9 +1814,11 @@ function updateLook(dt, rdt) {
   }
   if (rider) { if (!rider.refl) { rider.refl = new THREE.Mesh(reflGeo, M_REFL.r); rider.refl.position.set(0, .03, rider.sc.tail[1] + .04); rider.refl.scale.set(.6, 1, .5); rider.scooter.add(rider.refl); } rider.refl.visible = reflK > .02; rider.scooter.userData.headFlare.visible = lampOn > .05; rider.scooter.userData.tailFlare.visible = lampOn > .05 || rainAmt > .3; }
   PZ.light(clamp((ds.el + 4) / 16, 0, 1) * lerp(1, .62, cl), lampOn, fogCol, tmpC2.copy(SU.zen.value).multiplyScalar(.8), sunDir);
+  // the photographed sky, once its pictures are here: the drawn clouds stay for fog only
+  const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, 1 / R.toneMappingExposure ** .6);
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
   if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, beside: AIR.t < 0 && innerWidth > 700 ? cam : null, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
-  SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: sp ? sp.low : lerp(.22, .9, cl), high: sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
+  SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
   if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .9; A.SFX.thunder(); } }
   return { lampOn, nightK };
@@ -1762,7 +1848,7 @@ function updateParticles(dt) {
   }
   // sparks
   for (let i = 0; i < SPK; i++) { if (spkLife[i] <= 0) { spkPos[i * 3 + 1] = -99; continue; } spkLife[i] -= dt; spkVel[i * 3 + 1] -= 9 * dt; spkPos[i * 3] += spkVel[i * 3] * dt; spkPos[i * 3 + 1] += spkVel[i * 3 + 1] * dt; spkPos[i * 3 + 2] += (spkVel[i * 3 + 2] + (mode === 'play' ? speed : 0)) * dt; }
-  sparkGeo.attributes.position.needsUpdate = true;
+  sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
   // wheel spray on wet road
   if (wet > .4 && mode === 'play' && !P.air && !P.indoor) for (let k = 0; k < 4; k++) { const i = sprI++ % SPR; sprPos[i * 3] = P.x + fxRnd(-.1, .1); sprPos[i * 3 + 1] = P.gy + .15; sprPos[i * 3 + 2] = .7; sprVel[i * 3] = fxRnd(-1, 1); sprVel[i * 3 + 1] = fxRnd(1, 2.5); sprVel[i * 3 + 2] = fxRnd(3, 7); sprLife[i] = fxRnd(.3, .6); }
   for (let i = 0; i < SPR; i++) { if (sprLife[i] <= 0) { sprPos[i * 3 + 1] = -99; continue; } sprLife[i] -= dt; sprVel[i * 3 + 1] -= 9 * dt; sprPos[i * 3] += sprVel[i * 3] * dt; sprPos[i * 3 + 1] += sprVel[i * 3 + 1] * dt; sprPos[i * 3 + 2] += sprVel[i * 3 + 2] * dt; }
@@ -1788,10 +1874,13 @@ function updatePlayerVisual(dt, look) {
   r.position.set(P.x, P.gy + P.y, viewZ); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
   const pitch = Math.atan(CO.slopeY(dist));
-  r.rotation.set((P.air ? -.06 - P.vy * .008 : -Math.min(.04, (speed - 16) * .002)) + pitch, P.yaw, P.lean);
+  r.rotation.set((P.air && !RD.rail ? -.06 - P.vy * .008 : -Math.min(.04, (speed - 16) * .002)) + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw + MV.yaw + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0));
+  if (MV.pitch) { const c = .95, a = MV.pitch; r.rotation.x += a; r.position.y += c * (1 - Math.cos(a)); r.position.z -= c * Math.sin(a); }   // over their own middle, not over the wheels
+  // carving: the wheels throw light, the longer the brighter
+  { const l = carveLevel(MV.carve); if (l && mode === 'play' && !P.air) burst(P.x + MV.side * .12, P.gy + .05, viewZ + .5, l, .9 + l * .35, CARVE_COL[l]); }
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= (mode === 'play' ? speed : 0) * dt / .13;
   if (P.walk && !P.air) rider.walkPose(dt, speed);
-  else rider.pose(dt, { lean: P.lean, airborne: P.air, boost: boost > 0, crouch: clamp((speed - 16) / 40, 0, .25) });
+  else rider.pose(dt, { lean: P.lean, airborne: P.air, boost: boost > 0, crouch: clamp((speed - 16) / 40, 0, .25) + (MV.now && MV.now !== 'grab' ? .16 : 0) + (RD.rail ? .1 : 0), grab: MV.grab, tuck: MV.now ? 1 : 0, rail: RD.rail ? 1 : 0 });
   headLight.position.set(P.x, P.gy + rider.sc.head[0] + .02 + P.y, rider.sc.head[1] - .08 + viewZ); headLight.target.position.set(CO.px(dist + 22) + (P.x - P.cx) + P.vx * .3, CO.py(dist + 22), -22 + viewZ);
   rider.scooter.userData.screen.visible = true;
 }
@@ -1870,6 +1959,7 @@ function feelTick(rdt) {
   FEEL.go = Math.max(0, FEEL.go - rdt * 1.5); for (const k of ['x', 'y', 'z', 'r']) FEEL[k].step(rdt);
   if (mode !== 'play') { for (const k of ['x', 'y', 'z', 'r']) FEEL[k].rest(); FEEL.dan = 0; }
 }
+let airK = 0, railK = 0, airSide = 1, railS = 1;
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
@@ -1881,7 +1971,9 @@ function updateCamera(dt, rdt) {
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
-  const back = CAM_B + sp * .3 + bo * .5 - camPunch * .5;
+  airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
+  fovT += airK * 7 * CALM + MV.flow * 7 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
+  const back = CAM_B + sp * .3 + bo * .5 - camPunch * .5 + airK * 2.1 + railK * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
@@ -1889,6 +1981,8 @@ function updateCamera(dt, rdt) {
   const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
   const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3, camGY + CAM_H - (sp * .18 + bo * .04) * CALM + climb + P.y * .8 + (P.air ? .25 : 0)), back);   // the faster, the lower: the road comes up under the lens
   const look = camLook.set(ax + u * .85 + P.vx * .1, camGY * .3 + ay * .7 + 1.05 + P.y * .8, -26 - sp * 4);
+  if (airK > .01 || railK > .01) {   // up there the rider stands against the sky; along a rail the camera swings out over the side the rail is not on
+    if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; const h = P.y * .42 * airK; want.y -= h; look.y -= P.y * .16 * airK; want.x += airSide * 1.7 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
   { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
   if (mode === 'play') want.x = camAside(want.x, want.y, want.z + viewZ);
@@ -2012,6 +2106,22 @@ function tanHud(r) {
   lines.forEach(([k, v], i) => { const y = r.y + 28 + i * 24; txt(k, r.x + 12, y, 12, '#cfd5df', 'left', 700); txt(v, r.x + r.w - 12, y, i ? 16 : 20, i ? '#fff' : '#7ff0ff', 'right', 900); });
   hx.restore();
 }
+// the chain: what it holds and its multiplier over the road's end, with the time left to add to it; then what it was banked for
+let chN = 0, chP = 0, chS = 0;
+function chainHud(sm) {
+  if (mode !== 'play') return; const y = HH * (cam.aspect < 1 ? .235 : .2), x = HW / 2;
+  if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;
+  hx.save(); hx.shadowColor = 'rgba(0,0,0,.55)'; hx.shadowBlur = 10;
+  if (MV.n > 0) {
+    const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 8 ? '#ff7ad9' : MV.n >= 5 ? '#ffb03a' : MV.n >= 3 ? '#ffe066' : '#fff', s = (sm ? 30 : 40) * (1 + chP * .28), w = sm ? 128 : 190;
+    txt(`×${MV.n}`, x, y, s, hot, 'center', 400, '"Black Han Sans",sans-serif');
+    txt(Math.round(chS).toLocaleString(), x, y + (sm ? 18 : 22), sm ? 14 : 17, '#fff', 'center', 900);
+    hx.fillStyle = 'rgba(0,0,0,.4)'; rr(x - w / 2, y + (sm ? 25 : 30), w, 5, 2.5); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + (sm ? 25 : 30), Math.max(5, w * (P.air ? 1 : u)), 5, 2.5); hx.fill();
+    txt(MV.last, x, y + (sm ? 45 : 52), sm ? 12 : 14, '#e8f6ff', 'center', 700, undefined, w * 1.6);
+  } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; txt(`+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 26, sm ? 26 : 36, '#ffe066', 'center', 400, '"Black Han Sans",sans-serif'); hx.globalAlpha = 1; }
+  if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = x, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); }
+  hx.restore();
+}
 function drawHud(look) {
   hx.clearRect(0, 0, HW, HH); if (hudText) hudText.length = 0;
   if (CR.hud(hx, HW, HH, L, MOB)) return;   // the coffee run's cinematic: letterbox bars, no HUD
@@ -2034,7 +2144,7 @@ function drawHud(look) {
     txt(run.hs.length ? `손님 ${run.next}/${run.hs.length} · 남은 ${Math.max(0, Math.round(run.def.d1 - dist))}m` : `남은 ${Math.max(0, Math.round(run.def.d1 - dist))}m`, tx, sm ? 60 : 64, sm ? 13 : 15, '#e6e9ef', 'left', 700);
   } else {
     txt((Math.max(0, dist - rideFrom) / 1000).toFixed(2) + 'km', tx, 40, sm ? 24 : 32, '#fff');
-    txt(Math.floor(score).toLocaleString() + '점' + (combo > 1 ? `  ×${combo} 콤보` : ''), tx, sm ? 60 : 64, sm ? 13 : 15, combo > 1 ? '#7ff0ff' : '#e6e9ef', 'left', 700);
+    txt(Math.floor(score).toLocaleString() + '점', tx, sm ? 60 : 64, sm ? 15 : 17, '#fff', 'left', 900);
   }
   const ds = dayState(dist);
   const zl = `${ZONES[Math.max(0, zi)].name} · ${(ds.clock || clockText(ds.t))} · ${weather === 'rain' ? '비' : weather === 'cloudy' ? '흐림' : '맑음'}`;
@@ -2067,6 +2177,7 @@ function drawHud(look) {
   hx.fillStyle = boost > 0 ? '#ff9f1a' : gauge >= 1 ? (Math.sin(T * 10) > 0 ? '#ffd23f' : '#fff2a8') : '#ffd23f'; rr(gx, gy, gw * (boost > 0 ? boost / 4.5 : gauge), 10, 5); hx.fill();
   txt(boost > 0 ? '부스트!' : gauge >= 1 ? (MOB ? '부스트 준비 · 부스트 버튼' : '부스트 준비 · Shift') : '부스트 게이지', gx + gw / 2, gy - 6, 12, '#fff', 'center', 700);
   hx.restore();
+  chainHud(sm);
   // zone banner: a road-name plate (navy, white keyline, pointed in the direction of travel)
   let topB = 0;   // bottom of whatever is stacked under the top edge this frame
   if (banner > 0 && zi >= 0 && mode !== 'over' && !(warnT > 0)) {   // a warning takes the banner's place
@@ -2230,7 +2341,7 @@ function speedFilm(look, rdt) {
     _hd.set(P.x, P.gy + P.y + 1.75, viewZ).project(cam); _ft.set(P.x, P.gy + P.y - .05, viewZ + .2).project(cam); const h = (_hd.y - _ft.y) * .25;
     U.body.value.set((_hd.x + _ft.x) * .25 + .5, (_hd.y + _ft.y) * .25 + .5, Math.max(.02, h * .78 / cam.aspect), Math.max(.02, h * 1.12));
   }
-  U.lift.value = lerp(1, .35, look.nightK) * (1 + indoorK * .4) * (1 - .6 * smooth(clamp(AIR.k ? (AIR.h - 30) / 300 : 0, 0, 1)));
+  U.lift.value = lerp(.55, .35, look.nightK) * (1 + indoorK * .4) * (1 - .6 * smooth(clamp(AIR.k ? (AIR.h - 30) / 300 : 0, 0, 1)));
   if (FLOW) { const sg = CO.segAt(dist); FLOW.update({ d: dist + viewZ, x: P.cx, y: P.gy, sx, sy, t: T, pull: Math.min(1.6, v * (boost > 0 ? 1 / 34 : 1 / 48)), leaf: sg.park || sg.trail ? 1 : sg.pl ? .35 : .6, k: on && !P.indoor ? clamp((speed - 6) / 14, 0, 1) * lerp(1, .35, look.nightK) * (1 - rainAmt) : 0, light: _fl.copy(sun.color).multiplyScalar(sun.intensity * .16).add(tmpC2.copy(scene.fog.color).multiplyScalar(.45)) }); }
 }
 function drawFrame(dt, rdt) {
@@ -2271,6 +2382,8 @@ const n0G = scene.children.length; buildGround(); const pgGround = scene.childre
 CO.initCourse({ pavers });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
+LN = createLines({ CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
+  mat: { steel: new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .32, metalness: .85 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
@@ -2290,6 +2403,7 @@ Promise.all(loads).then(async () => {
   // the shared scooters parked along the walk are the rider's own model (its one mesh), drawn many at once with the furniture
   CITY.setProps({ ...AS.props, ...AS.scooter && { kick: { scene: AS.scooter.gltf.scene, tex: { map: AS.scooter.map, normalMap: AS.scooter.normalMap, roughnessMap: AS.scooter.roughnessMap } } } }, MOB);
   if (AS.tufts) CITY.setTufts(...AS.tufts);
+  if (AS.trees) CITY.setTrees(...AS.trees);
   rider = new ACT.Rider(); scene.add(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();
@@ -2318,7 +2432,7 @@ if (location.hash === '#dev') window.__K = { POST, PROBE, GFX, SU, sun, hemi, LB
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
-  hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
+  MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {

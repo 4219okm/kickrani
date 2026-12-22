@@ -2,7 +2,7 @@
 // sliding glass doors, office lobby (reception, LED media wall, speed gates, elevators) or a café.
 import * as THREE from 'three';
 import * as TX from './tex.js';
-import { C, mesh, labelMesh, propOf } from './city.js';
+import { C, crown, mesh, labelMesh, propOf } from './city.js';
 import * as ACT from './actors.js';
 import { mallPlanter } from './course.js';
 
@@ -202,7 +202,7 @@ function office() {
     const ind = add(mesh(new THREE.BoxGeometry(.18, .04, .3), M.red, cx - 1.0, 1.07, GZ + .5, false));
     gates.push({ x: cx, z: GZ, fl, k: 0, ind, open: 0 });
   }
-  for (const s of [-1, 1]) { box(7.6, .9, 1, M.stone, s * 8.9, .45, GZ); for (let x = 5.6; x < 12.6; x += 1.4) add(mesh(new THREE.IcosahedronGeometry(.6, 1), C.hedge, s * x, 1.1, GZ, true, true)); }
+  for (const s of [-1, 1]) { box(7.6, .9, 1, M.stone, s * 8.9, .45, GZ); for (let x = 5.6; x < 12.6; x += 1.4) { const h = add(mesh(crown(4), C.hedge, s * x, 1.15, GZ, true, true)); h.scale.setScalar(.29); }; }
   // elevator lobby at the back
   lifts = [];
   const LX = [-7.5, -2.5, 2.5, 7.5];

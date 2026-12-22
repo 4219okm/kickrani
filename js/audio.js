@@ -64,6 +64,7 @@ export function drive(speed, boost, air, rain, on) {
   rainG.gain.setTargetAtTime(rain * .09, t, .8);
 }
 
+let GR = null;   // the grind's running sound
 export const SFX = {
   start() { seq([440, 554, 659, 880], .14, 'sawtooth', .04, .08); noise(.6, .12, 600, 'bandpass', .25, undefined, 1, 3000); },
   jump() { noise(.18, .12, 900, 'bandpass', 0, undefined, 1, 2000); tone(180, .15, 'sine', .1, 120); },
@@ -88,6 +89,23 @@ export const SFX = {
   near(tier = 1, side = 0) { const p = panned(side * .8); noise(tier > 1 ? .5 : .35, tier > 1 ? .4 : .25, 500, 'bandpass', 0, p, 1.5, 3500); if (tier > 1) noise(.3, .22, 160, 'lowpass', 0, p); tone(1760, .12, 'triangle', .05, 0, .05, undefined, .4); tone(2349, .16, 'triangle', .05, 0, .12, undefined, .4); },
   boost() { noise(1.2, .25, 200, 'bandpass', 0, undefined, 1, 4000, .3); tone(110, 1, 'sawtooth', .06, 330); tone(220, 1, 'sawtooth', .04, 660); },
   ramp() { noise(.3, .2, 300, 'lowpass'); tone(90, .3, 'square', .06, 200); },
+  // tricks and rails: air cut by a turn, wheels on steel, the chain going up its scale
+  whoosh(v = 1, side = 0) { const p = panned(side * .5); noise(.42 * v, .3, 420, 'bandpass', 0, p, .9, 2600, .12); },
+  turned(n = 1) { tone(620 + n * 90, .07, 'triangle', .07, 160, 0, undefined, .3); },
+  railOn() { noise(.12, .35, 2600, 'bandpass', 0, undefined, 2, -900); tone(1480, .22, 'triangle', .09, -260, 0, undefined, .4); tone(2230, .16, 'sine', .05, -200, .01, undefined, .4); },
+  grind(k = 0, v = 24) {   // 0: off, 1: steel, 2: wood; sounds on while it is called
+    if (!ac) return; const t = now();
+    if (!GR) { const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.Q.value = 3.2; g.gain.value = 0; o.type = 'sawtooth'; og.gain.value = 0; src.connect(f); f.connect(g); o.connect(og); g.connect(sg); og.connect(sg); src.start(); o.start(); GR = { f, g, o, og }; }
+    const on = k ? 1 : 0; GR.g.gain.setTargetAtTime(on * (k === 2 ? .3 : .24), t, on ? .02 : .05); GR.f.frequency.setTargetAtTime((k === 2 ? 420 : 1700) + v * (k === 2 ? 9 : 42), t, .05); GR.o.frequency.setTargetAtTime(60 + v * 3.4, t, .05); GR.og.gain.setTargetAtTime(on * (k === 2 ? .012 : .03), t, .04);
+  },
+  charge(l) { tone([0, 330, 440, 587][l], .12, 'sine', .06 + l * .015, 60, 0, undefined, .3); noise(.12, .05 * l, 3200, 'highpass'); },
+  carve(l) { noise(.35 + l * .1, .1 + l * .06, 700, 'bandpass', 0, undefined, 1, 2400); tone(180, .25 + l * .06, 'sawtooth', .03 + l * .012, 240 + l * 80); },
+  chain(n) { const S = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], f = 523.25 * 2 ** (S[Math.min(S.length, Math.max(1, n)) - 1] / 12); tone(f, .16, 'triangle', .085, 0, 0, undefined, .35); tone(f * 2, .12, 'sine', .04, 0, .02, undefined, .35); },
+  clean(n) { noise(.2, .3, 200, 'lowpass'); tone(82, .2, 'sine', .3, -30); seq([784, 988, 1175, 1568].slice(0, 2 + Math.min(2, n)), .16, 'triangle', .07, .05); },
+  wobble() { noise(.4, .3, 900, 'bandpass', 0, undefined, 1, -500); tone(300, .35, 'sawtooth', .06, -180); },
+  bank(n) { seq([659, 784, 988, 1319, 1568].slice(0, 2 + Math.min(3, n >> 1)), .18, 'triangle', .05, .06); },
+  sling() { noise(.7, .28, 260, 'bandpass', 0, undefined, 1, 3400, .1); tone(140, .5, 'sine', .1, 260); },
+  roof() { noise(.16, .5, 240, 'lowpass'); tone(120, .22, 'square', .07, -40); tone(520, .18, 'triangle', .07, 380, .03, undefined, .3); },
   low() { tone(880, .08, 'square', .03); tone(660, .12, 'square', .03, 0, .1); },
   thunder() { noise(3, .5, 120, 'lowpass', 0, undefined, .7, -60, .6); noise(1.2, .3, 400, 'lowpass', .1, undefined, 1, -300); },
   over() { seq([523, 440, 349, 262], .3, 'triangle', .07, .2); },
