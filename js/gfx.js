@@ -235,6 +235,12 @@ export function grime(mat, k = 1) {
 // One shadow map, laid along the way ahead instead of around the rider: its long side follows the road, so shadows
 // reach `ahead` metres down the street. box: the ground the shadow should cover, around the rider at (x, y).
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 0, -1);
+// what a material draws is marked as the rider's own (alpha 2 in the scene's picture): the film's motion blur leaves it sharp
+export function stamp(root) {
+  root.traverse(o => { if (!o.isMesh) return; const one = m => { if (!m || m.transparent || m.userData.stamped) return m; const n = m.clone(), was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ''; n.userData = { ...m.userData, stamped: 1 };
+    n.onBeforeCompile = function (sh, r) { was.call(n, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = 2.;'); }; n.customProgramCacheKey = () => key + 'stamp'; return n; };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
+}
 export function fitShadow(sun, dir, x, y, ahead, half = 46, behind = 14, tall = 16) {
   const cam = sun.shadow.camera, D = 420;
   const cx = x, cy = y, cz = (behind - ahead) / 2;
@@ -354,8 +360,8 @@ export class Post {
     this.U = { tScene: { value: null }, tBloom: { value: black }, tAO: { value: white }, tRays: { value: black }, expo: { value: 1 }, raysCol: { value: new THREE.Color(0, 0, 0) },
       amt: { value: 0 }, ca: { value: 0 }, vig: { value: .3 }, time: { value: 0 }, flash: { value: 0 }, wet: { value: 0 }, lens: { value: 0 }, hit: { value: 0 }, warm: { value: 0 }, night: { value: 0 },
       sunUV: { value: new THREE.Vector2(-9, -9) }, sunI: { value: 0 }, aspect: { value: 1.7 }, aoK: { value: 0 },
-      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, body: { value: new THREE.Vector4(.5, .3, .1, .2) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 } };
-    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec4 uProj, body; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
+      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 } };
+    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
   float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   vec3 fit( vec3 v ){ vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
   vec3 filmic( vec3 c ){   // the ACES fit three.js uses for its filmic tone mapping
@@ -383,14 +389,14 @@ export class Post {
     // The camera's own motion blur. Riding forward, every spot runs out from where we are heading (foe), as fast as it is near. How
     // far off a spot is: its depth where there is one, else what it would be on the road below or on the street's sides. mb: metres
     // ridden while the shutter is open, the lens's height over the road, how much of it the screen may smear at most.
-    // The rider keeps pace with the lens and stays sharp (body: an ellipse round them, centre and half sizes)
+    // The rider keeps pace with the lens and stays sharp: their materials write an alpha of 2 (stamp, below), which nothing else reaches
     float len = amt * smoothstep( .12, .75, r ) * .09, keep = 0.;
     if ( mb.x > .001 ) {
       vec2 t = abs( d ) * 2. * uProj.xy; float side = 10. / max( t.x, 1e-3 ), z = d.y < 0. ? min( side, mb.y / max( t.y, 1e-3 ) ) : side * ( 1. + 9. * smoothstep( 9., 24., side * t.y ) );   // higher up the street's side than trees and lamps reach there is mostly sky
      
       if ( depthK > .5 ) { float q = min( mb.x / z, mb.z ), a = 1.; for ( int i = 0; i < 4; i ++ ) a = min( a, texture2D( tDepth, c + d * ( 1. - float( i ) * .3 * q ) ).x );   // the nearest thing whose smear could reach here: its edge runs out into the sky behind it
         z = max( z, uProj.z * uProj.w / ( uProj.w - a * ( uProj.w - uProj.z ) ) ); }
-      keep = smoothstep( 1.15, .85, length( ( uv0 - body.xy ) / body.zw ) );
+      keep = smoothstep( 1.15, 1.6, texture2D( tScene, uv0 ).a );
       len = max( len, min( mb.x / z, mb.z ) * ( 1. - keep ) );
     }
     vec3 col;
@@ -402,7 +408,7 @@ export class Post {
       col /= 12.;
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
       col = vec3( 0. ); float w = 0., j = h( gl_FragCoord.xy * .017 ) - .5;
-      for ( int i = 0; i < 9; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / 8. * len ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.1, .75, length( ( uv - body.xy ) / body.zw ) ) * step( .001, mb.x ); col += texture2D( tScene, uv ).rgb * q; w += q; }
+      for ( int i = 0; i < 9; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / 8. * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.15, 1.6, s4.a ); col += s4.rgb * q; w += q; }
       col /= w;
     } else col = texture2D( tScene, uv0 ).rgb;
     // creases keep their shade where the light is indirect; full sun washes most of it out

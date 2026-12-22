@@ -184,7 +184,8 @@ function sampler(clip, b) {
 export class Rider {
   constructor() {
     this.root = new THREE.Group();
-    this.scooter = makeScooter(); this.root.add(this.scooter); this.scooter.add(blob(.8, 1.9, .02));
+    this.scooter = makeScooter(); this.root.add(this.scooter);
+    this.blob = blob(.8, 1.9, .02); this.blob.material = this.blob.material.clone(); this.blob.material.userData.o = this.blob.material.opacity;   // the shade under the wheels: main.js keeps it on the ground
     const f = PPL.figure('rider'); f.mesh.frustumCulled = false;
     const m = f.root; this.model = m; this.root.add(m);
     m.rotation.y = Math.PI; // face down the road (-z)
@@ -218,7 +219,7 @@ export class Rider {
     const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95;
     rotWorld(b.Hips, V().set(0, 1, 0), -.28);
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3);
-    rotWorld(b.Spine1, fwd, -st.lean * .25);
+    rotWorld(b.Spine1, fwd, -st.lean * .42); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22);   // the hips turn into the bend, the shoulders stay up
     rotWorld(b.Neck, right, lean * .55);
     rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
     // legs: front foot forward on the deck, rear foot back
@@ -235,7 +236,7 @@ export class Rider {
     flat(b.RightFoot, b.RightToeBase, .05, zr, .08, -.18);
     }
     // hands on grips
-    if (this.dim.grip) { this.hold('Left', -gx, V(-.7, .9, .2)); this.hold('Right', gx, V(.7, .9, .2)); return; }
+    if (this.dim.grip) { const out = .4 + this.crouch * .12, dn = .5; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42)); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42)); return; }
     twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(.04 - gx, by + .015, bz + .015)), W(V(-.7, .9, .2)));
     twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(gx - .04, by + .015, bz + .015)), W(V(.7, .9, .2)));
     aim(b.LeftHand, b.LeftHandMiddle1, W(V(-gx - .06, by - .02, bz - .03)));

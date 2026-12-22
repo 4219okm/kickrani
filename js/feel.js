@@ -30,3 +30,12 @@ export class Spring {
   }
   rest() { this.x = this.v = 0; }
 }
+
+// the push of the steering: answers at once, but a rider with some speed sideways has weight: it takes time to build up, to throw over and to
+// let run out. v, a: sideways speed and push now; want: the speed asked for; w: how quick (1/s). Returns the new [v, a]
+export function steerPush(v, a, want, w, dt) {
+  a += (w * w * (want - v) - 2 * w * a) * dt; const over = want * v < -.01, less = !over && Math.abs(want) < Math.abs(v);
+  const lim = over ? 38 : less ? 25 : Math.abs(v) < 2 ? 70 : 21; a = Math.max(-lim, Math.min(lim, a)); return [v + a * dt, a];
+}
+// the sideways speed to ask for so as to come to rest dx to the side, top speed at most
+export const steerFor = (dx, top) => Math.sign(dx) * Math.min(top, 5.5 * Math.abs(dx), Math.sqrt(2 * 13 * Math.abs(dx)));

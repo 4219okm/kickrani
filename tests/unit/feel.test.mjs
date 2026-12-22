@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { nearTier, threaded, danger, Spring } from '../../js/feel.js';
+import { nearTier, threaded, danger, Spring , steerPush, steerFor } from '../../js/feel.js';
 
 test('a pass is graded by its gap: wide, near, very near', () => {
   assert.equal(nearTier(1.2), 0); assert.equal(nearTier(.9), 1); assert.equal(nearTier(.45), 1); assert.equal(nearTier(.44), 2); assert.equal(nearTier(0), 2); assert.equal(nearTier(-.5), 0);
@@ -20,4 +20,16 @@ test('a spring kicked aside comes back to rest, the same at any frame rate', () 
   const run = dt => { const s = new Spring(3.2, .5); s.kick(1); let m = 0; for (let t = 0; t < .3; t += dt) { s.step(dt); m = Math.max(m, Math.abs(s.x)); } const at = s.x; for (let t = 0; t < 3; t += dt) s.step(dt); return [m, at, s.x]; };
   const a = run(1 / 120), b = run(1 / 30); assert.ok(a[0] > .01); assert.ok(Math.abs(a[0] - b[0]) < a[0] * .3); assert.ok(Math.abs(a[2]) < 1e-3 && Math.abs(b[2]) < 1e-3);
   const c = new Spring(3.2, .5); c.kick(2); c.step(.25); assert.ok(Number.isFinite(c.x), 'a long frame does not blow it up');
+});
+
+const steer = (want, t, v = 0, a = 0) => { const out = []; for (let i = 0; i < t * 60; i++) { [v, a] = steerPush(v, a, typeof want === 'function' ? want(i / 60, v, out) : want, 15, 1 / 60); out.push(v); } return out; };
+test('steering answers at once and then has weight: the first metres a second are quick, the rest builds up', () => {
+  const r = steer(8, 1); assert.ok(r[8] > 1.4, `after .15 s ${r[8]}`); assert.ok(r[20] < 7.4, `after .35 s ${r[20]}`); assert.ok(r[50] > 7.6);
+});
+test('let go, the rider glides on a little; thrown over, it takes a moment', () => {
+  let v = 8, a = 0, x = 0; for (let i = 0; i < 90; i++) { [v, a] = steerPush(v, a, 0, 15, 1 / 60); x += v / 60; } assert.ok(x > .9 && x < 1.9, `glides ${x}`); assert.ok(Math.abs(v) < .05);
+  const o = steer(-8, 1, 8); const zero = o.findIndex(q => q < 0); assert.ok(zero > 9 && zero < 20, `through the middle after ${zero} frames`);
+});
+test('led to a place by the finger it stops there, without swinging past by more than a hand', () => {
+  let v = 0, a = 0, x = 0, top = 0; for (let i = 0; i < 150; i++) { [v, a] = steerPush(v, a, steerFor(3 - x, 8.2), 15, 1 / 60); x += v / 60; top = Math.max(top, x); } assert.ok(Math.abs(x - 3) < .03, `ends at ${x}`); assert.ok(top < 3.25, `as far as ${top}`);
 });

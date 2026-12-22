@@ -5,6 +5,7 @@ import { SCAN, scanBush, scanTree, leafMat, barkSheet } from './trees.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
 import * as GFX from './gfx.js';
+import { GLSL as BENDS, uniforms as bendUniforms } from './bend.js';
 
 export const C = {}; // shared materials
 export const night = { mats: [], glows: [], pools: [], signs: [], inner: [], cones: [] };
@@ -109,13 +110,13 @@ export function initCity(aniso) {
   night.glows.push(C.glowMat); night.pools.push(C.poolMat);
   // the lamp's light in the air: a cone that is brightest at the lamp and seen through its middle, so it reads as a soft
   // volume instead of a shell; `k` is its strength (0 by day, more in rain when the air is full of drops)
-  C.coneMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, col: { value: new THREE.Color(1, .8, .52) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, visible: false,
-    vertexShader: `varying float vH; varying vec3 vN, vV;
+  C.coneMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 }, col: { value: new THREE.Color(1, .8, .52) }, ...bendUniforms() }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, visible: false,
+    vertexShader: BENDS + `varying float vH; varying vec3 vN, vV;
       void main(){ vH = uv.y; vec4 p = vec4( position, 1. );
       #ifdef USE_INSTANCING
         p = instanceMatrix * p;   // a batch of cones (they are only moved, never turned)
       #endif
-        vec4 mv = modelViewMatrix * p; vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+        vec4 mv = modelMatrix * p; mv.xyz = bendWay( mv.xyz ); mv = viewMatrix * mv; vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float k; uniform vec3 col; varying float vH; varying vec3 vN, vV;
       void main(){ float d = length( vV ), f = abs( dot( normalize( vN ), vV / d ) ); f *= f;
         gl_FragColor = vec4( col * ( vH * vH * ( .35 + .65 * vH ) * f * k * ( 1. - smoothstep( 90., 260., d ) ) ), 1. ); }` });
@@ -301,7 +302,7 @@ export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron gra
    used to cost two or three and two more for its shadow, and each light three to six */
 export const batchLayer = new THREE.Group();   // goes into the street scene
 const TB = {}, _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tc = new THREE.Vector3(), _ty = new THREE.Vector3(0, 1, 0);
-const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = new THREE.Frustum(), _pm = new THREE.Matrix4(), _tp = new THREE.Vector3(), _te = new THREE.Euler();
+const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = Object.assign(new THREE.Frustum(), { straight: 1 }), _pm = new THREE.Matrix4(), _tp = new THREE.Vector3(), _te = new THREE.Euler();
 // o: cast, recv (shadows), depth (the shadow's own material), order (renderOrder)
 function batch(k, geo, mat, o = {}) {
   let b = TB[k];
@@ -498,7 +499,7 @@ function lampParts(dir, k) {
 const lampGlow = () => MAT('lampGlow', () => {
   const m = new THREE.MeshBasicMaterial({ map: C.glowTex, color: 0xffe2b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
-    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4( 0., 0., 0., 1. );
+    vec4 mvPosition = modelMatrix * instanceMatrix * vec4( 0., 0., 0., 1. ); mvPosition.xyz = bendWay( mvPosition.xyz ); mvPosition = viewMatrix * mvPosition;
     mvPosition.xy += position.xy * vec2( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ) );
     gl_Position = projectionMatrix * mvPosition;`); };
   m.customProgramCacheKey = () => 'lampGlow';

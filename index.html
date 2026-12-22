@@ -43,28 +43,36 @@ main{padding:0 16px 40px;margin-top:-56px}
 .bar i{display:block;height:100%;width:0;background:var(--lime);transition:width .2s}
 button{font:700 17px "Noto Sans KR",sans-serif;min-height:48px;padding:0 28px;border-radius:999px;border:0;background:var(--lime);color:#16171b;cursor:pointer;margin-top:12px}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.ctl{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:4}
-.ctl button{min-height:40px;margin:0;padding:0 12px;font-size:12px;background:rgba(10,12,18,.6);color:#fff;backdrop-filter:blur(6px)}
-.ctl button[aria-pressed=false]{color:#a3a6b0;text-decoration:line-through}
-#boostBtn{position:absolute;right:12px;bottom:64px;z-index:4;width:76px;height:76px;border-radius:50%;padding:0;margin:0;font:400 18px "Black Han Sans",sans-serif;background:rgba(255,210,63,.88);display:none}
-@media(pointer:coarse){#boostBtn{display:block}}
-#bellBtn,#photoBtn{position:absolute;right:96px;bottom:70px;z-index:4;width:60px;height:60px;border-radius:50%;padding:0;margin:0;font:400 15px "Black Han Sans",sans-serif;background:rgba(127,240,255,.85);color:#10242a;display:none}
-#photoBtn{right:12px;bottom:150px;background:rgba(255,255,255,.9)}
-@media(pointer:coarse){#bellBtn{display:block}}#photoBtn:not([hidden]){display:block}
-#lobbyBtn{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:4;min-height:42px;padding:0 18px;margin:0;border-radius:21px;font:900 14px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 0}
+.ctl button{min-height:44px;margin:0;padding:0 16px;font-size:14px;background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.ctl button[aria-pressed=false]{color:#a3a6b0}
+#pauseBtn{position:absolute;left:12px;top:14px;z-index:4;width:44px;height:44px;min-height:0;padding:0;margin:0;border-radius:50%;background:rgba(8,12,24,.62);display:grid;place-items:center}
+#pauseBtn::before{content:"";width:14px;height:16px;border:solid #fff;border-width:0 5px}
+/* the boost button is its own gauge: --g is how full the cup is */
+#boostBtn{position:absolute;right:16px;bottom:26px;z-index:4;width:88px;height:88px;min-height:0;border-radius:50%;padding:0;margin:0;color:#fff;font:400 17px/1 "Black Han Sans",sans-serif;background:radial-gradient(closest-side,rgba(8,12,24,.9) 0 79%,transparent 80%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.22) 0);display:grid;place-content:center;justify-items:center;gap:3px;transition:transform .12s;text-shadow:none;touch-action:manipulation}
+#boostBtn::before{content:"";width:26px;height:28px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round' stroke-linecap='round' stroke-width='1.8'%3E%3Cpath d='M7 9.5 8.6 21h6.8L17 9.5z' fill='%23875334' stroke='%23fff'/%3E%3Cpath d='M5.5 9.5h13M7 9.5q5-6 10 0' stroke='%23fff'/%3E%3Cpath d='M12.5 12.5 15.8 1.8' stroke='%23ffd23f'/%3E%3C/svg%3E")}
+#boostBtn small{font:700 11px/1 "Noto Sans KR",sans-serif;opacity:.7}@media(pointer:coarse){#boostBtn small{display:none}}
+#boostBtn:active,#bellBtn:active,#pauseBtn:active{transform:scale(.9)}
+#boostBtn.full{color:#16171b;background:radial-gradient(closest-side,#ffd23f 0 79%,transparent 80%),conic-gradient(#fff 100%,#fff 0);animation:full .8s ease-in-out infinite alternate}
+#boostBtn.on{color:#ffd23f}
+#boostBtn.no{animation:no .3s}
+@keyframes full{from{box-shadow:0 0 0 0 rgba(255,210,63,.75)}to{box-shadow:0 0 0 12px rgba(255,210,63,0)}}
+@keyframes no{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+@media(prefers-reduced-motion:reduce){#boostBtn.full,#boostBtn.no{animation:none}}
+#bellBtn,#photoBtn{position:absolute;right:30px;bottom:128px;z-index:4;width:60px;height:60px;min-height:0;border-radius:50%;padding:0;margin:0;font:400 16px "Black Han Sans",sans-serif;background:rgba(8,12,24,.8);color:#fff;box-shadow:inset 0 0 0 2px #c8f25a}
+#photoBtn{bottom:200px}
+#lobbyBtn{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);z-index:4;min-height:42px;padding:0 18px;margin:0;border-radius:21px;font:900 14px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
 #lobbyBtn[hidden]{display:none}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:#c8f25a}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
-@media(max-width:600px){.ctl{right:6px;bottom:6px}.ctl button{padding:0 9px;font-size:11px}}
+#hud{transition:opacity .2s}body.over #hud{opacity:0}   /* a crash is watched without figures over it */
 body.fill{overflow:hidden;background:#000}body.fill header,body.fill .route,body.fill .help,body.fill .note{display:none}body.fill main{padding:0;margin:0}body.fill .wrap{max-width:none}
 body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0}
-@media(max-width:700px),(max-height:480px){.ctl{right:auto;left:8px;bottom:auto;top:42%;transform:translateY(-50%);flex-direction:column;gap:5px}
-.ctl button{width:36px;min-height:36px;padding:0;font-size:0;border-radius:50%}.ctl button::before{content:attr(data-ic);font-size:15px}.ctl button[aria-pressed=false]{opacity:.45}}
 button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
 .credit{font-size:11px;opacity:.6;margin-top:10px}
-body.menu .ctl{display:none}
-body.diving .ctl,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
-body.cine .ctl,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */   /* the list and the result stand alone: the corner buttons would cover them on a phone */
+body.menu #pauseBtn{display:none}
+body.diving #pauseBtn,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
+body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 .row2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.row2 button{margin-top:12px}
 button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
 #missions .pn{width:min(440px,100%)}
@@ -88,7 +96,7 @@ button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px 
 body.menu #evBanner,body.menu #evStrip{display:none}
 .evHint{color:#cfd5df;font-size:14px}
 @keyframes evIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
-@media(max-width:700px),(max-height:500px){#evBanner{top:8px;max-width:48%;font-size:14px;padding:6px 11px}#evStrip{bottom:52px;font-size:12px}#evAgain{min-height:32px;font-size:12px}}
+@media(max-width:700px),(max-height:500px){#evBanner{top:74px;max-width:calc(100% - 28px);font-size:16px;padding:8px 14px}#evStrip{bottom:128px;left:12px;transform:none;animation:none;max-width:calc(100% - 118px);font-size:13px}#evAgain{min-height:36px;font-size:13px}}
 #start{background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
 #start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
 #start::before{top:0}#start::after{bottom:0}
@@ -96,10 +104,15 @@ body.menu #evBanner,body.menu #evStrip{display:none}
 #start h2 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 .28em;border-radius:.16em;margin-left:.18em;transform:rotate(-3deg);font-size:.5em;vertical-align:middle;text-shadow:none}
 #start.ready{background:linear-gradient(90deg,rgba(8,10,16,.7),rgba(8,10,16,.46) 30%,rgba(8,10,16,0) 52%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
 #start.ready .pn{max-width:400px}
-@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}}
-@media(max-width:700px){.box:has(#start:not([hidden])) .ctl{display:none}}
+@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}#start.ready .goals{margin:9px 0 2px;gap:4px}#start.ready .goals li{padding:4px 11px;font-size:13px}#start.ready .gHead{margin:4px 0 -6px!important}}
+.goals{list-style:none;margin:12px 0 4px;padding:0;display:grid;gap:5px;text-align:left}
+.goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:6px 12px;border-radius:9px;background:rgba(8,12,24,.55);font-size:14px;line-height:1.35}
+.goals i{position:absolute;left:0;top:0;bottom:0;background:rgba(166,214,8,.3)}.goals b,.goals span{position:relative;font-weight:700}.goals span{font-variant-numeric:tabular-nums;opacity:.9}
+.goals .met b,.goals .met span{color:#c8f25a;opacity:1}
+.gHead{font-size:13px;font-weight:700;margin:12px 0 -6px!important;opacity:.85}
 @media(pointer:coarse){.hKey{display:none}}@media(pointer:fine){.hTouch{display:none}}
-#over,#result{align-items:end;padding-bottom:max(64px,8vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
+#over .pn{width:min(420px,100%)}#over #again{width:100%;min-height:56px;font-size:19px;margin-top:10px}#over .row2 button{flex:1;margin-top:8px}#over .res{display:flex;justify-content:center;gap:18px;align-items:baseline}
+#over,#result{align-items:end;padding-bottom:max(20px,4vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 .route li b{display:block;color:var(--ink);font-size:15px}
@@ -123,7 +136,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div class="box" id="box">
 <canvas id="gl"></canvas>
 <canvas id="hud" aria-label="킥라니 3D 게임 화면" data-en-label="Kickrani 3D game view"></canvas>
-<button id="boostBtn" aria-label="부스트" data-en="Boost" data-en-label="Boost">부스트</button>
+<button id="boostBtn" aria-label="부스트" data-en="Boost<small>Shift</small>" data-en-label="Boost" hidden>부스트<small>Shift</small></button>
 <button id="bellBtn" aria-label="벨" data-en="Bell" data-en-label="Bell" hidden>벨</button>
 <button id="photoBtn" aria-label="사진" data-en="Photo" data-en-label="Photo" hidden>사진</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
@@ -131,14 +144,14 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div id="mClock" hidden></div>
 <div id="evBanner" hidden></div>
 <div id="evStrip" hidden><span id="evText"></span><button id="evAgain" data-en="R Again">R 다시</button></div>
-<div class="ctl"><button id="autoBtn" data-ic="A" aria-pressed="false" data-en="Auto">자동 끔</button><button id="pauseBtn" data-ic="❚❚" aria-label="일시정지" data-en="Pause" data-en-label="Pause">일시정지</button><button id="bm" data-ic="♪" aria-pressed="true">음악 켬</button><button id="bs" data-ic="🔊" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-ic="⛶" data-en="Fullscreen">전체화면</button></div>
+<button id="pauseBtn" aria-label="일시정지" data-en-label="Pause" hidden></button>
 <div class="ov" id="start"><div class="pn">
 <h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
 <div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
 <div id="startPanel" hidden>
 <p class="hKey" data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
-<p class="hTouch" data-en="Phone: drag left/right to steer, tap to jump, swipe down to walk">휴대폰: 좌우로 끌어 조향, 탭 점프, 아래로 밀어 내려서 걷기</p>
-<p class="evHint" data-en="Delivery requests come in on the way: ride on and take them">달리다 보면 배달 요청이 들어와요. 멈추지 말고 받아 가세요</p>
+<p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
+<ul class="goals" id="goalsStart"></ul>
 <div class="row2"><button id="go" data-en="Ride">출발</button><button id="missionsBtn" class="alt" data-en="Missions">임무</button></div>
 <p><button id="langBtn" class="lang">English</button></p>
 <p class="credit" data-en="Map data © OpenStreetMap contributors (ODbL)">지도 데이터 © OpenStreetMap contributors (ODbL)</p>
@@ -167,6 +180,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <h2 data-en="Paused">일시정지</h2>
 <p data-en="Press P or the button below to continue">P 또는 아래 버튼으로 계속합니다</p>
 <button id="resume" data-en="Resume">계속 달리기</button>
+<div class="ctl"><button id="autoBtn" aria-pressed="false" data-en="Auto">자동 끔</button><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-en="Fullscreen">전체화면</button></div>
 <p class="perf" id="perfLine"></p>
 </div></div>
 <div class="ov" id="over" hidden><div class="pn">
@@ -174,7 +188,9 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p id="why2"></p>
 <div class="big" id="res">0km</div>
 <p id="best"></p>
+<ul class="goals" id="goalsOver"></ul>
 <button id="again" data-en="Ride again">다시 달리기</button>
+<div class="row2"><button id="overMissions" class="alt" data-en="Missions">임무</button><button id="overHome" class="alt" data-en="Title">처음으로</button></div>
 </div></div>
 </div>
 <ol class="route" id="route"></ol>
