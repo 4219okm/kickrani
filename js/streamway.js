@@ -63,6 +63,7 @@ export function ground(px, d) {
   return (H + .07 * Math.sin(px * .9 + d * .31) * Math.sin(d * .23 - px * .4) * Math.min(1, Math.max(b, 0) / 4, a / 4)) * e + .02 * (1 - e);
 }
 // what a foot finds there: the ground, or a hand of water over the bed
-export const footing = (px, d) => { if (!inValley(d) || px < EDGE) return px < EDGE ? CURB : 0; const { a, p } = water(px, d); return a < 0 ? p.y - .12 : ground(px, d); };
+export const footing = (px, d) => { if (!inValley(d) || px < EDGE) return px < EDGE ? CURB : 0; const { a, p } = water(px, d), g = a < 0 ? p.y - .12 : ground(px, d);
+  return g + (y(d) - .07 - g) * sm((HALF + 3.4 - Math.abs(px - x(d))) / 2.8); };   // and on the trail the trail, also where the stream runs under it
 // a foot bridge from the pavement to the far shoulder: where it lands, and its deck's height
 export const span = d => { const x0 = EDGE - .5, x1 = rim(d) + 3.5; return { x0, x1, y: px => { const t = Math.min(1, Math.max(0, (px - x0) / (x1 - x0))), y1 = ground(x1, d) + .08; return .17 + (y1 - .17) * t + 2.05 * (4 * t * (1 - t)) ** 1.15; } }; };
