@@ -75,7 +75,8 @@ function worn() {
   const r = TX.rng(31);
   return TX.canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(0,0,0,${r() * .5})`; const s = 1 + r() * 2.4; g.fillRect(r() * w, r() * h, s, s); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${r() * r() * .6})`; const s = .6 + r() * 1.1; g.fillRect(r() * w, r() * h, s, s); }
+    for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, q = 8 + r() * 34, a = .1 + r() * .22; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const k = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, q); k.addColorStop(0, `rgba(0,0,0,${a})`); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(0, 0, w, h); } }
     for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(0,0,0,${.2 + r() * .35})`; g.lineWidth = .8 + r(); g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (r() - .5) * 26; y += (r() - .5) * 26; g.lineTo(x, y); } g.stroke(); }
   }, { repeat: 1 });
 }
@@ -160,7 +161,7 @@ export function init(o) {
 export function frame(dist) {
   if (!O || !on()) return;
   const lap = CO.LOOP, gaps = [];
-  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 880) / lap); k++) for (const j of JUNCTIONS) { const z = dist - j.d - k * lap; if (z > FAR - GAP && z < NEAR + GAP) gaps.push([z + GAP, z - GAP]); }
+  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 880) / lap); k++) for (const j of JUNCTIONS) { const z = dist - j.d - k * lap; if (z > FAR - GAP && z < NEAR + GAP) gaps.push([z + GAP - .03, z - GAP + .03]); }   // (3 cm over the piece's edge: no light through the joint)
   gaps.sort((a, b) => b[0] - a[0]); for (const g of RUN) setRows(g, gaps);
   M.kerbRun.map.offset.y = dist * .5 % 1;
   // what stands still wears the same wet look as what scrolls
@@ -187,10 +188,10 @@ function decals() {
 // ride is what it was (nothing of it can be reached from the road; ghost: whoever goes on foot walks through)
 export function keepOut(o, d) {
   if (!O || !on()) return; const u = o.userData;
-  if (o.isMesh && DECAL.has(o.material)) { const p = o.geometry.parameters; if (p) { u.w = p.width; u.l = p.height; o.visible = false; if (!junctionAt(d, o.material === CITY.C.manhole || CITY.C.patches.includes(o.material) ? 0 : 19)) LIE.push(o); } return; }
+  if (o.isMesh && DECAL.has(o.material)) { const p = o.geometry.parameters; if (p) { const k = o.material === CITY.C.manhole ? .76 : 1; u.w = p.width * k; u.l = p.height * k; o.visible = false; if (!junctionAt(d, o.material === CITY.C.manhole || CITY.C.patches.includes(o.material) ? 0 : 19)) LIE.push(o); } return; }
   if (u.road || u.real != null) return;
   const x = o.position.x, s = x > 4.4 ? 1 : x < -13.4 ? -1 : 0; if (!s) return;
-  const out = s > 0 ? x - XR : XL - x, r = u.prop ? u.prop.r : u.tree || u.lamp ? .4 : 4.2, j = junctionAt(d, (out < 4 ? GAP + .5 : out < 6.8 ? 12.6 : 10.8) + r); if (!j || out > (s > 0 ? j.j.r : j.j.l)) return;
+  const out = s > 0 ? x - XR : XL - x, r = u.prop ? u.prop.r : u.tree || u.lamp ? .4 : 4.2, j = junctionAt(d, u.lamp ? 27 : (out < 4 ? GAP + .5 : out < 6.8 ? 12.6 : 10.8) + r); if (!j || out > (s > 0 ? j.j.r : j.j.l)) return;
   u.tree = u.lamp = u.prop = undefined; o.visible = false; u.ghost = 1;
 }
 // the plants of the verge (CITY.flora) of the stretch that begins at d0: none in the side street or on its pavements
@@ -236,12 +237,12 @@ function junction(j) {
   for (const s of [1, -1]) {
     const X = u => s > 0 ? XR + u : XL - u, len = s > 0 ? j.r : j.l, ub = BACK[s], fp = (x, z) => [(x - (s > 0 ? 4.62 : -20)) / PAVE, (D - z + PHASE) / PAVE];
     // the side street's asphalt, a little of it under the main road's edge
-    A.flat([[X(-.3), -.004, -HS], [X(R), -.004, -HS], [X(R), -.004, HS], [X(-.3), -.004, HS]], fa); for (let u = R; u < len; u += 13) { const v = Math.min(len, u + 13); A.flat([[X(u), 0, -HS], [X(v), 0, -HS], [X(v), 0, HS], [X(u), 0, HS]], fa); }
+    const ya = u => -.004 * (R - u) / (R + .3); A.flat([[X(-.3), -.004, -HS], [X(R), 0, -HS], [X(R), 0, HS], [X(-.3), -.004, HS]], fa); for (let u = R; u < len; u += 13) { const v = Math.min(len, u + 13); A.flat([[X(u), 0, -HS], [X(v), 0, -HS], [X(v), 0, HS], [X(u), 0, HS]], fa); }
     for (const q of [1, -1]) {
       const C = corner(len), pt = (c, o, y) => [X(c.u + c.nu * o), y, q * (c.w + c.nw * o)];
       // between the rounded kerb and the two streets
-      for (let i = 0; i < C.length - 1; i++) { const a = C[i], b = C[i + 1]; if (a.u < R && a.w <= HS + R) A.flat([[X(-.3), -.004, q * a.w], [X(a.u), -.004, q * a.w], [X(b.u), -.004, q * b.w], [X(-.3), -.004, q * b.w]], fa); }
-      A.flat([[X(-.3), -.004, q * HS], [X(-.3), -.004, q * 16], [X(0), -.004, q * 16], [X(0), -.004, q * 12]], fa);
+      for (let i = 0; i < C.length - 1; i++) { const a = C[i], b = C[i + 1]; if (a.u < R && a.w <= HS + R) A.flat([[X(-.3), -.004, q * a.w], [X(a.u), ya(a.u), q * a.w], [X(b.u), ya(b.u), q * b.w], [X(-.3), -.004, q * b.w]], fa); }
+      A.flat([[X(-.3), -.004, q * HS], [X(-.3), -.004, q * 16], [X(0), ya(0), q * 16], [X(0), ya(0), q * 12]], fa);
       // kerb, the pavement falling to it, the pavement
       for (let i = 0; i < C.length - 1; i++) {
         const a = C[i], b = C[i + 1], N = [-s * a.nu, 0, -q * a.nw], ha = a.h + .02, hb = b.h + .02;
@@ -260,7 +261,8 @@ function junction(j) {
       const on1 = (w, c = C.find(p => p.u === 0 && p.w <= w)) => ({ u: 0, w, nu: 1, nw: 0, h: c.h }); for (const o of [.3, .6]) for (let w = 12.8; w < 15.1; w += 1.2) tile(on1(w), on1(w + 1.2), o, o + .3, 'dots');
       const arc = a => { const u = R - R * Math.cos(a); return { u, w: HS + R - R * Math.sin(a), nu: Math.cos(a), nw: Math.sin(a), h: Y0 }; }; for (const o of [.3, .6]) for (let i = 0; i < 3; i++) tile(arc(.8 + i * .25), arc(.8 + i * .25 + .25), o, o + .3, 'dots');
       const xb = s > 0 ? 7.15 : -17.5, ua = Math.abs(xb - X(0)), wa = HS + R - Math.sqrt(4.1 * 4.1 - (R - ua) ** 2), [bu0, bv0, bu1, bv1] = SHEET.bars;
-      for (let w = 16; w > wa + .1; w -= 1.2) { const e = Math.max(wa, w - 1.2), y = k => k < 9.6 ? TOP - .035 * (9.6 - k) + .006 : TOP + .006; S.poly([[xb - .15, y(w), q * w], [xb - .15, y(e), q * e], [xb + .15, y(e), q * e], [xb + .15, y(w), q * w]], UP, [[bu0, bv0], [bu0 + (w - e) / 1.2, bv0], [bu0 + (w - e) / 1.2, bv1], [bu0, bv1]]); }
+      for (let w = 20.2; w > wa + .1; w -= 1.2) { const e = Math.max(wa, w - 1.2), y = k => k < 9.6 ? TOP - .035 * (9.6 - k) + .008 : TOP + .008;   // (out to where the street's own strip begins, a hair above it)
+        S.poly([[xb - .15, y(w), q * w], [xb - .15, y(e), q * e], [xb + .15, y(e), q * e], [xb + .15, y(w), q * w]], UP, [[bu0, bv0], [bu0 + (w - e) / 1.2, bv0], [bu0 + (w - e) / 1.2, bv1], [bu0, bv1]]); }
       S.poly([[X(.9), yo(on1(14), .9), q * 14.15], [X(ua - .15), TOP + .006, q * 14.15], [X(ua - .15), TOP + .006, q * 13.85], [X(.9), yo(on1(14), .9), q * 13.85]], UP, [[bu0, bv0], [bu1, bv0], [bu1, bv1], [bu0, bv1]]);
       // bollards on the rounded corner, a post with the button for the crossing, its signal
       for (const a of [.04, .3, .56, .8, 1.04, 1.28]) { const c = arc(a), [x, , z] = pt(c, .5, 0), y = a < .5 ? TOP : TOP - .06; S.post(x, z, y, .92, .075, .07, 8, [.3, .31, .32]); S.post(x, z, .74, .82, .08, .08, 8, [.72, .52, .08], false); }
@@ -335,10 +337,11 @@ export function pieces() {
   return [...JUNCTIONS.map(j => ({ d: j.d - 20, make: once(() => ({ g: junction(j), d0: j.d, extra: sideTrees(j) })) })),
     ...SIGNS.map(([d, up, right, left, no]) => ({ d, make: once(() => { return { g: sign(up, right, left, no), d0: d }; }) }))];
 }
-// trees along the side streets, behind their pavements: only markers (CITY.drawBatched draws them), made anew each lap
+// trees along the side streets, behind their pavements, and a street light before and after the junction on either side (the street's own stand
+// anywhere: those near a junction are left out): only markers (CITY.drawBatched draws them), made anew each lap
 function sideTrees(j) {
   const out = []; for (const s of [1, -1]) for (const q of [1, -1]) for (let u = 14 + q * 2; u < (s > 0 ? j.r : j.l) - 4; u += 13) out.push([s > 0 ? XR + u : XL - u, q * 11.7]);
-  return { *[Symbol.iterator]() { let i = 0; for (const [x, z] of out) { const t = CITY.tree(x, 1 + (i++ * 7 % 5) * .05, undefined, true, false); t.userData.road = 1; yield [t, z]; } } };
+  return { *[Symbol.iterator]() { let i = 0; for (const [x, z] of out) { const t = CITY.tree(x, 1 + (i++ * 7 % 5) * .05, undefined, true, false); t.userData.road = 1; yield [t, z]; } for (const [x, z, s] of [[5.05, -17.4, -1], [5.05, 17.4, -1], [-14.05, -17.4, 1], [-14.05, 17.4, 1]]) { const l = CITY.streetLight(x, s); l.userData.road = 1; yield [l, z]; } } };
 }
 
 /* ---------- the cells: 4 m of street each, as instances ---------- */
@@ -349,7 +352,7 @@ const POSTS = [1050, 1110, 1300, 1360, 1550, 1610, 2400, 2450, 2510, 2640, 2700,
 export function reset(dist) { cells = []; next = Math.floor((dist - BEHIND) / CELL); anchor = Math.floor(dist / 512) * 512; notes = []; LIE.length = 0; stamp++; }
 // what main.js puts across or beside the way: k 'x' a crossing, 'b' a bus stop
 export function note(k, d) { notes.push([k, d]); }
-function inst(k, geo, mat, cap, o = {}) { geo.userData.shared = 1; const m = new THREE.InstancedMesh(geo, mat, cap); m.castShadow = !!o.cast; m.receiveShadow = o.recv !== false; m.count = 0; m.visible = false; if (o.order) m.renderOrder = o.order; if (o.depth) m.customDepthMaterial = o.depth; W.add(m); P[k] = { m, n: 0 }; return m; }
+function inst(k, geo, mat, cap, o = {}) { geo.userData.shared = 1; const m = new THREE.InstancedMesh(geo, mat, cap); m.castShadow = !!o.cast; m.receiveShadow = o.recv !== false; m.count = 0; m.visible = false; m.name = 'road ' + k; if (o.order) m.renderOrder = o.order; if (o.depth) m.customDepthMaterial = o.depth; W.add(m); P[k] = { m, n: 0 }; return m; }
 function build() {
   built = true; RAILS = layout(CO, JUNCTIONS).filter(f => f.k === 'rail' && f.made && f.kind === 'guard');
   { // the median: two kerbs and the earth between, low shrubs in it
@@ -362,8 +365,8 @@ function build() {
     inst('bushN', pile(5, .165, .2, 1), CITY.C.hedge, 40); inst('bushF', pile(2, .18, .2, .5), CITY.C.hedge, 90);
   }
   { // a low dark rail: posts, two bars, thin uprights
-    const S = new Geo(1), c = [.048, .038, .033]; for (const z of [-2, 0]) S.box(-.035, .035, 0, .84, z - .035, z + .035, c); for (const y of [.2, .74]) S.box(-.02, .02, y, y + .05, -2, 2, c, true); for (let z = -1.75; z < 2; z += .25) if (z !== 0) S.box(-.009, .009, .22, .76, z - .009, z + .009, c);
-    inst('rail', S.geo(), M.solid, 220);
+    const c = [.048, .038, .033]; for (const k of ['rail', 'railF']) { const S = new Geo(1); for (const z of [-2, 0]) S.box(-.035, .035, 0, .84, z - .035, z + .035, c); for (const y of [.2, .74]) S.box(-.02, .02, y, y + .05, -2, 2, c); if (k === 'rail') for (let z = -1.75; z < 2; z += .25) if (z !== 0) S.box(-.009, .009, .22, .76, z - .009, z + .009, c);
+      inst(k, S.geo(), M.solid, k === 'rail' ? 90 : 200); }
   }
   { const S = new Geo(1), b = SHEET.bars; for (let z = -2; z < 1.9; z += 1.3334) S.poly([[-.15, 0, z], [-.15, 0, z + 1.3334], [.15, 0, z + 1.3334], [.15, 0, z]], UP, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]); inst('guide', S.geo(), M.solid, 180); }
   { const S = new Geo(1); cabinets(S, 0, 0, 2, 1); inst('cab', S.geo(), M.solid, 16); }
@@ -375,17 +378,19 @@ function build() {
 const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['citycar', 'silver'], ['bigsuv', 'black'], ['truck', 'white']];
 function cars() {
   CARS = [];
+  { const t = TX.canvasTex(64, 128, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.max(0, 1 - Math.pow(Math.abs(x / w - .5) * 2, 5)) * Math.max(0, 1 - Math.pow(Math.abs(y / h - .5) * 2, 9)); im.data[(y * w + x) * 4 + 3] = 225 * a; } g.putImageData(im, 0, 0); });
+    inst('under', new THREE.PlaneGeometry(2.25, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 40, { recv: false, order: 2 }); }
   LOOKS.forEach(([model, coat], k) => {
     const c = ACT.car({ model, coat }); c.updateMatrixWorld(true); const body = c.children[0]; if (!body || !body.isMesh || !body.geometry.index) return;
     const p = [], n = [], t = [], ix = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
     c.traverse(m => { if (!m.isMesh || m.material !== body.material) return; const a = m.geometry.attributes, b = p.length / 3; nm.getNormalMatrix(m.matrixWorld); for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrixWorld); p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); n.push(v.x, v.y, v.z); t.push(a.uv.getX(i), a.uv.getY(i)); } for (let i = 0; i < m.geometry.index.count; i++) ix.push(m.geometry.index.getX(i) + b); });
-    CARS.push({ len: c.userData.len }); inst('carN' + k, thin(p, n, t, ix, O.mob ? .075 : .045), body.material, 12, { cast: 1 }); inst('carF' + k, thin(p, n, t, ix, .15), body.material, 24);
+    CARS.push({ len: c.userData.len }); inst('carN' + k, thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, thin(p, n, t, ix, .26, 0), body.material, 24);
   });
 }
 // a lighter copy of a mesh: the points within one small cube (and facing one way) become one, triangles that close up fall away
-function thin(p, n, t, ix, q) {
-  const key = new Map(), to = new Uint32Array(p.length / 3), P = [], N = [], T = [], I = [];
-  for (let i = 0; i < to.length; i++) { const a = i * 3, k = Math.round(p[a] / q) + ',' + Math.round(p[a + 1] / q) + ',' + Math.round(p[a + 2] / q) + ',' + (n[a] > .5 ? 1 : n[a] < -.5 ? 2 : 0) + (n[a + 1] > .5 ? 1 : n[a + 1] < -.5 ? 2 : 0) + (n[a + 2] > .5 ? 1 : n[a + 2] < -.5 ? 2 : 0) + ',' + Math.floor(t[i * 2] * 6) + Math.floor(t[i * 2 + 1] * 6); let j = key.get(k); if (j === undefined) { j = P.length / 3; key.set(k, j); P.push(p[a], p[a + 1], p[a + 2]); N.push(n[a], n[a + 1], n[a + 2]); T.push(t[i * 2], t[i * 2 + 1]); } to[i] = j; }
+function thin(p, n, t, ix, q, uq) {
+  const key = new Map(), to = new Uint32Array(p.length / 3), P = [], N = [], T = [], I = [], side = (x, h) => x > h ? 1 : x < -h ? -1 : 0, h = uq ? .5 : .75;
+  for (let i = 0; i < to.length; i++) { const a = i * 3, k = Math.round(p[a] / q) + ',' + Math.round(p[a + 1] / q) + ',' + Math.round(p[a + 2] / q) + ',' + side(n[a], h) + side(n[a + 1], h) + side(n[a + 2], h) + ',' + (uq ? Math.floor(t[i * 2] * uq) + ',' + Math.floor(t[i * 2 + 1] * uq) : ''); let j = key.get(k); if (j === undefined) { j = P.length / 3; key.set(k, j); P.push(p[a], p[a + 1], p[a + 2]); N.push(n[a], n[a + 1], n[a + 2]); T.push(t[i * 2], t[i * 2 + 1]); } to[i] = j; }
   for (let i = 0; i < ix.length; i += 3) { const a = to[ix[i]], b = to[ix[i + 1]], c = to[ix[i + 2]]; if (a !== b && b !== c && a !== c) I.push(a, b, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g;
 }
@@ -425,13 +430,13 @@ export function step(dist, dyn, place) {
   const near = O.mob ? 52 : 84;
   for (const [i, b] of cells) {
     const d = i * CELL + 2, a = d - dist; if (!b) continue;
-    if (b & 1) { add('med', 0, 0, d); add(a < near ? 'bushN' : 'bushF', 0, 0, d, 0, 1, 1); } if (b & 2) add('rail', -4.6, .12, d); if (b & 4) add('rail', 4.86, TOP - .02, d); if (b & 8) add('rail', -13.86, TOP - .02, d);
+    if (b & 1) { add('med', 0, 0, d); add(a < near ? 'bushN' : 'bushF', 0, 0, d, 0, 1, 1); } const rl = a < near + 16 ? 'rail' : 'railF'; if (b & 2) add(rl, -4.6, .12, d); if (b & 4) add(rl, 4.86, TOP - .02, d); if (b & 8) add(rl, -13.86, TOP - .02, d);
     if (b & 16) add('guide', 7.15, TOP + .006, d); if (b & 32) add('guide', -17.5, TOP + .006, d); if (b & 64) add('cab', 10.3, 0, d);
   }
   const lap = CO.LOOP; for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) JUNCTIONS.forEach((j, i) => {
-    const d = j.d + k * lap, a = d - dist; if (a < -50 || a > 400) return;
+    const d = j.d + k * lap, a = d - dist; if (a < -50 || a > 330) return;
     for (const [x, z, t] of MASTS) add(P.mast && a < (O.mob ? 75 : 130) ? 'mast' : 'mastF', x, TOP, d - z, t);
-    for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t);
+    for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) { if (a > 150 && Math.abs(x) > 34) continue; add('under', x, .025, d - z, t, 1, CARS[c].len + .35); add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t); }
   });
   for (const k in P) { const p = P[k]; p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) { p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
 }
