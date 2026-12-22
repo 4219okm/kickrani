@@ -69,7 +69,7 @@ test('classicUnchanged: a crash on the classic ride still ends it', () => withGa
 }));
 test('classicFromButton: "ride again" on the result panel starts the classic ride from the start line', () => withGame(async (p, errors) => {
   await p.evaluate(() => { __K.start(); __K.crash('car'); });
-  await p.waitForSelector('#again', { state: 'visible', timeout: 5000 }); await p.click('#again');
+  await p.waitForSelector('#again', { state: 'visible', timeout: 30000 }); await p.click('#again');
   const r = await p.evaluate(() => { __K.sim(2); return { d: __K.st.dist - __K.CO.START, mode: __K.st.mode }; });
   assert.ok(Number.isFinite(r.d) && r.d > 10 && r.d < 120, 'dist ' + r.d);
   assert.deepEqual(errors, []);

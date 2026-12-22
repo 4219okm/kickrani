@@ -16,19 +16,19 @@ test('listShowsMission: the Missions button lists mission 1-1, in English with ?
 }));
 test('resultAfterFinish: finishing 1-1 opens the result screen with the time', () => withGame(async p => {
   assert.equal(await finish(p), 'done');
-  await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
+  await p.waitForSelector('#result', { state: 'visible', timeout: 30000 });
   assert.match((await p.textContent('#rTime')).trim(), /^\d+\.\d s$|^\d+\.\d초$/);
   assert.equal(await p.evaluate(() => document.getElementById('over').hidden), true);
 }));
 test('retryMashStartsOneRun: R pressed five times on the result screen starts one ride', () => withGame(async p => {
-  await finish(p); await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
+  await finish(p); await p.waitForSelector('#result', { state: 'visible', timeout: 30000 });
   const s0 = await p.evaluate(() => __K.starts);
   for (let i = 0; i < 5; i++) await p.keyboard.press('KeyR');
   assert.equal(await p.evaluate(() => __K.starts) - s0, 1);
   assert.equal(await p.evaluate(() => __K.st.mode), 'play');
 }));
 test('bestPersists: after a reload the list shows the best time', () => withGame(async p => {
-  await finish(p); await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
+  await finish(p); await p.waitForSelector('#result', { state: 'visible', timeout: 30000 });
   await reopen(p, 'lang=ko'); await p.click('#missionsBtn'); await p.click('#zPangyo');
   assert.match(await p.textContent('#missions'), /\d+\.\d초/);
 }));

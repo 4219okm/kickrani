@@ -1,7 +1,7 @@
 /* The way the ride starts on: the square at 판교역 exit 1 with its towers and ring walkway, the two streets across it, the bridge over
    the 운중천, the boardwalk over the 봇들저류지 and the offices behind it. Outlines and heights come from OpenStreetMap (js/station.js);
-   the fronts are our own: real mullions and slab edges in front of glass whose rooms, blinds and lights are traced in the shader and
-   whose reflection is a picture of this very square. No name or sign of any real company appears.
+   the fronts are our own: real mullions and slab edges in front of a photo-like front (assets/tex/front_day, front_night: eight windows
+   by four floors, the same rooms by day and by night) under glass whose reflection is a picture of this very square. No name or sign of any real company appears.
    Places here are in s, metres past exit 1 along the way (js/course.js: S(s) is the course distance), x to the right of the way. */
 import * as THREE from 'three';
 import * as CO from './course.js';
@@ -30,6 +30,7 @@ class Build {
     if (bottom) this.quad(P(-1, y0, -1), P(1, y0, -1), P(1, y0, 1), P(-1, y0, 1), [0, -1, 0]);
   }
   rect(x0, x1, z0, z1, y, tile = 1) { this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [x0 / tile, -z1 / tile, x1 / tile, -z1 / tile, x1 / tile, -z0 / tile, x0 / tile, -z0 / tile]); }
+  add(geo) { const k = this.p.length / 3, a = geo.attributes; for (const v of a.position.array) this.p.push(v); for (const v of a.normal.array) this.n.push(v); for (const v of a.uv.array) this.t.push(v); for (const v of geo.index.array) this.i.push(v + k); geo.dispose(); }
   mesh(mat, cast = false, recv = true) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2)); g.setIndex(this.i);
     const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = recv; return m;
@@ -39,10 +40,12 @@ class Build {
 const group = span => { const g = new THREE.Group(); g.userData.own = 1; g.userData.baked = 1; g.userData.span = span; return g; };
 
 /* ---------- glass ---------- */
+const PANE = 2.1;   // one window of the picture: half as wide as a floor is high
 // uv: metres along the wall, metres up it. Behind each window a room is traced (ceiling lights, back wall, blinds); on it lies the
 // reflection of the square (a picture taken once, see capture), each pane set a hair differently, as glazing really is
-const U = { tRefl: { value: null }, uOn: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uHaze: { value: new THREE.Color(.7, .76, .84) }, uZen: { value: new THREE.Color(.2, .36, .7) } };
-function glass({ pane = 1.5, room = 3, floor = 4.2, base = 6.5, tint = [.72, .84, .88], refl = [.9, .97, 1], f0 = .34, span = [.055, .07, .085], line = [.2, .21, .22] }) {
+const U = { tDay: { value: null }, tNight: { value: null }, tRefl: { value: null }, uOn: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uHaze: { value: new THREE.Color(.7, .76, .84) }, uZen: { value: new THREE.Color(.2, .36, .7) } };
+export { U as uniforms };
+function glass({ pane = PANE, room = 3, floor = 4.2, base = 6.5, tint = [.72, .84, .88], refl = [.9, .97, 1], f0 = .34, span = [.055, .07, .085], line = [.2, .21, .22], metal = [1.3, 1.28, 1.24] }) {
   const f = v => (+v).toFixed(4), v3 = a => `vec3( ${a.map(f).join(', ')} )`;
   const m = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .1, metalness: 0, envMapIntensity: 0, emissive: 0xffffff });
   m.onBeforeCompile = sh => {
@@ -50,8 +53,13 @@ function glass({ pane = 1.5, room = 3, floor = 4.2, base = 6.5, tint = [.72, .84
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP, vWN; varying vec2 vMU;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvMU = uv; vWP = ( modelMatrix * vec4( position, 1. ) ).xyz; vWN = mat3( modelMatrix ) * normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWP, vWN; varying vec2 vMU; uniform samplerCube tRefl; uniform float uOn, uDay, uNight; uniform vec3 uHaze, uZen;
+varying vec3 vWP, vWN; varying vec2 vMU; uniform samplerCube tRefl; uniform sampler2D tDay, tNight; uniform float uOn, uDay, uNight; uniform vec3 uHaze, uZen;
 float hs( vec2 p ) { p = fract( p * vec2( .1031, .1137 ) + .07 ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }`)
+      // the picture's own metal (posts, heads, the bar across each window) takes the sun and the shadows like any metal; the glass between it does not
+      .replace('#include <map_fragment>', `vec2 fuv = vec2( - vMU.x / ${f(pane * 8)}, ( vMU.y - ${f(base)} ) / ${f(floor * 4)} ), fc = fract( fuv * vec2( 8., 4. ) ), fw2 = fwidth( fuv ) * vec2( 8., 4. );
+	float up = step( ${f(base)}, vMU.y ), bar = max( smoothstep( .055 + fw2.x, .05, min( fc.x, 1. - fc.x ) ), max( smoothstep( .905 - fw2.y, .91, fc.y ), smoothstep( .018 + fw2.y, .014, abs( fc.y - .205 ) ) ) ) * up;
+	vec3 pD = texture2D( tDay, fuv ).rgb, pN = texture2D( tNight, fuv ).rgb;
+	diffuseColor.rgb = mix( diffuseColor.rgb, pD * ${v3(metal)}, bar );`)
       .replace('#include <emissivemap_fragment>', `{
 	vec3 N = normalize( vWN ), V = normalize( vWP - cameraPosition ), T = normalize( cross( N, vec3( 0., 1., 0. ) ) );   // the way u runs
 	float lob = step( vMU.y, ${f(base)} );
@@ -78,11 +86,13 @@ float hs( vec2 p ) { p = fract( p * vec2( .1031, .1137 ) + .07 ); p += dot( p, p
 	vec3 sky = mix( uHaze, uZen, smoothstep( -.02, .65, R.y ) ); sky = mix( sky, uHaze * .32, smoothstep( .03, -.1, R.y ) );
 	vec3 rf = uOn > .5 ? mix( sky, min( textureCube( tRefl, R ).rgb, vec3( 6. ) ), uDay ) : sky;
 	float F = ${f(f0)} + ( 1. - ${f(f0)} ) * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
-	vec3 o = c * ${v3(tint)} * ( 1. - F ) * 1.15 + rf * ${v3(refl)} * F;
-	totalEmissiveRadiance = mix( o, ${v3(line)} * ( .12 + uDay * .8 ), ln * .85 );
+	vec3 o = c * ${v3(tint)} * ( 1. - F ) * 1.15 + rf * ${v3(refl)} * F; o = mix( o, ${v3(line)} * ( .12 + uDay * .8 ), ln * .85 );
+	vec3 room = mix( vec3( dot( pD, vec3( .33 ) ) ), pD, .7 ) * ( pD.g * 1.5 + .05 ) * uDay + pN * uNight * ( .35 + 2.6 * smoothstep( .06, .22, pN.r ) );   // squared: more depth behind the glass than a flat picture has
+	room = room * ${v3(tint)} * ( 1. - F ) + rf * ${v3(refl)} * F;
+	totalEmissiveRadiance = mix( o, mix( room, pN * uNight * .5, bar ), up );
 }`);
   };
-  m.customProgramCacheKey = () => 'pzglass' + [pane, room, floor, base, tint, refl, f0, span, line].join();
+  m.customProgramCacheKey = () => 'pzglass2' + [pane, room, floor, base, tint, refl, f0, span, line, metal].join();
   return m;
 }
 // water: the bed's green showing through, ripples drifting over it, the sky lying on it more the flatter it is looked at
@@ -121,11 +131,11 @@ function styles() {
   const metal = (c, r = .42, m = .55) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   return {
     // fins: every so many metres, how far they stand out and how wide; slab: the height of the strip at each floor and how far it stands out
-    fin: { glass: glass({ pane: 1.5, tint: [.7, .82, .88], refl: [.86, .95, 1] }), frame: metal(0xdfe3e6), fin: 3, out: .42, wide: .07, slab: .18, slabOut: .1 },
-    band: { glass: glass({ pane: 1.5, room: 4.5, tint: [.8, .86, .84], refl: [.93, .97, .96], f0: .3 }), frame: metal(0xe9e7e1, .5, .2), fin: 9, out: .16, wide: .1, slab: 1.05, slabOut: .5 },
-    grid: { glass: glass({ pane: 1.5, tint: [.66, .78, .8], refl: [.84, .95, .97], f0: .36 }), frame: metal(0xb9b2a6, .55, .25), fin: 4.5, out: .55, wide: .32, slab: .6, slabOut: .5 },
-    bronze: { glass: glass({ pane: 1.5, tint: [.86, .8, .7], refl: [1, .94, .84], f0: .36, span: [.08, .065, .05] }), frame: metal(0x8b6f55, .4, .7), fin: 1.5, out: .34, wide: .05, slab: .22, slabOut: .08 },
-    dark: { glass: glass({ pane: 1.4, room: 2.8, tint: [.62, .74, .84], refl: [.8, .92, 1], f0: .4 }), frame: metal(0x4a5058, .4, .7), fin: 2.8, out: .22, wide: .06, slab: .16, slabOut: .08 }
+    fin: { glass: glass({ tint: [.8, .92, .98], refl: [.86, .95, 1], f0: .28 }), frame: metal(0xdfe3e6), fin: 4.2, out: .42, wide: .1, slab: .18, slabOut: .1 },
+    band: { glass: glass({ room: 4.5, tint: [.95, 1, .97], refl: [.93, .97, .96], f0: .24 }), frame: metal(0xe9e7e1, .5, .2), fin: 8.4, out: .16, wide: .2, slab: 1.05, slabOut: .5 },
+    grid: { glass: glass({ tint: [.82, .92, .92], refl: [.84, .95, .97], f0: .28 }), frame: metal(0xb9b2a6, .55, .25), fin: 4.2, out: .55, wide: .32, slab: .6, slabOut: .5 },
+    bronze: { glass: glass({ tint: [1, .9, .76], refl: [1, .94, .84], f0: .28, metal: [.8, .62, .45] }), frame: metal(0x8b6f55, .4, .7), fin: 2.1, out: .34, wide: .1, slab: .22, slabOut: .08 },
+    dark: { glass: glass({ room: 2.8, tint: [.6, .72, .84], refl: [.8, .92, 1], f0: .26, metal: [.4, .44, .5] }), frame: metal(0x4a5058, .4, .7), fin: 4.2, out: .22, wide: .1, slab: .16, slabOut: .08 }
   };
 }
 const area = o => { let a = 0; for (let i = 0; i < o.length; i++) { const [x0, z0] = o[i], [x1, z1] = o[(i + 1) % o.length]; a += x0 * z1 - x1 * z0; } return a; };
@@ -178,7 +188,7 @@ function crown(o, h, fr, rf) {   // plant room behind louvres on the roof
 /* ---------- the square ---------- */
 // paving from s0 to s1 (y: its height), with gaps for the streets across
 function paving(g, s0, s1, sRef, x0 = -170, x1 = 170) {
-  const b = new Build(); b.rect(x0, x1, -(s1 - sRef), -(s0 - sRef), Y, 2.6); const m = b.mesh(M.pave); g.add(m); return m;
+  const b = new Build(); b.rect(x0, x1, -(s1 - sRef), -(s0 - sRef), Y, 6); const m = b.mesh(M.pave); g.add(m); return m;
 }
 const STREETS = [{ s: 102, w: 13 }, { s: 306, w: 15 }];
 function squarePiece() {
@@ -187,8 +197,8 @@ function squarePiece() {
   // the front edge: a low granite wall, broken by the ramp the way comes up on
   for (const [xa, xb] of [[-170, -4], [4, 170]]) st.box((xa + xb) / 2, 0, Y + .02, z(s0) + .2, (xb - xa) / 2, .2);
   // bands of dark granite across the square and along the way, and the yellow guiding line people who cannot see follow
-  for (let s = -126; s < 326; s += 12) if (!STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 1)) dark.rect(-60, 60, z(s + .45), z(s - .45), Y + .006, 3.2);
-  for (const x of [-4.2, 4.2, -16, 16]) { let c = s0; for (const q of [...STREETS, { s: 326, w: 0 }]) { dark.rect(x - .3, x + .3, z(q.s - q.w / 2), z(c), Y + .008, 3.2); if (x === -4.2) tac.rect(x - 1.1, x - .8, z(q.s - q.w / 2), z(c), Y + .012, .3); c = q.s + q.w / 2; } }
+  for (let s = -126; s < 326; s += 12) if (!STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 1)) dark.rect(-60, 60, z(s + .45), z(s - .45), Y + .006, 6);
+  for (const x of [-4.2, 4.2, -16, 16]) { let c = s0; for (const q of [...STREETS, { s: 326, w: 0 }]) { dark.rect(x - .3, x + .3, z(q.s - q.w / 2), z(c), Y + .008, 6); if (x === -4.2) tac.rect(x - 1.1, x - .8, z(q.s - q.w / 2), z(c), Y + .012, .3); c = q.s + q.w / 2; } }
   for (const q of STREETS) {   // the streets across, on the level of the square, a wide zebra where the way goes over
     road.rect(-170, 170, z(q.s + q.w / 2), z(q.s - q.w / 2), Y - .03, 5);
     for (let x = -4.6; x < 4.6; x += 1.15) wh.rect(x, x + .6, z(q.s + 2.6), z(q.s - 2.6), Y - .018);
@@ -216,7 +226,7 @@ function squarePiece() {
 }
 // the slope the way takes on and off the square: as wide as the way, following the course's own height
 function rampPiece(s0, s1, ref, w = 4) {
-  const b = new Build(); for (let s = s0; s < s1; s++) { const ya = CO.py(CO.S(s)) + .005, yb = CO.py(CO.S(s + 1)) + .005, za = -(s - ref), zb = za - 1; b.quad([-w, ya, za], [w, ya, za], [w, yb, zb], [-w, yb, zb], [0, 1, 0], [-w / 3.2, s / 3.2, w / 3.2, s / 3.2, w / 3.2, (s + 1) / 3.2, -w / 3.2, (s + 1) / 3.2]); }
+  const b = new Build(); for (let s = s0; s < s1; s++) { const ya = CO.py(CO.S(s)) + .005, yb = CO.py(CO.S(s + 1)) + .005, za = -(s - ref), zb = za - 1; b.quad([-w, ya, za], [w, ya, za], [w, yb, zb], [-w, yb, zb], [0, 1, 0], [-w / 6, s / 6, w / 6, s / 6, w / 6, (s + 1) / 6, -w / 6, (s + 1) / 6]); }
   return b.mesh(M.pave);
 }
 // the walkway that rings the square three storeys up and ties the towers together
@@ -236,21 +246,53 @@ function ringPiece() {
   for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * 6.28319, [x, z] = P(a, 0); if (Math.abs(x) < 6) continue; const lean = .06; for (const e of [-1, 1]) { const q = new THREE.Mesh(M.colGeo, M.white); q.position.set(x + e * .75, Y, z); q.rotation.z = -e * lean; q.castShadow = true; g.add(q); } pl.box(x, Y, Y + .3, z, 1.3, .7); }
   g.add(wt.mesh(M.white, true), gl.mesh(M.rail, false, false), led.mesh(M.led, false, false), pl.mesh(M.stone)); return { g, d0: CO.S(s) };
 }
-// exit 1: a glass house over the stairs, its sign on every side people come from
+// a round bar through the points given, for rails and roof tubes
+const tube = (pts, r, mat) => { const v = pts.map(p => new THREE.Vector3(...p)); const c = new THREE.CurvePath(); for (let i = 1; i < v.length; i++) { const a = v[i - 1].clone(), b = v[i].clone(), d = b.clone().sub(a), L = d.length(), k = Math.min(.14, L * .3); d.normalize(); if (i > 1) a.addScaledVector(d, k); if (i < v.length - 1) b.addScaledVector(d, -k); c.add(new THREE.LineCurve3(a, b)); if (i < v.length - 1) { const e = v[i + 1].clone().sub(v[i]), m = Math.min(.14, e.length() * .3); c.add(new THREE.QuadraticBezierCurve3(b, v[i].clone(), v[i].clone().addScaledVector(e.normalize(), m))); } }
+  const m = new THREE.Mesh(new THREE.TubeGeometry(c, v.length > 2 ? v.length * (MOB ? 5 : 9) : 1, r, MOB ? 6 : 10), mat); m.castShadow = true; m.receiveShadow = true; return m; };
+// exit 1: a granite plinth, glass held by steel spiders, white tubes under a thin roof that rises toward the way in, two steps up, then the stairs down
 function exitPiece() {
-  const s0 = -7, x = 9.6, g = group(150), fr = new Build(), st = new Build(), gl = new Build(), hw = 2.6, hd = 5.4, H = 4.1; g.userData.exit1 = 1;
-  for (const e of [-1, 1]) { st.box(e * hw, Y, Y + 1.05, 0, .16, hd); for (let i = 0; i <= 5; i++) fr.box(e * hw, Y + 1.05, Y + H - .3, -hd + i * hd * 2 / 5, .05, .05); gl.quad([e * hw, Y + 1.05, e * hd], [e * hw, Y + 1.05, -e * hd], [e * hw, Y + H - .3, -e * hd], [e * hw, Y + H - .3, e * hd], [e, 0, 0]); fr.box(e * hw, Y + 2.4, Y + 2.46, 0, .035, hd); }
-  st.box(0, Y, Y + 1.05, hd, hw + .16, .16); gl.quad([-hw, Y + 1.05, hd], [hw, Y + 1.05, hd], [hw, Y + H - .3, hd], [-hw, Y + H - .3, hd], [0, 0, 1]);
-  const roof = new Build(); roof.box(0, Y + H - .05, Y + H + .4, -.5, hw + .7, hd + 1.3, 1, 0, true); fr.box(0, Y + H - .16, Y + H - .06, -.5, hw + .5, hd + 1.1, 1, 0, true);
-  const lamp = new Build(); for (const e of [-1, 1]) lamp.box(e * 1.2, Y + H - .2, Y + H - .165, 0, .08, hd - .6, 1, 0, true);
-  const stair = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - .3, hd * 2 - .3).rotateX(-Math.PI / 2), M.stairs); stair.position.set(0, Y + .03, 0); g.add(stair);
-  for (const e of [-1, 0, 1]) { const b = new THREE.Mesh(M.handGeo, C.metal); b.position.set(e * (hw - .5), Y + .95, -1.2); b.rotation.x = -.16; g.add(b); }
-  const sign = (w, h, px, py, pz, ry) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.sign); l.position.set(px, py, pz); l.rotation.y = ry; g.add(l); };
-  fr.box(0, Y + H + .4, Y + H + 1.42, -.5, hw + .1, .12); for (const e of [-1, 1]) sign(5.2, .98, 0, Y + H + .91, -.5 + e * .13, e > 0 ? 0 : Math.PI);
-  fr.box(-hw - .62, Y + H + .4, Y + H + 1.42, -.5, .1, 2.7); sign(5.2, .98, -hw - .73, Y + H + .91, -.5, -Math.PI / 2);
+  const s0 = -7, g = group(150), hw = 2.5, hd = 4.9, P = .85, R0 = 3.35, R1 = 4.15, st = new Build(), cap = new Build(), gl = new Build(), ed = new Build(), sp = new Build(), wt = new Build(), box = new Build(), lamp = new Build(); g.userData.exit1 = 1;
+  const ry = z => Y + R0 + (R1 - R0) * (hd - z) / (2 * hd), W = M.white;   // the roof's underside at z: low at the back, high in front (-z)
+  // plinth: along both sides and across the back, its cap a little proud; it runs on past the glass in front
+  for (const e of [-1, 1]) { st.box(e * hw, Y, Y + P, -.55, .17, hd + .55); cap.box(e * hw, Y + P, Y + P + .07, -.55, .22, hd + .6, 1, 0, true); } st.box(0, Y, Y + P, hd - .17, hw - .17, .17); cap.box(0, Y + P, Y + P + .07, hd - .17, hw - .2, .22, 1, 0, true);
+  for (const [k, z] of [[1, -hd - .95], [2, -hd - .55]]) st.box(0, Y, Y + k * .15, (z + -hd + .5) / 2, hw - .17, (-hd + .5 - z) / 2);
+  const stair = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - .3, hd * 2 - .7).rotateX(-Math.PI / 2), M.stairs); stair.position.set(0, Y + .305, .1); g.add(stair);
+  // glass, pane by pane, with the green of its edges and a steel spider at every joint
+  const n = 4, zp = i => -hd + .15 + i * (hd * 2 - .3) / n, spider = (x, y, z, ax) => { sp.box(x, y - .016, y + .016, z, ax ? .16 : .02, ax ? .02 : .16, 1, 0, true); for (const e of [-1, 1]) sp.box(x + (ax ? e * .15 : 0), y - .04, y + .04, z + (ax ? 0 : e * .15), .035, .035, 1, 0, true); sp.box(x - (ax ? 0 : Math.sign(x) * .1), y - .02, y + .02, z - (ax ? .1 : 0), ax ? .02 : .1, ax ? .1 : .02, 1, 0, true); };
+  for (const e of [-1, 1]) for (let i = 0; i < n; i++) {
+    const za = zp(i) + .02, zb = zp(i + 1) - .02, x = e * (hw + .02), y0 = Y + P + .07; gl.quad([x, y0, zb], [x, y0, za], [x, ry(za) - .06, za], [x, ry(zb) - .06, zb], [e, 0, 0]);
+    for (const z of [za, zb]) ed.box(x, y0, ry(z) - .06, z, .012, .008); if (i) for (const k of [.12, .5, .88]) spider(x, y0 + (ry(zp(i)) - y0) * k, zp(i), false);
+  }
+  for (let i = 0; i < 2; i++) { const xa = -hw + .1 + i * (hw - .1) + .02, xb = xa + hw - .14, y0 = Y + P + .07, y1 = ry(hd) - .06; gl.quad([xa, y0, hd], [xb, y0, hd], [xb, y1, hd], [xa, y1, hd], [0, 0, 1]); for (const x of [xa, xb]) ed.box(x, y0, y1, hd, .008, .012); } for (const k of [.12, .5, .88]) spider(0, Y + P + .07 + (R0 - P) * k, hd, true);
+  // white tubes: three posts a side, a beam along each row, bars across
+  const bx = hw - .3; for (const e of [-1, 1]) { for (const z of [-hd + .35, 0, hd - .5]) g.add(tube([[e * bx, Y + .1, z], [e * bx, ry(z) - .1, z]], .1, W)); g.add(tube([[e * bx, ry(-hd - 1.15) - .12, -hd - 1.15], [e * bx, ry(hd - .2) - .12, hd - .2]], .085, W)); }
+  for (const z of [-hd - .75, -hd * .5, 0, hd * .5, hd - .5]) g.add(tube([[-hw + .05, ry(z) - .11, z], [hw - .05, ry(z) - .11, z]], .055, W));
+  // the roof: a thin plate between two lips, sloping
+  const plate = (y, t, o) => { const za = -hd - 1.45 - o, zb = hd + .4 + o, x = hw + .45 + o, a = ry(za) + y, b = ry(zb) + y, q = (p, nn) => wt.quad(...p, nn);
+    q([[-x, b + t, zb], [x, b + t, zb], [x, a + t, za], [-x, a + t, za]], [0, 1, 0]); q([[-x, a, za], [x, a, za], [x, b, zb], [-x, b, zb]], [0, -1, 0]); q([[x, a, za], [-x, a, za], [-x, a + t, za], [x, a + t, za]], [0, 0, -1]); q([[-x, b, zb], [x, b, zb], [x, b + t, zb], [-x, b + t, zb]], [0, 0, 1]);
+    q([[x, b, zb], [x, a, za], [x, a + t, za], [x, b + t, zb]], [1, 0, 0]); q([[-x, a, za], [-x, b, zb], [-x, b + t, zb], [-x, a + t, za]], [-1, 0, 0]); };
+  plate(0, .06, .05); plate(.06, .16, 0); plate(.22, .06, .05);
+  for (const e of [-1, 1]) lamp.box(e * 1.1, ry(0) - .2, ry(0) - .17, 0, .06, 1.6, 1, 0, true);
+  // the sign hangs under the front of the roof; the same on the side people come along
+  const sign = (w, h, px, py, pz, rot) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.sign); l.position.set(px, py, pz); l.rotation.y = rot; g.add(l); };
+  { const z = -hd - .42, y = ry(z) - .72; box.box(0, y - .4, y + .4, z, 2.12, .07, 1, 0, true); for (const e of [-1, 1]) { sign(4.14, .78, 0, y, z + e * .075, e > 0 ? 0 : Math.PI); g.add(tube([[e * 1.5, y + .38, z], [e * 1.5, ry(z), z]], .025, C.metal)); } }
+  { const x = -hw - .16, y = Y + 2.72; box.box(x, y - .4, y + .4, .3, .06, 2.12, 1, 0, true); sign(4.14, .78, x - .07, y, .3, -Math.PI / 2); }   // and one along the glass, to the people passing
+  // rails: two bars, from a post on the plinth down into the stairs; one more in the middle of the steps
+  for (const x of [-hw + .02, 0, hw - .02]) { const b = x ? Y + P + .07 : Y + .3, t = x ? .72 : .95, z = -hd - .95 + (x ? 0 : .35), xi = x ? x - Math.sign(x) * .42 : 0;
+    g.add(tube([[x, b, z], [x, b + t, z], [x, b + t, z + .75], [xi, b + t - .1, z + 1.3], [xi, Y + .35, z + 4.3]], .03, M.steel), tube([[x, b + t * .55, z], [x, b + t * .55, z + .75], [xi, b + t * .55 - .1, z + 1.3], [xi, Y + .1, z + 3.9]], .022, M.steel), tube([[x, b, z + .6], [x, b + t, z + .6]], .026, M.steel)); }
   // the post with the exit's number, by the way in
-  fr.box(-hw - 1.1, Y, Y + 3.6, hd + 1.6, .09, .09); fr.box(-hw - 1.1, Y + 2.5, Y + 3.7, hd + 1.6, .55, .1); for (const e of [-1, 1]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.1), M.num); l.position.set(-hw - 1.1, Y + 3.1, hd + 1.6 + e * .11); l.rotation.y = e > 0 ? 0 : Math.PI; g.add(l); }
-  g.add(fr.mesh(C.darkMetal, true), st.mesh(M.stone, true), roof.mesh(M.white, true), gl.mesh(M.rail, false, false), lamp.mesh(M.led, false, false)); g.position.x = x; return { g, d0: CO.S(s0) };
+  { const px = -hw - 1.2, pz = hd - .2; g.add(tube([[px, Y, pz], [px, Y + 3.5, pz]], .07, M.steel)); box.box(px, Y + 2.5, Y + 3.62, pz, .52, .09, 1, 0, true); for (const e of [-1, 1]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.96, 1.06), M.num); l.position.set(px, Y + 3.06, pz + e * .1); l.rotation.y = e > 0 ? 0 : Math.PI; g.add(l); } }
+  for (const m of g.children.filter(m => m.geometry.type === 'TubeGeometry')) { (m.material === W ? wt : sp).add(m.geometry); g.remove(m); }   // the bars go into one mesh with the roof, one with the spiders
+  g.add(st.mesh(M.granite, true), cap.mesh(M.granite, true), wt.mesh(W, true), box.mesh(C.darkMetal, true), sp.mesh(M.steel, true), gl.mesh(M.pane, false, false), ed.mesh(M.edge, false, false), lamp.mesh(M.led, false, false)); g.position.x = 9.6; return { g, d0: CO.S(s0) };
+}
+// the steel ribbon on the square: one band looping over itself on a granite block. Each point: where its middle runs, and which way its width lies
+function ribbonPiece() {
+  const K = [[-.02, 4.25, .55, -.5, .85, .1], [.62, 3.95, .25, -.42, .9, .15], [1.22, 3.3, -.25, -.55, .78, .3], [1.5, 2.55, -.6, -.45, .7, .5], [1.22, 1.95, -.85, -.1, .95, .3], [.55, 1.62, -.95, .05, 1, .1], [-.3, 1.55, -.75, .05, 1, 0], [-1.05, 1.88, -.2, .1, 1, 0], [-1.32, 2.45, .3, .1, 1, 0], [-.95, 2.95, .72, .05, 1, .1], [-.2, 3.08, .85, 0, 1, .2], [.42, 2.78, .72, .4, .85, .2], [.4, 2.3, .55, .8, .45, .3], [-.1, 1.9, .55, .95, .1, .3], [-.6, 1.3, .5, .95, -.1, .35], [-.58, .62, .3, .75, -.35, .6], [-.1, .2, .1, .35, -.1, .95], [.5, .12, 0, .1, .1, 1], [1.05, .55, -.15, -.35, .3, .9], [1.38, 1.3, -.35, -.45, .5, .75], [1.52, 2.2, -.62, -.45, .65, .6]];
+  const c = new THREE.CatmullRomCurve3(K.map(k => new THREE.Vector3(k[0], k[1], k[2]))), w = new THREE.CatmullRomCurve3(K.map(k => new THREE.Vector3(k[3], k[4], k[5]).normalize())), n = MOB ? 110 : 220, b = new Build(), H = .37, T = .045, f = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, p = c.getPoint(t), d = c.getTangent(t), v = w.getPoint(t); v.addScaledVector(d, -v.dot(d)).normalize(); const q = new THREE.Vector3().crossVectors(d, v), at = (a, e) => [p.x + v.x * a * H + q.x * e * T, p.y + v.y * a * H + q.y * e * T, p.z + v.z * a * H + q.z * e * T]; f.push({ q, v, c: [at(-1, 1), at(1, 1), at(1, -1), at(-1, -1)] }); }
+  for (let e = 0; e < 4; e++) { const o = b.p.length / 3; for (let i = 0; i <= n; i++) { const A = f[i], m = e % 2 ? A.v : A.q, s = e === 0 || e === 1 ? 1 : -1; for (const k of [e, (e + 1) % 4]) { b.p.push(...A.c[k]); b.n.push(m.x * s, m.y * s, m.z * s); b.t.push(i / 8, k === e ? 0 : 1); } if (i < n) { const k = o + i * 2; b.i.push(k, k + 1, k + 3, k, k + 3, k + 2); } } }
+  for (const [i, s] of [[0, -1], [n, 1]]) { const A = f[i].c, d = c.getTangent(i / n); b.quad(A[0], A[1], A[2], A[3], [d.x * s, d.y * s, d.z * s]); }
+  const g = group(150), m = b.mesh(M.brushed, true), pl = new Build(); m.position.y = Y + .57; m.rotation.y = Math.PI; m.scale.setScalar(1.12); pl.box(0, Y, Y + .5, 0, 2.1, 1.35); g.add(m, pl.mesh(M.granite, true)); g.position.x = -8.6; g.userData.ribbon = 1; return { g, d0: CO.S(-15) };
 }
 /* ---------- the river, the pond ---------- */
 function deckPiece(s0, s1, hw, ref) {   // boards with a rail each side, on posts, following the course's height
@@ -308,17 +350,18 @@ function sideStreet(s, half) {
 /* ---------- what the game asks for ---------- */
 export const PIECES = [];
 export function init({ mob, tex, uneven }) {
-  MOB = mob; const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), cl = set => { const o = {}; for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; o[k] = t; } return o; };
+  U.tDay.value = tex.front[0]; U.tNight.value = tex.front[1]; MOB = mob; const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), cl = set => { const o = {}; for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; o[k] = t; } return o; };
   const pave = cl(tex.plaza);
   M = {
-    pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xd2c4ae, envMapIntensity: .6, normalScale: new THREE.Vector2(1.3, 1.3) }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x6d6358, envMapIntensity: .6 }), 1),
+    pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xf2ebe0, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x7d756c, envMapIntensity: .6 }), 1),
     asphalt: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.asphalt), color: 0x8a8a8a }), 0), lawn: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.grass), color: 0xb8c8a8 }), 2), deck: new THREE.MeshStandardMaterial({ ...cl(tex.planks), color: 0xc9b9a4 }),
     stone: std(0xc2b7a4, { roughness: .7 }), rock: std(0x8d8a82, { roughness: .95 }), white: std(0xeef0f1, { roughness: .35, metalness: .1 }), tactile: std(0xe0b23a, { roughness: .75 }), paint: std(0xe9e9e4, { roughness: .7 }),
     rail: new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: .05, metalness: .1, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false }), railBar: std(0xb9bec4, { roughness: .35, metalness: .85, side: THREE.DoubleSide }),
     water: waterMat(), led: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 1.1 }),
-    colGeo: new THREE.CylinderGeometry(.24, .3, 10.2, 14).translate(0, 5.1, 0), handGeo: new THREE.CylinderGeometry(.03, .03, 8, 8).rotateX(Math.PI / 2)
+    colGeo: new THREE.CylinderGeometry(.24, .3, 10.2, 14).translate(0, 5.1, 0), steel: std(0xc6cace, { roughness: .28, metalness: .95 }), brushed: std(0xd3d6d9, { roughness: .24, metalness: 1, side: THREE.DoubleSide, envMapIntensity: 1.5 }), edge: std(0x4fae97, { roughness: .2, emissive: 0x1c4a40, emissiveIntensity: .35 }),
+    pane: new THREE.MeshPhysicalMaterial({ color: 0xbfe0d8, roughness: .04, metalness: 0, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 })
   };
-  M.colGeo.userData.shared = M.handGeo.userData.shared = 1;
+  M.colGeo.userData.shared = 1;
   const pic = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const lit = (t, k) => new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k, roughness: .4 }), F = (n, w = 900) => `${w} ${n}px "Noto Sans KR",sans-serif`;
   M.sign = lit(pic(1040, 196, (g, w, h) => {
@@ -326,6 +369,9 @@ export function init({ mob, tex, uneven }) {
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = F(104); g.fillText('판교역', 216, 84); g.font = F(38, 700); g.fillStyle = '#cfd8e2'; g.fillText('Pangyo Station', 220, 160); g.font = F(38, 700); g.textAlign = 'right'; g.fillText('신분당선 · 경강선', w - 36, 160); g.fillText('나가는 곳 Exit 1', w - 36, 60);
   }), .5);
   M.num = lit(pic(256, 282, (g, w, h) => { g.fillStyle = '#ffc91f'; g.fillRect(0, 0, w, h); g.fillStyle = '#161b22'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = F(190); g.fillText('1', w / 2, 118); g.font = F(44); g.fillText('판교역', w / 2, 246); }), .4);
+  // granite in blocks 1.1 m long: speckled, a dark joint at each end
+  M.granite = std(0xffffff, { roughness: .82, map: pic(256, 256, (g, w, h) => { const r = lcg(33), d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = 150 + (r() - .5) * 46 + (r() < .06 ? -48 : 0) + Math.sin(i % w / w * 6.28) * 4; d.data[i * 4] = v; d.data[i * 4 + 1] = v - 1; d.data[i * 4 + 2] = v - 5; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0); g.fillStyle = 'rgba(40,38,36,.75)'; g.fillRect(0, 0, 2, h); }) });
+  M.granite.map.wrapS = M.granite.map.wrapT = THREE.RepeatWrapping; M.granite.map.repeat.set(1 / 1.1, 1 / 1.1);
   M.stairs = new THREE.MeshStandardMaterial({ roughness: .9, map: pic(128, 512, (g, w, h) => { for (let i = 0; i < 16; i++) { const k = Math.pow(1 - i / 16, 1.7), y = i / 16 * h, c = v => Math.round(v * (.1 + .8 * k)); g.fillStyle = `rgb(${c(196)},${c(190)},${c(180)})`; g.fillRect(0, y, w, h / 16); g.fillStyle = `rgba(0,0,0,${.25 + .3 * (1 - k)})`; g.fillRect(0, y + h / 32, w, h / 32); g.fillStyle = `rgba(224,178,58,${k})`; g.fillRect(0, y, w, 4); } }) });
   ST = styles();
   const big = ['band', 'fin', 'grid', 'bronze'];   // the four on the square
@@ -334,6 +380,6 @@ export function init({ mob, tex, uneven }) {
     let half = 0; for (let i = 1; i < t[3].length; i += 2) half = Math.max(half, Math.abs(t[3][i]));
     PIECES.push({ d: CO.S(t[0]) - half, make: () => { const o = tower(t, k, st, front, near); if (near) o.g.userData.span = half + 170; return o; } });
   });
-  PIECES.push({ d: CO.S(-164) - 8, make: () => sideStreet(-164, [[4.6, 70], [-60, -13.5]]) }, { d: CO.S(-138), make: squarePiece }, { d: CO.S(-98), make: ringPiece }, { d: CO.S(-13), make: exitPiece }, { d: CO.S(326), make: waterPiece }, { d: CO.S(520) - 8, make: () => sideStreet(520, [[-60, -13.5]]) });
+  PIECES.push({ d: CO.S(-164) - 8, make: () => sideStreet(-164, [[4.6, 70], [-60, -13.5]]) }, { d: CO.S(-138), make: squarePiece }, { d: CO.S(-98), make: ringPiece }, { d: CO.S(-17), make: ribbonPiece }, { d: CO.S(-13), make: exitPiece }, { d: CO.S(326), make: waterPiece }, { d: CO.S(520) - 8, make: () => sideStreet(520, [[-60, -13.5]]) });
   return PIECES;
 }
