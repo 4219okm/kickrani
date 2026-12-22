@@ -137,17 +137,18 @@ const signQuad = (b, at, y0, y1, t0, t1, out, n, uv) => { const [ax, az] = at(t0
 LM.signs.quads = (b, at, i, y, h, t, w, n) => signQuad(b, at, y, y + h, t - w / 2, t + w / 2, .46, n, cell(...(k => [k % 4 * 256, (k >> 2) * 64, 256, 64])(i % N)));
 // an apartment tower (js/facade.js) with its number high on the end wall that faces the way the rider comes
 function home(r, f, front, cr, sr) {
-  const { v, no } = HOME.get(r.i), { g, ends } = FC.flats(f, r.h, r.i, v, front), k = q => (-q.nx * sr + q.nz * cr) + (q.short ? .5 : 0) - Math.max(0, q.L - 20) * .02 + q.H * .004, e = ends.filter(q => -q.nx * sr + q.nz * cr > .5).sort((a, b) => k(b) - k(a))[0];
+  const { v, no } = HOME.get(r.i) || { v: Math.floor(hsh(r.i * 13 + 1) * 6), no: String(1101 + r.i % 28) }, { g, ends } = FC.flats(f, r.h, r.i, v, front), k = q => (-q.nx * sr + q.nz * cr) + (q.short ? .5 : 0) - Math.max(0, q.L - 20) * .02 + q.H * .004, e = ends.filter(q => -q.nx * sr + q.nz * cr > .5).sort((a, b) => k(b) - k(a))[0];
   if (e && r.h > 20) {
     const nm = new Build(), { a, b, L, H } = e, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, at = (t, o) => [a[0] + ux * t + e.nx * o, a[1] + uz * t + e.nz * o], n = no.length, w = Math.min(1.9, (L - 1.6) / n / 1.05), h = w * 1.55, y = H - 7.6 - h;
     for (let c = 0; c < n; c++) signQuad(nm, at, y, y + h, L / 2 + (n / 2 - 1 - c) * w, L / 2 + (n / 2 - c) * w, .07, [e.nx, 0, e.nz], cell(+no[c] * 102 + 2, 768, 98, 162)); g.add(nm.mesh(e.short ? S.num : S.numD, false, false));
   } return g;
 }
+// (a block that is not on the map's list, such as the stream's far skyline, gets its front by its number)
 // r: { t: kind, h, i: number on the map, side, near: metres from the road's middle, b: [.., outline or width, depth] }; front: it stands on the street
 export function make(r, front) {
   const f = r.b.length === 7 ? [-r.b[5] / 2, -r.b[6] / 2, r.b[5] / 2, -r.b[6] / 2, r.b[5] / 2, r.b[6] / 2, -r.b[5] / 2, r.b[6] / 2] : r.b[5], k = hsh(r.i), j = Math.floor(k * 997);
   const cr = Math.cos(r.rot || 0), sr = Math.sin(r.rot || 0), road = [-r.side * cr, -r.side * sr];   // the way to the street, as the block sees it
-  if (r.t === 'o' && r.h > 17) return FC.office(f, r.h, r.i, WEAR.get(r.i), { rich: front, road, out: Math.max(.6, Math.min(2.6, r.near - (r.side > 0 ? 11.2 : 20.6))) });
+  if (r.t === 'o' && r.h > 17) return FC.office(f, r.h, r.i, WEAR.get(r.i) || FC.FAMILIES[Math.floor(hsh(r.i * 7 + 3) * FC.FAMILIES.length)], { rich: front, road, out: Math.max(.6, Math.min(2.6, r.near - (r.side > 0 ? 11.2 : 20.6))) });
   if (r.t === 'a') return home(r, f, front, cr, sr);
   const type = r.t === 'r' ? 'o' : S[r.t] ? r.t : 'o', set = S[type], style = j % set.length, o = ring(f), g = new THREE.Group(); g.userData.own = 1; g.userData.baked = 1;
   const wl = new Build(), tr = new Build(), sg = new Build(), aw = [], H = r.h;

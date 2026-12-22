@@ -2134,6 +2134,8 @@ function updateCamera(dt, rdt) {
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
   { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
+  // however high the jump, the rider stays below the words over the road's end: the camera goes up with them by what is missing
+  if (P.y > .5) { const th = Math.atan2(look.y - want.y, want.z - look.z), top = Math.tan(th + Math.atan((tall ? .5 : .3) * Math.tan(cam.fov * Math.PI / 360))), up = P.gy + P.y + 1.8 - want.y - top * (back + .2); if (up > 0) { want.y += up; look.y += up; } }
   if (mode === 'play') want.x = camAside(want.x, want.y, want.z + viewZ);
   if (mode === 'play' && camIntro < CAM_IN) { // the run opens on the rider's face: from the front quarter, round the side, into the chase position
     const t = smooth(clamp(camIntro / CAM_IN, 0, 1)), a = (1 - t) * 2.3, r = lerp(2.8, 5, t), lt = smooth(clamp((t - .4) / .6, 0, 1));   // eyes stay on the rider until the camera is round the side
