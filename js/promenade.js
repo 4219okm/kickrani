@@ -14,7 +14,7 @@ import * as TX from './tex.js';
 
 const { d0: D0, d1: D1 } = CO.CAFE, Y = CO.CAFE_Y, FACE = 11.8, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const NEAR = D0 - 7.4, FAR = D1 + 7, HALF = 6.5;   // the middles of the two streets that cross at its ends, and half their width
-const S0 = D0 + 17, S1 = D1 - 18, HW = .85, KERB = .25, BED = .185;   // the stream: where it begins and ends, half the water's width, its kerb, its bed
+const S0 = D0 + 17, S1 = D1 - 18, HW = .85, KERB = .25, BED = .185, FLOW = .31;   // the stream: where it begins and ends, half the water's width, its kerb, its bed, its surface
 const px = CO.cafeX, py = d => d < D0 || d > D1 ? 0 : CO.cafeY(d), HWAY = 3.2;
 const ease = (d, a, b) => { const t = clamp((d - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TURNS = [[D0 + 151, D0 + 163], [D0 + 281, D0 + 293]];   // where the stream passes under the way
@@ -90,7 +90,7 @@ function textures(tex) {
   const [lc, l] = can(1024); { const N = 256, r = TX.rng(909), cell = (i, f) => { l.save(); l.beginPath(); l.rect(i % 4 * N, Math.floor(i / 4) * N * 2, N, N * (i > 3 ? 2 : 2)); l.clip(); l.translate(i % 4 * N, Math.floor(i / 4) * N * 2); f(); l.restore(); };
     const tone = (h, s, v) => `hsl(${h},${s}%,${v}%)`, H = N * 2;
     const loose = () => (r() + r()) / 2 * (r() < .5 ? 1 : 1.12);   // thick in the middle, a few left at the rim: no round outline
-    cell(0, () => { for (let k = 0; k < 96; k++) { const a = r() * 6.28, q = loose() * .84, cx = N / 2 + Math.cos(a) * q * N * .46, cy = H / 2 + Math.sin(a) * q * H * .46, v = 22 + r() * 18 + k * .12; for (let i = 0; i < 17; i++) { const b = r() * 6.28, e = 18 + r() * 16; l.strokeStyle = tone(76 + r() * 24, 30 + r() * 14, v + r() * 16); l.lineWidth = 1.8; l.beginPath(); l.moveTo(cx, cy); l.lineTo(cx + Math.cos(b) * e * .75, cy + Math.sin(b) * e * 1.5); l.stroke(); } } });
+    cell(0, () => { for (let k = 0; k < 96; k++) { const a = r() * 6.28, q = loose() * .84, cx = N / 2 + Math.cos(a) * q * N * .46, cy = H / 2 + Math.sin(a) * q * H * .46, v = 27 + r() * 18 + k * .12; for (let i = 0; i < 17; i++) { const b = r() * 6.28, e = 18 + r() * 16; l.strokeStyle = tone(76 + r() * 24, 30 + r() * 14, v + r() * 16); l.lineWidth = 1.8; l.beginPath(); l.moveTo(cx, cy); l.lineTo(cx + Math.cos(b) * e * .75, cy + Math.sin(b) * e * 1.5); l.stroke(); } } });
     const leaves = (n, h, s, v0, v1, len) => { for (let k = 0; k < n; k++) { const a = r() * 6.28, q = loose() * .98, cx = N / 2 + Math.cos(a) * q * N * .44, cy = H / 2 + Math.sin(a) * q * H * .44; l.fillStyle = tone(h + (r() - .5) * 26, s + (r() - .5) * 14, v0 + (v1 - v0) * (k / n) * (.6 + r() * .5)); l.beginPath(); l.ellipse(cx, cy, len * (.7 + r() * .5), len * (.6 + r() * .3), r() * 3.14, 0, 7); l.fill(); } };
     cell(1, () => leaves(560, 94, 36, 16, 46, 10));
     const flowers = (h, v) => { leaves(430, 96, 34, 15, 38, 10); for (let k = 0; k < 92; k++) { const a = r() * 6.28, q = loose() * .92, cx = N / 2 + Math.cos(a) * q * N * .43, cy = H / 2 + Math.sin(a) * q * H * .43, c0 = v * (.72 + r() * .4); for (let i = 0; i < 5; i++) { const b = i * 1.257 + a; l.fillStyle = tone(h + (r() - .5) * 8, 52, c0); l.beginPath(); l.ellipse(cx + Math.cos(b) * 5, cy + Math.sin(b) * 9, 5.5, 8, b, 0, 7); l.fill(); } l.fillStyle = tone(h, 60, c0 * .6); l.fillRect(cx - 1, cy - 2, 3, 4); } };
@@ -139,7 +139,7 @@ varying vec3 vTx; varying float vGX; uniform mediump sampler2DArray tA; uniform 
 // the stream: the square's water (js/plaza.js), its ripples small and running on, the bed showing through where one looks down into it
 function streamMat() {
   const m = PZ.waterMat(), pre = m.onBeforeCompile; m.transparent = true; m.depthWrite = false;
-  m.onBeforeCompile = sh => { pre(sh); sh.fragmentShader = sh.fragmentShader.replace('float wv( vec2 p ) {', 'float wv( vec2 p ) { p *= vec2( 2.6, 1.5 ); p.y -= uT * 1.3;').replace('totalEmissiveRadiance = mix( bed, sky * .8, F )', 'diffuseColor.a = mix( .46, .95, F ); totalEmissiveRadiance = mix( bed * .8 + vec3( .0, .012, .014 ) * uDay, sky * .8, F )'); };
+  m.onBeforeCompile = sh => { pre(sh); sh.fragmentShader = sh.fragmentShader.replace('float wv( vec2 p ) {', 'float wv( vec2 p ) { p *= vec2( 2.6, 1.5 ); p.y -= uT * 1.3;').replace('totalEmissiveRadiance = mix( bed, sky * .8, F )', 'diffuseColor.a = mix( .46, .95, F ); totalEmissiveRadiance = mix( bed * .8 + vec3( .002, .008, .007 ) * uDay, sky * .7, F )'); };
   m.customProgramCacheKey = () => 'promwater'; return m;
 }
 // the shopfronts' glass adds only what lies on it: the houses across the street (their walls, their windows, sky above their roofs),
@@ -163,7 +163,7 @@ function materials(tex, uneven) {
     wall: layerMat(walls, [.62, .9, .92, .95, .6, .42, .8, .85, .1, .1, .5, .5], { envMapIntensity: .6 }),
     water: streamMat(),
     glass: glassMat(),
-    leaf: new THREE.MeshStandardMaterial({ map: leaf, alphaTest: .42, side: THREE.DoubleSide, vertexColors: true, roughness: .9, metalness: 0, envMapIntensity: .5 })
+    leaf: new THREE.MeshStandardMaterial({ map: leaf, alphaTest: .42, side: THREE.DoubleSide, vertexColors: true, roughness: .9, metalness: 0, envMapIntensity: .95 })
   };
   M.leaf.shadowSide = THREE.DoubleSide; Object.assign(M.ground, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });   // over the road's painted lines, which lie a centimetre up
   // reeds and flowers nod in the wind: the higher the more (attribute sw)
@@ -233,10 +233,10 @@ class Leaves {
   // a rounded bush: cards lying on a dome over a dark middle. rx ry rz: its half sizes; base: how far down its sides the leaves go
   dome(x, y, z, rx, ry, rz, n, cell, size, r, o = {}) {
     const nr = (X, Y2, Z) => { const a = (X - x) / rx, b = (Y2 - y) / ry + .12, c = (Z - z) / rz, q = Math.hypot(a, b, c) || 1; return [a / q, b / q, c / q]; }, base = o.base ?? -.1, tint = o.tint || [1, 1, 1];
-    const tone = (X, Y2) => { const q = clamp((Y2 - y) / ry, -.3, 1), v = .42 + .62 * Math.max(0, q); return [tint[0] * v, tint[1] * v, tint[2] * v]; };
+    const tone = (X, Y2) => { const q = clamp((Y2 - y) / ry, -.3, 1), v = .6 + .5 * Math.max(0, q); return [tint[0] * v, tint[1] * v, tint[2] * v]; };
     // the middle: a dark half ball that keeps the light from showing through
     const S = o.seg || 8, R = o.ring || 3, k = this.p.length / 3, q = .74;
-    for (let i = 0; i <= R; i++) for (let j = 0; j <= S; j++) { const ph = lerp(1.571, base < -.2 ? -.4 : -.05, i / R), th = j / S * 6.2832, nx = Math.cos(ph) * Math.cos(th), ny = Math.sin(ph), nz = Math.cos(ph) * Math.sin(th), X = x + nx * rx * q, Y2 = y + ny * ry * q, Z = z + nz * rz * q; this.p.push(X, Y2, Z); this.n.push(nx, ny, nz); const s = tone(X, Y2).map(v => v * .75); this.c.push(...s); this.t.push(.5 + .02 + j / S * .2, .52 + i / R * .4); this.w.push(0); }
+    for (let i = 0; i <= R; i++) for (let j = 0; j <= S; j++) { const ph = lerp(1.571, base < -.2 ? -.4 : -.05, i / R), th = j / S * 6.2832, nx = Math.cos(ph) * Math.cos(th), ny = Math.sin(ph), nz = Math.cos(ph) * Math.sin(th), X = x + nx * rx * q, Y2 = y + ny * ry * q, Z = z + nz * rz * q; this.p.push(X, Y2, Z); this.n.push(nx, ny, nz); const s = tone(X, Y2).map(v => v * 1.25); this.c.push(...s); this.t.push(.5 + .02 + j / S * .2, .52 + i / R * .4); this.w.push(0); }
     for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = k + i * (S + 1) + j; this.i.push(a, a + 1, a + S + 1, a + 1, a + S + 2, a + S + 1); }
     for (let i = 0; i < n; i++) {
       const u = (i + .5) / n, ny = lerp(1, base, u ** .92), th = i * 2.39996 + r() * .5, c = Math.sqrt(Math.max(0, 1 - ny * ny)), nx = c * Math.cos(th), nz = c * Math.sin(th), k2 = .9 + r() * .14, C = [x + nx * rx * k2, y + ny * ry * k2, z + nz * rz * k2];
@@ -331,6 +331,8 @@ function crossStreet(T, d, sg) {
   // clipped hedges along the side street, between the rider and where the cars drive out of sight
   for (const s of [-1, 1]) { const x0 = sg > 0 ? 44 : 23, zz = z(e0 - 1.6); K.box(s > 0 ? x0 : -126, s > 0 ? 126 : -x0, 0, 2.1, zz - .6, zz + .6, G.GRASS, hex('#46592f'), 'FBRLT'); }
   for (const [x0, x1, yy] of [[5.2, 126, .206], [-126, -14.2, .206]]) for (const o of [-.08, .08]) flat(x0, x1, d + o - .05, d + o + .05, yy, yy, hex('#c79a2f'), G.GRAIN);
+  // granite round the feet of the corner houses, over what is left there of the old road's kerb
+  { const p = sg > 0 ? e1 : e0 - 1.8; for (const s of [-1, 1]) K.box(s > 0 ? wallX - .02 : -24, s > 0 ? 24 : .02 - wallX, 0, .225, z(p + 1.8), z(p), G.SETT, COL.sett, 'FBRLT'); }
   // bars along the cars' way, one beside the other in the walkers'
   for (let k = -5; k <= 5; k++) flat(-4.2, 4, d + k * 1.08 - .24, d + k * 1.08 + .24, y + .006, y + .006, w, G.GRAIN);
   for (const s of [-1, 1]) { const yy = s > 0 ? .206 : y + .006; flat(s > 0 ? 5.4 : -6.2, s > 0 ? 6 : -5.6, s > 0 ? d - 6 : d + .4, s > 0 ? d - .4 : d + 6, yy, yy, w, G.GRAIN); }
@@ -555,7 +557,7 @@ const W_G = G.GRAIN;
 function reeds(T, a, b) {   // clumps along both banks, their feet in the water
   const { L } = T, z = d => T.dc - d, r = TX.rng(Math.round(a * 7)), kd = MOB ? .62 : .42; for (let d = Math.max(a, S0 + 1); d < Math.min(b, S1 - 1); d += kd) {
     if (bridgeAt(d) || bridgeAt(d + 1) || bridgeAt(d - 1)) continue; const s = stream(d), k = stretch(d), far = side(d) < 0 ? -1 : 1;
-    for (const e of [far, -far]) { const n = Math.sin(d * .31 + e * 1.3) + Math.sin(d * .117 + e * 2.1 + 1) * .8, on = e === far ? n > .25 : n > 1.15; if (!on || r() < .2) continue; const iris = Math.sin(d * .083 + e) > .45, h = iris ? .7 + r() * .25 : .82 + r() * .45, v = .85 + r() * .35; L.tuft(s + e * (HW - .1 - r() * .2) * k, BED - .02, z(d + r() * .3), iris ? .6 : .72, h, iris ? 5 : 4, [v, v, v * .95], r); }
+    for (const e of [far, -far]) { const n = Math.sin(d * .31 + e * 1.3) + Math.sin(d * .117 + e * 2.1 + 1) * .8, on = e === far ? n > .25 : n > 1.15; if (!on || r() < .2) continue; const iris = Math.sin(d * .083 + e) > .45, h = iris ? .7 + r() * .25 : .82 + r() * .45, v = .85 + r() * .35; L.tuft(s + e * (HW - .1 - r() * .2) * k, FLOW - .015, z(d + r() * .3), iris ? .6 : .72, h - .14, iris ? 5 : 4, [v, v, v * .95], r); }
   }
 }
 // a slim lamp: a post, a lantern
@@ -589,7 +591,7 @@ function chunk(i) {
   ends(T, H, i);
   const near = new THREE.Group(), far = new THREE.Group(), add = (m, to = g, o) => { if (m) { m.geometry.computeBoundingSphere(); if (o) Object.assign(m, o); to.add(m); } return m; };
   add(T.K.mesh(M.ground, true)); add(H.mesh(M.wall, true)); add(T.L.mesh(M.leaf, true), near); add(T.L.thin().mesh(M.leaf, false), far); add(D.mesh(M.wall, false), near); add(GL.mesh(M.glass, false, false), near, { renderOrder: 2 });
-  if (T.WT.length) { const p = [], n = []; for (const [x0, x1, z0, u0, u1, z1] of T.WT) { p.push(x0, 0, z0, x1, 0, z0, u1, 0, z1, x0, 0, z0, u1, 0, z1, u0, 0, z1); for (let k = 0; k < 6; k++) n.push(0, 1, 0); } const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); w.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); const m = new THREE.Mesh(w, M.water); m.position.y = .31; m.receiveShadow = true; add(m); }
+  if (T.WT.length) { const p = [], n = []; for (const [x0, x1, z0, u0, u1, z1] of T.WT) { p.push(x0, 0, z0, x1, 0, z0, u1, 0, z1, x0, 0, z0, u1, 0, z1, u0, 0, z1); for (let k = 0; k < 6; k++) n.push(0, 1, 0); } const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); w.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); const m = new THREE.Mesh(w, M.water); m.position.y = FLOW; m.receiveShadow = true; add(m); }
   if (T.pool.length) { const p = [], u = [], ix = []; T.pool.forEach(([x, y, z, r], k) => { p.push(x - r, y + .03, z + r, x + r, y + .03, z + r, x + r, y + .03, z - r, x - r, y + .03, z - r); u.push(0, 0, 1, 0, 1, 1, 0, 1); ix.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); }); const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); w.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); w.setIndex(ix); add(new THREE.Mesh(w, CITY.C.poolMat), near, { renderOrder: 2 }); }
   const lod = new THREE.LOD(); lod.addLevel(near, 0); lod.addLevel(far, MOB ? 72 : 105); g.add(lod);
   g.userData.reuse = 1; g.userData.baked = 1; g.userData.own = 1; g.userData.prom = 1; g.userData.span = Math.max(0, b - dc); g.traverse(o => { o.userData.prom = 1; if (o.geometry) o.geometry.userData.shared = 1; });
@@ -606,7 +608,8 @@ function ends(T, H, i) {
   const K = T.K, last = CH.length - 2; if (i !== 0 && i !== last) return; const d = i ? D1 - 13 : D0 + 13, z = T.dc - d, y = Y, x = px(d), w = 5.1, c = HC.steel;
   for (const s of [-1, 1]) { K.box(x + s * w - .09, x + s * w + .09, y, y + 5.2, z - .09, z + .09, G.GRAIN, c, 'FBRL'); K.box(x + s * w - .3, x + s * w + .3, y, y + .3, z - .3, z + .3, G.GRAIN, COL.stone, 'FBRLT'); }
   K.box(x - w - .09, x + w + .09, y + 5.2, y + 5.36, z - .09, z + .09, G.GRAIN, c, 'FBRLTD'); K.box(x - w, x + w, y + 4.36, y + 4.42, z - .04, z + .04, G.GRAIN, c, 'FBTD');
-  H.at = null; const u = (e, f) => [e, 1, f, 1, f, 0, e, 0]; T.gate = 1; const q = 2.6, h = .72, y0 = y + 4.44; T.name = [x, y0, z, q, h];
+  // posts keep the cars out, on both sides of the riders' way
+  const e = i ? D1 - 1.1 : D0 + 1.1, ye = py(e), xe = px(e); for (let v = -FACE + 1.1; v < FACE - .8; v += 1.45) { if (Math.abs(v - xe) < HWAY + 1.1) continue; const g = T.dc - e; K.rod([v, ye - .05, g], [v, ye + .82, g], .065, G.GRAIN, HC.steel, 8); K.disc(v, ye + .82, g, .065, G.GRAIN, HC.steel, 8); K.rod([v, ye + .68, g], [v, ye + .74, g], .068, G.GRAIN, COL.cream, 8); }
 }
 
 export function init({ mob }) {   // which stretches there are; their making waits for the pictures (build)
