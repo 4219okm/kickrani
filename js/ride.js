@@ -23,14 +23,14 @@ export const airPitch = vy => clamp(vy * .0145, -.14, .2);   // nose up as it le
 
 /* ---------- the kerb ----------
    The nearer the edge the less speed towards it: what is left of the way is what is left to brake in. v: speed towards the edge */
-export const KERB = { a: 38, touch: .12, drag: .128, hard: 5, back: 2.2 };
+export const KERB = { a: 38, touch: .12, drag: .128, hard: 5, back: 1.4 };
 export const kerbHold = (v, room) => Math.min(v, Math.sqrt(2 * KERB.a * Math.max(0, room)));
 // left alone against it, the wheel is let off again
 export const kerbBack = room => KERB.back * clamp(1 - room / .3, 0, 1);
 export const kerbDrag = (speed, dt) => speed * Math.exp(-KERB.drag * dt);
 
 /* ---------- a trick asked for in the air ---------- need: seconds it takes, left: seconds the running one still wants, air: seconds until the ground */
-export const TRICK_ROOM = .8;
+export const TRICK_ROOM = .84;   // .8 of it is what lands clean (js/moves.js), and a step or two
 export const trickFits = (need, left, air) => air >= left + need * TRICK_ROOM;
 // a flick in the air: how far the finger went within the last 90 ms. pts: [ms, x, y], the newest last
 export const FLICK = { ms: 90, px: 40 };
@@ -70,17 +70,37 @@ export function fallStep(s, dt, boxes = [], lo = -99, hi = 99) {
     const dx = s.x - b.x, pen = b.hx + BODY.x - Math.abs(dx), gap = Math.abs(b.z) - b.hz - BODY.z; if (pen <= 0) continue;
     const near = b.z < 0 ? -1 : 1, away = dx < 0 ? -1 : 1, open = away > 0 ? b.x + b.hx + BODY.x <= hi + .3 : b.x - b.hx - BODY.x >= lo - .3;
     if (gap <= 0) {   // inside it already: out the shortest way, at a push, never in one leap
-      if (pen < -gap + .3 && open) { vx = away * Math.min(6.5, pen / dt); held = 1; if (near < 0) { s.keep = Math.max(s.keep, s.v * .62); s.v = Math.min(s.v, Math.max(b.v, 0) + 2); } } else if (near < 0) knock(s, b, 24, away, open); else s.v = Math.max(s.v, b.v + 2);
+      if ((pen < -gap + .3 || near < 0 && pen < .75) && open) { vx = away * Math.min(8, pen / dt); held = 1; s.side = away; if (near < 0) { s.keep = Math.max(s.keep, s.v * .75); s.v = Math.min(s.v, Math.max(b.v, 0) + 6); } } else if (near < 0) knock(s, b, 24, away, open); else s.v = Math.max(s.v, b.v + 2);
       continue;
     }
     const rel = near < 0 ? s.v - b.v : b.v - s.v; if (rel <= 0 || gap > rel * .5) continue;
-    if (pen < .75 && open && near < 0) { vx = away * Math.max(6.5, Math.abs(vx)); held = 1; s.side = away; s.vx = away * 1.4; const m = b.v + Math.max(.6, gap * 6.5 / pen); if (s.v > m) { s.keep = Math.max(s.keep, s.v * .62); s.v = m; } }   // off along its side
+    if (pen < .75 && open && near < 0) { vx = away * Math.max(6.5, Math.abs(vx)); held = 1; s.side = away; s.vx = away * 1.4; const m = b.v + Math.max(4, gap * 6.5 / pen); if (s.v > m) { s.keep = Math.max(s.keep, s.v * .75); s.v = m; } }   // off along its side
     else if (gap < rel * dt + .02) { if (near < 0) vx = knock(s, b, rel, away, open); }
   }
   if (!held && s.keep && !s.bounced) { s.v += Math.max(0, s.keep - s.v) * .5; if (s.keep - s.v < 1) s.keep = 0; }   // clear of it: on again with what is left
   s.x = clamp(s.x + vx * dt, Math.min(lo, s.x), Math.max(hi, s.x)); const dz = s.v * dt; s.path += dz; return dz;
 }
 export const fallOver = s => s.t >= FALL_LEN;
+// getting up in front of something that stands there: the nearest place across the way beside it, on the side with room (where they are, if there is none)
+export function clearOf(x, boxes, lo, hi) {
+  for (let n = 0; n < 2; n++) for (const b of boxes) {
+    const w = b.hx + .42; if (Math.abs(b.v) > 3 || b.z > 1 || b.z + b.hz < -6 || Math.abs(x - b.x) >= w) continue;
+    const l = b.x - w, r = b.x + w, L = l >= lo - .3, R = r <= hi + .3; if (!L && !R) continue; x = L && (!R || x - l < r - x) ? l : r;
+  }
+  return x;
+}
+// for a while after a fall nothing hurts, but nothing is ridden through either: eased round the side of what is in the way, held behind it where
+// there is no room. v: the speed; returns [x, v]
+export function guardStep(x, v, dt, boxes, lo, hi) {
+  for (const b of boxes) {
+    const dx = x - b.x, pen = b.hx + .34 - Math.abs(dx), gap = -b.z - b.hz - .5; if (pen <= 0 || b.z > b.hz + .5) continue;
+    const away = dx < 0 ? -1 : 1, fits = s => s > 0 ? b.x + b.hx + .34 <= hi + .3 : b.x - b.hx - .34 >= lo - .3, s = fits(away) ? away : fits(-away) ? -away : 0, need = s === away ? pen : 2 * (b.hx + .34) - pen, rel = v - b.v;
+    if (rel <= 0 && gap > 0) continue;
+    if (s && gap < need / 5 * rel + .4) x += s * Math.min(need, 5.5 * dt);
+    if (gap > 0) v = Math.min(v, b.v + (s ? gap * 5.5 / Math.max(.05, need) + .5 : gap * 3)); else if (!s) v = Math.min(v, Math.max(0, b.v));
+  }
+  return [x, Math.max(0, v)];
+}
 // how the body and the scooter lie at this moment. y: the hips over the ground, hip: their height on the scooter; rx, ry: turned over
 // forward, rolled about its own length; z: ahead of (-) the place they come to rest; loose: how far the limbs fly; sc: the scooter; cam: how
 // far the camera has gone down to them

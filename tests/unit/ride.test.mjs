@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver } from '../../js/ride.js';
+import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver, clearOf, guardStep, giveWay, arcY } from '../../js/ride.js';
 const DT = 1 / 60;
 
 test('a ramp is climbed: from the road to its lip without a step, a quarter of a second for the big one', () => {
@@ -15,7 +15,7 @@ test('the kerb pushes back over the last metre instead of stopping the wheel in 
   let s = 30; for (let i = 0; i < 60; i++) s = kerbDrag(s, DT); assert.ok(Math.abs(s / 30 - .88) < .005, `a second along it leaves ${(s / .3).toFixed(1)} %`);
 });
 test('a trick is only begun when there is room for most of it, the running one counted', () => {
-  assert.equal(trickFits(.5, 0, .41), true); assert.equal(trickFits(.5, 0, .39), false); assert.equal(trickFits(.5, .3, .6), false); assert.equal(trickFits(.5, .3, .71), true);
+  assert.equal(trickFits(.5, 0, .43), true); assert.equal(trickFits(.5, 0, .39), false); assert.equal(trickFits(.5, .3, .6), false); assert.equal(trickFits(.5, .3, .73), true);
 });
 test('a flick is 40 px within 90 ms; a slower swipe steers', () => {
   const swipe = (px, ms) => { const l = []; for (let t = 0; t <= ms; t += 8) l.push([t, 100 + px * t / ms, 300]); let r = null; for (let i = 1; i <= l.length; i++) r = r || flick(l.slice(0, i)); return r; };
@@ -44,4 +44,18 @@ test('the tumble begins and ends in the saddle, and does not jump in between', (
   for (const bounced of [0, 1]) { const s = { ...fallNew(30, 0, 1), bounced }; let was = fallPose(s); assert.ok(Math.abs(was.y - .95) < 1e-9 && Math.abs(was.rx) < 1e-9 && was.cam === 0);
     for (let t = DT; t <= FALL_LEN; t += DT) { s.t = t; const p = fallPose(s); assert.ok(Math.abs(p.y - was.y) < .13 && Math.abs(p.rx - was.rx) < .55 && Math.abs(p.z - was.z) < .09, `${bounced} at ${t.toFixed(2)}`); assert.ok(p.y > .2); was = p; }
     s.t = FALL_LEN; const p = fallPose(s), turn = p.rx / (2 * Math.PI); assert.ok(Math.abs(p.y - .95) < 1e-6 && Math.abs(turn - Math.round(turn)) < 1e-6 && p.sc.roll === 0 && p.cam === 0); }
+});
+test('getting up in front of something: beside it on the nearer side with room, where one is if nothing stands there', () => {
+  const cone = { x: .2, z: -1.2, hx: .25, hz: .25, v: 0 }; assert.ok(Math.abs(clearOf(0, [cone], -4, 4) - (.2 - .67)) < 1e-9); assert.equal(clearOf(2, [cone], -4, 4), 2); assert.equal(clearOf(0, [{ ...cone, v: 11 }], -4, 4), 0, 'a car drives on by itself');
+  const right = clearOf(-3.6, [{ x: -3.5, z: -1, hx: .5, hz: .3, v: 0 }], -4, 4); assert.ok(right > -2.6 - 1e-9 && right < -2.5, `${right}: no room at the edge, so the other side`);
+  assert.equal(clearOf(0, [{ x: 0, z: -1, hx: 4, hz: .3, v: 0 }], -4, 4), 0, 'no room at all');
+});
+test('in the two seconds after a fall nothing is ridden through: round it, or held behind it', () => {
+  const ride = (b, lo = -4, hi = 4) => { let x = 0, v = 8, deep = -9, step = 0; b = { ...b }; for (let i = 0; i < 150; i++) { v = Math.min(30, v + 12 * DT); const was = x; [x, v] = guardStep(x, v, DT, [b], lo, hi); step = Math.max(step, Math.abs(x - was)); b.z += (v - b.v) * DT; deep = Math.max(deep, Math.min(b.hx + .28 - Math.abs(x - b.x), b.hz + .4 - Math.abs(b.z))); } return { x, v, deep, step, z: b.z }; };
+  const cone = ride({ x: .1, z: -6, hx: .25, hz: .25, v: 0 }); assert.ok(cone.deep < .05 && cone.z > 5 && cone.step < .1, JSON.stringify(cone));
+  const bus = ride({ x: .4, z: -12, hx: 1.25, hz: 6, v: 0 }); assert.ok(bus.deep < .05 && bus.z > 5, JSON.stringify(bus));
+  const wall = ride({ x: 0, z: -6, hx: 4, hz: .3, v: 0 }); assert.ok(wall.z < -.4 && wall.v < .5, JSON.stringify(wall));
+});
+test('cars give a ramp between the lanes a little room; a run of cups follows the flight', () => {
+  assert.equal(giveWay(0, 1.5), -.55); assert.equal(giveWay(3, 1.5), .55); assert.equal(giveWay(-3, 1.5), 0); const r = RAMPS.big, T = flightTime(r); assert.ok(Math.abs(arcY(r, 0) - r.h) < 1e-9 && Math.abs(arcY(r, T)) < 1e-9 && arcY(r, r.up / r.G) > 6);
 });

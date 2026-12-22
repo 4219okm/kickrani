@@ -243,6 +243,23 @@ export class Rider {
     aim(b.LeftHand, b.LeftHandMiddle1, W(V(-gx - .06, by - .02, bz - .03)));
     aim(b.RightHand, b.RightHandMiddle1, W(V(gx + .06, by - .02, bz - .03)));
   }
+  // thrown off (js/ride.js fallPose p, t seconds in): the riding pose come loose and turned over about the hips; the scooter on its side. up: how
+  // far the root itself has been lifted. The lowest joint, less the flesh round it, stays on the ground at gy
+  tumble(p, t, up, hip, gy) {
+    const b = this.b, L = p.loose, m = this.model, sw = Math.sin(t * 13), right = V().set(1, 0, 0), fwd = V().set(0, 0, -1), inv = Q().copy(this.root.getWorldQuaternion(Q())); right.applyQuaternion(inv); fwd.applyQuaternion(inv);
+    if (L > .01) {
+      for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -.2 * L); rotWorld(b.Neck, right, -.3 * L);
+      rotWorld(b.LeftArm, fwd, (-.7 - sw * .35) * L); rotWorld(b.LeftArm, right, (.8 + sw * .5) * L); rotWorld(b.LeftForeArm, right, .5 * L);
+      rotWorld(b.RightArm, fwd, (.75 - sw * .4) * L); rotWorld(b.RightArm, right, (.5 - sw * .6) * L); rotWorld(b.RightForeArm, right, .6 * L);
+      rotWorld(b.LeftUpLeg, right, (.35 + sw * .4) * L); rotWorld(b.LeftLeg, right, -(.35 - sw * .3) * L); rotWorld(b.RightUpLeg, right, (.1 - sw * .45) * L); rotWorld(b.RightLeg, right, -(.6 + sw * .3) * L); rotWorld(b.RightUpLeg, fwd, .18 * L); rotWorld(b.LeftUpLeg, fwd, -.18 * L);
+    }
+    const q = Q().setFromEuler(new THREE.Euler(p.rx, p.ry, p.rz, 'XYZ'));
+    m.position.sub(hip).applyQuaternion(q).add(hip); m.position.y += p.y - hip.y - up; m.quaternion.premultiply(q); this.root.updateMatrixWorld(true);
+    let low = Infinity; for (const n in b) { const y = b[n].getWorldPosition(V()).y - (n.startsWith('Head') ? .12 : .06); if (y < low) low = y; }
+    if (low < gy) m.position.y += gy - low;
+    const s = this.scooter, c = p.sc; s.position.set(c.x, c.y - up, c.z - p.z); s.rotation.set(0, c.yaw, c.roll, 'YXZ');
+  }
+  upright() { this.scooter.position.set(0, 0, 0); this.scooter.rotation.set(0, 0, 0); }
   // a hand with modelled fingers closes over the handlebar at x: the bar lies under the palm in the hollow of the fingers,
   // the wrist behind it. grip = where that hollow is from the middle knuckle (how far back, how far off the palm) and how
   // much the hand tips down
