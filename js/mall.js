@@ -22,7 +22,7 @@ const STORE = `{
 	if ( kd > 1.5 ) {
 		float cl = texture2D( tGNoise, q * .085 ).r * .55 + texture2D( tGNoise, q * .23 + .4 ).g * .45, sp = texture2D( tGNoise, q * .05 + .7 ).b, m = abs( q.x - L * .5 ), near = 9., tone = 0.; vec2 lq = q * 4.2, li = floor( lq );   // leaves: each its own spot, tone and droop
 		for ( int a = 0; a < 9; a++ ) { vec2 k = li + vec2( mod( float( a ), 3. ) - 1., floor( float( a ) / 3. ) - 1. ); float r1 = hs( k ), r2 = hs( k + 31.7 ); vec2 p = lq - k - vec2( r1, r2 ); p = vec2( p.x + p.y * ( r1 - .5 ) * 1.6, p.y ); float d = length( p * vec2( 1.5, .8 ) ); if ( d < near ) { near = d; tone = r2; } }
-		vec3 g = mix( vec3( .05, .12, .035 ), vec3( .22, .36, .09 ), smoothstep( .36, .64, cl ) * .6 + tone * .4 ); g = mix( g, vec3( .36, .44, .20 ), smoothstep( .54, .60, sp ) * .75 ); g = mix( g, vec3( .36, .22, .16 ), smoothstep( .68, .73, sp + cl * .1 ) * .7 ); g *= mix( 1., .22 + 1.2 * smoothstep( .85, .2, near ), smoothstep( .5, .1, max( w.x, w.y ) * 4.2 ) * .9 );
+		vec3 g = mix( vec3( .05, .12, .035 ), vec3( .22, .36, .09 ), smoothstep( .36, .64, cl ) * .6 + tone * .4 ); g = mix( g, vec3( .30, .42, .14 ), smoothstep( .54, .60, sp ) * .34 ); g *= mix( 1., .22 + 1.2 * smoothstep( .85, .2, near ), smoothstep( .5, .1, max( w.x, w.y ) * 4.2 ) * .9 );
 		float in2 = aa( 6.3 - m, w.x ) * aa( q.y - .9, w.y ) * aa( H - 1.2 - q.y, w.y ), slot = aa( .09 - abs( m - 6.75 ), w.x ) + aa( .07 - abs( m - 8.1 ), w.x ); wall = mix( wall, g * 1.25, in2 ); gGlow = vec3( 1., .93, .8 ) * slot * ( .7 + uNight ) * step( .9, q.y ) * step( q.y, H - 1.2 );
 		so = 1.;
 	} else if ( kd > .5 ) {

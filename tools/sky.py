@@ -37,7 +37,7 @@ def strip(name, src, dst):
     l = (a @ np.array([.2126, .7152, .0722], np.float32))[..., None]; a = np.maximum(l + (a - l) * sat, 0)
     a = np.stack([np.asarray(Image.fromarray(np.minimum(a[..., c], RANGE * 1.5)).resize((4096, 1024), Image.LANCZOS)) for c in range(3)], -1)
     v = np.clip(a / RANGE, 0, 1); v = np.where(v <= .0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - .055) * 255 + np.random.default_rng(1).uniform(-.5, .5, a.shape)
-    out = os.path.join(dst, name + '.jpg'); Image.fromarray(np.clip(np.round(v), 0, 255).astype(np.uint8)).save(out, quality=84, optimize=True)
+    out = os.path.join(dst, name + '.jpg'); Image.fromarray(np.clip(np.round(v), 0, 255).astype(np.uint8)).save(out, quality=93, subsampling=0, optimize=True)
     lo, hi = [int(1024 * (1 - (e + 2) / 92)) for e in (1, 7)]
     print(name, os.path.getsize(out), 'horizon', np.round(a[hi:lo].mean((0, 1)), 3).tolist(), 'toward the sun', np.round(a[hi:lo, 1600:2500].mean((0, 1)), 3).tolist(), 'median', round(float(np.median(a @ np.array([.2126, .7152, .0722]))), 3))
 

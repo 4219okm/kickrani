@@ -41,6 +41,7 @@ import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
 import { thin } from './thin.js';
 import * as CROWD from './crowd.js';
+import * as SHADE from './shade.js';
 import * as ROAD from './roads.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
@@ -127,7 +128,7 @@ const clockText = t => { let i = 0; while (i < CLK.length - 2 && CLK[i + 1][0] <
 
 /* ================= renderer & post ================= */
 const R = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false });
-R.info.autoReset = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1;
+GFX.ownAlpha(R.getContext()); R.info.autoReset = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const BASEPR = Math.min(devicePixelRatio || 1, MOB ? 1.5 : 1.75);
 R.setPixelRatio(BASEPR);
@@ -147,10 +148,10 @@ const stars = (() => {
   const g = new THREE.BufferGeometry(), p = [], c = [];
   for (let i = 0; i < 260; i++) { const a = fxRnd(0, 6.28), e = Math.asin(fxRnd(.27, 1)), r = 1500, k = Math.pow(Math.random(), 3) * .85 + .15, w = fxRnd(-.12, .12); p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); c.push(k * (1 + w), k, k * (1 - w)); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  const s = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  const s = new THREE.Points(g, new THREE.PointsMaterial({ map: TX.glow('255,255,255', 32, 1.6), vertexColors: true, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   s.renderOrder = -2; scene.add(s); return s;
 })();
-const moon = new THREE.Mesh(new THREE.CircleGeometry(17, 32), new THREE.MeshBasicMaterial({ color: 0xfff8e8, fog: false, transparent: true, opacity: 0, toneMapped: false }));
+const moon = new THREE.Mesh(new THREE.PlaneGeometry(38, 38), new THREE.MeshBasicMaterial({ map: TX.moon(), color: 0xfff8e8, fog: false, transparent: true, opacity: 0, toneMapped: false }));
 scene.add(moon);
 
 // scene -> (occlusion, light shafts, bloom) -> one film pass to the screen: see gfx.js
@@ -250,7 +251,7 @@ function groundPlane(x0, x1, y, set, tileM, extra = {}) {
 let roadMat, marksMat, bikeMat, walkMat;
 function buildGround() {
   const road = groundPlane(TX.ROAD_L, TX.ROAD_L + TX.ROAD_W, 0, asphalt, 6, { color: 0x9a9a9a, normalScale: new THREE.Vector2(.8, .8) });
-  roadMat = road.material;
+  roadMat = road.material; roadMat.color.setScalar(1.35);
   const grime = TX.roadGrime(); grime.repeat.set(1, PLANE_L / 24); scrollers.push({ t: grime, per: 1 / 24 });
   roadMat.aoMap = grime; roadMat.aoMapIntensity = 1;
   const mk = TX.roadMarkings(); mk.repeat.set(1, PLANE_L / TX.MARK_TILE); scrollers.push({ t: mk, per: 1 / TX.MARK_TILE });
@@ -815,8 +816,15 @@ function thinDyn(o) {
   const l = []; o.g.traverse(m => { const g = m.geometry; if (!m.isMesh || !g.index || g.index.count < 1500 || g.userData.own) return; l.push([m, g]); if (!thinned.has(g)) { thinned.add(g); THINJ.push(g); } });
   if (l.length) { o.thin = l; o.lod = 0; o.near = NEARK * (o.g.userData.len ? 2.6 : o.t === 'item' ? .8 : 1.15); }
 }
+// the sun's shadow of whoever moves, laid on the ground where the shadow map leaves them out (js/shade.js): on a phone everybody, else the far traffic and the crowd
+function sunShades(look) {
+  const sh = QUAL[QL][1], day = (1 - look.nightK) * clamp(sunDir.y * 7, 0, 1) * (1 - weatherK.cloud * .85) * (P.indoor ? 0 : 1);
+  SHADE.begin(_v.copy(sunDir).setY(Math.max(.22, sunDir.y)).normalize(), AIR.high || cine ? 0 : .8 * day); if (sh === 1 || sh === 2 && (mode !== 'play' || CR.busy)) return;
+  if (rider && !P.walk && mode !== 'lobby') SHADE.put(rider.root.position.x, P.gy, rider.root.position.z, P.yaw, .25, .56, 1.78, Math.max(0, rider.root.position.y - P.gy), 2);
+  for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
+}
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
-const CROWDENV = { on: true, night: 0, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d),
+const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d),
   clear(x, d, r) {
     const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
     if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1);
@@ -1056,7 +1064,8 @@ const rnData = []; for (let i = 0; i < RN; i++) rnData.push({ x: rnd(-25, 25), y
 const sparkGeo = new THREE.BufferGeometry(); const SPK = 420; const spkPos = new Float32Array(SPK * 3), spkVel = new Float32Array(SPK * 3), spkLife = new Float32Array(SPK);
 const spkCol = new Float32Array(SPK * 3).fill(1); sparkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(spkCol, 3));
 const softDot = TX.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64);
-const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot, vertexColors: true, size: .1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot, vertexColors: true, size: .055, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+sparks.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min( gl_PointSize, scale * .008 );\n\t#include <logdepthbuf_vertex>'); };   // glowing grains, however near the lens
 sparks.frustumCulled = false; scene.add(sparks); let spkI = 0;
 // the ring of dust a hard landing drives out over the ground: soft on both sides
 const dustRing = new THREE.Mesh(new THREE.RingGeometry(.35, 1, 40, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfc6b6, transparent: true, opacity: 0, depthWrite: false, vertexColors: true, side: THREE.DoubleSide })); dustRing.visible = false; dustRing.renderOrder = 3; scene.add(dustRing);
@@ -1066,7 +1075,7 @@ function burst(x, y, z, n, spread, col) {
   _sc.set(col || 0xffc070);
   for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkCol[k * 3] = _sc.r; spkCol[k * 3 + 1] = _sc.g; spkCol[k * 3 + 2] = _sc.b; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread; spkLife[k] = fxRnd(.3, .7); }
 }
-const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .09, transparent: true, opacity: .45, depthWrite: false }));
+const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .05, transparent: true, opacity: .3, depthWrite: false }));
 const SPR = 300, sprPos = new Float32Array(SPR * 3), sprVel = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR); let sprI = 0;
 spray.geometry.setAttribute('position', new THREE.BufferAttribute(sprPos, 3)); spray.frustumCulled = false; scene.add(spray);
 
@@ -1880,7 +1889,7 @@ function stepIn(dt) {
 const M_REFL = { w: null, r: null };
 { const t = TX.streak(); M_REFL.w = new THREE.MeshBasicMaterial({ map: t, color: 0xfff0d8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true });
   M_REFL.r = M_REFL.w.clone(); M_REFL.r.color.set(0xff2a30); }
-const reflGeo = new THREE.PlaneGeometry(.55, 7).rotateX(-Math.PI / 2).translate(0, 0, 3.5);
+const reflGeo = new THREE.PlaneGeometry(.42, 2.8).rotateX(-Math.PI / 2).translate(0, 0, 1.4);
 function addReflections(g) {
   const u = g.userData; u.refl = [];
   const add = (f, mat) => {
@@ -1924,8 +1933,8 @@ function updateLook(dt, rdt) {
   { const tw = clamp(1 - Math.abs(ds.el + 3) / 8, 0, 1), ag = clamp(1 - Math.abs(ds.el + 1) / 7, 0, 1), ng = smooth(clamp((-ds.el - 6) / 8, 0, 1)), k = 1 - cl * .6;
     SU.glow.value.setRGB((.1 * tw + .03 * ng) * k, (.16 * tw + .045 * ng) * k, (.34 * tw + .09 * ng) * k); SU.aft.value.setRGB(.9 * ag * k, .38 * ag * k, .12 * ag * k); }
   sky.position.copy(cam.position);
-  stars.position.copy(cam.position); stars.material.opacity = (sp ? clamp((nightK - .4) / .5, 0, 1) * (sp.stars ?? 1) : nightK) * (1 - cl * .8);
-  moon.position.copy(cam.position).add(_v.set(-.16, .5, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - cl * .7);
+  stars.position.copy(cam.position); stars.material.opacity = (sp ? clamp((nightK - .4) / .5, 0, 1) * (sp.stars ?? 1) : nightK) * (1 - smooth(clamp((cl - .15) / .45, 0, 1)));   // no star shows through a closed sky
+  moon.position.copy(cam.position).add(_v.set(-.16, .5, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - smooth(clamp((cl - .2) / .5, 0, 1)));
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
   scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 230, rainAmt);
   if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 700, a); scene.fog.far = lerp(scene.fog.far, 15000, a); }
@@ -1944,7 +1953,7 @@ function updateLook(dt, rdt) {
   for (const [i, l] of inLights.entries()) { l.intensity = indoorK > .02 ? indoorK * 26 : 0; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6));
-  R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
@@ -1964,7 +1973,7 @@ function updateLook(dt, rdt) {
     else m.emissiveIntensity = .03 + lampOn * .85;
   }
   for (const m of CITY.night.glows) { m.opacity = lampOn * .5; m.visible = lampOn > .01; }
-  for (const m of CITY.night.pools) { m.opacity = lampOn * .3; m.visible = lampOn > .01; }
+  for (const m of CITY.night.pools) { m.opacity = lampOn * .2; m.visible = lampOn > .01; }
   for (const m of CITY.night.cones) { m.uniforms.k.value = lampOn * (.07 + rainAmt * .2); m.visible = lampOn > .01; }
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
@@ -1976,11 +1985,10 @@ function updateLook(dt, rdt) {
   bloom.strength *= 1 - indoorK * .75; bloom.threshold = lerp(bloom.threshold, 1, indoorK);
   // wet road
   GFX.GROUND.wet.value = wet;
-  roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(1.35, .7, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
-  walkMat.roughness = lerp(1, .55, wet); bikeMat.roughness = lerp(1, .5, wet);
+  roadMat.envMapIntensity = lerp(1, 1.5, wet);   // darker and smoother: every ground material does that by itself (GFX.uneven)
   // flares on vehicles at night
   const lightsOn = lampOn > .05 || rainAmt > .3, reflK = wet * Math.max(lampOn, rainAmt * .7);
-  M_REFL.w.opacity = reflK * .55; M_REFL.r.opacity = reflK * .7;
+  M_REFL.w.opacity = reflK * .26; M_REFL.r.opacity = reflK * .24; HO.dusk(lampOn);
   for (const o of dyn) {
     const u = o.g.userData;
     if (Array.isArray(u.head)) for (const f of u.head) { f.visible = lightsOn; f.material.opacity = Math.max(lampOn, rainAmt * .6); }
@@ -2077,7 +2085,7 @@ function airOpen() {   // before the title shows: the city as it looks from the 
   if (!CITYSKY || TW.active()) return; updateLook(0, 0); CITYSKY.buildAir(sunDir); AIR.k = 1; AIR.t = -1;
   CITYSKY.root.traverse(o => o.layers.enable(1)); for (const o of [sky, stars, moon, SKYFX.clouds, hemi, sun, sun.target]) o.layers.enable(1);
 }
-function airDone() { if (!AIR.k) return; AIR.k = 0; AIR.t = -1; AIR.h = 0; cam.layers.enableAll(); cam.near = .15; cam.far = 2200; SKYFX.clouds.scale.setScalar(1); SKYFX.hills.visible = true; { const free = CITYSKY.dropAir(); if (free) Promise.all(COMPILING).then(free); } document.body.classList.remove('diving'); }
+function airDone() { if (!AIR.k) return; AIR.k = 0; AIR.high = false; AIR.t = -1; AIR.h = 0; cam.layers.enableAll(); cam.near = .15; cam.far = 2200; SKYFX.clouds.scale.setScalar(1); SKYFX.hills.visible = true; { const free = CITYSKY.dropAir(); if (free) Promise.all(COMPILING).then(free); } document.body.classList.remove('diving'); }
 const airSkip = () => { if (diving() && AIR.t < DIVE_GO - .5) AIR.t = DIVE_GO - .5; };
 // where the camera hangs over the city on the title: round the station, slowly, seen from the south-east (east = +x, north = -z)
 function airTitle(want, look) {
@@ -2537,7 +2545,7 @@ function drawFrame(dt, rdt) {
   STREAM.tick(dist + viewZ, T, mode === 'play' ? dt : rdt, sun, mode === 'play');
   speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
-  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
+  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : wet * (1 - indoorK) * (AIR.k ? 0 : 1); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
   FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
@@ -2549,7 +2557,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  thinTick(); ROAD.flow(dist, odt, TW.active()); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -2587,7 +2595,7 @@ Promise.all(loads).then(async () => {
   if (AS.tufts) CITY.setTufts(...AS.tufts);
   if (AS.trees) CITY.setTrees(...AS.trees);
   PR.build({ tex: { grass, planks, asphalt, brick, ...cafeTex }, uneven: GFX.uneven });
-  CROWD.init({ scene, mob: MOB });
+  CROWD.init({ scene, mob: MOB }); SHADE.init(scene);
   rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();

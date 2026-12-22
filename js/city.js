@@ -105,7 +105,7 @@ export function initCity(aniso) {
   C.lampHead = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, emissive: 0xfff0d0, emissiveIntensity: 0, roughness: .3, metalness: .5 });
   night.mats.push(C.lampHead); C.lampHead.userData.lamp = 1;
   C.glowTex = TX.flare();
-  C.poolTex = TX.radial('rgba(255,214,150,1)', 'rgba(255,214,150,0)');
+  C.poolTex = TX.glow('255,208,146', 256, 2.4);
   C.glowMat = new THREE.SpriteMaterial({ map: C.glowTex, color: 0xffe2b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   C.poolMat = new THREE.MeshBasicMaterial({ map: C.poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 });
   night.glows.push(C.glowMat); night.pools.push(C.poolMat);
@@ -340,7 +340,7 @@ export function drawBatched(list, cam, sun) {
   const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .02, 1.4); q.userData.shared = 1; return q; });
   const lit = C.poolMat.visible;   // after dark: the lights' glows, pools and cones
   {   // and the crowns by them
-    LAMP_ON.value = lit ? 3.4 * C.poolMat.opacity / .3 : 0;
+    LAMP_ON.value = lit ? 3.4 * C.poolMat.opacity / .2 : 0;
     if (lit) {
       const near = []; for (const o of list) { const l = o.userData.lamp; if (l && o.position.z < 14 && o.position.z > -110) near.push(o); }
       near.sort((a, b) => Math.abs(a.position.z + 8) - Math.abs(b.position.z + 8));
@@ -508,7 +508,7 @@ function lampParts(dir, k) {
   const { body, lx } = k;
   Object.assign(k, { far: thin(body, .2, .02),
     glow: G('lglow', () => new THREE.PlaneGeometry(1, 1)),
-    pool: G('lpool', () => new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2)), cone: G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)),
+    pool: G('lpool', () => new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2)), cone: G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)),
     banGeo: G('lbl0.6x1.6', () => { const q = new THREE.PlaneGeometry(.6, 1.6); q.userData.shared = 1; return q; }),   // labelMesh's own plane for a banner
     ban: [new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(-dir * .35, 5.2, 0), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-dir * .37, 5.2, 0)]
   });

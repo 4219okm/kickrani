@@ -413,6 +413,14 @@ export function glow(rgb = '255,255,255', size = 256, pow = 3) {
   });
 }
 
+// the full moon: a pale disc, its darker seas, a rim that softens
+export function moon(size = 128) {
+  return canvasTex(size, size, (g, w, h) => {
+    const c = w / 2, r = w * .42; g.save(); g.beginPath(); g.arc(c, c, r, 0, 7); g.clip(); g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, w, h);
+    for (const [x, y, q, a] of [[-.32, -.3, .3, .34], [.02, -.34, .24, .3], [.28, -.2, .22, .32], [.42, .02, .18, .26], [-.5, .06, .3, .26], [-.2, .12, .26, .22], [.12, -.06, .2, .2], [-.1, .5, .16, .1]]) { const e = g.createRadialGradient(c + x * r, c + y * r, 0, c + x * r, c + y * r, q * r * 1.25); e.addColorStop(0, `rgba(112,116,128,${a})`); e.addColorStop(.6, `rgba(120,122,134,${a * .7})`); e.addColorStop(1, 'rgba(130,130,140,0)'); g.fillStyle = e; g.fillRect(0, 0, w, h); }
+    const e = g.createRadialGradient(c, c, r * .7, c, c, r); e.addColorStop(0, 'rgba(90,96,120,0)'); e.addColorStop(1, 'rgba(90,96,120,.34)'); g.fillStyle = e; g.fillRect(0, 0, w, h); g.restore();
+  });
+}
 export function flare() {
   return canvasTex(256, 256, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);

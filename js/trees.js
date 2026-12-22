@@ -75,7 +75,7 @@ export function leafMat(map, alpha, nor, tint, wind) {
   m.alphaToCoverage = true; m.normalScale.set(.85, .85);
   m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: alpha, alphaTest: .4, side: THREE.DoubleSide });
   const LB = THREE.ShaderChunk.lights_fragment_begin, cut = LB.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), head = LB.slice(0, cut), tail = LB.slice(cut).replace('RE_Direct( directLight,', `{ float thr = saturate( dot( geometryViewDir, - directLight.direction ) ), wrap = saturate( .35 - .65 * dot( geometryNormal, directLight.direction ) );
-			reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .7 + wrap * .34 ) * RECIPROCAL_PI * vColor.r; }
+			reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .5 + wrap * .22 ) * RECIPROCAL_PI * vColor.r; }
 		RE_Direct( directLight,`);
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = wind; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;
@@ -101,6 +101,7 @@ export function leafMat(map, alpha, nor, tint, wind) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .74, .42 ) * vLamp * vColor.r;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
       { vec2 tq = vAlphaMapUv * ${map.image.width.toFixed(1)}, qx = dFdx( tq ), qy = dFdy( tq ); diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .32; }`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= .45; material.specularF90 = .3;')   // a matt leaf: against the sun the full sheen turned whole crowns white
       .replace('#include <lights_fragment_begin>', head + tail);
   };
   m.customProgramCacheKey = () => 'scanleaf';
