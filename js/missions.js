@@ -25,13 +25,13 @@ export const MISSIONS = [
     ramps: [2700, 3250, 3800],   // a ramp in the middle lane, a bus standing 22 m past it, a golden-cup ring over the bus
     tod: .52, weather: 'cloudy', sky: 'late-summer-evening', bay: 1, traffic: 1, clock: null,
     medals: { dev: 48.1, gold: 50.5, silver: 57.7, bronze: 67.3 } },   // node tools/medals.cjs 1-3 (bot 48.1 s)
-  { id: '1-4', zone: 'pangyo', seed: 1401,
+  { id: '1-4', zone: 'pangyo', seed: 1403,
     name: { ko: '골든 커피', en: 'Golden Coffee' },
     brief: { ko: '위험한 길 위의 황금 컵! 3개면 완료, 5개 모두 모으면 배지. 컵 하나에 1초 단축.', en: 'Golden cups on a dangerous road! Three to finish, all five for the badge. Each cup takes 1 s off.' },
     d0: 4300, d1: 6450, handoffs: [],   // the end of the stream trail, then the Techno Valley road in thick traffic
     cups: { at: [[4450, 0], [4700, -1], [5150, 0], [5500, 3], [5850, -3]], need: 3, badge: 5 },   // [distance, metres from the course centre]
     tod: .56, weather: 'clear', sky: 'equinox-gold', traffic: 1.4, clock: null,
-    medals: { dev: 45, gold: 47.2, silver: 54, bronze: 63 } },   // node tools/medals.cjs 1-4 (bot 44.97 s)
+    medals: { dev: 45, gold: 47.2, silver: 54, bronze: 63 } },   // node tools/medals.cjs 1-4 (bot 44.97 s; since the smaller buses came another seed: 44.12 s with 4 cups)
   { id: '1-5', zone: 'pangyo', seed: 1501,
     name: { ko: '출근 러시', en: 'Rush Hour' },
     brief: { ko: '30초 안에! PERFECT는 5초, GOOD은 3초를 벌어 줍니다. 시계가 0이 되면 실패.', en: '30 seconds! A PERFECT earns 5 s, a GOOD 3 s. When the clock hits zero, you fail.' },

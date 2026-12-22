@@ -38,8 +38,8 @@ function blinkers(g) {
 
 export function createFeatures(c) {
   let def = null, run = null, pieces = [], group = null, clockEl = null;
-  const busAt = (D, x, v, route) => {   // a bus of our own in the moving things, its middle at course distance D
-    const g = ACT.bus(route); blinkers(g); g.position.set(x, 0, c.dist - D);
+  const busAt = (D, x, v, route, line) => {   // a bus of our own in the moving things, its middle at course distance D
+    const g = ACT.bus(route, line); blinkers(g); g.position.set(x, 0, c.dist - D);
     return c.addDyn({ g, t: 'bus', v, x, tx: x, lc: 0, mf: 1 });
   };
   const own = (o, D, x, y) => { group.add(o); c.warm(o); o.userData.D = D; o.position.set(x, y, c.dist - D); return o; };
@@ -50,7 +50,7 @@ export function createFeatures(c) {
   function begin(d, r) {
     end(); def = d; run = r; group = new THREE.Group(); c.scene.add(group);
     const CO = c.CO;
-    for (const at of d.stopBuses || []) pieces.push({ k: 'stop', stopD: at, o: null, done: false });
+    for (const [i, at] of (d.stopBuses || []).entries()) pieces.push({ k: 'stop', line: i % 2 ? 'seat' : 'city', stopD: at, o: null, done: false });
     for (const D of d.ramps || []) {
       const ramp = own(ACT.ramp(), D, CO.px(D), CO.py(D)), bD = D + 22, hoop = own(goldHoop(), bD, CO.px(bD), CO.py(bD) + 5.1);
       pieces.push({ k: 'ramp', D, ramp, used: false }, { k: 'parked', D: bD, x: CO.px(bD), o: null }, { k: 'hoop', D: bD, hoop, got: false, z: -1e9 });
@@ -67,7 +67,7 @@ export function createFeatures(c) {
     for (const p of pieces) {
       if (p.k === 'stop') {   // 1-2: the bus serving the stop 60 m past each post
         if (p.done) continue;
-        if (!p.o) { if (p.stopD - dist < 330 && p.stopD - dist > 80) { p.s = { D: p.stopD - 40, v: 8, phase: 'drive', wait: 0 }; p.o = busAt(p.s.D, 0, 8); } continue; }
+        if (!p.o) { if (p.stopD - dist < 330 && p.stopD - dist > 80) { p.s = { D: p.stopD - 40, v: 8, phase: 'drive', wait: 0 }; p.o = busAt(p.s.D, 0, 8, null, p.line); } continue; }
         if (!alive(p.o)) { p.o = null; if (p.stopD < dist + 80) p.done = true; continue; }   // gone with a fall: set out again when the rider comes back
         const o = p.o; p.s.D = dist - o.g.position.z; p.s.v = o.v;
         const e = stopBus(p.s, p.stopD, dt);

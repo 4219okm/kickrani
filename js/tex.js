@@ -417,11 +417,12 @@ export function flare() {
   });
 }
 
-// Gyeonggi red express bus livery (one side, 12 m)
-export function busSide(route) {
+// a bus's livery (one side, 12 m): the red express, or the line's own colours (BUSES in actors.js)
+export function busSide(route, B = {}) {
+  const css = x => '#' + x.toString(16).padStart(6, '0');
   const t = canvasTex(1024, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, '#e2283a'); gr.addColorStop(1, '#b8121f');
+    gr.addColorStop(0, B.top != null ? css(B.top) : '#e2283a'); gr.addColorStop(1, B.low != null ? css(B.low) : '#b8121f');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = '#f4f4f4'; g.fillRect(0, h * .78, w, h * .06);
     g.fillStyle = '#2a2d33'; g.fillRect(0, h * .9, w, h * .1);
@@ -429,7 +430,7 @@ export function busSide(route) {
     g.fillStyle = '#16171a';
     for (const x of [.17, .78]) { g.beginPath(); g.arc(w * x, h, h * .26, Math.PI, 0); g.fill(); }
     g.fillStyle = '#fff'; g.font = '700 30px "Noto Sans KR",sans-serif'; g.textAlign = 'left';
-    g.fillText('경기 광역급행', w * .32, h * .73);
+    g.fillText(B.name ? B.name + '버스' : '경기 광역급행', w * .32, h * .73);
     g.font = '400 48px "Black Han Sans",sans-serif'; g.fillText(route, w * .6, h * .73);
   });
   // advertisement strip on the lower body panel

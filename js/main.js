@@ -692,7 +692,7 @@ function autoDrive(cx, hw, vLat, dt) {
     let off = o.path ? o.off : null;
     if (o.path && o.offT != null) { slack += Math.abs(o.offT - o.off) / 2; off = (o.off + o.offT) / 2; }
     else if (!o.path && o.bell && typeof xAt === 'number' && o.x != null && Math.abs(o.x - x0) > .05) { slack += Math.abs(o.x - x0) / 2; xAt = (o.x + x0) / 2; }
-    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : g.userData.h || D[2], !!o.path, false);
+    put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, tall(o), !!o.path, false);
   }
   for (const o of scenery) {
     const cs = o.userData.cols; if (!cs || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
@@ -722,9 +722,11 @@ function autoDrive(cx, hw, vLat, dt) {
   // steer at the pace of the planned route (its first step), easing the rider onto the centre of its cell meanwhile.
   // Sideways speed follows the stick with a lag (longer in the rain): ask for as much more as cancels it, so the rider is where the plan expects
   const want = (U[1] - U[0]) / DT + (U[0] - u0) * 6;
-  return clamp(P.vx + (want - P.vx) / steerLag(dt, false), -vLat, vLat);
+  return clamp(P.vx + (want - P.vx) / autoLag(dt), -vLat, vLat);
 }
 const WSOLID = { cone: 1, fence: 1, jersey: 1, kiosk: 1, planter: 1, waiting: 1 };
+// how high a moving thing reaches: a private car and a bus as high as their models
+const tall = o => { const u = o.g.userData; return u.kind === 'bus' ? u.h || 3.4 : o.t === 'bus' ? 3.4 : u.h || DIM[o.t][2]; };
 const DIM = { car: [.95, 2.4, 1.5], bus: [1.3, 6, 3.6], taxi: [.95, 2.4, 1.5], bike: [.4, 1, 1.7], gorani: [.65, .3, 1.3], ped: [.3, .3, 1.8], cone: [.25, .25, .8], fence: [2.85, .15, 1.2], jersey: [2.4, .35, .85], walker: [.3, .3, 1.8], waiting: [.3, .3, 1.8], pwalk: [.3, .3, 1.8], kiosk: [.75, .5, 2.4], planter: [.75, .75, 2.0], oncoming: [.95, 2.4, 1.5], robot: [.3, .38, .9], dog: [.12, .25, .42], cyclist: [.35, 1, 1.75] };
 function bakeVehicle(g) {
   const u = g.userData, ex = new Set();
@@ -744,8 +746,8 @@ function spawnTraffic(ours, z = SP, lane) {
   if (TW.active() || CR.busy) return null;
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
-    const isBus = sim.rand() < .14, isTaxi = !isBus && sim.rand() < .25;
-    const g = isBus ? ACT.bus() : ACT.car({ taxi: isTaxi, color: isTaxi ? 0xe8e4dc : undefined });
+    const bu = sim.rand() / .14, isBus = bu < 1, isTaxi = !isBus && sim.rand() < .25;
+    const g = isBus ? ACT.bus(null, ACT.busKind(bu)) : ACT.car({ taxi: isTaxi, color: isTaxi ? 0xe8e4dc : undefined });
     let l = lane ?? pick(LANES);
     if (lane === undefined && !spotFree(l, z - 10, z + 10, 1.2)) { l = LANES.find(x => spotFree(x, z - 10, z + 10, 1.2)); if (l === undefined) return null; }
     // a bus in the right lane before a curb onto (or off) the right sidewalk is a trap: the path narrows into its lane and it is too tall to jump
@@ -753,9 +755,9 @@ function spawnTraffic(ours, z = SP, lane) {
     g.position.set(l, 0, z);
     return addDyn({ g, t: isBus ? 'bus' : isTaxi ? 'taxi' : 'car', v: isBus ? rnd(7, 10) : rnd(9, 15), x: l, tx: l, lc: 0 });
   }
-  const isBus = sim.rand() < .2;
+  const bu = sim.rand() / .2, isBus = bu < 1;
   if (CO.crossNear(dist)) return null;
-  const g = isBus ? ACT.bus() : ACT.car({});
+  const g = isBus ? ACT.bus(null, ACT.busKind(bu)) : ACT.car({});
   g.rotation.y = Math.PI; const l = pick([-6, -9, -12]); g.position.set(l, 0, z);
   return addDyn({ g, t: 'oncoming', v: -rnd(12, 19), x: l });
 }
@@ -968,7 +970,7 @@ let fullNoted = false;   // the "boost ready" line has been shown for this fill 
 let weather = 'clear', wet = 0, rainAmt = 0, cloudAmt = .2, weatherNext = 900, thunderT = 0;
 let nextObs = 0, nextItem = 0, nextOncoming = 0, nextOurs = 0;
 let best = 0; try { best = +localStorage.getItem('kickrani-best3') || 0; } catch (e) { }
-const P = { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, steer: 0, brake: 0, cx: 0, gy: 0, yaw: 0, indoor: false, walk: false };
+const P = { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, steer: 0, brake: 0, cx: 0, ax: 0, vxWas: 0, ex: 0, sv: 0, sa: 0, gy: 0, yaw: 0, indoor: false, walk: false };
 let rider = null, lobbyNear = null, lobbyBusy = false;
 const camPos = new THREE.Vector3(0, 2, 5), camLook = new THREE.Vector3();
 
@@ -1078,7 +1080,7 @@ function start(d0) {
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = .35; combo = 0; comboT = 0; slow = 0; pops = [];
-  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
+  weather = 'clear'; weatherNext = 1300; Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60;
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu'); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -1086,6 +1088,7 @@ function start(d0) {
 }
 const REASON = {
   car: ['승용차 추돌', '판교역로 출근길 정체를 얕봤어요.'], taxi: ['택시 끼어들기', '깜빡이 켜는 순간 이미 늦었다.'], bus: ['광역버스와 충돌', '빨간 버스는 양보하지 않는다.'],
+  bus_city: ['시내버스와 충돌', '정류장마다 서는 버스, 미리 옆으로 비켜 가세요.'], bus_seat: ['좌석버스와 충돌', '버스 뒤에 바짝 붙으면 피할 틈이 없어요.'], bus_village: ['마을버스와 충돌', '작아도 버스는 버스다.'],
   bike: ['배달 오토바이 역주행', '점심시간 판교의 배달 전쟁.'], gorani: ['고라니 출몰!', '옆에서 뛰어든 고라니와 정면충돌. 진짜 킥라니가 되었다.'],
   ped: ['무단횡단 직장인', '폰 보며 건너던 개발자를 못 봤어요.'], cone: ['라바콘 직격', '공사 중인 판교 도로.'], fence: ['공사 펜스 충돌', '점프했어야 했는데.'], jersey: ['방호벽 충돌', '콘크리트는 이길 수 없다.'],
   batt: ['배터리 방전', '오늘은 걸어서 출근합니다.'],
@@ -1139,7 +1142,7 @@ function crash(r, o) {
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
   const m = Math.floor(dist), s = Math.floor(score), nb = s > best;
   if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
-  const RR = REASON[r] || REASON.car;
+  const RR = r === 'bus' && o && o.g && REASON['bus_' + o.g.userData.bus] || REASON[r] || REASON.car;
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
   $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
   $('best').textContent = L(nb ? '최고 기록 갱신!' : `최고 기록 ${best.toLocaleString()}점`);
@@ -1150,7 +1153,21 @@ function crash(r, o) {
 /* ================= simulation ================= */
 const _v = new THREE.Vector3();
 // share of the gap between the wanted and the current sideways speed that closes in one step (slower in the rain, and softer under a player's hand)
-const steerLag = (dt, input) => Math.min(1, dt * (wet > .5 ? (input ? 6 : 8) : (input ? 14 : 20)));
+// Steering has weight: what is asked for is a sideways speed, and the scooter gets there through a push that builds up and dies
+// away (critically damped), as something does that has to be leaned over first. STEER: how quick (1/s), less in the rain
+const steerW = () => wet > .5 ? 10 : 15;
+function steerTo(vx, dt) {
+  if (P.vx !== P.vxWas) P.ax = 0;   // stopped by a kerb, a fall, a new start: the push is gone with it
+  const w = steerW(); P.ax += (w * w * (vx - P.vx) - 2 * w * P.ax) * dt; P.vx += P.ax * dt; P.vxWas = P.vx;
+  P.ex *= Math.exp(-8 * dt); P.sv = P.vx; P.sa = P.ax;   // drawn where it is
+}
+// TEMP(dev) the auto-drive picks its way a cell at a time and has to be exact, so its steering answers at once, in small steps that
+// showed as jerks. It rides like that, but is drawn following itself in one line, off by a hand's breadth or so (P.ex) in a quick swerve
+const autoLag = dt => Math.min(1, dt * (wet > .5 ? 8 : 20));
+function autoTo(vx, dt) {
+  P.vx += (vx - P.vx) * autoLag(dt); P.ax = 0; P.vxWas = P.vx;
+  const w = 15; P.sa = -w * w * P.ex + 2 * w * (P.vx * .5 - P.sv); P.sv += P.sa * dt; P.ex = clamp(P.ex + (P.sv - P.vx) * dt, -.3, .3);
+}
 // cruising speed at distance d: the base pace grows with distance; off-road sections ease it instead of braking hard
 // (their cap grows with the base speed, is read far enough ahead to start slowing early, and is approached gently)
 function cruise(d, v) {
@@ -1196,7 +1213,7 @@ const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, 
   begin(def, retry) {
     if (retry) {   // back at the start in a blink: no banner, no swoop, the event's traffic as on its first try
       dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; combo = 0; comboT = 0; banner = 0; warnT = 0;
-      Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
+      Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, ax: 0, ex: 0, sv: 0, sa: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
       dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; camIntro = CAM_IN;
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
     }
@@ -1234,7 +1251,7 @@ function doFall() {
   const c = CO.px(dist), half = Math.max(.6, CO.phw(dist) - .6);
   const away = ox == null ? 0 : P.x >= ox ? .3 : -.3, x = Math.min(c + half, Math.max(c - half, P.x + away));
   speed = 0; boost = 0; combo = 0; comboT = 0;
-  Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, steer: 0, inv: .8, down: .8 });
+  Object.assign(P, { x, cx: x, vx: 0, vy: Math.min(P.vy, 0), lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, inv: .8, down: .8 });
   shake = .6; hitFx = .6; A.SFX.crash(); pop('넘어짐 +3초', '#ff5a6e');
 }
 function finishMission() {
@@ -1385,10 +1402,10 @@ function stepIn(dt) {
   P.hold = input !== 0 && input === P.steer ? (P.hold || 0) + dt : 0; P.steer = input;
   const hk = Math.min(1, P.hold / .5), ramp = .34 + .66 * hk * hk * (3 - 2 * hk);
   const vLat = P.walk ? 2.6 : clamp(2.2 + hw * .9, 3.6, 5.8);
-  let targetVx = input * vLat * ramp;
-  if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx)) * 6, -vLat, vLat);
-  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vLat, dt); } // TEMP(dev)
-  P.vx += (targetVx - P.vx) * steerLag(dt, input);
+  let targetVx = input * vLat * ramp, self = false;
+  if (touch && touch.steerX !== undefined) targetVx = clamp((touch.steerX - (P.x - cx) - P.vx * .06) * 6, -vLat, vLat);   // eases up a moment before it is there
+  if (auto && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vLat, dt); self = true; } // TEMP(dev)
+  self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
   const wall = sg.bridge || sg.indoor;
@@ -1398,7 +1415,8 @@ function stepIn(dt) {
   if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   if (P.walk) { /* bounds handled above */ } else if (P.x - cx > hw) { if (P.vx > 3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x + .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.min(P.vx, 0); P.x = Math.max(cx + hw, P.x - 9 * dt); }
   if (!P.walk && P.x - cx < -hw) { if (P.vx < -3) { shake = .25; wall ? A.SFX.block() : A.SFX.land(); burst(P.x - .3, P.gy + .4, 0, 12, 1.5); } P.vx = Math.max(P.vx, 0); P.x = Math.min(cx - hw, P.x + 9 * dt); }
-  P.lean += ((P.walk ? 0 : -P.vx * .04) - (P.walk ? 0 : CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 6);
+  // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
+  P.lean += ((P.walk ? 0 : clamp(-P.sv * .05 - P.sa * .009, -.42, .42) - CO.slopeX(dist + 6) * speed * .02) - P.lean) * Math.min(1, dt * 16);
   // vertical (P.y is the height above the course surface)
   P.vy -= 20 * dt; P.y += P.vy * dt;
   if (P.y <= 0) { if (P.air) { A.SFX.land(); shake = Math.max(shake, Math.min(.35, -P.vy * .04)); burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = 0; P.vy = 0; P.air = false; P.jumps = 0; }
@@ -1503,7 +1521,7 @@ function stepIn(dt) {
       const veh = g.userData.len && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus' || o.t === 'oncoming');
       const hz = veh ? g.userData.len / 2 : D[1];
       const hxw = veh ? g.userData.w / 2 : D[0];
-      const y0 = g.position.y, y1 = y0 + (o.t === 'bus' || g.userData.kind === 'bus' ? 3.4 : g.userData.h || D[2]);
+      const y0 = g.position.y, y1 = y0 + tall(o);
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
       if (Math.abs(oz) < hz + .55 && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
         if (P.inv > 0) { }
@@ -1697,14 +1715,14 @@ function updateParticles(dt) {
 function updatePlayerVisual(dt, look) {
   if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root;
-  r.position.set(P.x, P.gy + P.y, 0); r.rotation.order = 'YXZ';
-  const yawT = -Math.atan(CO.slopeX(dist + 2)) - P.vx * .01; P.yaw += (yawT - P.yaw) * Math.min(1, dt * 8);
+  r.position.set(P.x, P.gy + P.y, viewZ); r.rotation.order = 'YXZ';
+  const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
   const pitch = Math.atan(CO.slopeY(dist));
   r.rotation.set((P.air ? -.06 - P.vy * .008 : -Math.min(.04, (speed - 16) * .002)) + pitch, P.yaw, P.lean);
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= (mode === 'play' ? speed : 0) * dt / .13;
   if (P.walk && !P.air) rider.walkPose(dt, speed);
   else rider.pose(dt, { lean: P.lean, airborne: P.air, boost: boost > 0, crouch: clamp((speed - 16) / 40, 0, .25) });
-  headLight.position.set(P.x, P.gy + rider.sc.head[0] + .02 + P.y, rider.sc.head[1] - .08); headLight.target.position.set(CO.px(dist + 22) + (P.x - P.cx) + P.vx * .3, CO.py(dist + 22), -22);
+  headLight.position.set(P.x, P.gy + rider.sc.head[0] + .02 + P.y, rider.sc.head[1] - .08 + viewZ); headLight.target.position.set(CO.px(dist + 22) + (P.x - P.cx) + P.vx * .3, CO.py(dist + 22), -22 + viewZ);
   rider.scooter.userData.screen.visible = true;
 }
 
@@ -1719,11 +1737,11 @@ const CAM_H = 2.1, CAM_B = 3.6;   // metres above the road and behind the rider:
 function camAside(x, y, z) {
   const out = (ox, oz, hx, hz, top) => { const r = (hx + .55) * clamp((hz + 6.7 - Math.abs(oz - z)) / 6, 0, 1); if (top > y - .2 && Math.abs(ox - x) < r) x = ox + (x >= ox ? r : -r); };
   // sizes as the hit test has them: a private car is as tall as its model (most pass under the camera, a van does not)
-  for (const o of dyn) { const D = DIM[o.t], g = o.g, u = g.userData; if (D && !o.dead) out(g.position.x, g.position.z, Math.max(D[0], (u.w || 0) / 2), u.len ? u.len / 2 : D[1], g.position.y + (o.t === 'bus' || u.kind === 'bus' ? 3.4 : u.h || D[2])); }
+  for (const o of dyn) { const D = DIM[o.t], g = o.g, u = g.userData; if (D && !o.dead) out(g.position.x, g.position.z, Math.max(D[0], (u.w || 0) / 2), u.len ? u.len / 2 : D[1], g.position.y + tall(o)); }
   for (const o of scenery) { const cs = o.userData.cols; if (cs && Math.abs(o.position.z - z) < 16) for (const c of cs) out(o.position.x + (c.x || 0), o.position.z + (c.z || 0), c.hx, c.hz, o.position.y + c.h); }
   return x;
 }
-let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0;
+let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
@@ -1740,11 +1758,11 @@ function updateCamera(dt, rdt) {
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
   // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
   const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
-  const want = _v.set(bx + camLagX * .85 - P.lean * .8, Math.max(by + 1.3, camGY + CAM_H + climb + P.y * .8 + (P.air ? .25 : 0)), back);
+  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3, camGY + CAM_H + climb + P.y * .8 + (P.air ? .25 : 0)), back);
   const look = camLook.set(ax + u * .85 + P.vx * .1, camGY * .3 + ay * .7 + 1.05 + P.y * .8, -26 - sp * 4);
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
   { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
-  if (mode === 'play') want.x = camAside(want.x, want.y, want.z);
+  if (mode === 'play') want.x = camAside(want.x, want.y, want.z + viewZ);
   if (mode === 'play' && camIntro < CAM_IN) { // the run opens on the rider's face: from the front quarter, round the side, into the chase position
     const t = smooth(clamp(camIntro / CAM_IN, 0, 1)), a = (1 - t) * 2.3, r = lerp(2.8, 5, t), lt = smooth(clamp((t - .4) / .6, 0, 1));   // eyes stay on the rider until the camera is round the side
     want.set(lerp(P.x + Math.sin(a) * r, want.x, t), lerp(P.gy + 1.3, want.y, t), lerp(Math.cos(a) * r, want.z, t));
@@ -1763,15 +1781,16 @@ function updateCamera(dt, rdt) {
   cam.fov += (fovF - cam.fov) * k(mode === 'play' && camIntro < CAM_IN ? 20 : 3.5); cam.updateProjectionMatrix();
   const snap = mode === 'play' && camIntro < CAM_IN;
   camPos.x += (want.x - camPos.x) * (snap ? 1 : k(9)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.air ? 8 : 6)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
-  if (mode === 'play' && !snap) camPos.x = camAside(camPos.x, camPos.y, camPos.z);
+  if (mode === 'play' && !snap) camPos.x = camAside(camPos.x, camPos.y, camPos.z + viewZ);
   // handheld drift + road vibration + impact shake
   const play = mode === 'play';
   const vib = play && !P.air ? .0025 + speed * .00017 + bo * .007 : 0, sh = shake * shake * .3, dr = play ? .03 + sp * .03 : .02;   // close to the road a little goes a long way
   const dx = Math.sin(T * .7) * dr + Math.sin(T * 1.9) * dr * .4, dy = Math.sin(T * 1.1 + 1) * dr * .6;
-  cam.position.set(camPos.x + dx + fxRnd(-1, 1) * (vib + sh), camPos.y + dy + fxRnd(-1, 1) * (vib + sh), camPos.z);
-  cam.lookAt(look);
+  camHum += rdt; const hx = Math.sin(camHum * 41) * .6 + Math.sin(camHum * 27 + 1) * .4, hy = Math.sin(camHum * 47 + 2) * .6 + Math.sin(camHum * 33) * .4;   // the road's hum: quick, but a swing, not noise
+  cam.position.set(camPos.x + dx + hx * vib + fxRnd(-1, 1) * sh, camPos.y + dy + hy * vib + fxRnd(-1, 1) * sh, camPos.z);
+  cam.lookAt(look); cam.position.z += viewZ;
   // yaw into the turn and roll with the lean (banking like a bike cam)
-  camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .22 - P.vx * .0013 : 0) - camRoll) * k(5);   // the horizon is across the middle now: a small bank reads as plenty
+  camYaw += (-P.vx * .007 - camYaw) * k(4); camRoll += ((play ? P.lean * .16 - P.vx * .0013 : 0) - camRoll) * k(5);   // the horizon is across the middle now: a small bank reads as plenty
   cam.rotateY(camYaw); cam.rotateZ(camRoll);
   shake = Math.max(0, shake - rdt * 1.6);
 }
@@ -2007,9 +2026,33 @@ new ResizeObserver(resize).observe(box);
 // The game runs in fixed steps of 1/60 s whatever the frame rate, so a seed gives the same ride on a 30, 60 or 144 Hz screen.
 // Each frame's real time (slowed during slow motion) goes into an accumulator; at most 8 steps a frame, the rest of a long stall is dropped
 const FIXED = 1 / 60; let acc = 0;
+// What is drawn lies between the last two steps, as far on as the time left in the accumulator says. Without it a frame shows no
+// step, one or two, by turns, and the ride goes in jerks on any screen that is not exactly 60 Hz (or a phone that drops a frame).
+// The street is not moved for it: the rider and the camera hang back by what is missing (viewZ), and so do the things that move by themselves.
+const SHOWN = ['x', 'cx', 'y', 'gy', 'lean', 'vx'], WAS = { n: 0, dist: 0 }, movers = []; let viewZ = 0;
+const shown = k => k === 'x' ? P.x + P.ex : k === 'vx' ? P.sv : P[k];
+function remember() {
+  WAS.n++; for (const k of SHOWN) WAS[k] = shown(k); WAS.dist = dist;
+  for (const o of dyn) { const g = o.g, q = g.position; o.was = WAS.n; o.wx = q.x; o.wy = q.y; o.wz = q.z; }
+  if (hand) { const q = hand.ring.position; hand.was = WAS.n; hand.wx = q.x; hand.wy = q.y; hand.wz = q.z; }
+}
+function between(draw) {
+  if (mode !== 'play' && mode !== 'pause' || CR.busy) return draw();
+  const now = { dist }, at = {}, dz = dist - WAS.dist; for (const k of SHOWN) { now[k] = P[k]; at[k] = shown(k); }
+  // nothing to go between if the last step was a jump to another place
+  const b = WAS.n && dz >= 0 && dz < 2 && Math.abs(at.x - WAS.x) < 1.2 && Math.abs(at.y - WAS.y) < 1 ? clamp(1 - acc / FIXED, 0, 1) : 0;
+  for (const k of SHOWN) P[k] = b ? at[k] + (WAS[k] - at[k]) * b : at[k];
+  viewZ = b ? dz * b : 0; dist -= viewZ; movers.length = 0;
+  const back = (o, q) => { if (!o || o.was !== WAS.n || Math.abs(o.wz + dz - q.z) > 2 || Math.abs(o.wx - q.x) > 1.2) return; movers.push(q, q.x, q.y, q.z); q.x += (o.wx - q.x) * b; q.y += (o.wy - q.y) * b; q.z += (o.wz + dz - q.z) * b; };
+  if (b) { for (const o of dyn) back(o, o.g.position); if (hand) back(hand, hand.ring.position); }
+  try { draw(); } finally {
+    dist = now.dist; for (const k of SHOWN) P[k] = now[k]; viewZ = 0;
+    for (let i = 0; i < movers.length; i += 4) movers[i].set(movers[i + 1], movers[i + 2], movers[i + 3]);
+  }
+}
 function advance(dt) {
   acc += dt; let n = 0;
-  while (acc >= FIXED && mode === 'play' && n < 8) { step(FIXED); acc -= FIXED; n++; }
+  while (acc >= FIXED && mode === 'play' && n < 8) { remember(); step(FIXED); acc -= FIXED; n++; }
   if (n === 8) acc = 0;
 }
 let last = performance.now();
@@ -2037,6 +2080,9 @@ function loop(now) {
     R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
   if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
+  between(() => drawFrame(dt, rdt));
+}
+function drawFrame(dt, rdt) {
   const odt = mode === 'over' ? updateCrash(rdt) : rdt;   // the crash plays in slow motion: everything moving in it on that clock
   if (mode === 'over') { for (const o of dyn) { if (o.dead) { o.g.position.y += o.dvy * odt; o.dvy -= 22 * odt; } } }
   const look = updateLook(dt, rdt);
@@ -2096,7 +2142,7 @@ Promise.all(loads).then(async () => {
   seedWorld();
   // the first lap's cast, one of each, set up now behind the loading bar so their shaders and textures are ready before the ride
   const cast = new THREE.Group(); cast.position.set(0, -200, -2000);
-  const each = [() => ACT.car({ taxi: true }), () => ACT.bus(), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
+  const each = [() => ACT.car({ taxi: true }), ...Object.keys(ACT.BUSES).map(k => () => ACT.bus(null, k)), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
     () => ACT.coffeeCup(), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
   for (const f of each) { try { cast.add(f()); } catch (e) { } }
   MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g);

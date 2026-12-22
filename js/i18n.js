@@ -48,6 +48,9 @@ const EN = {
   // crash reasons
   '승용차 추돌': 'Rear-ended a car', '판교역로 출근길 정체를 얕봤어요.': 'You underestimated the morning jam.',
   '택시 끼어들기': 'Cut off by a taxi', '깜빡이 켜는 순간 이미 늦었다.': 'By the time the blinker came on, it was too late.',
+  '시내버스와 충돌': 'Hit a city bus', '정류장마다 서는 버스, 미리 옆으로 비켜 가세요.': 'It stops at every stop. Move over early.',
+  '좌석버스와 충돌': 'Hit a coach', '버스 뒤에 바짝 붙으면 피할 틈이 없어요.': 'Tailgate a bus and there is no way out.',
+  '마을버스와 충돌': 'Hit a village bus', '작아도 버스는 버스다.': 'Small, but still a bus.',
   '광역버스와 충돌': 'Hit a commuter bus', '빨간 버스는 양보하지 않는다.': 'The red bus yields to no one.',
   '배달 오토바이 역주행': 'Wrong-way delivery bike', '점심시간 판교의 배달 전쟁.': 'The lunchtime delivery wars.',
   '옆에서 뛰어든 고라니와 정면충돌. 진짜 킥라니가 되었다.': 'A water deer leapt out from the side. Head-on.',

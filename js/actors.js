@@ -347,7 +347,17 @@ function cpaint(hex) { return carPaint[hex] || (carPaint[hex] = new THREE.MeshPh
 const PLATES = Array.from({ length: 24 }, () => `${Math.floor(rnd(10, 399))}${pick(['가', '나', '다', '라', '마', '거', '너', '더', '러', '머', '버', '서', '어', '저', '고', '노', '도', '로', '모', '보', '소', '오', '조', '구', '누', '두', '루', '무', '부', '수', '우', '주', '하', '허', '호'])} ${Math.floor(rnd(1000, 9999))}`);
 // taxis and buses carry people for hire: their plates are yellow, with the letters kept for that
 const WORK_PLATES = Array.from({ length: 16 }, () => `${Math.floor(rnd(10, 99))}${pick(['바', '사', '아', '자'])} ${Math.floor(rnd(1000, 9999))}`);
-const ROUTES = ['9007', '1550', '9003', '8409', '4000'];
+// The buses. One model came in, painted red; the others are the same bus in another paint (repaint, below) and another size.
+// low, band, top: the paint up to y[0], from there to y[1], and above (sRGB); size: across, up, along; name: lettered on it
+export const BUSES = {
+  red: { routes: ['9007', '1550', '9003', '8409', '4000'] },                                                                            // the red express to Seoul
+  city: { routes: ['55', '103', '220', '380', '720'], name: '시내', low: 0x1f8a4c, band: 0xf2f3ee, top: 0x1f8a4c, letter: 0xffffff, y: [1.02, 1.3] },          // 경기도의 시내버스: green
+  seat: { routes: ['330', '333', '500', '700'], name: '좌석', low: 0x2158a8, band: 0xf2f3ee, top: 0x2158a8, letter: 0xffffff, y: [1.02, 1.3] },               // 좌석버스: blue
+  village: { routes: ['3', '7', '11', '76'], name: '마을', low: 0xf0b323, band: 0x2f8f4e, top: 0xf6f3e6, letter: 0x1f6b3a, y: [1.1, 1.24], size: [.88, .86, .68], wheel: .84 }   // 마을버스: small and yellow
+};
+const css = x => '#' + x.toString(16).padStart(6, '0');
+// which bus comes along, from a number 0..1
+export const busKind = u => u < .3 ? 'red' : u < .55 ? 'city' : u < .72 ? 'seat' : 'village';
 // the lit box on a taxi's roof, its middle at (x, y, z)
 function taxiSign(x, y, z) {
   const sign = mesh(G('taxisign', () => new RoundedBoxGeometry(.7, .22, .28, 2, .05)), MAT1('taxisign', () => new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffd040, emissiveIntensity: .6 })), x, y, z);
@@ -360,16 +370,17 @@ function taxiSign(x, y, z) {
 // userData.prop in the file says where the lamps, the plates and the signs are (metres; the vehicle faces -z, the ground at y 0),
 // and each wheel is a mesh of its own on a pivot at its axle. What is added here is what the code car and bus carry, under the
 // same names, so the game treats both alike: wheels, head (flares), tailF, blink, beam, len, w
-function modelVehicle(a, kind, route, coat) {
-  const src = a.gltf.scene.getObjectByName(kind), p = src.userData.prop, isBus = kind === 'bus';
-  const mat = coat ? paintMat(a, kind, coat, p.white) : MAT1('model' + kind, () => new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 }));
+function modelVehicle(a, kind, route, coat, line) {
+  const src = a.gltf.scene.getObjectByName(kind), isBus = kind === 'bus', B = isBus && BUSES[line] || {}, [kx, ky, kz] = B.size || [1, 1, 1];
+  const p = B.size ? resized(src.userData.prop, kx, ky, kz) : src.userData.prop;
+  const mat = coat ? paintMat(a, kind, coat, p.white) : B.low != null ? repaint(a, line, src.getObjectByName('body'), ky) : MAT1('model' + kind, () => new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 }));
   const g = new THREE.Group(); g.userData.kind = isBus ? 'bus' : 'car';
   g.userData.baked = 1;   // one mesh already, and its positions are quantized: merging would rewrite them
-  const copy = (s, to, shadow = true) => { s.geometry.userData.shared = 1; const m = new THREE.Mesh(s.geometry, mat); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = shadow; m.receiveShadow = true; to.add(m); };
-  copy(src.getObjectByName('body'), g);
+  const copy = (s, to, shadow = true) => { s.geometry.userData.shared = 1; const m = new THREE.Mesh(s.geometry, mat); m.position.copy(s.position); m.quaternion.copy(s.quaternion); m.scale.copy(s.scale); m.castShadow = shadow; m.receiveShadow = true; to.add(m); return m; };
+  { const b = copy(src.getObjectByName('body'), g), k = new THREE.Vector3(kx, ky, kz); b.scale.multiply(k); b.position.multiply(k); }
   // on a phone the wheels cast no shadow (the body's covers theirs nearly all day): fewer draws in the shadow pass
   const wheels = [];
-  for (let k = 0; ; k++) { const pv = src.getObjectByName('wheel' + k); if (!pv) break; const w = new THREE.Group(); w.position.copy(pv.position); copy(pv.children[0], w, !!a.hd); g.add(w); wheels.push(w); }
+  for (let k = 0; ; k++) { const pv = src.getObjectByName('wheel' + k); if (!pv) break; const w = new THREE.Group(); w.position.copy(pv.position); if (B.size) { w.position.set(pv.position.x * kx, pv.position.y * B.wheel, pv.position.z * kz); w.scale.setScalar(B.wheel); } copy(pv.children[0], w, !!a.hd); g.add(w); wheels.push(w); }
   g.userData.wheels = wheels;
   // the lamps: the glow at night over the model's own; a tail lamp given a size is drawn too (the bus's came out the colour of its body)
   const [hx, hy, hz] = p.head, [tx, ty, tz, tw, th] = p.tail, hf = [], tf = [];
@@ -393,14 +404,42 @@ function modelVehicle(a, kind, route, coat) {
     const led = busLed(route);
     for (const q of [p.led, p.rled]) if (q) lay(new THREE.Mesh(G('mvLed' + q[3] + 'x' + q[4], () => new THREE.PlaneGeometry(q[3], q[4])), led), q, .012);
     if (p.sled) { const [x, y, z, w, h] = p.sled, m = new THREE.Mesh(G('mvLed' + w + 'x' + h, () => new THREE.PlaneGeometry(w, h)), led); m.position.set(x + .012, y, z); m.rotation.y = Math.PI / 2; g.add(m); }
+    if (B.name) { const m = labelMesh(B.name + '버스', 1.05, .26, css(B.top), css(B.letter), null); lay(m, [0, B.y[1] + .34, p.length * .4917, 1, 1, 0, 1], 0); }   // lettered on the back, over the plate
     // the light in its windows at night, laid just outside the glass (the model's windows are solid)
     if (p.glow) { const [y0, y1, z0, z1, xr, xl] = p.glow;
-      for (const [x, s] of [[xr, 1], [xl, -1]]) { const m = new THREE.Mesh(G('mvGlow', () => new THREE.PlaneGeometry(z1 - z0, y1 - y0)), busGlow()); m.position.set(x + s * .015, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.y = s * Math.PI / 2; g.add(m); } }
+      for (const [x, s] of [[xr, 1], [xl, -1]]) { const m = new THREE.Mesh(G('mvGlow', () => new THREE.PlaneGeometry(1, 1)), busGlow()); m.scale.set(z1 - z0, y1 - y0, 1); m.position.set(x + s * .015, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.y = s * Math.PI / 2; g.add(m); } }
   }
   g.add(blob(p.body + (isBus ? 1.4 : 1.1), p.length + (isBus ? 1.6 : 1.4)));
   g.userData.len = p.length; g.userData.w = p.body;
+  if (isBus) { g.userData.h = p.height; g.userData.bus = line; }
   if (coat) g.userData.h = p.height - .05;   // what can be jumped: a private car as tall as its model (the roof's curve gives a little)
   return g;
+}
+
+// the places on a vehicle (userData.prop) on one stretched by kx, ky, kz; the plates and signs keep their own size
+function resized(p, kx, ky, kz) {
+  const at = q => q && [q[0] * kx, q[1] * ky, q[2] * kz, ...q.slice(3)], [y0, y1, z0, z1, xr, xl] = p.glow;
+  return { ...p, height: p.height * ky, length: p.length * kz, width: p.width * kx, body: p.body * kx, head: at(p.head), tail: at(p.tail), plate: at(p.plate), fplate: at(p.fplate), led: at(p.led), rled: at(p.rled), sled: at(p.sled), glow: [y0 * ky, y1 * ky, z0 * kz, z1 * kz, xr * kx, xl * kx] };
+}
+// The bus in another paint: what is red on its picture (its paint, and nothing else on it is) takes the line's colours by height,
+// keeping the picture's light and dark. body: the mesh that carries the paint, whose own place and size give the height in metres
+function repaint(a, line, body, ky) {
+  return MAT1('modelbus_' + line, () => {
+    const B = BUSES[line], m = new THREE.MeshStandardMaterial({ map: a.map, normalMap: a.normalMap, roughnessMap: a.ormMap, metalnessMap: a.ormMap, roughness: 1, metalness: 1 });
+    const C = x => ({ value: new THREE.Color(x) }), u = { uLow: C(B.low), uBand: C(B.band), uTop: C(B.top), uAt: { value: new THREE.Vector4(body.scale.y * ky, body.position.y * ky, B.y[0], B.y[1]) } };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uAt;\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvUp = position.y * uAt.x + uAt.y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLow, uBand, uTop;\nuniform vec4 uAt;\nvarying float vUp;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+\t{ vec3 q = diffuseColor.rgb; float e = max( fwidth( vUp ), .004 );
+\tfloat red = smoothstep( .03, .1, q.r ) * ( 1. - smoothstep( .07, .2, max( q.g, q.b ) / max( q.r, .001 ) ) );
+\tvec3 coat = mix( mix( uLow, uBand, smoothstep( uAt.z - e, uAt.z + e, vUp ) ), uTop, smoothstep( uAt.w - e, uAt.w + e, vUp ) );
+\tdiffuseColor.rgb = mix( q, coat * min( q.r / .56, 1.15 ), red ); }`);
+    };
+    m.customProgramCacheKey = () => 'buspaint';
+    return m;
+  });
 }
 
 /* ---------- private cars: the models come in plain white paint; the game paints each car ---------- */
@@ -497,12 +536,14 @@ export function car(o = {}) {
   return g;
 }
 
-export function bus(route = pick(ROUTES)) {
-  if (M.assets && M.assets.bus && M.assets.bus.gltf) return modelVehicle(M.assets.bus, 'bus', route);
-  const g = new THREE.Group(); g.userData.kind = 'bus';
+// line: which of BUSES
+export function bus(route, line = 'red') {
+  const B = BUSES[line]; route = route || pick(B.routes);
+  if (M.assets && M.assets.bus && M.assets.bus.gltf) return modelVehicle(M.assets.bus, 'bus', route, null, line);
+  const g = new THREE.Group(); g.userData.kind = 'bus'; g.userData.bus = line;
   const L = 12, W = 2.5, H = 3.25;
-  const side = MAT1('bside' + route, () => new THREE.MeshPhysicalMaterial({ map: TX.busSide(route), roughness: .3, metalness: .3, clearcoat: 1, clearcoatRoughness: .1 }));
-  const red = paint(0xc8162a);
+  const side = MAT1('bside' + line + route, () => new THREE.MeshPhysicalMaterial({ map: TX.busSide(route, B), roughness: .3, metalness: .3, clearcoat: 1, clearcoatRoughness: .1 }));
+  const red = paint(B.low ?? 0xc8162a);
   const body = mesh(G('busbody', () => new RoundedBoxGeometry(W, H, L, 4, .18)), [side, side, red, M.black, red, red], 0, H / 2 + .32, 0); g.add(body);
   // window band + windshield + rear window
   for (const s of [-1, 1]) { const wb = mesh(new THREE.BoxGeometry(.04, 1.15, L - 1.6), M.glass, s * (W / 2 + .005), 2.65, .3, false); g.add(wb); }
