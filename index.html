@@ -17,13 +17,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f2efe8,#0f1116);--ink:light-dark(#16171b,#eceae4);--mut:light-dark(#5b5d66,#a3a6b0);--red:#c8103f;--lime:#a6d608;--card:light-dark(#fff,#1a1d26);--line:light-dark(#e2ddd2,#2b2f3b)}
+:root{color-scheme:light dark;--bg:light-dark(#f2efe8,#0f1116);--ink:light-dark(#16171b,#eceae4);--mut:light-dark(#5b5d66,#a3a6b0);--red:#c8103f;--lime:#a6d608;--lite:#c8f25a;--amber:#ffd23f;--night:13,17,25;--disp:"Black Han Sans",sans-serif;--card:light-dark(#fff,#1a1d26);--line:light-dark(#e2ddd2,#2b2f3b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--red);color:#fff;padding:20px 16px 72px}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font:400 clamp(40px,7vw,52px)/1.05 "Black Han Sans",sans-serif;margin:0;letter-spacing:.02em}
+h1{font:400 clamp(40px,7vw,52px)/1.05 var(--disp);margin:0;letter-spacing:.02em}
 h1 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 10px;border-radius:8px;margin-left:8px;transform:rotate(-3deg);font-size:.6em;vertical-align:middle}
 header p{margin:6px 0 0;opacity:.92}
 main{padding:0 16px 40px;margin-top:-56px}
@@ -32,87 +32,126 @@ main{padding:0 16px 40px;margin-top:-56px}
 .box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hud{touch-action:none;cursor:pointer}
 @media(max-width:600px){.box{aspect-ratio:3/4;border-width:3px;border-radius:14px}}
-.ov{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:16px;z-index:3;background:linear-gradient(rgba(8,10,16,.2),rgba(8,10,16,.72))}
+body.fill{overflow:hidden;background:#000}body.fill header,body.fill .route,body.fill .help,body.fill .note{display:none}body.fill main{padding:0;margin:0}body.fill .wrap{max-width:none}
+body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0}
 [hidden]{display:none!important}
-.pn{max-width:480px}
-.pn h2{font:400 clamp(34px,7vw,60px)/1.05 "Black Han Sans",sans-serif;margin:0 0 10px;text-shadow:0 4px 20px rgba(0,0,0,.5)}
-.pn p{margin:0 0 6px;font-size:15px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
-.pn .perf{margin:16px 0 0;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
-.pn .big{font:900 clamp(26px,5vw,38px)/1.1 "Noto Sans KR",sans-serif;margin:10px 0 2px}
-.bar{height:8px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin:14px auto 8px;width:min(320px,70vw)}
-.bar i{display:block;height:100%;width:0;background:var(--lime);transition:width .2s}
-button{font:700 17px "Noto Sans KR",sans-serif;min-height:48px;padding:0 28px;border-radius:999px;border:0;background:var(--lime);color:#16171b;cursor:pointer;margin-top:12px}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 0}
-.ctl button{min-height:44px;margin:0;padding:0 16px;font-size:14px;background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
-.ctl button[aria-pressed=false]{color:#a3a6b0}
-#pauseBtn{position:absolute;left:12px;top:14px;z-index:4;width:44px;height:44px;min-height:0;padding:0;margin:0;border-radius:50%;background:rgba(8,12,24,.62);display:grid;place-items:center}
+.box,.box button{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+
+/* ---- buttons: one lime one per page for what comes next (.cta), quiet ones for the rest ---- */
+button{font:700 17px/1.2 "Noto Sans KR",sans-serif;min-height:48px;padding:0 20px;border-radius:16px;border:0;background:var(--lime);color:#14180a;cursor:pointer;white-space:nowrap}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(pointer:coarse){button:focus-visible{outline:none}}
+.cta{display:block;width:100%;min-height:64px;border-radius:20px;font:400 28px/1 var(--disp);letter-spacing:.02em;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2)}
+.cta:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.alt{background:rgba(var(--night),.74);color:#fff}.alt:active,.chip:active,.mrow:active{background:rgba(255,255,255,.24)}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.row button{padding:0 8px;font-size:16px}
+.chip{min-height:36px;padding:0 14px;border-radius:18px;font-size:14px;background:rgba(var(--night),.6);color:#fff}
+
+/* ---- the pages over the picture ---- */
+.ov{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;color:#fff;text-align:center;padding:16px;overflow:hidden auto;overscroll-behavior:contain}
+.ov h2{font:400 30px/1.1 var(--disp);margin:0;letter-spacing:.01em}.ov p{margin:0}
+.pn{width:min(420px,100%);display:grid;gap:10px}
+.page{background:rgba(9,12,18,.74)}.page .pn{width:min(520px,100%);margin:auto}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}.top button{justify-self:start}
+
+/* the first screen: the name in the sky, the town left alone in the middle, one thing to press */
+#start{justify-content:space-between;padding:clamp(44px,8.5vh,76px) 16px 12px;background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
+#start.ready{background:linear-gradient(rgba(9,12,18,.5),rgba(9,12,18,.24) 18%,rgba(9,12,18,0) 28%,rgba(9,12,18,0) 52%,rgba(9,12,18,.78) 76%)}
+#start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
+#start::before{top:0}#start::after{bottom:0}#start.ready::before,#start.ready::after,#start:not(.ready) #langBtn{display:none}
+#start h2{font-size:58px;line-height:1;text-shadow:0 2px 18px rgba(0,0,0,.45);white-space:nowrap}
+#start h2 span{display:inline-block;background:var(--lime);color:#14180a;padding:.06em .3em .1em;border-radius:.2em;margin-left:.24em;transform:rotate(-4deg);font-size:.45em;vertical-align:.36em;text-shadow:none}
+html[lang=en] #start h2{font-size:clamp(38px,12vw,48px)}
+.tag{font-weight:700;font-size:16px;margin-top:8px!important;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+#langBtn{position:absolute;top:10px;right:10px}
+#loading{padding-bottom:40px;font-size:15px}
+.bar{height:8px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin:0 auto 10px;width:100%}.bar i{display:block;height:100%;width:0;background:var(--lime);transition:width .2s}
+#startPanel{display:grid;gap:8px}.credit{font-size:11px;line-height:1.3;opacity:.72}.keys{font-size:14px;opacity:.85}
+.gHead{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.goals{list-style:none;margin:0;padding:0;display:grid;gap:4px;text-align:left}
+.goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:5px 12px;border-radius:9px;background:rgba(var(--night),.62);font-size:14px;line-height:1.4}
+.goals i{position:absolute;left:0;top:0;bottom:0;background:rgba(166,214,8,.34)}.goals b,.goals span{position:relative;font-weight:700}.goals b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.goals span{font-variant-numeric:tabular-nums;opacity:.85;flex:none}
+.goals .met b,.goals .met span{color:var(--lite);opacity:1}
+
+/* the end of a ride, of a mission: a sheet on the lower part, the picture free above it */
+#over,#result{justify-content:flex-end;padding-bottom:14px;background:linear-gradient(rgba(9,12,18,0) 42%,rgba(9,12,18,.86) 56%)}
+#over .pn,#result .pn{gap:7px}#over h2,#result h2{font-size:23px}.score{font:400 54px/1 var(--disp);font-variant-numeric:tabular-nums}
+#why2,.sub{font-size:14px;opacity:.85}#best{font-size:15px;font-weight:700;color:var(--amber)}#best:empty,#moment:empty,#rNext:empty{display:none}
+.nums{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0;gap:8px}.nums div{border-top:2px solid rgba(255,255,255,.22);padding-top:4px}.nums dt{font-size:12px;line-height:1.3;opacity:.75}.nums dd{margin:0;font-weight:900;font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums}
+#moment{font-size:15px;font-weight:700}#moment span{opacity:.75;font-weight:400;margin-right:8px}
+#lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:var(--amber);font-weight:700;font-size:15px}
+#over .alt,#result .alt{background:rgba(255,255,255,.14)}
+@media(max-height:760px){#why2,#goalsOver{display:none}}
+#result.fail #rTitle{color:#ff7a8a}#rMedal{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:18px}#rMedal .med{width:20px;height:20px}
+#rGrades{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap;font-size:14px;opacity:.9;font-variant-numeric:tabular-nums}
+.share{display:flex;gap:8px;justify-content:center}.share .chip{background:none;opacity:.85;text-decoration:underline;text-underline-offset:4px;color:#fff}
+
+/* pause: three ways on, the switches small below */
+#pauseOv{background:rgba(9,12,18,.74)}#pauseOv .pn{width:min(320px,100%);margin:auto}#pauseOv h2{margin-bottom:8px}#pauseOv .alt{background:rgba(255,255,255,.14);min-height:56px;font-size:19px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}.ctl button{min-height:44px;padding:0 14px;font-size:14px;background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}.ctl button[aria-pressed=false]{color:#a3a6b0}#autoBtn{padding:0 10px;font-size:12px;box-shadow:none}
+.perf{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+body.paused #hud{opacity:0}body.paused #pauseBtn,body.paused #boostBtn,body.paused #bellBtn,body.paused #photoBtn,body.paused #lobbyBtn,body.paused #mClock,body.paused #evBanner,body.paused #evStrip{display:none!important}
+
+/* the zones, the missions: calm and dark, every name readable */
+#zMap svg{display:block;width:100%;height:auto;max-height:min(46vh,330px)}#zMap .zb{cursor:pointer}#zMap .zb:focus{outline:none}#zMap .zb:focus-visible .halo,#zMap .zb:hover .halo{stroke:var(--lime);stroke-width:4}
+.zcards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.zcards button{min-height:68px;font:400 22px/1.2 var(--disp);background:rgba(255,255,255,.13);color:#fff}.zcards button:first-child{background:var(--lime);color:#14180a}.zcards small{display:block;font:700 13px/1.4 "Noto Sans KR",sans-serif;opacity:.8}
+.mapc{font-size:11px;opacity:.7;margin-top:6px!important}
+#mList{display:grid;gap:6px;text-align:left}.zone{display:none}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.13);color:#fff;text-align:left;white-space:normal}
+.mrow .id{font:400 17px/1 var(--disp);min-width:34px;color:var(--lite)}.mrow .nm{flex:1;font-size:18px;line-height:1.25}.mrow .bt{font-size:15px;line-height:1.3;font-variant-numeric:tabular-nums;text-align:right}.mrow .bt small{display:block;font-size:12px;font-weight:400;opacity:.8}
+.mrow:hover,.mrow:focus-visible{background:rgba(166,214,8,.28)}
+.mrow.lock{background:rgba(255,255,255,.05);cursor:default}.mrow.lock .id,.mrow.lock .nm{color:rgba(255,255,255,.66)}.mrow.lock .bt{color:rgba(255,255,255,.55)}
+.mrow .badge{color:#ffc83a;font-size:17px}
+.med{flex:none;display:inline-block;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.med.bronze{background:#c9874a;box-shadow:inset 0 0 0 3px #a4652d}.med.silver{background:#d7dde6;box-shadow:inset 0 0 0 3px #a5afbd}.med.gold{background:#ffd23f;box-shadow:inset 0 0 0 3px #d6a000}.med.dev{background:#9dff3a;box-shadow:inset 0 0 0 3px #5fae10}
+.lockI{flex:none;width:24px;height:24px;background:rgba(255,255,255,.5);-webkit-mask:var(--lk) no-repeat center/15px;mask:var(--lk) no-repeat center/15px}
+.box{--lk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 22'%3E%3Cpath d='M2 10h16v11H2z'/%3E%3Cpath d='M5.500 11V7a4.500 4.500 0 0 1 9 0v4' fill='none' stroke='%23000' stroke-width='2.600'/%3E%3C/svg%3E")}
+
+/* the colours: the rider close above, a row for each part */
+#looks{justify-content:flex-end;padding-bottom:12px;background:linear-gradient(rgba(9,12,18,0) 40%,rgba(9,12,18,.88) 54%)}#looks h2{display:none}#looks .pn{gap:4px}
+#lookRows{display:grid;gap:10px}#lookRows .gHead span{font-weight:400;font-size:13px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw{display:flex;gap:7px;margin-top:5px}.sw button{position:relative;flex:1;max-width:46px;aspect-ratio:1;min-height:0;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}.sw .on{box-shadow:0 0 0 2px #10131a,0 0 0 5px var(--lime)}
+.sw .shut{opacity:.62}.sw .shut:after{content:'';position:absolute;right:-1px;bottom:-1px;width:16px;height:16px;border-radius:50%;background:#fff var(--lk) no-repeat center/8px}
+#lookNote{min-height:22px;font-size:14px}
+
+/* ---- on a wide screen the panels stand on the left, the picture free on the right ---- */
+@media(min-width:700px) and (orientation:landscape){
+#start{align-items:flex-start;text-align:left;padding:clamp(14px,6vh,56px) clamp(16px,5vw,72px) clamp(10px,4vh,36px)}#start.ready{background:linear-gradient(90deg,rgba(9,12,18,.78),rgba(9,12,18,.5) 32%,rgba(9,12,18,0) 56%)}#start .pn{width:min(400px,48vw)}#start h2,html[lang=en] #start h2{font-size:clamp(46px,11vh,84px)}#start.ready .credit{text-align:left}
+#over,#result,#looks{align-items:flex-start;justify-content:safe center;padding-left:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(9,12,18,.88) 24%,rgba(9,12,18,0) 54%)}#over .pn,#result .pn,#looks .pn{width:min(400px,41vw)}#looks h2{display:block;text-align:left;margin-bottom:4px}
+.page .pn{width:min(760px,100%)}#mList{grid-template-columns:1fr 1fr}
+#zones .pn{width:min(640px,100%)}}
+@media(max-height:460px) and (orientation:landscape){.ov{padding-top:8px;padding-bottom:8px}.cta{min-height:50px;font-size:23px;border-radius:16px}button{min-height:44px}.gHead{font-size:13px}.goals li{padding:2px 10px;font-size:13px}#startPanel{gap:6px}.tag{font-size:14px;margin-top:4px!important}.keys{display:none}#start h2,html[lang=en] #start h2{font-size:44px}#pauseOv h2{display:none}#pauseOv .pn{gap:7px;width:min(420px,100%)}#pauseOv .alt{min-height:46px}.ctl{margin-top:4px}#zMap{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:center}.zcards{grid-template-columns:1fr;margin:0}#zMap svg{max-height:62vh}.mapc{grid-column:1/-1;margin:0!important}.mrow{min-height:50px}.score{font-size:42px}#over .pn,#result .pn{gap:5px}#lookNew{font-size:12px!important}#lookRows{gap:6px}.sw{margin-top:3px}.sw button{max-width:38px}#looks h2{display:none}}
+
+/* ---- on the picture while riding ---- */
+#pauseBtn{position:absolute;left:10px;top:12px;z-index:4;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:rgba(var(--night),.62);display:grid;place-items:center}
 #pauseBtn::before{content:"";width:14px;height:16px;border:solid #fff;border-width:0 5px}
-/* the boost button is its own gauge: --g is how full the cup is */
-#boostBtn{position:absolute;right:16px;bottom:26px;z-index:4;width:88px;height:88px;min-height:0;border-radius:50%;padding:0;margin:0;color:#fff;font:400 17px/1 "Black Han Sans",sans-serif;background:radial-gradient(closest-side,rgba(8,12,24,.9) 0 79%,transparent 80%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.22) 0);display:grid;place-content:center;justify-items:center;gap:3px;transition:transform .12s;text-shadow:none;touch-action:manipulation}
-#boostBtn::before{content:"";width:26px;height:28px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round' stroke-linecap='round' stroke-width='1.8'%3E%3Cpath d='M7 9.5 8.6 21h6.8L17 9.5z' fill='%23875334' stroke='%23fff'/%3E%3Cpath d='M5.5 9.5h13M7 9.5q5-6 10 0' stroke='%23fff'/%3E%3Cpath d='M12.5 12.5 15.8 1.8' stroke='%23ffd23f'/%3E%3C/svg%3E")}
-#boostBtn small{font:700 11px/1 "Noto Sans KR",sans-serif;opacity:.7}@media(pointer:coarse){#boostBtn small{display:none}}
-#boostBtn:active,#bellBtn:active,#pauseBtn:active{transform:scale(.9)}
+/* the boost button is its own gauge: --g is how full the cup is. It stands in the corner below the rider's wheels, the bell on the other side above the speed: rings stand at the way's right edge, and nothing may lie on the rider there */
+#boostBtn{position:absolute;right:6px;bottom:6px;z-index:4;width:80px;height:80px;min-height:0;border-radius:50%;padding:0;color:#fff;font:400 16px/1 var(--disp);background:radial-gradient(closest-side,rgba(8,12,24,.9) 0 79%,transparent 80%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.22) 0);display:grid;place-content:center;justify-items:center;gap:2px;transition:transform .12s;touch-action:manipulation}
+#boostBtn::before{content:"";width:24px;height:26px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round' stroke-linecap='round' stroke-width='1.8'%3E%3Cpath d='M7 9.5 8.6 21h6.8L17 9.5z' fill='%23875334' stroke='%23fff'/%3E%3Cpath d='M5.5 9.5h13M7 9.5q5-6 10 0' stroke='%23fff'/%3E%3Cpath d='M12.5 12.5 15.8 1.8' stroke='%23ffd23f'/%3E%3C/svg%3E")}
+#boostBtn small{font:700 11px/1 "Noto Sans KR",sans-serif;opacity:.7}@media(pointer:coarse){#boostBtn small{display:none}}@media(pointer:fine){#boostBtn{width:92px;height:92px;right:16px;bottom:18px}}
+#boostBtn:active,#bellBtn:active,#photoBtn:active,#pauseBtn:active{transform:scale(.9)}
 #boostBtn.full{color:#16171b;background:radial-gradient(closest-side,#ffd23f 0 79%,transparent 80%),conic-gradient(#fff 100%,#fff 0);animation:full .8s ease-in-out infinite alternate}
 #boostBtn.on{color:#ffd23f}
 #boostBtn.no{animation:no .3s}
-@keyframes full{from{box-shadow:0 0 0 0 rgba(255,210,63,.75)}to{box-shadow:0 0 0 12px rgba(255,210,63,0)}}
+@keyframes full{from{box-shadow:0 0 0 0 rgba(255,210,63,.75)}to{box-shadow:0 0 0 9px rgba(255,210,63,0)}}
 @keyframes no{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 @media(prefers-reduced-motion:reduce){#boostBtn.full,#boostBtn.no{animation:none}}
-#bellBtn,#photoBtn{position:absolute;right:30px;bottom:128px;z-index:4;width:60px;height:60px;min-height:0;border-radius:50%;padding:0;margin:0;font:400 16px "Black Han Sans",sans-serif;background:rgba(8,12,24,.8);color:#fff;box-shadow:inset 0 0 0 2px #c8f25a}
-#photoBtn{bottom:200px}
-#lobbyBtn{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);z-index:4;min-height:42px;padding:0 18px;margin:0;border-radius:21px;font:900 14px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
-#lobbyBtn[hidden]{display:none}
-#lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:#c8f25a}
+#bellBtn,#photoBtn{position:absolute;left:12px;bottom:74px;z-index:4;width:58px;height:58px;min-height:0;border-radius:50%;padding:0;font:400 16px var(--disp);background:rgba(8,12,24,.8);color:#fff;box-shadow:inset 0 0 0 2px var(--lite);touch-action:manipulation}
+#photoBtn{bottom:140px}
+#lobbyBtn{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;min-height:44px;padding:0 18px;border-radius:22px;font:900 15px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
+#lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:var(--lite)}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
 #hud{transition:opacity .2s}body.over #hud{opacity:0}   /* a crash is watched without figures over it */
-body.fill{overflow:hidden;background:#000}body.fill header,body.fill .route,body.fill .help,body.fill .note{display:none}body.fill main{padding:0;margin:0}body.fill .wrap{max-width:none}
-body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0}
-button.lang{min-height:36px;padding:0 16px;font-size:13px;background:rgba(10,12,18,.55);color:#fff;margin-top:6px}
-.credit{font-size:11px;opacity:.6;margin-top:10px}
-body.menu #pauseBtn{display:none}
+body.menu #pauseBtn,body.menu #mClock,body.menu #evBanner,body.menu #evStrip{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 body.diving #pauseBtn,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
-body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */   /* the list and the result stand alone: the corner buttons would cover them on a phone */
-.row2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.row2 button{margin-top:12px}
-button.alt{background:rgba(10,12,18,.6);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
-#missions .pn{width:min(440px,100%)}
-#zones{background:linear-gradient(rgba(8,10,16,.6),rgba(8,10,16,.88))}#zones .pn{width:min(560px,100%)}#zMap{position:relative;margin:4px 0 2px}#zMap svg{display:block;width:100%;height:auto;max-height:min(54vh,330px)}
-#zMap .zb{cursor:pointer}#zMap .zb:focus{outline:none}#zMap .zb:focus-visible .halo,#zMap .zb:hover .halo{stroke:#a6d608;stroke-width:4}
-.zcards{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.zcards button{margin-top:8px;min-width:150px}.zcards small{display:block;font-size:11px;opacity:.75;font-weight:400;line-height:1.2}
-.zcards button{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:4px 18px}#mList{display:grid;gap:8px;margin:6px 0 4px;text-align:left}
-.zone{font-size:12px;opacity:.75;margin:8px 2px 0;letter-spacing:.04em}
-.mrow{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;text-align:left;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
-.mrow:hover,.mrow:focus-visible{background:rgba(166,214,8,.25)}.mrow .id{opacity:.6;font-size:13px;min-width:28px}.mrow .nm{flex:1}.mrow .bt{font-size:14px;font-variant-numeric:tabular-nums;opacity:.9}
-.med{display:inline-block;width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);vertical-align:-2px}
-.med.bronze{background:#c9874a}.med.silver{background:#d7dde6}.med.gold{background:#ffd23f}.med.dev{background:#9dff3a;box-shadow:0 0 8px #9dff3a}
-.mrow.lock{opacity:.45;cursor:default}.mrow .badge{color:#ffc83a;font-size:15px;text-shadow:0 0 6px rgba(255,200,58,.7)}
-#result.fail #rTitle{color:#ff5a6e}
-#mClock{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:10px;background:rgba(10,12,18,.6);color:#fff;font:900 26px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;z-index:5;pointer-events:none}#mClock.low{color:#ff5a6e}body.menu #mClock{display:none}
-#rMedal{font-size:18px;font-weight:900}#rNext{opacity:.85}.grades{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
-#evBanner{position:absolute;top:64px;left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.25 "Black Han Sans",sans-serif;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
-#evStrip{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);box-sizing:border-box;padding:4px 5px 4px 12px;border-radius:18px;background:rgba(8,12,22,.7);border-left:4px solid #a6d608;color:#fff;font:800 13px/1.2 "Noto Sans KR",sans-serif;white-space:nowrap;z-index:6;animation:evIn .3s ease-out}
-#evStrip.fail{border-left-color:#ff5a6e}#evText{overflow:hidden;text-overflow:ellipsis}
-#evAgain{margin:0;min-height:30px;padding:0 12px;border-radius:14px;font:900 13px/1.2 "Noto Sans KR",sans-serif;flex:none}
-body.menu #evBanner,body.menu #evStrip{display:none}
-.evHint{color:#cfd5df;font-size:14px}
+body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */
+#mClock{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:10px;background:rgba(var(--night),.62);color:#fff;font:400 30px/1.2 var(--disp);font-variant-numeric:tabular-nums;z-index:5;pointer-events:none}#mClock.low{color:#ff7a8a}
+#evBanner{position:absolute;top:74px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 24px));padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.3 var(--disp);text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
+/* an event's result: in the lower left corner over the speed, clear of the rider and next to the thumb */
+#evStrip{position:absolute;left:10px;bottom:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 108px);min-height:56px;padding:6px 6px 6px 14px;border-radius:16px;background:rgba(var(--night),.9);color:#fff;font:700 14px/1.3 "Noto Sans KR",sans-serif;z-index:6;box-shadow:inset 4px 0 0 var(--lime)}
+#evStrip.fail{box-shadow:inset 4px 0 0 #ff5a6e}#evText{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#evAgain{min-height:44px;padding:0 16px;border-radius:12px;font-size:16px;flex:none}
+@media(max-width:700px),(max-height:500px){#evBanner{font-size:17px;padding:8px 14px}}
 @keyframes evIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
-@media(max-width:700px),(max-height:500px){#evBanner{top:74px;max-width:calc(100% - 28px);font-size:16px;padding:8px 14px}#evStrip{bottom:128px;left:12px;transform:none;animation:none;max-width:calc(100% - 118px);font-size:13px}#evAgain{min-height:36px;font-size:13px}}
-#start{background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
-#start::before,#start::after{content:"";position:absolute;left:0;right:0;height:12px;background:repeating-linear-gradient(-45deg,var(--lime) 0 16px,#14161b 16px 32px)}
-#start::before{top:0}#start::after{bottom:0}
-#start.ready::before,#start.ready::after{display:none}
-#start h2 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 .28em;border-radius:.16em;margin-left:.18em;transform:rotate(-3deg);font-size:.5em;vertical-align:middle;text-shadow:none}
-#start.ready{background:linear-gradient(90deg,rgba(8,10,16,.7),rgba(8,10,16,.46) 30%,rgba(8,10,16,0) 52%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
-#start.ready .pn{max-width:400px}
-@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px;width:min(420px,calc(100vw - 28px))}#start.ready #go{flex:1 0 100%;min-height:60px;font-size:21px}#start.ready .row2 .alt{flex:1;padding:0 10px;margin-top:0}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}#start.ready .goals{margin:9px 0 2px;gap:4px}#start.ready .goals li{padding:4px 11px;font-size:13px}#start.ready .gHead{margin:4px 0 -6px!important}}
-.goals{list-style:none;margin:12px 0 4px;padding:0;display:grid;gap:5px;text-align:left}
-.goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:6px 12px;border-radius:9px;background:rgba(8,12,24,.55);font-size:14px;line-height:1.35}
-.goals i{position:absolute;left:0;top:0;bottom:0;background:rgba(166,214,8,.3)}.goals b,.goals span{position:relative;font-weight:700}.goals span{font-variant-numeric:tabular-nums;opacity:.9}
-.goals .met b,.goals .met span{color:#c8f25a;opacity:1}
-.gHead{font-size:13px;font-weight:700;margin:12px 0 -6px!important;opacity:.85}
 @media(pointer:coarse){.hKey{display:none}}@media(pointer:fine){.hTouch{display:none}}
-#looks{place-items:end center;background:linear-gradient(rgba(8,10,16,0) 44%,rgba(8,10,16,.88) 62%)}@media(min-width:900px){#looks{place-items:center start;padding-left:6vw;background:linear-gradient(90deg,rgba(8,10,16,.86) 26%,rgba(8,10,16,0) 52%)}}#looks .pn{width:min(420px,100%)}#looks h2{font-size:24px;margin:0 0 4px}.sw{display:flex;gap:9px;margin:4px 0 8px}.sw button{position:relative;flex:1;max-width:48px;aspect-ratio:1;min-height:0;padding:0;margin:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}.sw .on{box-shadow:0 0 0 2px #10131a,0 0 0 5px var(--lime)}.sw .shut{opacity:.42}.sw .shut:after{content:'';position:absolute;inset:32% 36% 30%;background:#fff;border-radius:2px;clip-path:polygon(0 42%,14% 42%,14% 18%,34% 0,66% 0,86% 18%,86% 42%,100% 42%,100% 100%,0 100%,0 42%,32% 42%,68% 42%,68% 24%,58% 16%,42% 16%,32% 24%,32% 42%,0 42%)}#lookNote{min-height:20px;font-size:13px;margin:2px 0 6px}#lookBack{width:100%;margin-top:4px}#lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;margin:6px 0 0;opacity:.85}#lookNew[hidden]{display:none}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:#ffd23f;font-weight:700;font-size:15px}#over .pn{width:min(420px,100%)}#over #again{width:100%;min-height:56px;font-size:19px;margin-top:10px}#over .row2 button{flex:1;margin-top:8px}#over .res{display:flex;justify-content:center;gap:18px;align-items:baseline}
-#over,#result{align-items:end;padding-bottom:max(20px,4vh);background:linear-gradient(rgba(8,10,16,0) 30%,rgba(8,10,16,.72))}   /* the result sits low: the crash stays in view above it */
 .route{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;padding:0;list-style:none}
 .route li{flex:1 1 120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 .route li b{display:block;color:var(--ink);font-size:15px}
@@ -145,15 +184,18 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div id="evBanner" hidden></div>
 <div id="evStrip" hidden><span id="evText"></span><button id="evAgain" data-en="R Again">R 다시</button></div>
 <button id="pauseBtn" aria-label="일시정지" data-en-label="Pause" hidden></button>
-<div class="ov" id="start"><div class="pn">
-<h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
+<div class="ov" id="start">
+<button id="langBtn" class="chip">English</button>
+<div class="brand"><h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
+<p class="tag" data-en="Weave through traffic, deliver the coffee">차 사이를 누비며 커피를 배달하세요</p></div>
+<div class="pn">
 <div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
 <div id="startPanel" hidden>
-<p class="hKey" data-en="← → steer · Space jump · Shift boost · ↓ get off and walk · E enter a building">← → 조향 · 스페이스 점프 · Shift 부스트 · ↓ 내려서 걷기 · E 건물 들어가기</p>
 <p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
 <ul class="goals" id="goalsStart"></ul>
-<div class="row2"><button id="go" data-en="Ride">출발</button><button id="missionsBtn" class="alt" data-en="Missions">임무</button><button id="looksBtn" class="alt" data-en="Style">꾸미기</button></div>
-<p><button id="langBtn" class="lang">English</button></p>
+<button id="go" class="cta" data-en="Ride">출발</button>
+<div class="row"><button id="missionsBtn" class="alt" data-en="Missions">임무</button><button id="looksBtn" class="alt" data-en="Style">꾸미기</button></div>
+<p class="keys hKey" data-en="← → steer · Space jump · Shift boost">← → 피하기 · 스페이스 점프 · Shift 부스트</p>
 <p class="credit" data-en="Map data © OpenStreetMap contributors (ODbL)">지도 데이터 © OpenStreetMap contributors (ODbL)</p>
 </div>
 </div></div>
@@ -161,43 +203,45 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <h2 data-en="Style">꾸미기</h2>
 <div id="lookRows"></div>
 <p id="lookNote"></p>
-<button id="lookBack" data-en="Done">완료</button>
+<button id="lookBack" class="cta" data-en="Done">완료</button>
 </div></div>
-<div class="ov" id="zones" hidden><div class="pn">
-<h2 data-en="Pick a zone">구역 고르기</h2>
+<div class="ov page" id="zones" hidden><div class="pn">
+<div class="top"><button id="zBack" class="chip" data-en="‹ Back">‹ 뒤로</button><h2 data-en="Missions">임무</h2></div>
 <div id="zMap"></div>
-<button id="zBack" class="lang" data-en="Back">뒤로</button>
 </div></div>
-<div class="ov" id="missions" hidden><div class="pn">
-<h2 data-en="Missions">임무</h2>
+<div class="ov page" id="missions" hidden><div class="pn">
+<div class="top"><button id="mBack" class="chip" data-en="‹ Back">‹ 뒤로</button><h2 id="mTitle">임무</h2></div>
 <div id="mList"></div>
-<button id="mBack" class="lang" data-en="Back">뒤로</button>
 </div></div>
 <div class="ov" id="result" hidden><div class="pn">
 <h2 id="rTitle" data-en="Delivered!">배달 완료!</h2>
-<div class="big" id="rTime"></div>
+<div class="score" id="rTime"></div>
 <p id="rMedal"></p>
-<p id="rNext"></p>
-<p id="rGrades" class="grades"></p>
-<div class="row2"><button id="rAgain" data-en="Again (R)">다시 (R)</button><button id="rNextMission" class="alt" data-en="Next (N)">다음 임무 (N)</button><button id="rList" class="alt" data-en="List (Esc)">목록 (Esc)</button></div>
-<p class="share"><button id="rShare" class="lang" data-en="Share">공유하기</button> <a id="rFeedback" class="lang" target="_blank" rel="noopener" hidden data-en="Leave feedback">의견 남기기</a></p>
+<p id="rNext" class="sub"></p>
+<p id="rGrades"></p>
+<button id="rAgain" class="cta" data-en="Again (R)">다시 (R)</button>
+<div class="row"><button id="rNextMission" class="alt" data-en="Next (N)">다음 임무 (N)</button><button id="rList" class="alt" data-en="List (Esc)">목록 (Esc)</button></div>
+<p class="share"><button id="rShare" class="chip" data-en="Share">공유하기</button> <a id="rFeedback" class="chip" target="_blank" rel="noopener" hidden data-en="Leave feedback">의견 남기기</a></p>
 </div></div>
 <div class="ov" id="pauseOv" hidden><div class="pn">
 <h2 data-en="Paused">일시정지</h2>
-<p class="hKey" data-en="Press P or the button below to continue">P 또는 아래 버튼으로 계속합니다</p>
-<button id="resume" data-en="Resume">계속 달리기</button>
-<div class="ctl"><button id="autoBtn" aria-pressed="false" data-en="Auto">자동 끔</button><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-en="Fullscreen">전체화면</button></div>
-<p class="perf" id="perfLine"></p>
+<button id="resume" class="cta" data-en="Resume">계속</button>
+<button id="restart" class="alt" data-en="Start over">다시 시작</button>
+<button id="quit" class="alt" data-en="Quit">그만하기</button>
+<div class="ctl"><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-en="Fullscreen">전체화면</button><button id="autoBtn" aria-pressed="false" data-en="Auto off">자동 끔</button></div>
+<p class="perf" id="perfLine" hidden></p>
 </div></div>
 <div class="ov" id="over" hidden><div class="pn">
 <h2 id="why">사고 발생!</h2>
 <p id="why2"></p>
-<div class="big" id="res">0km</div>
+<div class="score" id="res">0</div>
 <p id="best"></p>
+<dl class="nums"><div><dt data-en="Distance">거리</dt><dd id="nKm"></dd></div><div id="nDayBox" hidden><dt data-en="Best today">오늘 최고</dt><dd id="nDay"></dd></div><div><dt data-en="Best ever">최고 기록</dt><dd id="nBest"></dd></div></dl>
+<p id="moment"></p>
 <ul class="goals" id="goalsOver"></ul>
 <p id="lookNew" hidden></p>
-<button id="again" data-en="Ride again">다시 달리기</button>
-<div class="row2"><button id="overMissions" class="alt" data-en="Missions">임무</button><button id="overLooks" class="alt" data-en="Style">꾸미기</button><button id="overHome" class="alt" data-en="Title">처음으로</button></div>
+<button id="again" class="cta" data-en="Ride again">다시</button>
+<div class="row"><button id="overMissions" class="alt" data-en="Missions">임무</button><button id="overLooks" class="alt" data-en="Style">꾸미기</button><button id="overHome" class="alt" data-en="Title">처음으로</button></div>
 </div></div>
 </div>
 <ol class="route" id="route"></ol>
