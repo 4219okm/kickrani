@@ -68,6 +68,8 @@ export function barkSheet(trunk, twig) {
 
 // The leaves' material: the cards' own picture and normals over the crown's, light let through from behind (yellower than what they
 // throw back), their cover kept as they shrink with distance, and the crown swaying a little
+// after dark the street lights nearest the rider light the crowns beside them from below: LAMPS_LIT holds where their heads are (w: how bright)
+export const LAMPS_LIT = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, LAMP_ON = { value: 0 };
 export function leafMat(map, alpha, nor, tint, wind) {
   const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha, normalMap: nor, color: tint, alphaTest: .42, side: THREE.DoubleSide, roughness: .62, metalness: 0, envMapIntensity: .55, vertexColors: true });
   m.alphaToCoverage = true; m.normalScale.set(.85, .85);
@@ -76,8 +78,18 @@ export function leafMat(map, alpha, nor, tint, wind) {
 			reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * 1.1 + wrap * .5 ) * RECIPROCAL_PI * vColor.r; }
 		RE_Direct( directLight,`);
   m.onBeforeCompile = sh => {
-    sh.uniforms.uWind = wind;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uWind = wind; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; uniform float uLampOn; uniform vec4 uLamps[ 8 ]; varying float vLamp;').replace('#include <project_vertex>', `#include <project_vertex>
+      vLamp = 0.;
+      if ( uLampOn > .01 ) {
+      #ifdef USE_INSTANCING
+        vec3 lw = ( modelMatrix * instanceMatrix * vec4( transformed, 1. ) ).xyz, ln = normalize( mat3( modelMatrix ) * mat3( instanceMatrix ) * objectNormal );
+      #else
+        vec3 lw = ( modelMatrix * vec4( transformed, 1. ) ).xyz, ln = normalize( mat3( modelMatrix ) * objectNormal );
+      #endif
+        for ( int i = 0; i < 8; i ++ ) { vec3 to = uLamps[ i ].xyz - lw; float d2 = dot( to, to ); vLamp += uLamps[ i ].w * saturate( .3 + .7 * dot( ln, to ) / sqrt( d2 + .01 ) ) * ( 1. - smoothstep( 30., 110., d2 ) ) / ( 1. + d2 * .16 ); }
+        vLamp *= uLampOn;
+      }`).replace('#include <begin_vertex>', `#include <begin_vertex>
       {
       #ifdef USE_INSTANCING
         float wx = ( modelMatrix * vec4( instanceMatrix[3].xyz, 1. ) ).x;
@@ -86,7 +98,7 @@ export function leafMat(map, alpha, nor, tint, wind) {
       #endif
         float ph = wx * 1.7 + position.y * .45 + position.x * .5 + position.z * .5, k = smoothstep( 2.5, 9., position.y ) * .11;
         transformed.x += ( sin( uWind * 1.5 + ph ) + .4 * sin( uWind * 3.7 + ph * 2.3 ) ) * k; transformed.z += cos( uWind * 1.2 + ph * 1.3 ) * k; transformed.y += sin( uWind * 2.1 + ph * .7 ) * k * .4; }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .74, .42 ) * vLamp * vColor.r;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
       { vec2 tq = vAlphaMapUv * ${map.image.width.toFixed(1)}, qx = dFdx( tq ), qy = dFdy( tq ); diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .32; }`)
       .replace('#include <lights_fragment_begin>', head + tail);

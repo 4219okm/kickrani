@@ -36,7 +36,7 @@ function mats() {
   M.water = new THREE.MeshStandardMaterial({ color: 0x3d6272, roughness: .08, metalness: .25, envMapIntensity: 1.3 });
   M.mud = new THREE.MeshStandardMaterial({ color: 0x6f6a55, roughness: 1 });
   M.gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, roughness: .25, metalness: .9, emissive: 0x5a3a00, emissiveIntensity: .6 });
-  M.glow = new THREE.SpriteMaterial({ map: TX.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 128), color: 0xffd23f, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  M.glow = new THREE.SpriteMaterial({ map: TX.glow('255,255,255', 128, 2.6), color: 0xffd23f, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   M.ringM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   // cherry blossom: the street trees' leaf material in pink (city.js C.leaves), added once as a leaf colour of its own
   const L0 = CITY.C.leaves[0], pk = L0.clone(); pk.map = TX.foliage(11, 338, 26, 12); pk.color.set(0xffffff); pk.onBeforeCompile = L0.onBeforeCompile; pk.customProgramCacheKey = L0.customProgramCacheKey?.bind(L0);

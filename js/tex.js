@@ -405,10 +405,18 @@ export function radial(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,
   });
 }
 
+// a light's glow in the air: falls off like one, fast and then ever slower, with no edge to be seen (a straight ramp shows as a disc)
+export function glow(rgb = '255,255,255', size = 256, pow = 3) {
+  return canvasTex(size, size, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 16; i++) gr.addColorStop(i / 16, `rgba(${rgb},${Math.pow(1 - i / 16, pow).toFixed(4)})`);
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+}
+
 export function flare() {
   return canvasTex(256, 256, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.08, 'rgba(255,250,235,.9)'); gr.addColorStop(.3, 'rgba(255,230,180,.25)'); gr.addColorStop(1, 'rgba(255,220,170,0)');
+    for (let i = 0; i <= 16; i++) { const q = i / 16; gr.addColorStop(q, `rgba(255,${Math.round(255 - 35 * q)},${Math.round(255 - 85 * q)},${Math.pow(1 - q, 3.6).toFixed(4)})`); }
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'lighter';
     const s = g.createLinearGradient(0, h / 2, w, h / 2);

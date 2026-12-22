@@ -1,7 +1,7 @@
 // City dressing for 판교역로: towers with reflective curtain walls, trees, street lights,
 // crossings with signals, bus stops, overpass, landmark buildings, distant skyline.
 import * as THREE from 'three';
-import { SCAN, scanBush, scanTree, leafMat, barkSheet } from './trees.js';
+import { SCAN, scanBush, scanTree, leafMat, barkSheet, LAMPS_LIT, LAMP_ON } from './trees.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './tex.js';
 import * as GFX from './gfx.js';
@@ -309,6 +309,8 @@ function batch(k, geo, mat, o = {}) {
   if (!b) { b = TB[k] = { geo, mat, o, m: null, n: 0 }; grow(b, 32); }
   return b;
 }
+// the phone's light shadows: a tree near by throws the shadow of its plainer far shape (the same tree with fewer, larger cards)
+export function plainShadows(on) { for (const k in TB) { const b = TB[k]; if (b.o.low && b.m) b.m.geometry = on ? b.o.low : b.geo; } }
 function grow(b, cap) {   // a bigger batch: a new mesh with room for twice as many, the old one handed back to the GPU
   const m = new THREE.InstancedMesh(b.geo, b.mat, cap), o = b.o; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.frustumCulled = false; m.castShadow = !!o.cast; m.receiveShadow = !!o.recv; if (o.depth) m.customDepthMaterial = o.depth; if (o.order) m.renderOrder = o.order;
@@ -328,6 +330,14 @@ export function drawBatched(list, cam, sun) {
   const seen = () => _vf.intersectsSphere(_tsp) || sun && _sf.intersectsSphere(_tsp);
   const grate = G('treeGrate', () => { const q = new THREE.BoxGeometry(1.4, .02, 1.4); q.userData.shared = 1; return q; });
   const lit = C.poolMat.visible;   // after dark: the lights' glows, pools and cones
+  {   // and the crowns by them
+    LAMP_ON.value = lit ? 3.4 * C.poolMat.opacity / .3 : 0;
+    if (lit) {
+      const near = []; for (const o of list) { const l = o.userData.lamp; if (l && o.position.z < 14 && o.position.z > -110) near.push(o); }
+      near.sort((a, b) => Math.abs(a.position.z + 8) - Math.abs(b.position.z + 8));
+      LAMPS_LIT.value.forEach((v, i) => { const o = near[i]; if (!o) return v.set(0, 0, 0, 0); const d = o.userData.lamp.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d)); v.set(o.position.x + d * K.lx, o.position.y + K.ly, o.position.z, 1); });
+    }
+  }
   for (const o of list) {
     const u = o.userData, p = o.position;
     if (u.tree) {
@@ -336,8 +346,8 @@ export function drawBatched(list, cam, sun) {
       if (!seen()) continue;
       const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
       _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
-      add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1 }), _tm);
-      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data && lv === 'n', depth: lm.userData.depth }), _tm);
+      add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1, low: lv === 'n' && K.far.bark }), _tm);
+      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data && lv === 'n', depth: lm.userData.depth, low: lv === 'n' && K.far.leaf }), _tm);
       if (t.grate) add(batch('grate', grate, C.treeGrate, { recv: 1 }), at(_tm, p, 0, .17, 0));
     } else if (u.lamp) {
       const l = u.lamp, d = l.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d));

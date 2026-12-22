@@ -7,12 +7,12 @@ test('trickAndLanding: a spin turned in time lands clean, pays into the chain an
   await ride(p);
   const a = await go(p, () => { const K = __K; K.P.vy = 13; K.P.air = true; K.P.jumps = 1; K.RD.air = 0; K.RD.big = 1; K.sim(.1); const ok = K.trick('spinR'); K.sim(.25); const mid = K.MV.yaw; K.sim(3 - .35); return { ok, mid, n: K.MV.n, air: K.P.air, flow: K.MV.flow }; });
   assert.equal(a.ok, true); assert.ok(Math.abs(a.mid) > 1, String(a.mid)); assert.equal(a.air, false); assert.ok(a.n >= 1, JSON.stringify(a)); assert.ok(a.flow > 0);
-  const b = await go(p, () => { const K = __K; const n0 = K.MV.n; K.P.vy = 6; K.P.y = .01; K.P.air = true; K.RD.air = 0; K.MV.now = 'flip'; K.MV.u = 0; K.sim(.7); return { n0, n: K.MV.n, wob: K.RD.wob, mode: K.st.mode }; });
+  const b = await go(p, () => { const K = __K; const n0 = K.MV.n; K.RD.big = 0; K.P.vy = 5; K.P.y = .01; K.P.air = true; K.RD.air = 0; K.MV.now = 'flip'; K.MV.u = 0; K.sim(.7); return { n0, n: K.MV.n, wob: K.RD.wob, mode: K.st.mode }; });
   assert.ok(b.n0 >= 1); assert.equal(b.n, 0); assert.equal(b.mode, 'play');
 }));
 test('railRidden: ridden at from the front, a guard rail takes the wheels up, pays by the metre and lets go at its end', () => withGame(async p => {
   await go(p, () => { __K.start(1000); __K.setAuto(false); });
-  const r = await go(p, () => { const K = __K, R = K.LN.L.find(f => f.kind === 'guard' && f.d > 1050); K.start(R.d - 30); K.setAuto(false); K.P.inv = 99; let top = 0, on = 0; K.P.x = K.P.cx + R.off * .93; for (let i = 0; i < 60 * 6; i++) { K.P.inv = 99; if (!K.RD.rail && K.st.dist < R.d + 1) K.P.x = K.P.cx + R.off * .93; K.sim(1 / 60); if (K.RD.rail) { on++; top = Math.max(top, K.P.y); } if (on && !K.RD.rail) break; } return { on, top, n: K.MV.n, last: K.MV.last, h: R.h }; });
+  const r = await go(p, () => { const K = __K, R = K.LN.L.find(f => f.kind === 'guard' && f.d > 1050); K.start(R.d - 60); K.setAuto(false); K.P.inv = 99; let top = 0, on = 0; K.P.x = K.P.cx + R.off * .93; for (let i = 0; i < 60 * 6; i++) { K.P.inv = 99; if (!K.RD.rail && K.st.dist < R.d + 1) K.P.x = K.P.cx + R.off * .93; K.sim(1 / 60); if (K.RD.rail) { on++; top = Math.max(top, K.P.y); } if (on && !K.RD.rail) break; } return { on, top, n: K.MV.n, last: K.MV.last, h: R.h }; });
   assert.ok(r.on > 40, JSON.stringify(r)); assert.ok(Math.abs(r.top - r.h) < .1); assert.ok(r.n >= 1); assert.match(r.last, /그라인드/);
 }));
 test('linesOnlyOnTheRide: the ramps and rails are on the classic ride, and a mission\'s street has none of them', () => withGame(async p => {

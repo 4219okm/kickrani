@@ -31,7 +31,8 @@ export function setModels(src) { MD = {}; for (const k in src) { const p = propO
 export function init(env, tex, audio) {
   scene.environment = env; scene.environmentIntensity = .38; sfx = audio;
   scene.fog = new THREE.Fog(0x8d857b, 70, 320);
-  const cl = (t, rx, ry) => { const c = t.clone(); if (t.image) c.needsUpdate = true; else t.userData.clones.push(c); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; };
+  // (its userData, which holds other textures, stays out of the copy: three.js would write every one of them out as a picture, seconds on a phone)
+  const cl = (t, rx, ry) => { const u = t.userData; t.userData = {}; const c = t.clone(); t.userData = u; if (t.image) c.needsUpdate = true; else t.userData.clones.push(c); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; };
   M = {};
   M.pave = new THREE.MeshStandardMaterial({ map: cl(tex.pavers.map, 27, 8), normalMap: cl(tex.pavers.normalMap, 27, 8), color: 0xd8d4cc, roughness: .9 });
   M.stoneFloor = new THREE.MeshStandardMaterial({ map: tiles('#d9d3c7', '#c9c1b3', 4, 7), color: 0x99917f, roughness: .25, envMapIntensity: .6 });

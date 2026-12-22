@@ -37,4 +37,4 @@ test('customerBonesFreed: hand-offs over several rides do not pile up bone textu
     ride(); const a = __K.R.info.memory.textures; ride(); ride(); ride(); return [a, __K.R.info.memory.textures];
   });
   assert.ok(t[1] - t[0] < 6, JSON.stringify(t));
-}));
+}, { drawn: true }));

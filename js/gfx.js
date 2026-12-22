@@ -360,8 +360,8 @@ export class Post {
     this.U = { tScene: { value: null }, tBloom: { value: black }, tAO: { value: white }, tRays: { value: black }, expo: { value: 1 }, raysCol: { value: new THREE.Color(0, 0, 0) },
       amt: { value: 0 }, ca: { value: 0 }, vig: { value: .3 }, time: { value: 0 }, flash: { value: 0 }, wet: { value: 0 }, lens: { value: 0 }, hit: { value: 0 }, warm: { value: 0 }, night: { value: 0 },
       sunUV: { value: new THREE.Vector2(-9, -9) }, sunI: { value: 0 }, aspect: { value: 1.7 }, aoK: { value: 0 },
-      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 } };
-    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
+      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 } };
+    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
   float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   vec3 fit( vec3 v ){ vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
   vec3 filmic( vec3 c ){   // the ACES fit three.js uses for its filmic tone mapping
@@ -417,7 +417,7 @@ export class Post {
     col += texture2D( tRays, uv0 ).r * raysCol;
     { vec4 b = texture2D( tBloom, uv0 ); col += b.rgb * b.a; }   // the stock pass blends its glow by its own alpha: keep that weighting
     col = linearToOutputTexel( vec4( filmic( col ), 1. ) ).rgb;
-    { float s = dot( col, vec3( .3, .59, .11 ) ); float sh = lift * smoothstep( .5, .05, s ); col.b -= max( 0., col.b - max( col.r, col.g ) ) * .62 * sh; col += vec3( .046, .060, .070 ) * lift * smoothstep( .42, 0., s ) + col * .55 * sh; }   // open shade: never black, a little of the sky's blue in it but no blue paint
+    { float s = dot( col, vec3( .3, .59, .11 ) ); float sh = lift * smoothstep( .5, .05, s ); col.b -= max( 0., col.b - max( col.r, col.g ) ) * .62 * sh; col += vec3( .046, .058, .062 ) * lift * liftK * smoothstep( .42, 0., s ) + col * .55 * sh * liftK; }   // open shade: never black, a little of the sky's blue in it but no blue paint
     // film grade: gentle S-curve, saturation, split toning (cool shadows / warm highlights), time-of-day tint
     float lum = dot( col, vec3( .2126, .7152, .0722 ) );
     col = mix( vec3( lum ), col, 1.08 + warm * .08 - night * .05 );

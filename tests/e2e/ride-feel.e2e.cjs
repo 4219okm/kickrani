@@ -47,7 +47,7 @@ test('rideLeans: the scooter tips into a turn before it goes there, and far enou
   assert.ok(max(acc) < 40, `pushed aside at ${max(acc).toFixed(0)} m/s2`);
   const i0 = r.findIndex(x => Math.abs(x.lean) > .02), i1 = r.findIndex(x => Math.abs(x.x - r[0].x) > .06);
   assert.ok(i0 >= 0 && i0 <= i1, `leans at frame ${i0}, has moved 6 cm at frame ${i1}`);
-  const top = max(r.map(x => Math.abs(x.lean))); assert.ok(top > .17 && top < .5, `leans ${(top * 57.3).toFixed(0)} degrees at the most`);
+  const top = max(r.map(x => Math.abs(x.lean))); assert.ok(top > .24 && top < .72, `leans ${(top * 57.3).toFixed(0)} degrees at the most`);
   const right = r.reduce((a, b) => b.vx > a.vx ? b : a); assert.ok(right.lean < -.1 && right.yaw < -.06, `going right it leans right (${right.lean.toFixed(2)}) and heads right (${right.yaw.toFixed(2)})`);
 }, { init, viewport: { width: 480, height: 270 } }));
 

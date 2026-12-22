@@ -68,6 +68,7 @@ python3 -m http.server 8000   # http://localhost:8000
 ## 에셋 출처
 - HDRI, 아스팔트·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
 - 광장 바닥(`plaza_*`)과 유리 건물 외벽(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
+- 하늘 사진(`assets/sky`)과 나무 스캔(`assets/tree`): [Poly Haven](https://polyhaven.com) (CC0). `tools/sky.py`, `tools/trees/bake.mjs`로 줄여서 넣었습니다.
 - 스캔 모델(Poly Haven, CC0): 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.
 - 가로수(느티나무·은행나무)는 코드로 만든 모델입니다. 잎이 카메라 눈높이보다 위에서 시작해 길을 가리지 않습니다.
 - 행인은 코드로 만든 모델입니다. 뼈대와 걷기·달리기·서 있기 동작만 three.js 예제에 포함된 Mixamo 샘플(Xbot)에서 가져와 `assets/bin/rig.glb.txt`에 담았습니다.

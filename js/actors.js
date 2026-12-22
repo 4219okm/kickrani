@@ -134,7 +134,7 @@ function modelScooter(a) {
   const lens = mesh(G('scLens', () => new THREE.CircleGeometry(.5, 20)), M.head, 0, hy, hz - .002, false, false); lens.scale.setScalar(hw * .9); lens.rotation.y = Math.PI; g.add(lens);
   const tl = mesh(G('scTail', () => new THREE.PlaneGeometry(1, 1)), M.tail, 0, ty, tz + .002, false, false); tl.scale.set(tw * .8, th * .7, 1); g.add(tl);
   const hf = new THREE.Sprite(M.flare); hf.scale.set(.6, .6, 1); hf.position.set(0, hy, hz - .06); g.add(hf); g.userData.headFlare = hf;
-  const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.5, .5, 1); tf.position.set(0, ty, tz + .04); g.add(tf); g.userData.tailFlare = tf;
+  const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.42, .42, 1); tf.position.set(0, ty, tz + .04); g.add(tf); g.userData.tailFlare = tf;
   // the display: a lit panel on its flat top
   const scr = labelMesh('32', Math.min(.07, sw - .01), Math.min(.045, sd - .006), '#06121a', '#5ef0ff', null, true); scr.rotation.x = -Math.PI / 2; scr.position.set(0, sy + .0015, sz); g.add(scr); g.userData.screen = scr;
   // the feet go where the deck is flat: the front foot near its front, the rear foot clear of the mudguard
@@ -154,7 +154,7 @@ function codeScooter() {
   // rear fender with brake light
   const fend = mesh(new THREE.CylinderGeometry(.15, .15, .09, 16, 1, true, -.2, 1.9).rotateZ(Math.PI / 2), M.black, 0, .13, .6); fend.rotation.x = -.3; g.add(fend);
   g.add(mesh(new THREE.BoxGeometry(.08, .03, .02), M.tail, 0, .25, .76, false));
-  const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.5, .5, 1); tf.position.set(0, .25, .8); g.add(tf); g.userData.tailFlare = tf;
+  const tf = new THREE.Sprite(M.redFlare); tf.scale.set(.42, .42, 1); tf.position.set(0, .25, .8); g.add(tf); g.userData.tailFlare = tf;
   // stem: out of the head tube over the front wheel, leaning back to meet the handlebar
   const stem = mesh(new THREE.CylinderGeometry(.022, .028, 1.03, 12), M.lime, 0, .71, -.4975); stem.rotation.x = .1124; g.add(stem);
   g.add(mesh(new THREE.CylinderGeometry(.03, .03, .2, 12), M.black, 0, .27, -.56));
@@ -284,6 +284,7 @@ export function person(kind = 'any', clipName = 'walk') {
   g.userData.mixer = mixer; g.userData.bones = f.b; g.userData.fig = f;
   g.userData.play = name => { if (name === cur) return; cur = name; const nx = mixer.clipAction(PPL.clip(name)); nx.reset().play(); nx.crossFadeFrom(act, .3, false); act = nx; };
   g.userData.free = () => f.mesh.skeleton.dispose();
+  mixer.update(0);   // in the pose from the first frame they are drawn, whether the ride runs or not (no arms held straight out)
   if (f.carry) { const hold = PPL.hang(), up = mixer.update.bind(mixer); mixer.update = dt => { up(dt); if (dt > 0) for (const [bn, q] of hold) f.b[bn].quaternion.slerp(q, .72); return mixer; }; }
   return g;
 }

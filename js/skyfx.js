@@ -146,6 +146,7 @@ export function makeSkyFx(scene, noise, cum) {
       CU.haze.value.copy(s.fog); CU.glowK.value = (1 - cl * .8) * (1 - night); CU.flatK.value = THREE.MathUtils.smoothstep(cl, .3, .9);
       CU.veil.value = (1 - THREE.MathUtils.smoothstep(s.fogFar, 150, 420)) * .95;
       // fair weather: heaps with body; as the sky closes over they give way to the low sheet
+      clouds.visible = s.low > .01 || s.high > .01 || CU.veil.value > .01;   // nothing of it to see: not drawn
       const heaps = (1 - THREE.MathUtils.smoothstep(s.low, .45, .8)) * THREE.MathUtils.smoothstep(s.low, .01, .1); CU.cumK.value = heaps; CU.drift.value += s.dt * 6e-5;
       if (heaps > .01) { cum.update(_s.set(sunDir.x * ch - sunDir.z * sh, sunDir.y, -sunDir.x * sh - sunDir.z * ch), s.dt, !painted); painted = true; }
       CU.cover.value.set(s.low * (1 - heaps), s.high); clouds.visible = s.low + s.high + CU.veil.value > .01;

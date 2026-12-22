@@ -67,7 +67,7 @@ test('tancheonMemory: riding the trail and the loop by turns does not pile up sh
   for (let i = 0; i < 3; i++) await p.evaluate(i => { __K.startMission(['T2', 'T5', 'T3'][i]); __K.sim(25); __K.startMission('1-1'); __K.sim(20); }, i);
   const g1 = await geo();
   assert.ok(g1 < g0 * 1.15 + 40, `geometries ${g0} -> ${g1}`);
-}));
+}, { drawn: true }));
 // the 운중천 crossing at T1's start: its plank deck is the trail's width, not a brown sheet over the whole floodplain (the
 // stretch meant for the stream's water once went to the crossing's group, so everything in it, deck included, was drawn 26 x 14)
 test('confluenceDeckIsTrailSized: the crossing keeps its own scale and its deck is about 5.4 m wide', () => withGame(async p => {

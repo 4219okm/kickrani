@@ -104,7 +104,7 @@ body.menu #evBanner,body.menu #evStrip{display:none}
 #start h2 span{display:inline-block;background:var(--lime);color:#16171b;padding:0 .28em;border-radius:.16em;margin-left:.18em;transform:rotate(-3deg);font-size:.5em;vertical-align:middle;text-shadow:none}
 #start.ready{background:linear-gradient(90deg,rgba(8,10,16,.7),rgba(8,10,16,.46) 30%,rgba(8,10,16,0) 52%);place-items:center start;text-align:left;padding-left:clamp(16px,6vw,72px)}
 #start.ready .pn{max-width:400px}
-@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}#start.ready .goals{margin:9px 0 2px;gap:4px}#start.ready .goals li{padding:4px 11px;font-size:13px}#start.ready .gHead{margin:4px 0 -6px!important}}
+@media(max-width:700px){#start.ready{background:linear-gradient(rgba(8,10,16,0) 50%,rgba(8,10,16,.86) 76%);place-items:end center;text-align:center;padding:12px 12px 16px}#start.ready h2{font-size:26px;margin:0 0 2px}#start.ready p{font-size:12.5px;line-height:1.4;margin:3px 0}#start.ready .row2{margin:6px 0 4px;flex-wrap:nowrap;width:min(420px,calc(100vw - 28px))}#start.ready #go{flex:2.2;min-height:60px;font-size:21px}#start.ready #missionsBtn{flex:1;min-height:60px;padding:0 10px}#start.ready .lang{min-height:30px;padding:3px 12px;font-size:12px}#start.ready .credit{font-size:10.5px}#start.ready .goals{margin:9px 0 2px;gap:4px}#start.ready .goals li{padding:4px 11px;font-size:13px}#start.ready .gHead{margin:4px 0 -6px!important}}
 .goals{list-style:none;margin:12px 0 4px;padding:0;display:grid;gap:5px;text-align:left}
 .goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:6px 12px;border-radius:9px;background:rgba(8,12,24,.55);font-size:14px;line-height:1.35}
 .goals i{position:absolute;left:0;top:0;bottom:0;background:rgba(166,214,8,.3)}.goals b,.goals span{position:relative;font-weight:700}.goals span{font-variant-numeric:tabular-nums;opacity:.9}
@@ -178,7 +178,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 </div></div>
 <div class="ov" id="pauseOv" hidden><div class="pn">
 <h2 data-en="Paused">일시정지</h2>
-<p data-en="Press P or the button below to continue">P 또는 아래 버튼으로 계속합니다</p>
+<p class="hKey" data-en="Press P or the button below to continue">P 또는 아래 버튼으로 계속합니다</p>
 <button id="resume" data-en="Resume">계속 달리기</button>
 <div class="ctl"><button id="autoBtn" aria-pressed="false" data-en="Auto">자동 끔</button><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-en="Fullscreen">전체화면</button></div>
 <p class="perf" id="perfLine"></p>

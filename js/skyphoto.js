@@ -46,13 +46,15 @@ export function makeSkyPhoto(R, U, width = 4096) {
       let src = im; if (im.width > width) { src = document.createElement('canvas'); src.width = width; src.height = im.height * width / im.width; src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); }
       const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; o.t = t;
     };
+    im.onerror = () => { o.bad = 1; };
     im.src = 'assets/sky/' + n + '.jpg'; return o;
   })());
   const get = n => { const o = load(n); used[n] = clock; return o.t; };
   return {
     get on() { return k > .5; },
+    get failed() { return Object.values(T).some(o => o.bad); },   // a picture that will not come: the drawn clouds stand in (js/skyfx.js)
     // the pictures the ride starts with, fetched and handed to the GPU while the loading bar runs
-    async warm(el, morning) { const p = pair(el, morning); for (const n of [p.a, p.b]) { load(n); for (let i = 0; i < 400 && !T[n].t; i++) await new Promise(r => setTimeout(r, 25)); if (T[n].t) R.initTexture(T[n].t); } },
+    async warm(el, morning) { const p = pair(el, morning); for (const n of [p.a, p.b]) { load(n); for (let i = 0; i < 400 && !T[n].t && !T[n].bad; i++) await new Promise(r => setTimeout(r, 25)); if (T[n].t) R.initTexture(T[n].t); } },
     // el: the sun's height (deg); cl: overcast 0..1; night 0..1; fog: the horizon's colour; tint: brightness
     update(el, morning, cl, night, fog, tint) {
       clock++; const p = pair(el, morning), a = get(p.a), b = p.k > .003 ? get(p.b) : null, o = cl > .05 ? get('grey') : null;

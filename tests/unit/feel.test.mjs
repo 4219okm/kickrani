@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { nearTier, threaded, danger, Spring , steerPush, steerFor } from '../../js/feel.js';
+import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape } from '../../js/feel.js';
 
 test('a pass is graded by its gap: wide, near, very near', () => {
   assert.equal(nearTier(1.2), 0); assert.equal(nearTier(.9), 1); assert.equal(nearTier(.45), 1); assert.equal(nearTier(.44), 2); assert.equal(nearTier(0), 2); assert.equal(nearTier(-.5), 0);
@@ -32,4 +32,8 @@ test('let go, the rider glides on a little; thrown over, it takes a moment', () 
 });
 test('led to a place by the finger it stops there, without swinging past by more than a hand', () => {
   let v = 0, a = 0, x = 0, top = 0; for (let i = 0; i < 150; i++) { [v, a] = steerPush(v, a, steerFor(3 - x, 8.2), 15, 1 / 60); x += v / 60; top = Math.max(top, x); } assert.ok(Math.abs(x - 3) < .03, `ends at ${x}`); assert.ok(top < 3.25, `as far as ${top}`);
+});
+
+test('a car is scraped along its side, but run into at its back', () => {
+  assert.equal(scrape(1.0, 1.2, 0, 2.3), true); assert.equal(scrape(1.0, 1.2, -2.0, 2.3), true); assert.equal(scrape(1.0, 1.2, -2.7, 2.3), false, 'its back corner'); assert.equal(scrape(.2, 1.2, -2.0, 2.3), false, 'well inside');
 });

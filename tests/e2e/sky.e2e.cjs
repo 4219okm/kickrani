@@ -35,7 +35,7 @@ test('eachPresetApplies: every sky preset applies without page errors and gives 
     assert.ok(dd > 8, `${IDS[i]} and ${IDS[j]} look the same: ${JSON.stringify(cols)}`);
   }
   assert.deepEqual(errors, []);
-}));
+}, { drawn: true }));
 test('missionBringsItsSky: 1-1 rides under the clear October sky; the classic ride has none and its day turns again', () => withGame(async (p, errors) => {
   const r = await p.evaluate(() => {
     __K.startMission('1-1'); __K.sim(.2); const m = __K.sky && __K.sky.at;
@@ -51,4 +51,4 @@ test('shaftsNeverNegative: at the top quality the light shafts add light, never 
     for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { __K.R.readRenderTargetPixels(S, Math.floor(w * (i + .5) / 12), Math.floor(h * (j + .5) / 12), 1, 1, b); m = Math.min(m, T.DataUtils.fromHalfFloat(b[0])); }
     return m; });
   assert.ok(min >= 0, `shaft mask went to ${min}`);
-}));
+}, { drawn: true }));
