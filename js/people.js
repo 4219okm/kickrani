@@ -58,6 +58,7 @@ function modelFigure(F, tall) {
   m.boundingSphere = F.sphere.clone(); m.boundingBox = new THREE.Box3().setFromCenterAndSize(m.boundingSphere.center, new THREE.Vector3(1, 1, 1).multiplyScalar(m.boundingSphere.radius * 2));
   return { root, b, mesh: m, tall, carry: false, dim: F.dim, model: true };
 }
+export const folkFigure = name => { for (const k in FOLK) for (const F of FOLK[k]) if (F.name === name) return modelFigure(F, F.tall); return null; };
 export function clip(name) {
   if (CLIPS[name]) return CLIPS[name];
   const src = SRC.animations.find(a => a.name === name) || SRC.animations.find(a => a.name === 'idle'), keep = new Set(KEEP.map(n => PRE + n));

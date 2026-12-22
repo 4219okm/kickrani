@@ -96,7 +96,7 @@ float hs( vec2 p ) { p = fract( p * vec2( .1031, .1137 ) + .07 ); p += dot( p, p
   return m;
 }
 // water: the bed's green showing through, ripples drifting over it, the sky lying on it more the flatter it is looked at
-function waterMat() {
+export function waterMat() {
   const m = new THREE.MeshStandardMaterial({ color: 0x0a1210, roughness: .22, metalness: 0, envMapIntensity: 0, emissive: 0xffffff });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uT: C.wind });
@@ -344,7 +344,7 @@ function waterPiece() {
 }
 /* ---------- where the cars leave: a street across, just before the square and just after the park ---------- */
 export const TURN_S = [-164, 520];
-function sideStreet(s, half) {
+export function sideStreet(s, half) {
   const g = group(20), b = new Build(), w = new Build(); for (const [xa, xb] of half) { b.rect(xa, xb, -6.5, 6.5, .19, 5); w.rect(xa, xb, -.07, .07, .2); }
   g.add(b.mesh(M.asphalt), w.mesh(M.paint)); return { g, d0: CO.S(s) };
 }

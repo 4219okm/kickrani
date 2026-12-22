@@ -577,6 +577,19 @@ export function bus(route, line = 'red') {
   return g;
 }
 
+// someone sitting at a cafe table, front +z: posed once and baked still, for instancing (js/promenade.js). k: what the arms do
+export function seated(name, k = 0) {
+  const f = PPL.folkFigure(name); if (!f) return null; const g = new THREE.Group(), m = f.root, b = f.b, sc = f.tall; m.scale.setScalar(sc); g.add(m);
+  m.position.set(0, .56 - PPL.HIP * sc, 0); g.updateMatrixWorld(true); const right = V().set(1, 0, 0), W = (x, y, z) => V().set(x, y, z);
+  for (const n of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[n], right, [.05, .1, .02, .07][k % 4]); rotWorld(b.Neck, right, [.12, .3, 0, .05][k % 4]);
+  for (const [s, U] of [[1, 'Left'], [-1, 'Right']]) { const x = s * (.1 + (k % 2) * .03); twoBone(b[U + 'UpLeg'], b[U + 'Leg'], b[U + 'Foot'], W(x, .1, .42 + (s > 0 ? .05 : -.04)), W(s * .16, 1.2, 1.6)); aim(b[U + 'Foot'], b[U + 'ToeBase'], W(x * 1.2, .03, .6 + (s > 0 ? .05 : -.04)));
+    const cup = s < 0 && k % 2 === 0, lap = k === 1, h = cup ? W(-.09, 1.08, .27) : lap ? W(s * .1, .68, .3) : W(s * .15, .79, .36); twoBone(b[U + 'Arm'], b[U + 'ForeArm'], b[U + 'Hand'], h, W(s * .42, .3, -.1)); aim(b[U + 'Hand'], b[U + 'HandMiddle1'], cup ? W(-.01, 1.16, .33) : lap ? W(s * .03, .66, .42) : W(s * .07, .77, .52)); }
+  g.updateMatrixWorld(true); const s = f.mesh, G0 = s.geometry, P = G0.attributes.position, geo = new THREE.BufferGeometry(), v = V().clone(), p = new Float32Array(P.count * 3); s.skeleton.update(); s.updateMatrixWorld(true);
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); s.applyBoneTransform(i, v); v.applyMatrix4(s.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); if (G0.attributes.uv) geo.setAttribute('uv', G0.attributes.uv); if (G0.attributes.color) geo.setAttribute('color', G0.attributes.color); geo.setIndex(G0.index); geo.computeVertexNormals(); geo.userData.shared = 1; s.skeleton.dispose();
+  return { geo, mat: s.material };
+}
+
 // the delivery bike: the model if it came in (tools/props: its wheels cut out to turn), else drawn up in code; then its rider
 export function deliveryBike() {
   const a = M.assets && M.assets.dbike, g = a && a.gltf ? modelBike(a) : codeBike(), S = g.userData.seat;

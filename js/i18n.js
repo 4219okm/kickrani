@@ -23,7 +23,7 @@ const EN = {
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
   '화랑공원': 'Hwarang Park', '산책로 질주': 'Race the park trail', '조깅하는 시민 주의': 'Watch for joggers',
   '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
-  '백현동 카페거리': 'Baekhyeon Cafe Street', '카페거리 인도': 'Cafe street sidewalk', '손님 갑툭튀': 'Customers pop out',
+  '백현동 카페거리': 'Baekhyeon Cafe Street', '보행자 거리': 'A street for walkers', '개울을 끼고': 'Along the little stream',
   '제2테크노밸리': 'Techno Valley 2', '야근 행렬': 'The overtime crowd',
   '판교역로': 'Pangyoyeok-ro', '운중천을 건너 판교역 방면': 'Over Unjung Stream towards the station', '백현동': 'Baekhyeon-dong', '판교역로 남쪽 · 주택가': 'South Pangyoyeok-ro · houses',
   '동판교로': 'Dongpangyo-ro', '아파트 단지 사이 대로': 'The avenue between apartment blocks', '운중천 산책로': 'Unjung Stream trail',
@@ -37,7 +37,7 @@ const EN = {
   // hints
   '판교역 광장 진입': 'Station square ahead', '운중천 보행교': 'Stream footbridge', '저류지 데크길': 'Pond boardwalk', '사옥 앞 인도로': 'Onto the office sidewalk',
   '인도로 올라갑니다': 'Up onto the sidewalk', '나드리육교 진입': 'Footbridge ahead', '백화점 정문 진입': 'Into the department store',
-  '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 인도 진입': 'Onto the cafe street sidewalk',
+  '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 보행로 진입': 'Into the cafe street',
   // HUD
   '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '헬멧 ON': 'Helmet ON', '부스트!': 'BOOST!', '부스트 게이지': 'Boost gauge',
   '부스트 준비': 'Boost ready', '부스트 버튼': 'tap Boost', '부스트 준비 완료': 'Boost ready',
