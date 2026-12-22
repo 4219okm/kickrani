@@ -1,8 +1,8 @@
 /* Missions as events on the ride: the 판교 loop's zone 1 missions come up one after another while the player rides on.
    Which event comes next and where it starts (pure, tested in Node), and the ride's event controller (createRide), which main.js
    drives and hands the game through ctx: it never imports three.js or touches the page by itself.
-   An event: a short banner about NOTICE m before the mission's d0, the mission's own rules from d0 to d1 (no battery drain, a crash
-   is a fall), then a strip at the bottom with the time, the medal and "R again" for STRIP s while the ride goes on.
+   An event: a short banner about NOTICE m before the mission's d0, the mission's own rules from d0 to d1 (the ride's battery, chain and
+   points go on, a crash is a fall), then a strip at the bottom with the time, the medal and "R again" for STRIP s while the ride goes on.
    On a ride's first lap the cafe street (KEEP) is left to the coffee run: no event starts in it or runs through it. */
 export const KEEP = [1700, 2300], NOTICE = 150, GAP = 150, STRIP = 4, MAX_TRIM = 100;
 const TIER = { bronze: 1, silver: 2, gold: 3, dev: 4 };
@@ -32,13 +32,16 @@ function place(m, lap, loop) {
 }
 // the next event from distance dist along the ride: on the first lap the first one in order that fits ahead of the rider;
 // after that, the first in order, on this lap if its banner is still ahead, else on the next
-export function plan(list, rec, dist, loop) {
-  const ms = order(list, rec); if (!ms.length) return null;
+export function plan(list, rec, dist, loop, seen) {   // seen: the ids that have come already on this ride
+  const ms = order(list, rec).filter(m => !seen?.has(m.id)); if (!ms.length) return null;
   const ahead = p => p && p.at >= dist + GAP;
   let lap = Math.max(0, Math.floor(dist / loop));   // a ride starts before 0 (판교역 exit 1): still its first lap
   if (lap === 0) for (const m of ms) { const p = place(m, 0, loop); if (ahead(p)) return p; }
   for (lap = Math.max(1, lap); ; lap++) { const p = place(ms[0], lap, loop); if (ahead(p)) return p; }
 }
+// what a medal pays on the ride, given the best one paid for this event before on the same ride: only what is more, battery once
+export const PRIZE = { bronze: 1000, silver: 2000, gold: 4000, dev: 4000 };
+export const prize = (medal, had) => ({ pts: Math.max(0, (PRIZE[medal] || 0) - (PRIZE[had] || 0)), batt: medal && !had ? 20 : 0 });
 // a copy of mission m with every distance along the course moved by off, its start trimmed by trim metres
 export function shift(m, off, trim = 0) {
   const s = { ...m, off, trim, d0: m.d0 + off + trim, d1: m.d1 + off, handoffs: m.handoffs.map(d => d + off) };
@@ -57,33 +60,33 @@ export function notice(m, road, lang) {
   return `${en ? 'Delivery request' : '배달 요청'} · ${nm} — ${what}`;
 }
 const MED = { dev: ['개발자 메달', 'Developer medal'], gold: ['금메달', 'Gold'], silver: ['은메달', 'Silver'], bronze: ['동메달', 'Bronze'] };
-const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'not enough golden cups'] };
+const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'not enough golden cups'], served: ['손님을 놓쳤어요', 'a customer was left out'], photo: ['고라니 사진이 없어요', 'no photo of the deer'] };
 // the result strip's line
 export function stripText(m, res, lang) {
   const en = lang === 'en', k = en ? 1 : 0, nm = m.name[lang] || m.name.ko;
   if (res.failed) return `${nm} · ${en ? 'Failed' : '실패'} · ${(FAIL[res.failed] || FAIL.clock)[k]}`;
   const t = en ? `${res.time.toFixed(1)} s` : `${res.time.toFixed(1)}초`;
-  return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal' : '메달 없음'}${res.newBest ? ' · NEW BEST' : ''}`;
+  return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal' : '메달 없음'}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : ''}${res.newBest ? ' · NEW BEST' : ''}`;
 }
 
 /* The ride's events. ctx: list, rec(id) -> {best, medal}, loop, dist (getter), road(d) -> the road's name there, lang,
    prepare(def): the banner is up (clear the road ahead, the event's own traffic), begin(def, retry): the clock starts
-   (retry: the rider is put back at the start first), resume(): the event is over, the ride's own traffic again,
+   (retry: the rider is put back at the start first), resume(): the event is over, the ride's own traffic again, pay({pts, batt}): a medal's pay,
    el: { banner, strip, text, again } (the page's elements). def is the mission moved to where it is ridden (shift). */
 export function createRide(ctx) {
-  let on = false, next = null, phase = 'idle', cur = null, last = null, bannerT = 0, stripT = 0;
+  let on = false, next = null, phase = 'idle', cur = null, last = null, bannerT = 0, stripT = 0, seen = new Set(), paid = {};   // seen: which events came on this ride; paid: the best medal paid for each
   const show = (e, v) => { if (e && e.hidden === v) e.hidden = !v; };
   function hideAll() { bannerT = stripT = 0; show(ctx.el.banner, false); show(ctx.el.strip, false); }
-  function reset(v = true) { on = v; next = null; phase = 'idle'; cur = last = null; setRetry(false); hideAll(); }
+  function reset(v = true) { on = v; next = null; phase = 'idle'; cur = last = null; seen = new Set(); paid = {}; setRetry(false); hideAll(); }
   function step(dt) {
     if (!on) return;
     const d = ctx.dist;
     if (stripT > 0 && (stripT -= dt) <= 0) show(ctx.el.strip, false);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0 && phase !== 'notice') show(ctx.el.banner, false); }
     if (phase === 'idle') {
-      if (!next) next = plan(ctx.list, ctx.rec, d, ctx.loop);
+      if (!next) next = plan(ctx.list, ctx.rec, d, ctx.loop, seen);
       if (next && d >= next.at) {
-        cur = shift(next.def, next.off, next.trim); phase = 'notice'; setRetry(false);
+        cur = shift(next.def, next.off, next.trim); seen.add(cur.id); phase = 'notice'; setRetry(false);
         ctx.el.banner.textContent = notice(next.def, ctx.road(cur.d0), ctx.lang); show(ctx.el.banner, true); bannerT = 3.5;
         ctx.prepare(cur);
       }
@@ -93,6 +96,7 @@ export function createRide(ctx) {
   function done(res) {
     if (!on || !cur) return;
     last = cur; cur = null; next = null; phase = 'idle'; bannerT = 0; show(ctx.el.banner, false);
+    const p = prize(res.medal, paid[last.id]); if (p.pts || p.batt) { paid[last.id] = res.medal; res.pay = p.pts; ctx.pay(p); }
     ctx.el.text.textContent = stripText(last, res, ctx.lang); ctx.el.strip.classList.toggle('fail', !!res.failed);
     show(ctx.el.strip, true); stripT = STRIP; ctx.resume();
   }

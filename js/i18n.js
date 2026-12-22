@@ -100,15 +100,15 @@ const EN = {
   '백플립': 'Backflip', '더블 백플립': 'Double backflip', '트리플 백플립': 'Triple backflip', '슈퍼맨': 'Superman', '더블 슈퍼맨': 'Double Superman', '트리플 슈퍼맨': 'Triple Superman',
   '카빙': 'Carve', '딥 카빙': 'Deep carve', '풀 카빙': 'Full carve', '점프': 'Jump', '대점프': 'Big air', '지붕 점프': 'Roof bounce', '슬립스트림': 'Slipstream', '아슬아슬': 'Close call', '초근접': 'So close', '틈새 돌파': 'Threaded the gap',
   '좌우로 끌어 피해요': 'Drag left or right to steer', '← → 로 피해요': 'Steer with ← →', '탭하면 점프해요': 'Tap to jump', '스페이스로 점프해요': 'Space to jump', '초록 고리를 지나면 배달 완료예요': 'Ride through the green ring to deliver', '좋아요!': 'Nice!',
-  '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colours', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록이에요. 다음엔 더 멀리!': 'Your first record. Go further next time!', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
+  '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colours', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록이에요. 다음엔 더 멀리!': 'Your first record. Go further next time!', '오늘의 목표 모두 달성': "All of today's goals done", '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
   '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데로 지나가면 더 많이': 'ride through the middle for more',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
   [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} pts to your best`],
-  [/^완벽한 전달! \+(\d+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+(\d+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^넘어짐 \+(\d+)초$/, (m, a) => `Fell +${a} s`],
+  [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^넘어짐 \+(\d+)초$/, (m, a) => `Fell +${a} s`],
   [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],
-  [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+(\d+)$/, (m, a, c) => `${L(a)} +${c}`],
+  [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`], [/^한 바퀴! \+([\d,]+)$/, (m, a) => `One lap! +${a}`], [/^오늘 최고까지 ([\d,.]+)점$/, (m, a) => `${a} pts to today's best`],
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
   [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
   [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],

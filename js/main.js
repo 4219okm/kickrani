@@ -11,11 +11,11 @@ import * as ACT from './actors.js';
 import * as CO from './course.js';
 import { isPerson, launchable, nearMissCounts } from './rules.js';
 import { Goals, dayKey } from './goals.js';
-import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape } from './feel.js';
+import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape, pulledOut } from './feel.js';
 import { makeFlow } from './flow.js';
 import * as STREET from './street.js';
 import { makeCumulus } from './cumulus.js';
-import { sim, hashSeed } from './rng.js';
+import { sim, hashSeed, makeRng } from './rng.js';
 import * as MS from './mission.js';
 import { byId, MISSIONS } from './missions.js';
 import { makeSave } from './save.js';
@@ -36,7 +36,9 @@ import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, FALL, drain } from './orders.js';
+import { Orders, PICK, drain, low as lowAt, fallCost, grade } from './orders.js';
+import { createRings } from './rings.js';
+import { lapAt, lapInfo, LAP_PTS, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
 import { thin } from './thin.js';
@@ -672,7 +674,7 @@ function autoDrive(cx, hw, vLat, dt) {
   const land = P.air ? (P.vy + Math.sqrt(P.vy * P.vy + 40 * Math.max(0, P.y))) / 20 : 0;
   const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
   const safe = boost - .3, free = P.inv - .1, nose = wet > .5 ? 5 : 3;   // until then: boost smashes through / still untouchable; time steps of early clearance
-  const tEmpty = batt / (.85 + speed / 60);   // seconds of battery left: a pick-up further away than that will never be reached
+  const tEmpty = batt / (drain(RS.m) * Math.max(speed, 10));   // seconds of battery left: a pick-up further away than that will never be reached
   // 2. what it costs to be in each cell: off the course, in or next to an obstacle, minus what a pick-up is worth
   for (let k = 0; k <= K; k++) { const lim = HWK[k] - .06, row = k * M; for (let i = 0; i < M; i++) { const a = Math.abs((i - half) * CELL); C[row + i] = a > lim ? 3000 : a > lim - .4 ? (a - lim + .4) * 1.5 : 0; } }
   // cells lo..hi (metres from the course centre) at time step k: add the cost; up to 1 m either side: a little, so it keeps its distance when it can,
@@ -907,6 +909,7 @@ let sz = SP;   // where the spawners put things: the far end, or nearer while a 
 const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
+  if (ringNear(dd)) return;
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   if (s.pl && CO.wrap(dd) < CO.S(run ? 100 : 40) && CO.wrap(dd) > CO.S(-20)) return;   // the first stretch out of the exit is clear
@@ -944,7 +947,7 @@ const STATIC_T = new Set(['cone', 'fence', 'jersey', 'ramp', 'kiosk', 'planter']
 function spotFree(x, z0, z1, rx, cls = 'all') {
   for (const o of dyn) {
     const st = STATIC_T.has(o.t), it = o.t === 'item';
-    if (cls === 'static' && !st || cls === 'item' && !it || o.t === 'oncoming' || o.t === 'decor') continue;
+    if (cls === 'static' && !st || cls === 'item' && !it || cls === 'solid' && it || o.t === 'oncoming' || o.t === 'decor') continue;
     const z = o.g.position.z, hz = o.g.userData.len ? o.g.userData.len / 2 + 2 : 1.2, hx = o.t === 'fence' || o.t === 'jersey' ? 1.5 : o.g.userData.w ? o.g.userData.w / 2 : .4;
     if (z > z0 - hz && z < z1 + hz && Math.abs((o.lx ?? o.g.position.x) - x) < rx + hx) return false;
   }
@@ -956,6 +959,7 @@ function spotFree(x, z0, z1, rx, cls = 'all') {
 const walkBand = s => s > 0 ? pick([rnd(6.15, 6.9), rnd(8.05, 8.45)]) : rnd(-17.2, -15);
 // the first metres of a free ride are laid out at once, so that something comes from the third second on
 function prefill() { let k = 0; for (sz = -70; sz > SP; sz -= rnd(26, 38)) k++ % 3 === 1 ? spawnObstacle() : spawnItems(); sz = SP; }
+const ringNear = d => hand && !hand.judged && d > hand.D - 22 && d < hand.D + 9;   // nothing that stands still right at a ring
 function spawnObstacle() {
   if (TW.active() || CR.busy) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js)
   if (!CO.onRoad(dist - sz)) { spawnPathObstacle(dist - sz); return; }
@@ -968,7 +972,7 @@ function spawnObstacle() {
     cafe: ['car', 'taxi', 'taxi', 'bike', 'cone', 'ped', 'fence', 'bus']
   }[k];
   let t = pick(pool);
-  if (dist < 150 && ['bike', 'gorani', 'fence', 'jersey'].includes(t)) t = 'car';
+  if (dist < 150 && ['bike', 'gorani', 'fence', 'jersey'].includes(t) || ringNear(dist - sz) && ['cone', 'fence', 'jersey'].includes(t)) t = 'car';
   let l = pick(LANES);
   if (!spotFree(l, sz - 8, sz + 8, 1.2)) { l = LANES.find(x => spotFree(x, sz - 8, sz + 8, 1.2)); if (l === undefined) return; }
   if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, sz, l); if (o && t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
@@ -991,14 +995,14 @@ function spawnItems() {
   if (TW.active()) return TW.spawnItems();
   const dd = dist - sz;
   // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
-  // (40%: a pick-up appears about 16% of battery ahead, which leaves time for a second one if the first is missed)
-  const need = batt < (run ? 40 : 28) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
+  // (lowAt: enough to get to it, up to where the ride is meant to end; js/orders.js)
+  const need = batt < (run && !run.ev ? 40 : lowAt(RS.m)) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
     const s = CO.segAt(dd), hw = CO.wasHw(dd); let o = pick([-hw * .5, 0, hw * .5]);
     if (s.kind === 'curb' || s.kind === 'door') return need;
     if (s.onR) o = pick([6.3, 8.4]) - CO.wasX(dd); if (s.onL) o = pick([-17.2, -15.4]) - CO.px(dd);
     if (!spotFree(CO.wasX(dd) + o, sz - 18, sz + 3, .8, 'static')) return need;
-    if (need || batt < 45 && sim.rand() < .5) { addItem('batt', CO.wasX(dd) + o, CO.py(dd) + 1, sz); return; }
+    if (need) { addItem('batt', CO.wasX(dd) + o, CO.py(dd) + 1, sz); return; }
     for (let i = 0; i < 6; i++) { const d = dd + i * 3; addItem('coffee', CO.wasX(d) + o, CO.py(d) + .9, sz - i * 3); }
     return;
   }
@@ -1013,13 +1017,13 @@ function spawnItems() {
       for (let i = 0; i < 5; i++) { addItem('coffee', (l0 + l1) / 2, .9, sz + 5 - i * 1.6); const c = dyn[dyn.length - 1]; c.v = 11; c.hot = 1; } nextOurs = Math.max(nextOurs, 40); return false; }
   }
   const r = sim.rand(); let l = pick(LANES);
-  if (!need && r < (run ? .12 : .2) && dist > 200 && spotFree(l, sz - 30, sz + 6, 1.4)) { // ramp with an arc of coffee in the air
+  if (!need && r < (run ? .12 : .2) && dist > 200 && !ringNear(dist - sz) && spotFree(l, sz - 30, sz + 6, 1.4)) { // ramp with an arc of coffee in the air
     const g = ACT.ramp(); g.position.set(l, 0, sz); addDyn({ g, t: 'ramp', v: 0, x: l });
     for (let i = 0; i < 7; i++) addItem('coffee', l, 1.6 + Math.sin(i / 6 * Math.PI) * 2.6, sz - 6 - i * 3.2);
     return;
   }
   l = pick([-1.5, 1.5]); if (!spotFree(l, sz - 18, sz + 3, .9, 'static')) { l = -l; if (!spotFree(l, sz - 18, sz + 3, .9, 'static')) return need; }
-  const t = need || batt < 45 && r < .5 ? 'batt' : r < (run ? .2 : .26) && !P.shield ? 'helmet' : r < (run ? .32 : .28) ? 'batt' : 'coffee';
+  const t = need ? 'batt' : r < (run ? .2 : .26) && !P.shield ? 'helmet' : r < (run ? .32 : .28) ? 'batt' : 'coffee';
   if (t === 'coffee') { const arc = sim.rand() < .3; for (let i = 0; i < 6; i++) addItem('coffee', l, arc ? .9 + Math.sin(i / 5 * Math.PI) * 1.6 : .9, sz - i * 3); return; }
   addItem(t, l, 1, sz);
 }
@@ -1086,13 +1090,17 @@ function gotItem(k, g, c) {
 let fullNoted = false;   // the "boost ready" line has been shown for this fill of the gauge
 let weather = 'clear', wet = 0, rainAmt = 0, cloudAmt = .2, weatherNext = 900, thunderT = 0;
 let nextObs = 0, nextItem = 0, nextOncoming = 0, nextOurs = 0;
-let best = 0; try { best = +localStorage.getItem('kickrani-best3') || 0; } catch (e) { }
 const P = { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, steer: 0, brake: 0, cx: 0, ax: 0, vxWas: 0, ex: 0, sv: 0, sa: 0, gy: 0, yaw: 0, indoor: false, walk: false };
 let rider = null, lobbyNear = null, lobbyBusy = false;
 // tricks, rails, carving, the chain and the flow (js/moves.js), and what there is to ride them on (js/lines.js).
 // air: seconds since the wheels left the ground; rail: the one being ridden; kick: m/s a carve, a clean landing or a slipstream has thrown in
 const MV = new Moves(); let LN = null;
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
+// the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
+const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
+// a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
+const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); pulse.batt = 1; };
+const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
 const linesOn = () => LN && !run && !zoneRide && !TW.active() && !CR.busy;   // zoneRide: a mission's street is laid out before its run begins
 const GRAV = () => P.air && RD.big ? 15 : 20;
 const landIn = () => { const g = GRAV(), h = Math.max(0, P.y); return (P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * g * h))) / g; };   // seconds until the wheels are down
@@ -1103,9 +1111,9 @@ function trick(k) {
 }
 function moveEvent(e) {
   if (e.k === 'charge') { A.SFX.charge(e.level); if (e.level > 1) try { navigator.vibrate?.(8); } catch (x) { } }
-  else if (e.k === 'carve') { RD.kick = Math.max(RD.kick, e.kick); gauge = Math.min(1, gauge + .03 * e.level); A.SFX.carve(e.level); A.SFX.chain(MV.n); burst(P.x, P.gy + .08, .5, 14 * e.level, 1.6, CARVE_COL[e.level]); FEEL.z.kick(.5 * e.level * CALM); if (e.level > 1) pop(`${MV.last} +${e.pts}`, '#7ff0ff', 1.1); }
+  else if (e.k === 'carve') { RD.kick = Math.max(RD.kick, e.kick); fill(.03 * e.level); A.SFX.carve(e.level); A.SFX.chain(MV.n); burst(P.x, P.gy + .08, .5, 14 * e.level, 1.6, CARVE_COL[e.level]); FEEL.z.kick(.5 * e.level * CALM); if (e.level > 1) pop(`${MV.last} +${e.pts}`, '#7ff0ff', 1.1); }
   else if (e.k === 'turned') A.SFX.turned(MV.done.length);
-  else if (e.k === 'bank') { score += e.pts; RD.bank = e; RD.bankT = 1.5; if (e.n > 2) A.SFX.bank(Math.min(8, e.n)); }
+  else if (e.k === 'bank') { gain(e.pts); if (run) MS.bank(run, e.n); goal('chain', e.n); RD.bank = e; RD.bankT = 1.5; if (e.n > 2) A.SFX.bank(Math.min(8, e.n)); }
 }
 const OR = new Orders();
 const EV_BUSY = () => false;   // where nothing of the lines may be put (a mission's own pieces)
@@ -1113,7 +1121,7 @@ const CARVE_COL = [0xffc070, 0x66c8ff, 0xffa030, 0xff5ad0];
 function landed(vy) {
   const e = MV.land(RD.air), hard = Math.min(1, -vy / 14); RD.air = 0; RD.big = 0;
   if (e.k === 'wobble') { RD.wob = 1; RD.kick = 0; speed *= .72; A.SFX.wobble(); shake = Math.max(shake, .5); FEEL.r.kick(.35 * CALM); if (e.lost) pop('착지 실패 · 연속 끊김', '#ff8a6a', 1.1); burst(P.x, P.gy + .1, .3, 30, 1.8); }
-  else if (e.k === 'clean') { goal('flip', e.n); RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); gauge = Math.min(1, gauge + .16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(`${e.name} +${e.pts}`, '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
+  else if (e.k === 'clean') { goal('flip', e.n); RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); fill(.16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(`${e.name} +${e.pts}`, '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
   if (hard > .6) { burst(P.x, P.gy + .08, .2, 26, 2.4, 0xe8dcc4); try { navigator.vibrate?.(18); } catch (x) { } }
 }
 // the rails near the rider: caught from the air, or ridden onto over their sloped ends; held to the end, a jump, or a hard steer away
@@ -1134,13 +1142,13 @@ function railStep(dt, dz) {
 }
 function railOff(vy) {
   const e = MV.grindOff(), r = RD.rail; RD.rail = null; RD.air = 0; A.SFX.grind(0); P.vy = vy; P.air = true; P.jumps = 1; P.y += .02; P.vx = -Math.sign(r.off) * 1.6;
-  if (e) { goal('grind', e.m); gauge = Math.min(1, gauge + .05 + e.m * .004); RD.kick = Math.max(RD.kick, 2 + e.m * .06); A.SFX.chain(MV.n); pop(`${e.name} 그라인드 ${Math.round(e.m)}m +${e.pts}`, '#ffd23f', 1.2); }
+  if (e) { goal('grind', e.m); fill(.05 + e.m * .004); RD.kick = Math.max(RD.kick, 2 + e.m * .06); A.SFX.chain(MV.n); pop(`${e.name} 그라인드 ${Math.round(e.m)}m +${e.pts}`, '#ffd23f', 1.2); }
 }
 // tucked in close behind a vehicle its wake draws the rider along; pulled out from behind it after long enough, it slings them past
 function draftStep(dt) {
   let v = null; if (!P.air && speed > 12) for (const o of dyn) { const z = -o.g.position.z, u = o.g.userData; if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.hid && z > 2 && z < 15 + u.len / 2 && Math.abs(o.g.position.x - P.x) < 1.05) { v = o; break; } }
-  if (v) { RD.draft = Math.min(1.2, RD.draft + dt * (v.t === 'bus' ? 1.5 : 1.1)); gauge = Math.min(1, gauge + dt * .05); RD.dv = v; }
-  else if (RD.draft > 0) { if (RD.draft > .55 && RD.dv && !RD.dv.passed) { const p = MV.add('draft', '슬립스트림', 80); RD.kick = Math.max(RD.kick, 5.5); A.SFX.sling(); A.SFX.chain(MV.n); FEEL.z.kick(.8 * CALM); pop(`슬립스트림 +${p}`, '#9affd0', 1.15); } RD.draft = 0; RD.dv = null; }
+  if (v) { RD.draft = Math.min(1.2, RD.draft + dt * (v.t === 'bus' ? 1.5 : 1.1)); fill(dt * .05); RD.dv = v; }
+  else if (RD.draft > 0) { const o = RD.dv; if (RD.draft > .55 && o && !o.passed && !o.dead && pulledOut({ z: -o.g.position.z, dx: Math.abs(o.g.position.x - P.x), vx: P.vx, half: o.g.userData.len / 2 })) { const p = MV.add('draft', '슬립스트림', 80); RD.kick = Math.max(RD.kick, 5.5); A.SFX.sling(); A.SFX.chain(MV.n); FEEL.z.kick(.8 * CALM); pop(`슬립스트림 +${p}`, '#9affd0', 1.15); } RD.draft = 0; RD.dv = null; }
 }
 const camPos = new THREE.Vector3(0, 2, 5), camLook = new THREE.Vector3();
 
@@ -1221,7 +1229,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { A.s
 function jump() {
   if (mode !== 'play') return;
   if (RD.rail) { railOff(8.4); A.SFX.jump(); return; }
-  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; A.SFX.jump(); }
+  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; A.SFX.jump(); goal('jump'); }
   else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; A.SFX.jump2(); }
   else trick('grab');
 }
@@ -1256,11 +1264,13 @@ function ringBell() {
   pop(r.n ? `따르릉 · ${r.n}명 비켜섬` : '따르릉', '#e6f3ff', .9);
 }
 function bellChain() { bellN++; if (run) { run.chain++; run.bestChain = Math.max(run.bestChain, run.chain); } pop(`벨 매너 체인 +1${run ? ' · ' + run.chain : ''}`, '#c8f25a', 1.05); }
-function useBoost() { if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.classList.add('no'); A.SFX.low(); pop('커피를 더 모아요', '#fff', .9); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
+function useBoost() { if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.classList.add('no'); A.SFX.low(); pop('커피를 더 모아요', '#fff', .9); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RS.dry = 0; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
 // a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
 function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2, t0: T }); if (pops.length > 2) pops.shift(); }
-// the day's three goals (js/goals.js): only the free ride counts towards them
-const GL = new Goals((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date())); let goalKm = 0, goalN = 0;
+// the day's three goals (js/goals.js): only the free ride counts towards them; and the best rides of today and of all time (js/laps.js).
+// lastRide: what the end panel can show of the ride just ended
+const GL = new Goals((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date())); let goalKm = 0, lastRide = null, seeded = false;
+const REC = new Records((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date()));
 // what free rides add up to opens colours for the hoodie, the helmet and the wheels' light, one after another (js/looks.js)
 const WR = new Locker((() => { try { return localStorage; } catch (e) { return null; } })()); let fresh = [], dressing = 0;
 const PARTS = { hood: ['후드티', 'Hoodie'], helm: ['헬멧', 'Helmet'], light: ['바퀴 불빛', 'Wheel light'] }, lookName = (p, i) => LANG === 'en' ? `${LOOKS[p][i][1]} ${PARTS[p][1].toLowerCase()}` : `${LOOKS[p][i][0]} ${PARTS[p][0]}`;
@@ -1279,18 +1289,18 @@ function lookNext(el) { const n = WR.next(); el.textContent = n ? L('다음에 �
 // the end of a ride: what it opened, else what is next
 function lookNews() { const f = fresh, el = $('lookNew'); WR.save(); el.classList.toggle('got', f.length > 0); if (f.length) el.textContent = L('새 색이 열렸어요') + ': ' + f.map(([p, i]) => lookName(p, i)).join(', '); else lookNext(el); el.style.setProperty('--c', f.length ? swatch(LOOKS[f[0][0]][f[0][1]][2]) : swatch(WR.next() && LOOKS[WR.next()[0]][WR.next()[1]][2])); el.hidden = !el.textContent; }
 function goal(kind, v = 1) {
-  if (run || mode !== 'play' || auto) return;
+  if (run && (!run.ev || run.again) || mode !== 'play' || auto) return;
   for (const o of WR.add(kind, v)) { fresh.push(o); pop(L('새 색') + ` · ${lookName(...o)}`, '#ffd23f', 1.1); A.SFX.zone(); }
-  for (const g of GL.add(kind, v)) { score += 1000; gauge = 1; batt = Math.min(100, batt + 20); pulse.batt = 1; A.SFX.best(); flash = .15; pop(`목표 달성! ${GL.text(g, LANG === 'en')}`, '#c8f25a', 1.2); if (GL.done === 3) setTimeout(() => pop(GL.streak > 1 ? `오늘의 목표 모두 달성 · ${GL.streak}일 연속` : '오늘의 목표 모두 달성', '#ffd23f', 1.3), 1300); }
+  for (const g of GL.add(kind, v)) { gain(1000); gauge = 1; charge(20); A.SFX.best(); flash = .15; pop(`목표 달성! ${GL.text(g, LANG === 'en')}`, '#c8f25a', 1.2); if (GL.done === 3) setTimeout(() => pop(GL.streak > 1 ? `오늘의 목표 모두 달성 · ${GL.streak}일 연속` : '오늘의 목표 모두 달성', '#ffd23f', 1.3), 1300); }
 }
-function goalTick(dt) { goalKm += speed * dt / 1000; if (goalKm > .05) { goal('km', goalKm); goalKm = 0; goal('score', Math.floor(score)); } if (MV.n > goalN) goal('chain', MV.n); goalN = MV.n; }
+function goalTick(dt) { goalKm += speed * dt / 1000; if (goalKm > .05) { goal('km', goalKm); goalKm = 0; goal('score', Math.floor(score)); goal('dry', RS.dry / 1000); } }
 // the goals as a list on the page: the first screen and the end of a ride
 function goalList(ul) {
   ul.textContent = ''; GL.list.forEach((g, i) => { const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), u = document.createElement('i'); li.className = GL.met(i) ? 'met' : ''; b.textContent = GL.text(g, LANG === 'en'); n.textContent = GL.met(i) ? '✓' : GL.left(i); u.style.width = Math.min(100, 100 * GL.have[i] / g.n) + '%'; li.append(u, b, n); ul.append(li); });
 }
 // the first rides' three short prompts, one at a time, each gone once it is done (js: tutStep)
 const tut = { rides: 0, i: 9, t: 0, ok: 0 }; try { tut.rides = +localStorage.getItem('kickrani-rides') || 0; } catch (e) { }
-function tutNew() { say = sideWord = null; goalKm = goalN = 0; scS = 0; tut.i = tut.rides < 2 ? 0 : 9; tut.t = tut.ok = 0; tut.x = P.x - P.cx; tut.rides++; try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } }
+function tutNew() { say = sideWord = null; goalKm = 0; scS = 0; tut.i = tut.rides < 2 ? 0 : 9; tut.t = tut.ok = 0; tut.x = P.x - P.cx; tut.rides++; try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } }
 const TIPS = () => [MOB ? '좌우로 끌어 피해요' : '← → 로 피해요', MOB ? '탭하면 점프해요' : '스페이스로 점프해요', '초록 고리를 지나면 배달 완료예요'];
 function tutStep(dt) {
   if (tut.i > 2 || run || auto || TW.active() || CR.busy || AIR.k && AIR.t < DIVE_GO || camIntro < CAM_IN) return;
@@ -1314,11 +1324,14 @@ function start(d0) {
   { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneRide = !!zoneNext; zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
+  // the street of the day: the same for everyone who rides on this date (a mission has its own)
+  if (!zoneRide && !TW.active() && !seeded) sim.seed(hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
+  Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
-  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; OR.reset(d0); freePending = null;
-  tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); }
+  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; OR.reset(d0, zoneRide ? 1 : Math.floor(sim.rand() * 4294967296)); freePending = null;
+  tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (d0 === CO.START && !zoneRide && !TW.active()) { prefill(); nextObs = nextItem = 20; }
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu', 'over'); clearTimeout(overTimer); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -1379,17 +1392,19 @@ function crash(r, o, last_) {   // last_: the end of the ride, whatever the batt
   if (!window.__god) { MV.hit(); RD.rail = null; RD.kick = RD.draft = 0; A.SFX.grind(0); }
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
+  if (r === 'batt' && run) { MFX.end(); run = null; }   // the battery gave out in an event: that ends the ride like anywhere else
   if (run && run.state === 'run') { if (inStep) run.fallPending = run.fallPending || r; else doFall(); return; }   // on a mission a crash is a fall
   // the free ride: a fall costs battery and the chain, the ride goes on; it ends when that was the last of the battery
-  if (!run && r !== 'batt' && !last_ && !TW.active() && batt > FALL + 1) { if (inStep) freePending = r; else freeFall(); return; }
+  if (!run && r !== 'batt' && !last_ && !TW.active() && batt > fallNow() + 1) { if (inStep) freePending = r; else freeFall(); return; }
   dropHand(); RIDE.off(); mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
-  const m = Math.floor(dist - rideFrom), s = Math.floor(score), nb = s > best, had = best > 0;
-  if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
+  const m = Math.floor(dist - rideFrom), s = Math.floor(score), had = REC.all > 0, nw = REC.add(s), nb = nw.all;
+  lastRide = { score: s, m, lap: RS.lap, falls: RS.falls, today: REC.today, all: REC.all, newToday: nw.today, newAll: nw.all };
+  if (nw.today) setTimeout(() => A.SFX.best(), 1300);
   const RR = r === 'bus' && o && o.g && REASON['bus_' + o.g.userData.bus] || REASON[r] || REASON.car;
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
   $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
-  $('best').textContent = L(nb && had ? '최고 기록 갱신!' : nb ? '첫 기록이에요. 다음엔 더 멀리!' : `최고 기록까지 ${Math.max(1, best - s).toLocaleString()}점`);
+  $('best').textContent = L(nb && had ? '최고 기록 갱신!' : nb ? '첫 기록이에요. 다음엔 더 멀리!' : `${nw.today ? '오늘 최고 기록!' : `오늘 최고까지 ${Math.max(1, REC.today - s).toLocaleString()}점`} · 최고 기록까지 ${Math.max(1, REC.all - s).toLocaleString()}점`);
   if (r !== 'batt') crashCine();
   document.body.classList.add('over'); goal2(); overT = performance.now(); clearTimeout(overTimer); overTimer = setTimeout(overShow, r === 'batt' ? 900 : 1250);
 }
@@ -1452,7 +1467,7 @@ function startMission(id) {
 }
 // the mission's run itself: its rules, its set pieces, its ghost (a mission from the list, or an event on the ride)
 function beginRun(def) {
-  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = def.id; starts++; MFX.begin(def, run);
+  run = MS.createRun(def); run.hs = def.handoffs.slice(); run.rand = makeRng(def.seed); OR.last = -1; runId = def.id; starts++; MFX.begin(def, run);
   ghostRec = []; ghostData = SV.ghost(def.id);
   // the best run's track is still saved and read (ghostData), but no see-through rider is drawn: players took it for someone else
   if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
@@ -1474,8 +1489,9 @@ const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, 
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
     }
     if (P.walk) setWalk(false);
-    beginRun(def); run.ev = true; run.off = def.off; run.t = def.trim / 24;   // a start trimmed on lap 1 (the cafe street) costs the time it would have taken
+    beginRun(def); run.ev = true; run.again = retry; run.cap = batt; run.off = def.off; run.t = def.trim / 24;   // a start trimmed on lap 1 (the cafe street) costs the time it would have taken
   },
+  pay(p) { score += p.pts; if (p.batt) charge(p.batt); },   // a medal's pay (the run is over by now)
   resume() { sim.seed(EV.isRetry ? hashSeed(evSalt, ++evN, 7) : hashSeed(evSalt, ++evN)); weatherNext = Math.max(weatherNext, 300); }
 });
 $('evAgain').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'play') RIDE.retry(); }); if (MOB) $('evAgain').textContent = L('다시');   // a phone has the button, no key
@@ -1489,39 +1505,56 @@ function retryMission() {
   retryBusy = true; startMission(runId); camIntro = CAM_IN;   // a retry skips the opening swoop
 }
 // on the free ride a crash is a fall as on a mission, paid for in battery
-function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); batt = Math.max(1, batt - FALL); pulse.batt = 1; }
+const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - RS.fell });
+function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)); };
+const RG = createRings({ CO, scene, DIM, warm, get dist() { return dist; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
+// a customer ahead of an order: at distance D in a place that is clear; sometimes two rings, a safe one at the kerb and one beside a moving car
+function nextHand() {
+  if (OR.pair && dist > OR.next - 330) {
+    const q = RG.car(170, 330, speed, orderOk); if (q) { OR.next = q.D; OR.last = 2; const h = RG.put(q.D, 2, 'safe'); h.car = RG.beside(q); return h; }
+    if (dist < OR.next - 190) return null; OR.pair = false;   // no car for it in time: one ring as ever
+  }
+  const D = OR.plan(dist, 320, D => orderOk(D) && RG.free(D).length > 0); return D === null ? null : RG.put(D, OR.place(RG.free(D)));
+}
+// cars that would stand in the ring's lane just when the rider gets there move over in time, blinking
+function clearLane(h) {
+  if (h.judged || !CO.onRoad(h.D)) return;
+  for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz;
+    if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } } }
+}
+// handed over: the battery, the chain banked, a push (kind: 'safe' or 'car' where there were two rings)
+function deliver(gr, x, D, kind) {
+  const e = OR.hand(gr, D, OR.gap(), kind), good = gr !== 'MISS'; if (!good) return;
+  goal('order'); if (gr === 'PERFECT') goal('perfect', e.run);
+  MV.last = gr === 'PERFECT' ? '완벽한 전달' : '전달'; const b = MV.deliver(gr, e.pts, e.n); moveEvent(b); charge(run ? e.batt * 1.3 : e.batt); fill(.1); if (!run) RD.kick = Math.max(RD.kick, e.kick);
+  A.SFX.chain(Math.max(2, b.n)); if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); burst(x, P.gy + 1, 0, 30, 2, kind === 'car' ? 0xffb02e : 0x9dff3a); } else A.SFX.coffee();
+  const pts = b.pts.toLocaleString('en-US'); if (!run || run.ev) pop(gr === 'PERFECT' ? (e.run > 1 ? `완벽 ${e.run}연속! +${pts}` : `완벽한 전달! +${pts}`) : gr === 'GOOD' || kind ? `전달 +${pts}` : `전달 +${pts} · 가운데로 지나가면 더 많이`, gr === 'PERFECT' ? '#9dff3a' : '#7ff0ff', gr === 'PERFECT' ? 1.35 : 1.1);
+}
 function orderStep(dt) {
   if (freePending) freeFall();
-  if (run || TW.active() || CR.busy || RIDE.phase === 'notice') { if (hand && !run) dropHand(); return; }
-  if (!hand) { const D = OR.plan(dist, 330, orderOk); if (D !== null) setHand(D); }
-  if (!hand) return;
-  const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
-  // a car would stand in the ring's lane just when the rider gets there: it moves over in time, blinking
-  if (!hand.judged && CO.onRoad(hand.D)) for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || o.x < 2) continue; const oz = o.g.position.z, oD = dist - oz; if (oD > hand.D - 110 && oD < hand.D + 15 && oD > dist + 12 && spotFree(0, oz - 9, oz + 9, 1.2)) { o.tx = 0; o.lc = 1; o.blinkT = 0; } }
-  if (!hand.judged && z >= 0) {
-    hand.judged = true; const gr = MS.judge(P.x - hand.x), e = OR.hand(gr, hand.D, rnd(230, 330));
-    if (gr === 'MISS') { A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); }
-    else {
-      goal('order'); if (gr === 'PERFECT') goal('perfect', e.run);
-      const pts = MV.add('order' + OR.done, gr === 'PERFECT' ? '완벽한 전달' : gr === 'GOOD' ? '전달' : '아슬아슬 전달', e.pts); if (e.n > 1) MV.n++; batt = Math.min(100, batt + e.batt); pulse.batt = 1; RD.kick = Math.max(RD.kick, e.kick); gauge = Math.min(1, gauge + .1);
-      A.SFX.chain(MV.n); if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); } else A.SFX.coffee();
-      pop(gr === 'PERFECT' ? (e.run > 1 ? `완벽 ${e.run}연속! +${pts}` : `완벽한 전달! +${pts}`) : gr === 'GOOD' ? `전달 +${pts}` : `전달 +${pts} · 가운데로 지나가면 더 많이`, gr === 'PERFECT' ? '#9dff3a' : '#7ff0ff', gr === 'PERFECT' ? 1.35 : 1.1);
-    }
-  }
-  hand.ring.visible = !hand.judged || z < 0; if (z > 20) dropHand();
+  if (TW.active() || CR.busy) { if (hand && !run) dropHand(); return; }
+  if (hand && !hand.free) return;   // a mission's own rings: missionStep
+  if (!hand) { if (run && !(run.ev && !run.hs.length) || RIDE.phase === 'notice') return; hand = nextHand(); if (!hand) return; hand.free = true; }   // an event with no customers has the ride's
+  const z = dist - hand.D, c = hand.car; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
+  clearLane(hand); let miss = false;
+  if (c && !c.judged) { RG.follow(c); c.ring.userData.pulse(T); if (c.gone || z > 200) { c.judged = true; miss = hand.judged; } else if (c.z >= 0) { c.judged = true; const gr = grade(P.x - c.x, 'car'); if (gr !== 'MISS') { hand.judged = true; deliver(gr, c.x, Math.max(dist, hand.D), 'car'); } else miss = hand.judged; } }
+  if (!hand.judged && z >= 0) { hand.judged = true; const gr = grade(P.x - hand.x, hand.kind); if (gr !== 'MISS') { if (c) c.judged = true; deliver(gr, hand.x, hand.D, hand.kind); } else miss = !c || c.judged; }
+  if (miss) { deliver('MISS', 0, Math.max(dist - 60, hand.D)); A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); }
+  hand.ring.visible = !hand.judged; if (c) c.ring.visible = !c.judged; if (z > 20 && hand.judged && (!c || c.judged)) dropHand();
 }
-function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); hand = null; } }
+function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); if (hand.car) scene.remove(hand.car.ring); hand = null; } }
+// a mission's ring: at the kerb where its street is laid out for that (bay, shuttle), else on the left or the right in turn: never in the
+// middle, where a rider who does nothing would ride through it
 function setHand(D) {
-  const ring = HO.makeRing(), post = HO.makePost(1), e = CO.px(D) + CO.phw(D);
-  hand = { D, ring, post, x: e - .8, judged: false };
-  ring.position.set(hand.x, CO.py(D), dist - D); post.position.set(e + .35, CO.py(D) + (CO.segAt(D).way ? 0 : .16), dist - D);
-  scene.add(ring, post); warm(ring); warm(post);
+  const d = run.def, f = d.bay || d.shuttle ? [2] : RG.free(D).filter(k => k !== 1); hand = RG.put(D, f.length ? OR.place(f, run.rand) : 2);
+  if (d.bay || d.shuttle) { hand.x = CO.px(D) + CO.phw(D) - .8; hand.ring.position.x = hand.x; }
 }
 function doFall() {
   // where it happened: the rider is not taken back to the middle of the path. They are thrown back just clear of what they hit
   // and stop there, get up (P.down) and ride on from a standstill: what stands in the way still has to be steered around
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { batt = Math.max(1, batt - cost); pulse.batt = 1; RS.falls++; RS.fell = T; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell();
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   let k = 0;   // how far back to be clear of it, and a little more
@@ -1536,7 +1569,7 @@ function doFall() {
   if (touch) { touch.fell = 1; touch.steerX = undefined; }
   speed = 0; boost = 0; combo = 0;
   Object.assign(P, { x, cx: c, vx: 0, vy: Math.min(P.vy, 0), lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, inv: 2.4, down: .8 });
-  shake = .6; hitFx = .6; A.SFX.crash(); pop(run ? '넘어짐 +3초' : `넘어짐 · 배터리 -${FALL}`, '#ff5a6e');
+  shake = .6; hitFx = .6; A.SFX.crash(); pop(run ? '넘어짐 +3초' : `넘어짐 · 배터리 -${cost}`, '#ff5a6e');
 }
 function finishMission() {
   const res = run.res = MS.finish(run), id = runId, ev = run.ev; dropHand(); if (!ev) { mode = 'over'; A.musicStop(); }
@@ -1595,7 +1628,7 @@ function openList(z) { if (typeof z === 'string') listZone = z; renderList(); do
 const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id), n = MISSIONS[i + 1]; return n && n.zone === MISSIONS[i].zone && canPlay(n) ? n : null; };   // the next open one in the same zone
 function showResult(res) {
   const def = run.def, m = def.medals, k = res.medal ? TIER.indexOf(res.medal) : -1, up = TIER[k + 1];
-  $('rTitle').textContent = L(res.failed === 'clock' ? '시간 초과!' : res.failed === 'cups' ? '황금 컵이 모자라요' : '배달 완료!'); $('result').classList.toggle('fail', !!res.failed);
+  $('rTitle').textContent = L(res.failed === 'clock' ? '시간 초과!' : res.failed === 'cups' ? '황금 컵이 모자라요' : res.failed === 'served' ? '손님을 놓쳤어요' : res.failed === 'photo' ? '고라니 사진이 없어요' : '배달 완료!'); $('result').classList.toggle('fail', !!res.failed);
   $('rTime').textContent = secs(res.time);
   $('rMedal').textContent = res.failed ? L('실패 · 다시 도전하세요') : L(res.medal ? MED[res.medal] : '메달 없음') + (res.newBest ? ' · NEW BEST' : '');
   $('rNext').textContent = res.failed ? '' : up ? (LANG === 'en' ? `${L(MED[up])} in ${(res.time - m[up]).toFixed(1)} s` : `${MED[up]}까지 ${(res.time - m[up]).toFixed(1)}초`) : '';
@@ -1636,22 +1669,26 @@ function missionStep(dt) {
   if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - gOff - g.d) < 150;
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
-  if (hand) {
+  if (hand && !hand.free) {
+    if (!run.def.bay && !run.def.shuttle) clearLane(hand);
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {
-      hand.judged = true; const gr = MS.judge(P.x - hand.x); MS.handoff(run, gr);
-      if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); pop('PERFECT!', '#9dff3a', 1.25); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); }
-      else if (gr === 'GOOD') { A.SFX.coffee(); pop('GOOD', '#7ff0ff', 1.1); }
-      else if (gr === 'SLOPPY') { A.SFX.coffee(); pop('SLOPPY', '#ffd23f'); }
+      hand.judged = true; const gr = MS.judge(P.x - hand.x); MS.handoff(run, gr); deliver(gr, hand.x, hand.D);
+      if (gr !== 'MISS') { if (!run.ev) pop(gr === 'PERFECT' ? 'PERFECT!' : gr, gr === 'PERFECT' ? '#9dff3a' : gr === 'GOOD' ? '#7ff0ff' : '#ffd23f', gr === 'PERFECT' ? 1.25 : 1.1); }
       else { A.SFX.low(); if (!MFX.miss()) {   // the boss's shuttle handles its own miss
-        if (run.hs[run.next] + 300 <= run.def.d1 - 60) { run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
+        const hs = MS.waitOn(run.hs, run.next, run.def.d1); if (hs) { run.hs = hs; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
         else { run.next++; pop('MISS', '#ff5a6e'); } } }   // no stop left before the end: that customer is lost
     }
     hand.ring.visible = !hand.judged || z < 0;   // ridden through: its pillar would sweep through the camera (the shuttle's ring is ahead again after a miss)
     if (z > 20) dropHand();
   }
   if (run.state === 'run' && run.next >= run.hs.length && dist >= run.def.d1) { finishMission(); return true; }
+}
+// once round: a moment of its own, and something new on the road from here on (js/laps.js)
+function lapDone() {
+  const i = lapInfo(++RS.lap); score += LAP_PTS; A.SFX.best(); flash = .3; camPunch = 1; tell(LANG === 'en' ? `One lap! +5,000 · ${i.en}` : `한 바퀴! +5,000 · ${i.ko}`, 3.5);
+  if (i.weather) { weather = i.weather; weatherNext = 2600; if (weather === 'rain') thunderT = rnd(8, 14); }
 }
 function step(dt) {
   inStep = true; try { stepIn(dt); } finally { inStep = false; }
@@ -1666,20 +1703,21 @@ function stepIn(dt) {
   P.down = Math.max(0, (P.down || 0) - dt);   // getting up after a fall: no speed until then, and a step aside
   if (P.down > 0 && P.down < .55 && P.clear !== undefined) P.x += clamp(P.clear - P.x, -4.2 * dt, 4.2 * dt); else if (P.down <= 0) P.clear = undefined;
   RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt);
-  const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 11 : 4);   // flow is speed: up to 40 km/h more on an open road
+  const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 15 : 5);   // flow is speed: up to 54 km/h more on an open road
   const target = P.down > 0 ? 0 : P.walk ? (P.block > 0 ? 0 : 1.7) : capK + fl + RD.kick * (free ? 1 : .6) + (boost > 0 ? 14 : 0);
   speed = P.down > 0 ? 0 : speed + (target - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
   boost = Math.max(0, boost - dt);
-  const dz = speed * dt; dist += dz; score += dz * (1 + MV.flow);
-  const pb = batt; if (!P.walk && !run) batt -= dt * drain(dist - rideFrom, capK, boost > 0);
+  const dz = speed * dt; dist += dz; gain(dz * (1 + MV.flow)); RS.dry += dz;
+  const pb = batt; if (!P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m); RS.m += dz; }
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
-  if (batt <= 0) { batt = 0; crash('batt'); return; }
+  if (batt <= 0) { batt = 0; if (MV.pot) moveEvent(MV.bank()); crash('batt'); return; }   // an empty battery still banks the chain
+  if (!run && !TW.active() && lapAt(dist, rideFrom, LOOP) > RS.lap) lapDone();
   // zone & weather
   const z = zoneIdx(dist);
   if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) place(ROAD.sign(ZONES[z].name), SP, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   banner = Math.max(0, banner - dt); warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
-  if (weatherNext <= 0 && !run) { weather = pick(['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
+  if (weatherNext <= 0 && !run) { weather = pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
   // steering within the course: carry the rider along the path's lateral shifts, clamp to its width
   const cx = CO.px(dist), hw = CO.phw(dist);
   P.x += cx - P.cx; P.cx = cx; P.gy = CO.py(dist);
@@ -1744,7 +1782,7 @@ function stepIn(dt) {
     }
   }
   // spawning
-  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : 1); }
+  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic); }
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(2.4, 5); }   // the rest of the stream is drawn (ROAD.flow)
   // dynamic actors
@@ -1758,7 +1796,7 @@ function stepIn(dt) {
     if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
     if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
-    if (o.t === 'taxi' && !o.lc && g.position.z > -90 && g.position.z < -30 && sim.rand() < dt * .8) { // sudden lane change with blinker
+    if ((o.t === 'taxi' || o.t === 'car' && !run && !o.cups && lapInfo(RS.lap).swerve) && !o.lc && g.position.z > -90 && g.position.z < -30 && sim.rand() < dt * .8) { // sudden lane change with blinker
       const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
       if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; if (!o.hid) A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
@@ -1805,13 +1843,13 @@ function stepIn(dt) {
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
-        if (o.kind === 'coffee') { coffee++; if (o.hot) { gauge = Math.min(1, gauge + .05); MV.flow = Math.min(1, MV.flow + .02); } score += 10 * (1 + MV.flow); if (P.air) MV.left = Math.max(MV.left, 1.6); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
-        if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
+        if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
+        if (o.kind === 'batt') { batt = Math.min(again() ? run.cap : 100, batt + PICK); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
     }
     if (o.t === 'ramp') {
-      if (!o.used && Math.abs(g.position.z) < 1.4 && Math.abs(o.x - P.x) < (o.w || 1.25) && P.y < .3) { o.used = 1; P.vy = o.vy || 11.5; P.air = true; P.jumps = 1; RD.air = 0; RD.big = o.big ? 1 : 0; RD.rail = null; A.SFX.ramp(); if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + .3, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); score += 30; } }
+      if (!o.used && Math.abs(g.position.z) < 1.4 && Math.abs(o.x - P.x) < (o.w || 1.25) && P.y < .3) { o.used = 1; P.vy = o.vy || 11.5; P.air = true; P.jumps = 1; RD.air = 0; RD.big = o.big ? 1 : 0; RD.rail = null; A.SFX.ramp(); if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + .3, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); gain(30); } }
     }
     // collisions & near misses with things on our carriageway
     const D = DIM[o.t];
@@ -1824,7 +1862,7 @@ function stepIn(dt) {
       const dx = Math.abs(ox - P.x), pa = P.gy + P.y;
       if (Math.abs(oz) < hz + .55 && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
         if (veh && P.air && P.vy < 0 && pa > y1 - .85) {   // come down on its roof: off it again, higher
-          P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); gauge = Math.min(1, gauge + .12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
+          P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); fill(.12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
         else if (P.inv > 0) { }
         else if (!run && veh && !P.shield && !(boost > 0) && scrape(dx, hxw + .28, oz, hz)) {   // along its side: the rider bounces off it, slower, and rides on
           const s = Math.sign(P.x - ox) || 1; P.vx = s * 6; P.ax = 0; P.x = ox + s * (hxw + .34); speed *= .8; P.inv = .5; o.passed = 1; batt = Math.max(1, batt - 4); pulse.batt = 1; MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide('긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
@@ -1846,7 +1884,7 @@ function stepIn(dt) {
         if (o.bell && BELL.passed(o, gap)) bellChain();   // a warned person passed with room to spare: manners, never points
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
           const side = Math.sign(ox - P.x) || 1, tier = nearTier(gap) || 1, between = threaded(FEEL.last, T, side); FEEL.last = { t: T, side };
-          const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); gauge = Math.min(1, gauge + .14);
+          const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); fill(.14);
           slow = between || tier > 1 ? .26 : .16; camPunch = 1; A.SFX.near(between ? 2 : tier, side); popSide(`${between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!'} +${pts}`, between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#fff', side); goal('near'); shake = Math.max(shake, tier > 1 ? .3 : .16); brush(side, between ? 1.9 : tier > 1 ? 1.7 : .9); if (!run) RD.kick = Math.max(RD.kick, between || tier > 1 ? 3 : 2);
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') { const side = Math.sign(ox - P.x) || 1; A.SFX.pass(clamp(1.6 - dx / 4, .2, 1), side); if (gap < 2.6 && gap > 0) brush(side, (o.t === 'bus' ? .55 : .25) * (1.4 - gap * .4)); }
       }
@@ -1859,7 +1897,7 @@ function stepIn(dt) {
   if (auto && bellT <= 0 && dyn.some(o => BELL.HEARS.has(o.t) && !o.bell && !o.dead && o.g.position.z < -18 && o.g.position.z > -46 && Math.abs(o.g.position.x - P.x) < 3.2)) ringBell();   // TEMP(dev): the auto-drive rings too
   if (TW.active()) { TW.step(dt, dz); if (auto) TW.auto(); }
   // spawn same-direction traffic from far ahead to keep the road busy
-  nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90) / (run ? MFX.traffic() : 1); }
+  nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic); }
   // a building entrance in front of you while walking on the sidewalk
   lobbyNear = null;
   if (P.walk && !P.indoor && (P.x > 8.8 || P.x < -18)) {
@@ -2344,7 +2382,7 @@ function drawHud(look) {
   }
   // top right: the battery (a mission has none), a helmet beside it while one is worn
   const bw = 62, bx = HW - bw - 14, by = 14, low = batt < 20;
-  if (!run) {
+  if (!run || run.ev) {   // an event is part of the ride: its battery runs on
     const k = low && Math.sin(T * 10) > 0; hx.fillStyle = OUTL; rr(bx - 3, by - 3, bw + 6, 32, 9); hx.fill(); rr(bx + bw + 1, by + 7, 6, 12, 3); hx.fill();
     hx.fillStyle = k ? '#ff5a6e' : 'rgba(255,255,255,.16)'; rr(bx, by, bw, 26, 6); hx.fill(); hx.fillStyle = low ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#9fd01e'; rr(bx, by, Math.max(8, bw * batt / 100), 26, 6); hx.fill();
     otx(Math.ceil(batt) + '%', bx + bw / 2, by + 19, 15, '#fff', 'center');
@@ -2392,7 +2430,7 @@ function drawHud(look) {
   for (const f of fly) {
     f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = lerp(34, 18, u);
     icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - Math.sin(u * Math.PI) * 50 - z / 2, z);
-    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: '+35%', x: tx2, y: ty2 + 22, l: 1, c: '#c8f25a' }); }
+    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: `+${PICK}%`, x: tx2, y: ty2 + 22, l: 1, c: '#c8f25a' }); }
   }
   if (fly.length) fly = fly.filter(f => !f.done);
   for (const k in pulse) if (pulse[k] > 0) {
@@ -2570,7 +2608,7 @@ CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.nois
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
   get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },
-  get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, flash: v => { flash = Math.max(flash, v); } });
+  get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, photo: () => { if (run) MS.photo(run); }, flash: v => { flash = Math.max(flash, v); } });
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);
 requestAnimationFrame(loop);
@@ -2613,10 +2651,10 @@ Promise.all(loads).then(async () => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); seeded = true; },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
-  ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
+  ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   goal, WR, openLooks,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },

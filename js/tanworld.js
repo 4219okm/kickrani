@@ -308,7 +308,7 @@ export function photo() {
   for (const o of X.dyn) {
     if (o.t !== 'deer' || o.shot) continue;
     const far = Math.hypot(o.g.position.x - X.P.x, o.g.position.z); _v.copy(o.g.position); _v.y += .8; _v.project(X.cam);
-    if (TR.photoOk(_v, far)) { o.shot = 1; st.photos++; X.bonus(1.5); st.flash = 1; A.SFX.near(); X.pop(`찰칵! 고라니 인증 ${st.photos}/${def.tanDeer.length} · -1.5초`, '#ffffff', 1.25); X.flash(.5); return true; }
+    if (TR.photoOk(_v, far)) { o.shot = 1; st.photos++; X.photo(); st.flash = 1; A.SFX.near(); X.pop(`찰칵! 고라니 인증 ${st.photos}/${def.tanDeer.length} · -1.5초`, '#ffffff', 1.25); X.flash(.5); return true; }
   }
   st.shots++; A.SFX.block?.(); X.pop('고라니가 화면에 없어요', '#cfd5df', .9); return false;
 }
