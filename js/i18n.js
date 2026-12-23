@@ -43,7 +43,7 @@ const EN = {
   '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 보행로 진입': 'Into the cafe street',
   // HUD
   '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '헬멧 ON': 'Helmet ON', '부스트!': 'BOOST!', '부스트 게이지': 'Boost gauge',
-  '부스트 준비!': 'Boost ready!',
+  '부스트 준비!': 'Boost ready!', '앞 라이더를 따라가 봐요': 'Follow the rider ahead', '추월! 부스트 +': 'Overtaken! Boost +',
   '카페 구경 중': 'Inside the cafe', '로비 구경 중': 'Inside the lobby', '킥보드는 손으로 끌고': 'pushing the scooter by hand',
   '화면을 끌어 걷기': 'Drag to walk', '입구로 나가면 다시 거리로': 'walk out the door to leave',
   '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',

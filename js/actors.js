@@ -203,6 +203,12 @@ export class Rider {
     this.walk = sampler(PPL.clip('walk'), this.b); this.idle = sampler(PPL.clip('idle'), this.b);
   }
   reset() { const b = this.b; for (const k in this.rest) { b[k].quaternion.copy(this.rest[k]); b[k].position.copy(this.restP[k]); } }
+  // somebody else on a scooter (js/rival.js): the same model in other clothes, on one of another colour
+  static another() {
+    const r = new Rider(), w = PPL.another(); if (w) { r.model.traverse(o => { if (o.isMesh) o.material = w.mat; }); r.wear = w.wear; }
+    r.scooter.traverse(o => { if (!o.isMesh || !o.material.map || o.material.isMeshBasicMaterial) return; const m = o.material = o.material.clone(); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = diffuseColor.grb;'); }; m.customProgramCacheKey = () => 'scooter2'; });
+    return r;
+  }
   pose(dt, st) {
     // st: {lean, jumpY, airborne, boost, crouch}
     const b = this.b; this.t += dt; this.reset();

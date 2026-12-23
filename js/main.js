@@ -33,7 +33,7 @@ import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity, PLACES } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom, learn } from './i18n.js';
-import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { standable, hourAt } from './roomplan.js';
+import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { Rival, meets as rivalMeets } from './rival.js'; import { standable, hourAt } from './roomplan.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
@@ -1194,6 +1194,27 @@ function airNow(dt) {
   if (on && (shut > .4) !== (AIRC.shut > .4)) shut > .4 ? A.SFX.shutIn() : A.SFX.openUp(); AIRC.shut = shut;
   const k = on ? SMALLS.step(dt, r && r.id) : null; if (k) A.SFX.small(k, Math.random() < .5 ? -1 : 1); return shut;
 }
+// another rider on the way through the rooms (js/rival.js): shows the way for a while, then can be passed
+const RV = new Rival(), RVC = [['#b8452c', '#20242c'], ['#2f56a0', '#f2c230'], ['#d49a22', '#e9ecef'], ['#3d7d50', '#ff7a66'], ['#6d4fb8', '#58b8f0']]; let rvR = null, rvN = 0, rvAt = -1e9, rvBox = [];
+const RVE = { get d() { return dist; }, get x() { return P.x - P.cx; }, get y() { return P.gy + P.y; }, get v() { return speed; }, get hw() { return CO.phw(RV.d); }, floor: d => CO.py(d), gap: d => RM.leap(d), curve: d => bends() ? bends().curve(d) : 0,
+  // what stands or moves in the next 24 m before it, by distance and place across
+  scan(d) {
+    rvBox.length = 0; for (const o of dyn) { if (o.dead || o.t === 'item' || o.t === 'decor' || o.t === 'ramp') continue; const q = dist - o.g.position.z; if (q > d - 1 && q < d + 26) rvBox.push([q, o.g.position.x - CO.px(q), (o.g.userData.len || 1) / 2 + .9, (o.g.userData.w || .8) / 2 + .62]); }
+    for (const o of scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost && Math.abs(o.position.z - (dist - d)) < 90) for (const c of cs) { const q = dist - o.position.z - (c.z || 0); if (q + c.hz > d - 1 && q - c.hz < d + 24) rvBox.push([q, o.position.x + (c.x || 0) - CO.px(q), c.hz + .5, c.hx + .5]); } }
+  },
+  bad(d, x) { let n = 0; for (const b of rvBox) if (Math.abs(b[0] - d) < b[2] && Math.abs(b[1] - x) < b[3]) n++; return n; } };
+function rivalStep(dt) {
+  if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
+  const e = RV.step(dt, RVE); if (!e) return;
+  if (e === 'met' && RV.n === 0) tell('앞 라이더를 따라가 봐요', 3); if (e === 'passed') { fill(.25); A.SFX.sling(); camPunch = Math.max(camPunch, .5); pop('추월! 부스트 +', '#ffd23f', 1.15); }
+  if (e === 'knock' && !P.fall) { const s = Math.sign(P.x - P.cx - RV.x) || 1; P.vx += s * 3; RD.wob = Math.max(RD.wob, .5); shake = Math.max(shake, .2); A.SFX.block(); }
+}
+function rivalShow(dt) {
+  if (!RV.on) { if (rvR) rvR.root.visible = rvR.blob.visible = false; return; } if (!rvR) { rvR = ACT.Rider.another(); rvR.wear?.(...RVC[RV.n % RVC.length]); scene.add(rvR.root, rvR.blob); rvR.root.rotation.order = 'YXZ'; warm(rvR.root); }
+  const r = rvR.root, z = dist - RV.d + viewZ * Math.min(1.4, RV.v / Math.max(4, speed)), g = CO.py(RV.d); r.visible = z < 7 && z > -330; rvR.blob.visible = r.visible; if (!r.visible) return;
+  r.position.set(CO.px(RV.d) + RV.x, RV.y, z); r.rotation.set(Math.atan(CO.slopeY(RV.d)) * (RV.air ? 0 : 1) + (RV.air ? clamp(RV.vy * .02, -.2, .25) : 0), RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean);
+  rvR.blob.position.set(r.position.x, g + .022, z); rvR.blob.rotation.set(0, RV.yaw, 0); rvR.blob.scale.set(.8, 1, 1.9); if (z > -90) rvR.pose(dt, { lean: RV.lean, airborne: RV.air, boost: false, crouch: clamp((RV.v - 12) / 40, 0, .26) + (RV.air ? .12 : 0), push: clamp(RV.vx / 7, -1, 1), slide: RV.slide });
+}
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
 const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
@@ -1497,7 +1518,7 @@ function start(d0) {
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
   Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
-  MV.flow = 0; MV.reset(); SL.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
+  MV.flow = 0; MV.reset(); SL.reset(); RV.off(); rvAt = -1e9; Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
@@ -1973,7 +1994,7 @@ function stepIn(dt) {
   T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
   if (run && missionStep(dt)) return;
   if (CR.step(dt)) { endFall(); return; }   // the coffee run holds the ride
-  RIDE.step(dt); orderStep(dt);
+  RIDE.step(dt); orderStep(dt); rivalStep(dt);
   const capK = cruise(run && run.off ? dist - run.off : dist, speed);   // an event on a later lap keeps its mission's pace
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt); RD.landT = Math.max(0, (RD.landT || 0) - dt);
@@ -3002,7 +3023,7 @@ function drawFrame(dt, rdt) {
   BEND.set(bends(), dist + viewZ);
   const look = updateLook(dt, rdt); shadowTick();
   updateParticles(mode === 'play' ? dt : mode === 'over' && cine ? odt * .6 : rdt * .2);
-  updatePlayerVisual(mode === 'play' ? dt : rdt, look);
+  updatePlayerVisual(mode === 'play' ? dt : rdt, look); rivalShow(mode === 'play' ? dt : 0);
   feelTick(mode === 'play' ? rdt : odt); updateCamera(dt, odt);
   CR.frame(rdt);   // the coffee run's shots on the street take the rider and the camera
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(odt);
@@ -3094,7 +3115,7 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   goal, WR, openLooks, LES, AC, HALL, get actLog() { return AC.log; }, get sideWord() { return sideWord; }, get warning() { return warnT > 0 ? { t: warnTxt, s: warnS } : null; }, spawnTraffic, bikeAt, deerAt,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
-  get lastHit() { return lastHit; }, get mood() { return [dimK, eyeK, MOOD]; }, RM, get speed() { return speed; }, get dist() { return dist; }, get coffee() { return coffee; },
+  get lastHit() { return lastHit; }, RV, get mood() { return [dimK, eyeK, MOOD]; }, RM, get speed() { return speed; }, get dist() { return dist; }, get coffee() { return coffee; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {
