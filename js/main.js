@@ -319,7 +319,7 @@ function bake(o, ex) {
       if (!g.index) { const n = g.attributes.position.count, idx = []; for (let i = 0; i < n; i++) idx.push(i); g.setIndex(idx); }
       g.morphAttributes = {}; g.clearGroups();
       g.applyMatrix4(_bm.multiplyMatrices(_bi, c.matrixWorld));
-      const key = mat.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '');
+      const key = mat.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '') + c.renderOrder;
       if (!buckets.has(key)) buckets.set(key, { m: c, mat, gs: [] });
       buckets.get(key).gs.push(g);
     }
@@ -332,7 +332,7 @@ function bake(o, ex) {
     if (!g) continue;
     g.userData.own = 1;   // made for this object only: freed with it
     if (gs.length > 1) for (const x of gs) x.dispose();
-    const mm = new THREE.Mesh(g, mat); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow;
+    const mm = new THREE.Mesh(g, mat); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow; mm.renderOrder = m.renderOrder;   // (grass drawn before the road took the occlusion and the smear of speed from everything drawn after it: gfx.js holdDepth)
     if (m.customDepthMaterial) mm.customDepthMaterial = m.customDepthMaterial;
     o.add(mm);
   }
@@ -2776,7 +2776,7 @@ function loop(now) {
 // what the film shows of the speed: the smear of what goes by (gfx.js), the boost's split colours, the specks in the air
 const _foe = new THREE.Vector3(), _fl = new THREE.Color();
 function speedFilm(look, rdt) {
-  const U = FX.uniforms, on = mode === 'play' && !CR.busy && !AIR.k && !cine && !window.__camO, sx = CO.slopeX(dist), sy = CO.slopeY(dist), v = on ? speed * (slow > 0 ? .4 : 1) : 0, open = (P.walk ? 0 : clamp((speed - 9) / 16, 0, 1)) * (boost > 0 ? 1 / 52 : 1 / 82) * CALM;
+  const U = FX.uniforms, on = mode === 'play' && !CR.busy && !AIR.k && !cine && !window.__camO, sx = CO.slopeX(dist), sy = CO.slopeY(dist), v = on ? speed * (slow > 0 ? .4 : 1) : 0, open = (P.walk ? 0 : clamp((speed - 9) / 16, 0, 1)) * (boost > 0 ? 1 / 60 : 1 / 104) * CALM;
   U.mb.value.set(v * open, Math.max(.6, cam.position.y - CO.py(dist)), boost > 0 ? .2 : .15); U.ca.value = boost > 0 ? .35 + FEEL.go * .5 : 0; U.amt.value = 0; U.foe.value.set(.5, .56);
   if (AIR.k && AIR.t >= 0) { U.amt.value = clamp((AIR.v || 0) * .85, 0, .9) * CALM; U.foe.value.set(.5, .5); }
   if (U.mb.value.x > .001) {
