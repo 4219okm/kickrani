@@ -1011,7 +1011,7 @@ function roomThing(d, k, off, o) {
   if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
   if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(x, y, z); addDyn({ v: 0, x, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
   if (k === 'car') { const g = ACT.car(o.model ? { model: o.model } : {}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
-  const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ g, t: k, v: 0, x });
+  const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ g, t: k, v: 0, x, room: 1, hx: DIM[k][0] });
 }
 const h01 = d => { const q = Math.sin(d * 12.9898) * 43758.5453; return q - Math.floor(q); };
 function spawnWaiting(z) {
@@ -1827,7 +1827,7 @@ function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); if (hand.c
 // a mission's ring: at the kerb where its street is laid out for that (bay, shuttle), else on the left or the right in turn: never in the
 // middle, where a rider who does nothing would ride through it
 function setHand(D) {
-  const d = run.def, f = d.bay || d.shuttle ? [2] : RG.free(D).filter(k => k !== 1); hand = RG.put(D, f.length ? OR.place(f, run.rand) : 2);
+  const d = run.def, f = d.bay || d.shuttle ? [2] : d.rooms ? RG.led(D) : RG.free(D).filter(k => k !== 1); hand = RG.put(D, f.length ? OR.place(f, run.rand) : 2);
   if (d.bay || d.shuttle) { hand.x = CO.px(D) + CO.phw(D) - .8; hand.ring.position.x = hand.x; }
 }
 // what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way. Water is no wall: one falls into it and comes out beyond
@@ -1990,7 +1990,7 @@ function missionStep(dt) {
   if (run.t >= ghostRec.length * GSTEP) ghostRec.push({ t: run.t, d: dist - gOff, x: P.x, y: P.gy + P.y });
   if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - gOff - g.d) < 150;
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
-  if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
+  if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + (run.def.rooms ? 325 : 400)) setHand(run.hs[run.next]); // (in the rooms: once what stands there is out, 340 m ahead)
   if (hand && !hand.free) {
     if (!run.def.bay && !run.def.shuttle) { clearLane(hand, dt); if (run.ev) clearFoot(hand); }
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window

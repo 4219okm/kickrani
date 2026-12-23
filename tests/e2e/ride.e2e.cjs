@@ -72,6 +72,16 @@ test('ringRoomInTime: a car makes room before a ring while it is far off, never 
     window.__god = 0; return out; });
   const all = JSON.stringify(r), near = r.filter(o => o.t < 2), far = r.filter(o => o.t > 2); assert.ok(near.length >= 2 && far.length >= 2, all); for (const o of near) assert.equal(o.at, 0, 'moved over right before the rider ' + all); assert.ok(far.some(o => o.at > 3), 'and it still makes room in time ' + all);
 }, old));
+test('eventRingsOpen: on the new course no customer of a timed delivery stands right behind something solid, nor on the far side of the cups that lead there', () => withGame(async (p, errs) => {
+  const r = await p.evaluate(async () => { const K = __K, out = { rings: 0, shut: [], away: [] }, RR = await import('./js/roomruns.js'); window.__god = 1; window.__rooms = 1; K.airDone(); K.tut.served = true;
+    for (const n of [1, 2]) for (const seed of [5, 6]) for (const m of RR.runs(n, 0)) { if (!m.handoffs.length) continue; K.seed(seed); K.start(m.d0 - 190); K.tut.rides = n; K.setAuto(true); let last = null, t = 0;
+      while (K.dist < m.d1 && t++ < 60 * 40) { K.setBatt(100); K.P.inv = 9; K.sim(1 / 60); const H = K.hand; if (!H || H.judged || H === last || !K.run) continue; if (H.D - K.dist > 45) continue; last = H; out.rings++;
+        const at = o => K.dist - o.g.position.z, off = (x, d) => x - K.CO.px(d), u = off(H.x, H.D);
+        for (const o of K.dynList) { if (o.dead || o.hid || o.path || o.v || !o.room) continue; const d = at(o); if (d > H.D - 14 && d < H.D + 2 && Math.abs(off(o.g.position.x, d) - u) < 1.2 + (o.hx || .3)) out.shut.push([m.id, seed, Math.round(H.D), o.t, Math.round(d - H.D)]); }
+        const c = K.dynList.filter(o => !o.dead && o.t === 'item' && Math.abs(at(o) - H.D) < 12).map(o => off(o.g.position.x, at(o))); if (c.length && c.every(x => x * u < 0 && Math.abs(x) > 1)) out.away.push([m.id, seed, Math.round(H.D)]); } }
+    window.__god = 0; K.setAuto(false); return out; });
+  assert.ok(r.rings > 30, 'rings ' + r.rings); assert.deepEqual(r.shut, []); assert.deepEqual(r.away, []); assert.deepEqual(errs, []);
+}));
 test('ringsClear: on three days\' whole rides nobody is in a customer\'s ring as the rider gets there, and no car drives before it over the last 45 m', () => withGame(async (p, errs) => {
   const r = await p.evaluate(() => { const K = __K, out = { rings: 0, men: [], cars: [] }; window.__god = 1; K.tut.rides = 5; K.tut.served = true;
     for (const day of [11, 13, 17]) { K.seed(day * 7919 + 13); K.start(); K.settle(); K.setAuto(true); let last = null, t = 0;

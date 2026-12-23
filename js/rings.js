@@ -10,14 +10,14 @@ export function createRings(c) {
   function solids(D) {
     const out = [], add = (x, d, hx, hz) => { if (Math.abs(d - D) < 40) out.push({ d, u: x - CO.px(d), hx, hz }); };
     for (const o of c.scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost) for (const q of cs) add(o.position.x + (q.x || 0), c.dist - o.position.z - (q.z || 0), q.hx, q.hz); }
-    for (const o of c.dyn) if (STILL.has(o.t) && !o.dead) { const s = o.r ? [o.r.half, o.r.len / 2] : DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z - (o.r ? o.r.len / 2 : 0), s[0], s[1]); }   // a ramp's lip is its origin (js/ride.js)
+    for (const o of c.dyn) if ((STILL.has(o.t) || o.room) && !o.dead) { const s = o.r ? [o.r.half, o.r.len / 2] : DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z - (o.r ? o.r.len / 2 : 0), s[0], s[1]); }   // a ramp's lip is its origin (js/ride.js)
     return out;
   }
   // who will be near D, or drive before it, just as the rider gets there
   function movers(D, but) {
     const out = [], v = Math.max(24, c.speed), gap = D - c.dist;
     for (const o of c.dyn) {
-      const s = DIM[o.t]; if (!s || o === but || o.dead || o.hid || STILL.has(o.t) || o.t === 'oncoming' || o.t === 'waiting') continue; const d = c.dist - o.g.position.z, u = (o.x ?? o.g.position.x) - (o.path ? CO.px(d) : CO.px(D));
+      const s = DIM[o.t]; if (!s || o === but || o.dead || o.hid || o.room || STILL.has(o.t) || o.t === 'oncoming' || o.t === 'waiting') continue; const d = c.dist - o.g.position.z, u = (o.x ?? o.g.position.x) - (o.path ? CO.px(d) : CO.px(D));
       if (CARS.has(o.t)) { if (hides({ d, D, gap, v, cv: o.v || 0 })) for (const x of o.lc === 1 ? [u, u + o.tx - o.x] : [u]) out.push({ d: D, u: x, hx: .7, hz: 0 }); }
       else { const m = meetAt(c.dist, d, v, o.v || 0); if (Math.abs(m - D) < 40) out.push({ d: m, u, hx: CROSS.has(o.t) ? 9 : .3, hz: 5 }); }
     }
@@ -25,6 +25,9 @@ export function createRings(c) {
   }
   // the places at D a ring can take (0 left, 1 middle, 2 right); all: nor where someone or a car (but not `but`) would be in it then
   function free(D, all, but) { const s = all ? solids(D).concat(movers(D, but)) : solids(D), u = spots(CO.phw(D)); return [0, 1, 2].filter(k => clearLine(s, D, u[k])); }
+  // the places at D for a customer of a run through the rooms: on the side the cups there lead to, where they lead to one
+  function led(D) { const f = free(D), u = spots(CO.phw(D)); let s = 0, n = 0; for (const o of c.dyn) { if (o.t !== 'item' || o.dead) continue; const d = c.dist - o.g.position.z; if (Math.abs(d - D) < 14) { s += o.g.position.x - CO.px(d); n++; } }
+    const side = f.filter(k => k !== 1), to = n && Math.abs(s / n) > 1 ? side.filter(k => u[k] * s > 0) : []; return to.length ? to : side.length ? side : f; }
   // a ring at D in place k, its customer at the edge of the way on that side (on the road always at the kerb)
   function put(D, k, kind) {
     const side = k === 0 && !CO.onRoad(D) ? -1 : 1, ring = HO.makeRing(kind === 'rush' ? 'car' : undefined), post = HO.makePost(side), cx = CO.px(D), e = CO.phw(D);
@@ -50,5 +53,5 @@ export function createRings(c) {
     const g = r.o.g, d = c.dist - g.position.z; r.z = g.position.z; if (r.o.dead || r.o.off || !c.dyn.includes(r.o) || !CO.onRoad(d)) { r.gone = true; r.ring.visible = false; return; }
     r.x = g.position.x + r.off; r.ring.position.set(r.x, CO.py(d), r.z); r.ring.visible = !r.judged;
   }
-  return { free, put, car, beside, follow };
+  return { free, led, put, car, beside, follow };
 }
