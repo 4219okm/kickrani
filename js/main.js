@@ -1525,7 +1525,7 @@ function start(d0) {
   Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); SL.reset(); RV.off(); rvAt = -1e9; Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
-  weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
+  weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), bk: 0, bs: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (free) { nextObs = nextItem = 20; if (first) { OR.next = d0 + FR.RING; firstStep(); } else { prefill(); clearSoon(); } }
@@ -1706,7 +1706,7 @@ const CR = createCoffeeRun({ P, scene, cam, LB, LOOP, sfx: A.SFX, pop, get mode(
   jump: jumpTo, clearDyn() { for (const o of dyn) dropDyn(o); dyn.length = 0; }, drop(o) { const i = scenery.indexOf(o); if (i >= 0) { dispose(o); scenery.splice(i, 1); } },
   view(s) { viewScene = s; }, cine(on) { document.body.classList.toggle('cine', on); if (on) $('lobbyBtn').hidden = true; },
   fade(v) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = v; }, eventRetry: () => EV.isRetry });
-function jumpTo(d) { dist = d; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); }
+function jumpTo(d) { dist = d; P.bk = 0; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); }
 function startMission(id) {
   const def = byId(id); if (!def || mode === 'load') return;
   sim.seed(def.seed); zoneNext = def; start(def.d0); RIDE.off(); if (!retryBusy) tell((def.brief[LANG] || def.brief.ko).replace(MOB ? / ?\([QC]\)/g : /$^/, ''), 5);
@@ -1734,7 +1734,7 @@ const RIDE = EV.createRide({ plan: d => CO.roomsOn() ? RR.next(d, LOOP, tut.ride
     endFall(); RD.prot = 0;
     if (retry) {   // back at the start in a blink: no banner, no swoop, the event's traffic as on its first try
       dist = def.d0; sim.seed(def.seed); speed = 24; boost = 0; MV.flow = 0; MV.reset(); RD.rail = RD.ramp = null; RD.kick = RD.air = RD.big = RD.lip = 0; combo = 0; banner = 0; warnT = 0;
-      Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, ax: 0, ex: 0, sv: 0, sa: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
+      Object.assign(P, { x: CO.px(dist), cx: CO.px(dist), vx: 0, ax: 0, ex: 0, sv: 0, sa: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, gy: CO.py(dist), bk: 0, bs: 0, yaw: 0, inv: 1.5, steer: 0, walk: false }); camGY = P.gy;
       dropHand(); seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; camIntro = CAM_IN;
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
     }
@@ -2043,7 +2043,8 @@ function stepIn(dt) {
   if (weatherNext <= 0 && !run) { weather = pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
   // steering within the course: carry the rider along the path's lateral shifts, clamp to its width
   const cx = CO.px(dist), hw = CO.phw(dist);
-  P.x += cx - P.cx; P.cx = cx; { const was = P.gy; P.gy = CO.py(dist); if (CO.roomAt(dist)) roomFloor(was, dt); else RD.gv = 0; }
+  P.x += cx - P.cx; P.cx = cx; { const bk = P.bk || 0, was = P.gy - bk; P.gy = CO.py(dist); if (CO.roomAt(dist)) roomFloor(was, dt); else RD.gv = 0;
+    const b = RM.bankAt(dist, P.x - cx); P.bk = b[0]; P.bs = b[1]; P.gy += P.bk; if (P.air) P.y += bk - P.bk; }   // up the side of a pipe (js/rooms/under.js)
   const sg = CO.segAt(dist); P.indoor = !!sg.indoor || (!!sg.mall && P.x < CO.MALL_FRONT - .3);
   let input = fell ? 0 : (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   // eased steering: input ramps in (a tap is a small nudge, holding builds up), releases quickly,
@@ -2059,7 +2060,7 @@ function stepIn(dt) {
   if (!self && !P.walk) targetVx *= clamp(speed / 8, .2, 1);   // hardly rolling, hardly steering
   // a bend carries the rider outward: it has to be ridden; a square corner is slid round, held into it (js/slide.js)
   { const kb = bends() && CO.roomsOn() ? bends().curve(dist) : 0, e = SL.step(dt, { k: kb, want: targetVx, v: speed, ground: !P.air && !P.walk && !fell && !RD.rail, self });
-    if (!self && !P.walk && !P.air && !fell) targetVx -= outward(P.bend, !!cornerOf(kb)) * (first ? .3 : 1); speed -= SL.drag * dt; if (e) slidOut(e); slideFx(dt); }
+    if (!self && !P.walk && !P.air && !fell) targetVx -= outward(P.bend, !!cornerOf(kb)) * (first ? .3 : 1) + (P.bs || 0) * 2.2; speed -= SL.drag * dt; if (e) slidOut(e); slideFx(dt); }
   if (!self && !P.walk && !fell) { const u = P.x - cx, s = u < 0 ? -1 : 1; if (input !== s && !(touch && touch.steerX !== undefined && touch.steerX * s > hw)) targetVx -= s * kerbBack(hw - Math.abs(u)); }   // let go at the kerb, it lets the wheel off again
   if (RD.guard !== null && !P.walk) { const v = steerFor(RD.guard - P.x, 5.5, P.vx), s = Math.sign(v); targetVx = s * Math.max(targetVx * s, Math.abs(v)); }
   self && RD.guard === null ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
@@ -2348,9 +2349,10 @@ function updateLook(dt, rdt) {
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  scene.userData.day = 1 - nightK;   // for the rooms below ground (js/rooms/deep.js)
   if (dimK > .004 || eyeK > .004) {
-    const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity *= lerp(1, m.hemi ?? .3, dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
-    hemi.color.lerp(tmpC2.set(m.tint ?? 0xdfe6ea), dimK * .7); R.toneMappingExposure *= lerp(1, m.expo ?? 2, eyeK);
+    const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity = lerp(hemi.intensity, m.abs ? m.hemi : hemi.intensity * (m.hemi ?? .3), dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
+    hemi.color.lerp(tmpC2.set(m.tint ?? 0xdfe6ea), dimK * .7); R.toneMappingExposure = lerp(R.toneMappingExposure, m.abs ? m.expo : R.toneMappingExposure * (m.expo ?? 2), eyeK);   // abs: it has lamps of its own and looks the same at every hour
     // what is outside is seen as a glare at the way out (m.out: metres to it); where that is out of sight the far end lies in the dark
     if (m.out !== undefined) { scene.fog.color.lerp(tmpC2.set(m.glare ?? 0xfff4de).multiplyScalar(lerp(.12, 1.1, day)), dimK); scene.fog.near = lerp(scene.fog.near, Math.max(3, m.out), dimK); scene.fog.far = lerp(scene.fog.far, Math.max(3, m.out) + (m.reach ?? 60), dimK); }
     else { scene.fog.color.lerp(tmpC2.set(m.fog ?? 0x14171a), dimK); scene.fog.near = lerp(scene.fog.near, m.near ?? 30, dimK); scene.fog.far = lerp(scene.fog.far, m.far ?? 170, dimK); }
@@ -2469,7 +2471,7 @@ function wheelFx(dt, look) {
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
   const b = rider.blob, y = RD.ramp ? 0 : Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
-  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .022 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, P.yaw, 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
+  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .022 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, P.yaw, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
 }
 // the fall as it looks: the body over and over, the scooter off on its side (js/ride.js fallPose, js/actors.js Rider.tumble)
 const _fhip = new THREE.Vector3();
@@ -2495,7 +2497,7 @@ function updatePlayerVisual(dt, look) {
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
   const pitch = Math.atan(CO.slopeY(dist)), rise = RD.ramp ? Math.atan(rampRise(RD.ramp.r, RD.ramp.r.len + RD.ramp.z)) : 0;
   { const to = P.air && !RD.rail ? RD.lip ? airPitch(P.vy) : .02 + clamp(P.vy * .024, -.2, .3) : rise - Math.min(.04, (speed - 16) * .002); RD.pit = (RD.pit || 0) + (to - (RD.pit || 0)) * (1 - Math.exp(-dt * 25)); }   // up the slope of a ramp, off its lip, nose down to land
-  r.rotation.set(RD.pit + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw - SL.yaw + MV.yaw - (P.air ? 0 : MV.side * clamp(MV.carve * .9, 0, 1) * .2) + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0));
+  r.rotation.set(RD.pit + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw - SL.yaw + MV.yaw - (P.air ? 0 : MV.side * clamp(MV.carve * .9, 0, 1) * .2) + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0) + (P.br = (P.br || 0) + (Math.atan(P.bs || 0) * .9 - (P.br || 0)) * Math.min(1, dt * 14)));
   RD.sq = Math.max(0, (RD.sq || 0) - dt * 3.4); groundShade(r);
   if (MV.pitch) { const c = .95, a = MV.pitch; r.rotation.x += a; r.position.y += c * (1 - Math.cos(a)); r.position.z -= c * Math.sin(a); }   // over their own middle, not over the wheels
   // carving: the wheels throw light, the longer the brighter

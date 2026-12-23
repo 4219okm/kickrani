@@ -1,5 +1,216 @@
-/* (to be built) */
+/* 토끼굴: the foot tunnel under the expressway. Somebody has painted a rabbit's face round its mouth: one rides in between the ears while the evening
+   traffic runs overhead against the sunset. Sodium lamps in cages, walls full of pictures (waves, water deer, children's hands, scooters); then the
+   tunnel turns into a corrugated steel pipe and the rider can go up its sides (bank), round a square corner; a shaft of cold light where the two
+   carriageways part, ivy, dripping water; a pipe of glazed tiles, the other way round; and up again, a rail along the wall, into a low morning sun. */
+import * as THREE from 'three';
 import { KIT } from '../promenade.js';
-import { ROOMS } from '../roomplan.js';
-const { G, W, HC, hex } = KIT, R = ROOMS.find(r => r.id === 'under'), len = R.d1 - R.d0;
-export const pieces = Array.from({ length: Math.ceil(len / 80) }, (_, i) => [i * 80, Math.min(len, i * 80 + 80), P => { const y = u => P.line(u)[1]; P.floor(P.a, P.b, -9, 9, u => y(u) + .02, G.GRAIN, hex('#8f8b84'), 3); for (const s of [-1, 1]) for (let u = P.a + 4; u < P.b; u += 12) P.box(P.H, s * 6, u, .3, .3, y(u), y(u) + 3, W.CONC, HC.conc); }]);
+import { ROOMS, lineAt } from '../roomplan.js';
+import { rng } from '../tex.js';
+import { Space, LIT, TUBE, GLOSS, ART, clamp, lerp, smooth, say, sheet, area, arrow } from './deep.js';
+const { G, W, HC, hex, mul } = KIT, R = ROOMS.find(r => r.id === 'under'), len = R.d1 - R.d0, TAU = Math.PI * 2;
+const base = u => lineAt(R, u)[1], IN = 20, OUT = 207, JOINT = 119;
+const C = { conc: hex('#a39f95'), dark: hex('#6f6b64'), low: hex('#7a766e'), steel: hex('#a7adb0'), steelD: hex('#5d6468'), rust: hex('#7d5a40'), tile: hex('#dfe5df'), tileG: hex('#2f8f7d'), pave: hex('#86827a'), paveD: hex('#77736b'), line: hex('#d8d4c6'), yel: hex('#e0b52a'), blk: hex('#1c1d1f'), sod: [1, .53, .14], cold: [.62, .84, 1], leaf: [hex('#3f6b2e'), hex('#567f38'), hex('#2f5527')], cream: hex('#efe6d3'), pink: hex('#e79a93') };
+
+/* ---------- what the tunnel looks like cut across: a floor f to each side, a quarter circle of radius R up from it, a wall to height w, an arch b high over that ---------- */
+const BOX = [3.45, .08, 2.6, .36], PIPE = [1.15, 2.65, 2.65, 1.45], ROOM = [3.4, .2, 3.55, .25], TILE = [1.7, 1.9, 1.95, 1.3];
+const CUTS = [[62, 70, BOX, PIPE], [109, 113, PIPE, ROOM], [124.5, 130, ROOM, TILE], [164, 171, TILE, BOX]];
+export function sec(u) { let a = BOX; for (const [p, q, x, y] of CUTS) { if (u <= p) return x; if (u < q) { const t = smooth((u - p) / (q - p)); return x.map((v, i) => lerp(v, y[i], t)); } a = y; } return a; }
+// how high its side is at x, and how steep
+const FLAT = [0, 0], BK = [0, 0];
+export function bank(u, x) { if (u < 62 || u > 171) return FLAT; const [f, r] = sec(u), a = Math.min(Math.abs(x) - f, r * .9); if (a <= 0 || r < .3) return FLAT; const q = Math.sqrt(r * r - a * a); BK[0] = r - q; BK[1] = Math.sign(x) * a / q; return BK; }
+// half its width at height h over the floor
+const at = (u, h) => { const [f, r, w, b] = sec(u); return h < r ? f + Math.sqrt(Math.max(0, r * r - (r - h) ** 2)) : h <= w ? f + r : (f + r) * Math.sqrt(Math.max(0, 1 - ((h - w) / b) ** 2)); };
+const top = (u, x) => { const [f, r, w, b] = sec(u); return w + b * Math.sqrt(Math.max(0, 1 - (x / (f + r)) ** 2)); };
+
+/* ---------- its pictures: a sheet of 1024 drawn twice as large ---------- */
+const blob = (g, c, x, y, a, b, t = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, t, 0, 7); g.fill(); };
+const line = (g, c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+const at2 = (g, x, y, s, t, fn, flip) => { g.save(); g.translate(x, y); g.rotate(t); g.scale(flip ? -s : s, s); fn(); g.restore(); };
+const hand = (g, x, y, s, t, c) => at2(g, x, y, s, t, () => { blob(g, c, 0, 6, 11, 12); [[-9, -10, -.28, 13], [-3.4, -15, -.08, 15], [2.6, -15.4, .06, 15.5], [8.4, -12, .24, 13]].forEach(([a, b, q, l]) => { line(g, c, 4.8, [[a * .55, 0], [a + Math.sin(q) * l * .2, b - l * .25]]); }); line(g, c, 5.2, [[8, 8], [17, -1]]); });
+// a water deer in full run, to the right
+const deer = (g, x, y, s, c, belly, p = 0) => at2(g, x, y, s, -.06, () => { for (const [a, b, q] of [[-15, 1, -1.05 + p], [-11, 2, -.45 + p], [13, 2, .8 - p], [17, 1, 1.25 - p]]) line(g, c, 3.4, [[a, b], [a + Math.sin(q) * 11, b + 10], [a + Math.sin(q) * 17 + (q < 0 ? -4 : 5), b + 17]]); blob(g, c, 0, 0, 21, 9.5, -.08); blob(g, belly, 0, 4, 15, 4.5, -.05); line(g, c, 9, [[16, -4], [25, -15]]); blob(g, c, 30, -18, 8.5, 5.4, .25); blob(g, c, 23.5, -27, 3, 7.5, -.45); blob(g, c, 28, -27, 2.8, 7, -.05); blob(g, '#1d1a18', 32, -19.5, 1.5, 1.5); blob(g, '#1d1a18', 38, -16.4, 2, 1.6); line(g, '#fffbe8', 1.5, [[35, -13.6], [34.4, -9.5]]); blob(g, belly, -21, -4, 3.4, 3); });
+const rider = (g, x, y, s, c, h) => at2(g, x, y, s, 0, () => { line(g, '#263640', 3.4, [[-20, 18], [14, 18], [21, -12]]); line(g, '#263640', 3, [[16, -13], [24, -11]]); for (const q of [-20, 17]) { blob(g, '#263640', q, 21, 6, 6); blob(g, '#f4ead2', q, 21, 2.4, 2.4); } line(g, '#2b4a6e', 6.5, [[-7, 15], [-3, 1], [-7, -9]]); line(g, '#2b4a6e', 6.5, [[2, 15], [5, 3], [-5, -9]]); line(g, c, 12, [[-6, -11], [-1, -27]]); line(g, c, 5, [[0, -26], [11, -17], [19, -13]]); blob(g, '#e9b48c', 2, -38, 6, 6.5); blob(g, h, 1, -41, 8.6, 6.6); blob(g, h, 6, -38.6, 5, 2); });
+const flower = (g, x, y, s, c, m) => { for (let i = 0; i < 6; i++) blob(g, c, x + Math.cos(i * 1.047) * s * .62, y + Math.sin(i * 1.047) * s * .62, s * .42, s * .42); blob(g, m, x, y, s * .4, s * .4); };
+const MW = 1024, MH = 112, mural = (n, i, fn) => [n, 0, i * 114, MW, MH, (g, w, h) => { g.save(); fn(g, w, h, rng(31 + i * 7)); g.restore(); }];
+const art = [
+  mural('waves', 0, (g, w, h, r) => { sheet(g, w, h, '#f0a868'); area(g, '#f6c98c', [[0, 0], [w, 0], [w, 34], [0, 46]]); blob(g, '#e85f3c', 610, 62, 46, 46); blob(g, '#f4ecd8', 180, 24, 40, 9); blob(g, '#f4ecd8', 214, 18, 26, 9); blob(g, '#f4ecd8', 850, 30, 48, 10); [['#2f8fa8', 52, 17, 74, 0], ['#1f6d92', 68, 16, 92, 30], ['#174f78', 86, 14, 66, 12]].forEach(([c, y, a, l, o]) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = -o; x <= w + l; x += l) { g.lineTo(x, y + a * .7); g.quadraticCurveTo(x + l * .42, y - a, x + l * .8, y); g.quadraticCurveTo(x + l * .72, y + a * .8, x + l, y + a * .7); } g.lineTo(w, h); g.fill(); for (let x = -o; x <= w + l; x += l) line(g, '#f1f4ea', 3, [[x + l * .1, y + a * .42], [x + l * .36, y - a * .2], [x + l * .62, y - a * .34], [x + l * .78, y + a * .06]]); }); for (let i = 0; i < 9; i++) { const x = 40 + i * 112 + r() * 40, y = 88 + r() * 14, c = ['#f2b63c', '#e9785a', '#f4ecd8'][i % 3]; blob(g, c, x, y, 13, 6.4, -.1); area(g, c, [[x - 11, y], [x - 21, y - 7], [x - 20, y + 8]]); blob(g, '#152c40', x + 7, y - 1.6, 1.4, 1.4); } for (const x of [330, 950]) { line(g, '#fbf7ea', 2.4, [[x, 46], [x + 2, 66]]); blob(g, '#fbf7ea', x + 3, 40, 13, 7, -.35); line(g, '#fbf7ea', 3.4, [[x + 12, 36], [x + 9, 24], [x + 15, 16]]); area(g, '#e8a12e', [[x + 15, 14], [x + 27, 18], [x + 15, 19]]); } }),
+  mural('deer', 1, (g, w, h, r) => { sheet(g, w, h, '#1f5a57'); area(g, '#2b7568', [[0, 58], [200, 40], [420, 62], [640, 38], [860, 60], [w, 44], [w, h], [0, h]]); blob(g, '#f3e7b8', 470, 26, 19, 19); blob(g, '#1f5a57', 479, 21, 16, 16); area(g, '#18453f', [[0, 92], [240, 84], [520, 95], [800, 84], [w, 93], [w, h], [0, h]]); for (let i = 0; i < 74; i++) { const x = r() * w, l = 34 + r() * 44, b = (r() - .5) * 14; line(g, ['#c9b06a', '#8fa85a', '#dcc98c'][i % 3], 2, [[x, h], [x + b, h - l]]); blob(g, '#b98a4e', x + b * 1.1, h - l - 4, 2.8, 9, b * .03); } [[120, .95, '#d98a4a', .2], [232, .78, '#c9773c', -.15], [330, .6, '#e6a566', .1], [610, 1, '#d98a4a', -.1], [742, .8, '#cf8044', .25], [905, .9, '#dd9354', 0]].forEach(([x, s, c, p]) => deer(g, x, 64, s * 1.35, c, '#f1d9b0', p)); }),
+  mural('hands', 2, (g, w, h, r) => { sheet(g, w, h, '#f0c24a'); area(g, '#f4d57a', [[0, 0], [w, 0], [w, 20], [760, 40], [520, 18], [260, 42], [0, 24]]); area(g, '#5fa06a', [[0, h], [0, 96], [180, 88], [420, 100], [700, 88], [w, 98], [w, h]]); const cs = ['#d9483b', '#2f7fb8', '#3b9a63', '#f3efe2', '#8a5aa8', '#e8773a']; for (let i = 0; i < 26; i++) hand(g, 26 + i * 38.6 + r() * 12, 34 + (i % 2) * 34 + r() * 10, .82 + r() * .42, (r() - .5) * .9, cs[(i * 5 + (r() * 3 | 0)) % 6]); for (let i = 0; i < 9; i++) flower(g, 60 + i * 114 + r() * 30, 98, 12, cs[(i + 3) % 6], '#fff3c4'); }),
+  mural('ride', 3, (g, w, h, r) => { sheet(g, w, h, '#e9705a'); for (let i = 0; i < 24; i++) { const a = Math.PI * (1 + i / 24), b = Math.PI * (1 + (i + .5) / 24); area(g, '#f3936c', [[690, 88], [690 + Math.cos(a) * 760, 88 + Math.sin(a) * 760], [690 + Math.cos(b) * 760, 88 + Math.sin(b) * 760]]); } blob(g, '#fbe3a2', 690, 84, 40, 40); for (let i = 0; i < 30; i++) { const x = i * 35 + r() * 8, q = 20 + r() * 40; g.fillStyle = ['#b34a5c', '#99405a', '#c65a5e'][i % 3]; g.fillRect(x, 92 - q, 24 + r() * 14, q); g.fillStyle = '#f7c98a'; for (let j = 0; j < 5; j++) if (r() < .55) g.fillRect(x + 4 + (j % 3) * 7, 96 - q + (j / 3 | 0) * 9, 3.4, 4.6); } sheet2(g, 0, 92, w, 20, '#37506a'); for (let x = 10; x < w; x += 62) sheet2(g, x, 101, 34, 3, '#f1e7cf'); [[90, 1.05, '#7ac25e', '#f4f1e4'], [250, .92, '#f2c33d', '#2f6fae'], [400, 1.08, '#f4efe2', '#d8432f'], [560, .9, '#4fb0c6', '#f2c33d'], [830, 1.06, '#7ac25e', '#f4f1e4'], [960, .9, '#f08a3c', '#33415a']].forEach(([x, s, c, q]) => rider(g, x, 70, s * 1.02, c, q)); }),
+  // signs
+  ['name', 0, 460, 384, 112, (g, w, h) => { sheet(g, w, h, '#efe6d3'); say(g, '토끼굴', w / 2, 60, 104, '#c4473a', { w: 900 }); }],
+  ['where', 0, 576, 384, 60, (g, w, h) => { sheet(g, w, h, '#1f5fa8'); arrow(g, 34, h / 2, 40, 0, '#fff'); say(g, '지하보도', 150, 31, 38, '#fff', { w: 900 }); say(g, 'UNDERPASS', 304, 32, 19, '#cfe0ff'); }],
+  ['limit', 388, 460, 512, 44, (g, w, h) => { sheet(g, w, h, '#e3b62a'); for (const s of [0, 1]) for (let i = 0; i < 3; i++) area(g, '#191a1b', [[s * 400 + i * 44, h], [s * 400 + i * 44 + 20, h], [s * 400 + i * 44 + 42, 0], [s * 400 + i * 44 + 22, 0]]); say(g, '높이제한 2.5m', w / 2, h / 2, 32, '#191a1b', { w: 900 }); }],
+  ['flood', 388, 508, 200, 128, (g, w, h) => { sheet(g, w, h, '#f1c62e'); g.strokeStyle = '#1c1c1c'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); say(g, '침수 주의', w / 2, 40, 40, '#1c1c1c', { w: 900 }); for (const y of [74, 92]) line(g, '#1f5fa8', 6, Array.from({ length: 15 }, (_, i) => [30 + i * 10, y + Math.sin(i * 1.3) * 5])); say(g, '비 오면 돌아가세요', w / 2, 113, 15, '#1c1c1c'); }],
+  ['bell', 592, 508, 96, 128, (g, w, h) => { sheet(g, w, h, '#d8322a'); say(g, '비상벨', w / 2, 26, 28, '#fff', { w: 900 }); blob(g, '#fff', w / 2, 72, 27, 27); blob(g, '#d8322a', w / 2, 72, 20, 20); say(g, 'SOS', w / 2, 114, 20, '#fff'); }],
+  ['share', 692, 508, 128, 128, (g, w, h) => { sheet(g, w, h, '#9a968c'); blob(g, '#2468b4', 64, 64, 62, 62); g.strokeStyle = '#fff'; g.lineWidth = 6; for (const x of [40, 88]) { g.beginPath(); g.arc(x, 78, 17, 0, 7); g.stroke(); } line(g, '#fff', 6, [[40, 78], [54, 50], [80, 50], [88, 78]]); line(g, '#fff', 6, [[54, 50], [66, 78], [80, 50], [78, 40], [88, 40]]); line(g, '#fff', 6, [[48, 44], [60, 44]]); }],
+  ['go', 824, 508, 96, 128, (g, w, h) => { sheet(g, w, h, '#86827a'); arrow(g, w / 2, h / 2, 116, 0, '#e4e0d2'); }],
+  ['bend', 388, 640, 256, 84, (g, w, h) => { sheet(g, w, h, '#1d1e20'); for (let i = 0; i < 3; i++) area(g, '#f2c62c', [[i * 84 + 58, 8], [i * 84 + 84, 8], [i * 84 + 44, h / 2], [i * 84 + 84, h - 8], [i * 84 + 58, h - 8], [i * 84 + 18, h / 2]]); }],
+  ['kids', 648, 640, 272, 60, (g, w, h) => { sheet(g, w, h, '#f6f1e2'); g.strokeStyle = '#3b9a63'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10); say(g, '어린이 벽화 거리', w / 2, h / 2, 30, '#2f6b48', { w: 900 }); }],
+  ['mir', 924, 508, 96, 96, (g, w, h) => { sheet(g, w, h, '#4b4438'); area(g, '#8a7552', [[0, 0], [w, 0], [58, 44], [38, 44]]); area(g, '#77736b', [[34, 50], [62, 50], [w, h], [0, h]]); blob(g, '#ffd08a', 48, 22, 7, 4); blob(g, '#ffd08a', 48, 38, 4, 2.4); blob(g, 'rgba(255,255,255,.35)', 28, 24, 14, 8, -.6); }]
+];
+function sheet2(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+// what children drew on tiles: 64 x 64 each
+const KIDS = [(g) => { area(g, '#d9483b', [[10, 34], [32, 12], [54, 34]]); sheet2(g, 16, 34, 32, 20, '#f2c33d'); sheet2(g, 28, 42, 9, 12, '#7a4a2c'); }, (g) => { for (let i = 0; i < 8; i++) line(g, '#f08a3c', 3, [[32, 32], [32 + Math.cos(i * .785) * 25, 32 + Math.sin(i * .785) * 25]]); blob(g, '#f2b63c', 32, 32, 14, 14); blob(g, '#5a3a1c', 28, 30, 1.6, 1.6); blob(g, '#5a3a1c', 36, 30, 1.6, 1.6); line(g, '#5a3a1c', 1.8, [[27, 35], [32, 38], [37, 35]]); }, (g) => { blob(g, '#4a4f57', 32, 38, 15, 13); area(g, '#4a4f57', [[19, 34], [20, 14], [31, 26]]); area(g, '#4a4f57', [[45, 34], [44, 14], [33, 26]]); blob(g, '#bfe06a', 26, 36, 3, 3.6); blob(g, '#bfe06a', 38, 36, 3, 3.6); }, (g) => { blob(g, '#2f8fb8', 30, 32, 18, 11); area(g, '#2f8fb8', [[44, 32], [58, 20], [58, 44]]); blob(g, '#fff', 20, 29, 3, 3); blob(g, '#123', 20, 29, 1.5, 1.5); }, (g) => { line(g, '#3b9a63', 4, [[32, 58], [32, 30]]); flower(g, 32, 24, 17, '#d9608c', '#f2c33d'); }, (g) => { area(g, '#2f6fae', [[8, 42], [56, 42], [46, 54], [18, 54]]); area(g, '#d9483b', [[30, 38], [30, 8], [52, 38]]); line(g, '#6a4a2c', 2.4, [[30, 42], [30, 8]]); }, (g) => { blob(g, '#8a5aa8', 32, 30, 22, 18); sheet2(g, 8, 31, 48, 20, '#eef1ea'); line(g, '#4a4f57', 3, [[32, 30], [32, 52], [38, 55]]); }, (g) => { hand(g, 32, 36, 1.15, .1, '#e8773a'); }];
+KIDS.forEach((fn, i) => art.push(['kid' + i, 4 + i * 68, 732, 64, 64, (g, w, h) => { sheet(g, w, h, '#eef1ea'); g.strokeStyle = '#b9c4bd'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); fn(g); }]));
+
+/* ---------- its light ---------- */
+const NIGHT = [.05, .06, .1], DUSK = [2.1, 1.25, .72], DAWN = [3.4, 2.5, 1.5];
+const S = new Space({ id: 'under', art: { size: 2048, list: art }, ground: base, head: 1.7, reach: 9, rows: [[0, .13, 6, .1, 78], [-1.2, .04, 3.6, .62], [1.2, .04, 3.6, .62]], rowH: 3.2, rowK: 5, rowCut: JOINT, rowCol: [1, .58, .2], shiny: () => true,
+  dayAt: (u, k) => u > 150 ? DAWN : NIGHT.map((v, i) => lerp(v, DUSK[i], Math.max(.55, k))),   // at the far end it is morning by the time one is there
+  amb(x, yr, u, nx, ny, nz, o) { const a = Math.abs(ny) < .7 ? 1 - .5 * Math.exp(-yr * 2.4) : 1, c = u > 111 && u < 126 ? [.035, .055, .085] : u > 125 && u < 168 ? [.085, .1, .1] : [.07, .05, .032], k = a * (u < IN ? 1.6 : 1); for (let i = 0; i < 3; i++) o[i] = c[i] * k; },
+  day(x, yr, u, nx, ny, nz) { if (u < IN + .3) return nz > .5 ? .22 : .3; const f = ny > .5 ? .34 : ny < -.5 ? .05 : .2; return u < 110 ? f * Math.exp(-(u - IN) / 5) : u > OUT ? .5 : (ny > .5 ? .7 : ny < -.5 ? .14 : .4) * Math.exp(-(OUT - u) / 9); } });
+const SOD = [], LED = []; {
+  const c = k => C.sod.map(v => v * 2.0 * k); for (let u = IN + 4, i = 0; u < 62; u += 6, i++) { const x = i % 2 ? 1.7 : -1.7, k = i === 4 ? .35 : 1; SOD.push([x, u, k]); S.lamp([x, base(u) + top(u, x) - .24, u], null, c(k), 9.5, .25); }
+  for (let u = 72; u < 110; u += 6) { SOD.push([0, u, 1]); S.lamp([0, base(u) + 3.86, u], null, C.sod.map(v => v * 3.1), 10, .3); }
+  for (let u = 128.6; u < 166; u += 3.6) for (const x of [-1.2, 1.2]) { LED.push([x, u]); S.lamp([x, base(u) + 2.98, u - 1.1], [x, base(u) + 2.98, u + 1.1], [.74, .84, .8], 8, .2); }
+  for (let u = 173, i = 0; u < OUT - 6; u += 6, i++) { const x = i % 2 ? -1.7 : 1.7; SOD.push([x, u, .9]); S.lamp([x, base(u) + top(u, x) - .24, u], null, c(.75), 9.5, .25); }
+  for (const x of [-1.6, 0, 1.6]) S.lamp([x, base(JOINT) + 3.6, JOINT], null, [1.15, 1.6, 2.05], 9, .05);   // the cold light of the road overhead, down the joint
+  for (const x of [-4.4, 4.4]) S.lamp([x, 5.6, IN - 2.6], null, [3.6, 3.1, 2.4], 9);   // what lights the rabbit's face
+}
+
+/* ---------- parts ---------- */
+const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
+// the tunnel's skin from a to b, a row every step metres: col(part, h, i, s) part 'arc', 'wall', 'arch', h: height; L: layer and kind (by part)
+const NA = 5, NC = 5;
+function around(u) { const [f, r, w, b] = sec(u), X = f + r, o = []; for (let i = 0; i <= NA; i++) { const a = i / NA * Math.PI / 2; o.push([f + r * Math.sin(a), r * (1 - Math.cos(a)), -Math.sin(a), Math.cos(a)]); } o.push([X, w, -1, 0]); for (let i = 1; i <= NC; i++) { const a = i / NC * Math.PI / 2, nx = -Math.cos(a) / X, ny = -Math.sin(a) / b, q = Math.hypot(nx, ny); o.push([X * Math.cos(a), w + b * Math.sin(a), nx / q, ny / q]); } const m = o.length; for (let i = m - 2; i >= 0; i--) o.push([-o[i][0], o[i][1], -o[i][2], o[i][3]]); return o; }
+function skin(d, a, b, step, L, col) {
+  const K = d.S, n = Math.max(1, Math.round((b - a) / step)); let p = around(a); const M = p.length, h2 = (M - 1) / 2, part = j => { const q = j <= h2 - 1 ? j : M - 2 - j; return q < NA ? 'arc' : q === NA ? 'wall' : 'arch'; };
+  for (let i = 0; i < n; i++) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), q = around(u1), y0 = base(u0), y1 = base(u1); let v = 0;
+    for (let j = 0; j < M - 1; j++) { const l = typeof L === 'function' ? L(part(j)) : L, t = K.T[l % 32], A = p[j], B = p[j + 1], D = q[j + 1], E = q[j], s = Math.hypot(B[0] - A[0], B[1] - A[1]), c = col(part(j), (A[1] + B[1]) / 2, i, j < h2 ? 1 : -1, u0); if (s > 1e-3) { const k = K.p.length / 3; for (const [z, y, u, e] of [[A, y0, u0, 0], [B, y0, u0, 1], [D, y1, u1, 1], [E, y1, u1, 0]]) K.vert(z[0], y + z[1], K.dc - u, z[2], z[3], 0, c, (u - a) / t, -(v + e * s) / t, l); K.i.push(k, k + 1, k + 2, k, k + 2, k + 3); } v += s; }
+    p = q; }
+}
+function floor(d, a, b, step, col, wet, o = {}) { const K = d.F, n = Math.max(1, Math.round((b - a) / step)), m = o.n || 6, L = o.layer ?? G.GRAIN; K.wet = wet; for (let i = 0; i < n; i++) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), f0 = o.half || sec(u0)[0] + .03, f1 = o.half || sec(u1)[0] + .03; for (let j = 0; j < m; j++) { const e0 = -1 + 2 * j / m, e1 = -1 + 2 * (j + 1) / m; K.quad([f0 * e0, base(u0), K.dc - u0], [f0 * e1, base(u0), K.dc - u0], [f1 * e1, base(u1), K.dc - u1], [f1 * e0, base(u1), K.dc - u1], L, col(j, i)); } } }
+const paint = (d, x0, x1, u0, u1, c, wet = .2) => { d.F.wet = wet; d.F.run(u0, u1, [[x0, .006], [x1, .006]], G.GRAIN, c, { step: 1.2, Y: base }); };
+const mark = (d, x, u, w, l, n) => { d.F.wet = .2; d.F.floorPic(x - w / 2, x + w / 2, u, u + l, v => base(v) + .008, S.pic(n)); };
+// a picture on the skin of side s, from u0 to u1, from height h0 to h1, in small pieces so that the lamps play over it. back: it is seen turned round (so that what runs in it runs along)
+function onSkin(d, s, u0, u1, h0, h1, name, o = {}) {
+  const K = o.kit || d.S, p = S.pic(name), n = Math.max(1, Math.ceil((u1 - u0) / (o.step || 1.2))), m = o.rows || Math.max(1, Math.round((h1 - h0) / .9)), e = o.off ?? .02, back = s > 0 && !o.read;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = lerp(u0, u1, i / n), b = lerp(u0, u1, (i + 1) / n), y0 = lerp(h0, h1, j / m), y1 = lerp(h0, h1, (j + 1) / m), q = (u, h) => [s * (at(u, h) - e), base(u) + h, K.dc - u], X = t => lerp(p[0], p[2], s < 0 || back ? t : 1 - t), xa = X(i / n), xb = X((i + 1) / n), ya = lerp(p[3], p[1], j / m), yb = lerp(p[3], p[1], (j + 1) / m), c = o.col || [1, 1, 1], L = ART + (o.kind || 0); s > 0 ? K.quad(q(b, y0), q(a, y0), q(a, y1), q(b, y1), L, c, [xb, ya, xa, ya, xa, yb, xb, yb]) : K.quad(q(a, y0), q(b, y0), q(b, y1), q(a, y1), L, c, [xa, ya, xb, ya, xb, yb, xa, yb]); }
+}
+const band = (d, s, u0, u1, h0, h1, c, L = 0, off = .012) => { const K = d.S, n = Math.max(1, Math.ceil((u1 - u0) / 1.2)); for (let i = 0; i < n; i++) { const a = lerp(u0, u1, i / n), b = lerp(u0, u1, (i + 1) / n), q = (u, h) => [s * (at(u, h) - off), base(u) + h, K.dc - u]; s > 0 ? K.quad(q(b, h0), q(a, h0), q(a, h1), q(b, h1), L, c) : K.quad(q(a, h0), q(b, h0), q(b, h1), q(a, h1), L, c); } };
+// a sodium lamp behind its wire guard, the conduit that feeds it
+function cage(d, x, u, k) {
+  const { S: K, N } = d, y = base(u) + top(u, x), z = K.dc - u; K.box(x - .3, x + .3, y - .1, y, z - .16, z + .16, 0, C.steelD, 'FBRL'); K.box(x - .23, x + .23, y - .2, y - .1, z - .09, z + .09, TUBE, mul(C.sod, k * .95), 'FBRLD');
+  for (const e of [-.26, -.09, .09, .26]) { N.rod([x + e, y - .08, z + .15], [x + e, y - .27, z + .1], .009, 0, C.steelD, 3); N.rod([x + e, y - .27, z + .1], [x + e, y - .27, z - .1], .009, 0, C.steelD, 3); } N.rod([x - .3, y - .19, z + .13], [x + .3, y - .19, z + .13], .008, 0, C.steelD, 3); N.rod([x - .3, y - .27, z], [x + .3, y - .27, z], .008, 0, C.steelD, 3);
+}
+const conduit = (d, x, a, b, r = .025, c = C.steelD) => { const n = Math.ceil((b - a) / 3); for (let i = 0; i < n; i++) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), q = u => [x, base(u) + top(u, x) - r - .02, d.N.dc - u]; d.N.rod(q(u0), q(u1), r, 0, c, 4); } };
+function mirror(d, x, h, u, s) { const { S: K } = d, z = K.dc - u, y = base(u) + h, r = .4, n = 14, cs = Math.cos(s * .7), sn = Math.sin(s * .7), p = S.pic('mir'), k = K.p.length / 3, put = (t, q, c, col, L) => { const a = Math.cos(t) * q, b = Math.sin(t) * q; K.vert(x + a * cs + c * sn, y + b, z - a * sn + c * cs, sn, 0, cs, col, lerp(p[0], p[2], .5 + a / r / 2), lerp(p[1], p[3], .5 - b / r / 2), L); }; put(0, 0, .1, [.6, .6, .6], ART + LIT); for (const [q, c, col, L] of [[r, .03, [.5, .5, .5], ART + LIT], [r, .03, C.yel, 0], [r + .06, 0, mul(C.yel, .8), 0]]) for (let i = 0; i <= n; i++) put(i / n * TAU, q, c, col, L); const a = k + 1, b = a + n + 1, e = b + n + 1; for (let i = 0; i < n; i++) K.i.push(k, a + i, a + i + 1, b + i, e + i, e + i + 1, b + i, e + i + 1, b + i + 1); }
+// wet streaks and lime down a wall
+function stains(d, a, b, n, h1) { const r = d.r; for (let i = 0; i < n; i++) { const s = r() < .5 ? -1 : 1, u = lerp(a, b, r()), w = .06 + r() * .22, t = h1 - r() * .3; band(d, s, u, u + w, t - .5 - r() * 1.3, t, r() < .3 ? hex('#c9c5b8') : mul(C.dark, .7 + r() * .3), W.CONC, .008); } }
+const paving = (j, i) => mul(C.pave, .88 + ((i * 7 + j * 3) % 5) * .05);
+
+/* ---------- the pieces ---------- */
+export const pieces = [
+  // the rabbit in the expressway's bank, and down between the first pictures
+  [0, 40, P => S.dig(P, d => { front(P, d);
+    floor(d, 12, 40, 1.2, paving, .3, { half: 3.5 }); skin(d, IN, 40, 1.4, W.CONC, (p, h, i, s) => p === 'arch' ? mul(C.conc, .78 + (i * 3 + (h * 9 | 0)) % 4 * .05) : h < .3 ? C.dark : C.conc); for (const s of [-1, 1]) { band(d, s, IN, 40, .1, .34, hex('#3f7f8c')); band(d, s, IN, 40, 2.36, 2.5, hex('#3f7f8c')); }
+    onSkin(d, -1, 21.5, 40, .34, 2.36, 'waves', { read: 1 }); onSkin(d, 1, 21.5, 40, .34, 2.36, 'waves'); for (const [x, u, k] of SOD) if (u < 40) cage(d, x, u, k); conduit(d, -1.7, IN, 40); conduit(d, 1.7, IN, 40); conduit(d, .2, IN, 40, .05, C.dark); mark(d, 0, 24, 1.4, 2.8, 'share'); })],
+  [40, 76, P => S.dig(P, d => {
+    const { S: K, N } = d, b = 62; floor(d, 40, 76, 1.2, paving, .74); skin(d, 40, b, 1.4, W.CONC, (p, h, i, s) => p === 'arch' ? mul(C.conc, .78 + (i * 3 + (h * 9 | 0)) % 4 * .05) : h < .3 ? C.dark : C.conc); for (const s of [-1, 1]) { band(d, s, 40, 61.5, .1, .34, hex('#c4473a')); band(d, s, 40, 61.5, 2.36, 2.5, hex('#c4473a')); }
+    onSkin(d, -1, 40.4, 61, .34, 2.36, 'deer', { read: 1 }); onSkin(d, 1, 40.4, 61, .34, 2.36, 'hands'); for (const [x, u, k] of SOD) if (u >= 40 && u < 62) cage(d, x, u, k); conduit(d, -1.7, 40, 61); conduit(d, 1.7, 40, 61); conduit(d, .2, 40, 61, .05, C.dark); stains(d, 40, 61, 9, 2.7);
+    // a gully, a drain pipe along the wall, bell and signs
+    paint(d, -3.4, 3.4, 43.6, 44, C.blk); for (let x = -3.2; x < 3.3; x += .28) N.box(x - .09, x + .09, base(44) + .008, base(44) + .024, N.dc - 43.97, N.dc - 43.63, 0, HC.zinc, 'T'); for (const [u, n, h0, h1, w] of [[52.2, 'bell', 1.2, 1.85, .5], [57.4, 'flood', 1.3, 2.0, 1.1]]) onSkin(d, 1, u, u + w, h0, h1, n, { off: .06, read: 1 }); mark(d, .0, 54, 1.2, 2.6, 'go'); K.signPic(-1.7, 1.7, base(61) + 2.5, base(61) + 2.8, 60.8, S.pic('limit'));
+    pipe(d, 62, 76); })],
+  [76, 126, P => S.dig(P, d => {
+    const { r } = d; floor(d, 76, 111, 1.2, (j, i) => mul(C.steelD, .85 + ((i + j) % 3) * .08), .86); pipe(d, 76, 111); for (let i = 0; i < 6; i++) onSkin(d, -1, 82 + i * 4.2, 84.2 + i * 4.2, 1.5, 2.2, 'bend', { step: 1.1 }); mirror(d, -3.0, 2.75, 95, 1);
+    // the joint between the two carriageways: a higher room, cold light from above, ivy, water
+    const J0 = 111, J1 = 126; floor(d, J0, J1, 1.1, (j, i) => mul(C.pave, .8 + ((i * 7 + j * 3) % 5) * .05), .93); skin(d, J0, J1, 1.1, W.CONC, (p, h, i) => p === 'arch' ? mul(C.conc, .8) : mul(C.conc, (h < .4 ? .62 : .86) + (i * 5 % 3) * .05)); joint(P, d); void r; })],
+  // glazed tiles, left round the corner
+  [126, 171, P => S.dig(P, d => {
+    const { S: K, N } = d, bands = ['#e8b93c', '#d9705a', '#5fa9bd', '#7fae5c', '#c98ab0'].map(v => hex(v)); floor(d, 126, 171, 1.2, (j, i) => mul(hex('#8f948f'), .9 + ((i * 7 + j * 3) % 5) * .04), .45);
+    skin(d, 126, 131, 1, W.CONC, (p, h) => mul(C.conc, p === 'arch' ? .8 : .9)); skin(d, 131, 164, 1.1, p => p === 'arch' ? GLOSS + W.STUCCO : GLOSS + W.BRICK, (p, h, i, s) => p === 'arch' ? hex('#cfd6d2') : h < .55 ? C.tileG : h < 1.0 ? mul(C.tileG, 1.25) : h < 1.35 ? bands[(i >> 1) % 5] : C.tile); skin(d, 164, 171, 1, W.CONC, (p, h) => mul(C.conc, p === 'arch' ? .8 : .95));
+    for (const u of [131, 164]) ring(d, u, hex('#e6eae6'));
+    for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const u = 133 + i * 2.05; if (s > 0 && u > 140 && u < 163 && i % 2) { onSkin(d, 1, u - .5, u + 1.4, 1.2, 1.86, 'bend', { step: 1, read: 1, off: .05 }); continue; } onSkin(d, s, u, u + .62, 1.16, 1.78, 'kid' + (i * 3 + (s > 0 ? 4 : 0)) % 8, { off: .03, read: 1, rows: 1 }); }
+    for (const [x, u] of LED) { const y = base(u) + 2.98, z = K.dc - u; K.box(x - .05, x + .05, y - .03, y + .03, z - 1.1, z + 1.1, TUBE, [.8, .95, .92], 'DRLF'); } for (const x of [-1.2, 1.2]) for (let u = 131; u < 163; u += 1.3) N.box(x - .07, x + .07, base(u) + 3.01, base(u) + 3.06, N.dc - u - 1.3, N.dc - u, 0, hex('#c9ccca'), 'DRL');
+    mirror(d, 2.9, 2.45, 152, -1); onSkin(d, 1, 131.6, 134.2, 2.05, 2.6, 'kids', { read: 1, off: .04, step: 1.3 }); mark(d, 0, 131.5, 1.4, 2.8, 'share'); })],
+  // up: pictures again, a rail along the wall, the morning at the end
+  [171, 220, P => S.dig(P, d => {
+    const { S: K, N } = d; floor(d, 171, OUT, 1.2, paving, .5); skin(d, 171, OUT, 1.4, W.CONC, (p, h, i) => p === 'arch' ? mul(C.conc, .8 + (i * 3 + (h * 9 | 0)) % 4 * .05) : h < .3 ? C.dark : C.conc); for (const s of [-1, 1]) { band(d, s, 171, OUT, .1, .34, hex('#37506a')); band(d, s, 171, OUT, 2.36, 2.5, hex('#37506a')); }
+    onSkin(d, -1, 173, 193, .34, 2.36, 'ride', { read: 1 }); onSkin(d, 1, 172, 191, .34, 2.36, 'deer'); onSkin(d, -1, 194, 206, .34, 2.36, 'hands', { read: 1 }); onSkin(d, 1, 192, 206, .34, 2.36, 'waves'); for (const [x, u, k] of SOD) if (u > 171) cage(d, x, u, k); conduit(d, -1.7, 171, OUT); conduit(d, 1.7, 171, OUT); stains(d, 172, 200, 7, 2.7); mark(d, 0, 176, 1.2, 2.6, 'go');
+    // the handrail, polished by hands: to be ridden
+    for (let u = RAIL.u; u < RAIL.u + RAIL.len - .1; u += 1.5) { const q = v => [RAIL.x, base(v) + RAIL.h - .04, K.dc - v]; K.rod(q(u), q(Math.min(RAIL.u + RAIL.len, u + 1.5)), .04, GLOSS, hex('#d9dcdc'), 7); N.rod([RAIL.x, base(u + .7) + RAIL.h - .06, N.dc - u - .7], [3.5, base(u + .7) + RAIL.h - .16, N.dc - u - .7], .018, 0, C.steelD, 4); } out(P, d); })]
+];
+// the corrugated pipe: rings of steel every half metre, a seam every six
+function pipe(d, a, b) {
+  const { S: K, N } = d; if (a < 70) skin(d, a, 70, .9, W.CONC, (p, h) => mul(C.conc, p === 'arch' ? .78 : .86));
+  skin(d, Math.max(70, a), b, .32, GLOSS + W.PLAIN, (p, h, i, s) => { const k = i % 2 ? .52 : 1.05, q = h < .5 ? .7 : h > 3.6 ? .9 : 1; return mul(lerp3(C.steel, C.rust, h < .7 ? .45 - h * .4 : (i * 7 % 23) < 2 ? .5 : 0), k * q); });
+  for (let u = 70; u <= b; u += 6) if (u >= a) ring(d, u, C.steelD, .1, .22); for (const [x, u, k] of SOD) if (u > 70 && u < 110 && u >= a && u < b) { const y = base(u) + 4.02, z = K.dc - u; K.box(-.2, .2, y - .2, y - .06, z - .3, z + .3, TUBE, mul(C.sod, k), 'FBRLD'); K.box(-.26, .26, y - .06, y + .02, z - .36, z + .36, 0, C.steelD, 'FBRL'); for (const e of [-.3, -.1, .1, .3]) N.box(-.23, .23, y - .24, y - .22, z + e - .01, z + e + .01, 0, C.steelD, 'DF'); }
+  for (let i = 0, n = Math.ceil((b - Math.max(70, a)) / 1.5); i < n; i++) { const u0 = Math.max(70, a) + i * 1.5, q = u => [.42, base(u) + 3.96, N.dc - u]; N.rod(q(u0), q(Math.min(b, u0 + 1.5)), .03, 0, C.blk, 4); }
+}
+const lerp3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], clamp(t, 0, 1)));
+// a band all round the skin, standing in a little
+function ring(d, u, c, w = .14, l = .3) { const K = d.S, y = base(u), z = K.dc - u, p = around(u), q = p.map(([x, h, nx, ny]) => [x + nx * w, h + ny * w, nx, ny]); for (let j = 0; j < p.length - 1; j++) { K.quad([p[j][0], y + p[j][1], z + l / 2], [q[j][0], y + q[j][1], z + l / 2], [q[j + 1][0], y + q[j + 1][1], z + l / 2], [p[j + 1][0], y + p[j + 1][1], z + l / 2], 0, mul(c, .8)); K.quad([q[j][0], y + q[j][1], z + l / 2], [q[j][0], y + q[j][1], z - l / 2], [q[j + 1][0], y + q[j + 1][1], z - l / 2], [q[j + 1][0], y + q[j + 1][1], z + l / 2], GLOSS, c); } }
+// the joint: a grating high up with the road's cold light behind it, the light standing in the damp air, ivy, water coming down
+function joint(P, d) {
+  const { S: K, N, X, r } = d, y = base(JOINT), z = u => K.dc - u, u0 = JOINT - 2.6, u1 = JOINT + 2.6, x = 2.3, h = 3.72; K.quad([-x, y + h, z(u1)], [x, y + h, z(u1)], [x, y + h, z(u0)], [-x, y + h, z(u0)], TUBE, mul(C.cold, .55)); for (let u = u0; u < u1 + .1; u += .65) K.box(-x, x, y + h - .16, y + h, z(u) - .05, z(u) + .05, 0, C.blk, 'FDB'); for (const e of [-x, 0, x]) K.box(e - .06, e + .06, y + h - .2, y + h, z(u1), z(u0), 0, C.steelD, 'RLDF');
+  for (let i = 0; i < 6; i++) { const u = lerp(u0 + .3, u1 - .3, i / 5), k = .055; X.quad([-x * .95, y + .05, z(u)], [x * .95, y + .05, z(u)], [x * .8, y + h - .2, z(u)], [-x * .8, y + h - .2, z(u)], 0, [mul(C.cold, k * .15), mul(C.cold, k * .15), mul(C.cold, k * 1.5), mul(C.cold, k * 1.5)]); }
+  // ivy: strands over the edges, leaves at every hand's breadth
+  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, e = i < 18 ? s * (x + .1 + r() * .9) : (r() - .5) * 3.6, u = i < 18 ? lerp(u0 - .4, u1 + .4, r()) : r() < .5 ? u0 : u1, l = i < 18 ? .9 + r() * 1.7 : .3 + r() * .45, y1 = y + h - .02; N.rod([e, y1, z(u)], [e + (r() - .5) * .1, y1 - l, z(u)], .008, 0, hex('#4b3f2c'), 3); for (let q = 0; q < l; q += .1) { const w = .05 + r() * .05, a = r() * 1.6 - .8, X0 = e + (r() - .5) * .14, Y0 = y1 - q, Z0 = z(u) + (r() - .5) * .1; N.quad([X0 - w, Y0 - w * .2, Z0], [X0 + a * .03, Y0 - w * 1.5, Z0 + .03], [X0 + w, Y0 - w * .2, Z0], [X0, Y0 + w * .7, Z0 - .02], 0, C.leaf[Math.floor(r() * 3)]); } }
+  stains(d, 112, 126, 12, 3.3); const drops = s => S.loose(k => { for (let i = 0; i < 7; i++) { const a = -2.2 + r() * 4.4, b = r() * 3.4, u = (r() - .5) * 4.6, l = .1 + r() * .16; k.quad([a - .008, b, u], [a + .008, b, u], [a + .006, b + l, u], [a - .006, b + l, u], LIT, [.55, .72, .85]); } }); for (const o of [0, .5]) { const m = P.stand(drops(o), 0, y, JOINT); let t = o; P.tick((u, dt) => { t = (t + dt * 1.15) % 1; m.position.y = y + 3.5 - t * t * 6.4; m.visible = t < .74; }); }
+  onSkin(d, -1, 113.2, 114.6, 1.4, 2.3, 'flood', { read: 1, off: .05 });
+}
+
+/* ---------- the two mouths ---------- */
+const disc = (K, x, y, z, a, b, L, c, n = 18, t = 0) => { const k = K.p.length / 3; K.vert(x, y, z, 0, 0, 1, c, 0, 0, L); for (let i = 0; i <= n; i++) { const q = i / n * TAU, p = Math.cos(q) * a, r = Math.sin(q) * b; K.vert(x + p * Math.cos(t) - r * Math.sin(t), y + p * Math.sin(t) + r * Math.cos(t), z, 0, 0, 1, c, 0, 0, L); } for (let i = 1; i <= n; i++) K.i.push(k, k + i, k + i + 1); };
+function front(P, d) {
+  const { S: K, N } = d, { K: Gd, H, D, L, r } = P, z = u => P.z(u), FAR = 110;
+  // the street the road runs into, a pavement, the bank of the expressway with its reeds
+  P.floor(-.05, 11.4, -FAR, FAR, .008, G.ASPH, hex('#5d5c5e'), 5); for (const x of [-FAR, 5.2]) P.floor(5.5, 5.66, x, x + FAR - 5.2, .02, G.GRAIN, C.line); for (let x = -3.6; x < 3.6; x += .9) P.floor(6.6, 10.4, x, x + .45, .018, G.GRAIN, C.line);
+  for (const s of [-1, 1]) { const a = s > 0 ? 3.9 : -FAR, b = s > 0 ? FAR : -3.9; P.floor(11.4, 11.65, a, b, .15, G.GRAIN, HC.stone); P.floor(11.65, 14.6, a, b, .15, G.WEAVE, hex('#9a8b7c')); }
+  P.floor(11.3, 12.05, -3.9, 3.9, .01, G.SETT, hex('#8f8a80')); const slope = [[14.6, .1], [17, 1.5], [20, 3.6], [23.6, 5.6], [26.4, 6.3]], X = [-FAR, -70, -44, -26, -14, -7.4]; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const [p, a] = slope[i], [q, b] = slope[i + 1], x0 = s < 0 ? X[j] : -X[j + 1], x1 = s < 0 ? X[j + 1] : -X[j]; Gd.quad([x0, a, z(p)], [x1, a, z(p)], [x1, b, z(q)], [x0, b, z(q)], G.GRASS, mul(hex('#8a8f58'), .85 + r() * .3)); }
+  Gd.quad([-7.4, 4.5, z(21.2)], [7.4, 4.5, z(21.2)], [7.4, 6.3, z(26.4)], [-7.4, 6.3, z(26.4)], G.GRASS, hex('#7f8850'));
+  for (let i = 0; i < 74; i++) { const s = r() < .5 ? -1 : 1, x = s * (8 + r() * r() * 34), u = 14.9 + r() * 8.6, k = clamp((u - 14.6) / 9, 0, 1), y = .1 + k * 5.4 - .15, v = .75 + r() * .4; L.tuft(x, y, z(u), .7 + r() * .5, 1.1 + r() * 1.3, 4, [v * 1.05, v * .95, v * .7], r); } for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1; L.dome(s * (8.6 + r() * 22), .5 + r() * 2.4, z(15.4 + r() * 3), .7 + r() * .6, .6 + r() * .4, .7, 15, 1, .5, r, { tint: [1, .95, .75] }); }
+  // the rabbit: its face is the wall round the way in, its ears stand up over the bank against the sky
+  const zf = K.dc - IN, y0 = base(IN), hole = around(IN), face = C.cream, wall = (x0, x1, a, b, c = face) => { const n = Math.ceil((x1 - x0) / 1.2), m = Math.ceil((b - a) / 1.2); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) K.quad([lerp(x0, x1, i / n), lerp(a, b, j / m), zf], [lerp(x0, x1, (i + 1) / n), lerp(a, b, j / m), zf], [lerp(x0, x1, (i + 1) / n), lerp(a, b, (j + 1) / m), zf], [lerp(x0, x1, i / n), lerp(a, b, (j + 1) / m), zf], W.STUCCO, c); };
+  K.mir = 0; const T = 4.7, X7 = 7.4, xo = 3.53; wall(-X7, -xo, -.9, T); wall(xo, X7, -.9, T); for (let j = 0; j < hole.length - 1; j++) { const a = hole[j], b = hole[j + 1]; if (a[1] < 2.5 && b[1] < 2.5) continue; K.quad([b[0], y0 + b[1], zf], [a[0], y0 + a[1], zf], [a[0], T, zf], [b[0], T, zf], W.STUCCO, face); }
+  K.box(-X7 - .2, X7 + .2, T, T + .28, zf - .5, zf + .1, W.CONC, C.conc, 'FTRL'); for (const s of [-1, 1]) K.box(s * (X7 + .15) - .2, s * (X7 + .15) + .2, -.2, T, zf - .5, zf + .12, W.CONC, C.conc, 'FRL');
+  for (const s of [-1, 1]) { const e = .02, ex = s * 2.6, t = -s * .2; disc(K, ex, T + 2.5, zf + .06, .98, 2.75, W.STUCCO, face, 22, t); disc(K, ex, T + 2.4, zf + .09, .56, 2.1, W.PLAIN, C.pink, 20, t); H.box(ex - .5, ex + .5, T, T + 1.2, zf - .2, zf - .02, 0, HC.steel, 'FRL');
+    disc(K, s * 5.3, 3.15, zf + e, .62, .74, W.PLAIN, hex('#2a2320'), 18); disc(K, s * 5.3 + .2, 3.42, zf + e * 2, .2, .22, W.PLAIN, [1, 1, 1], 10); disc(K, s * 5.5, 1.75, zf + e, .66, .42, W.PLAIN, hex('#eba59b'), 14); for (const q of [-.16, .1, .36]) K.quad([s * 4.5, 2.1 + q * .5, zf + e], [s * 7.0, 2.0 + q * 1.4, zf + e], [s * 7.0, 2.05 + q * 1.4, zf + e], [s * 4.5, 2.15 + q * .5, zf + e].slice(), W.PLAIN, hex('#5a4a42')); }
+  disc(K, 0, 2.62, zf + .03, .5, .3, W.PLAIN, hex('#d9746c'), 16); K.pic([-1.7, 3.2, zf + .03], [1.7, 3.2, zf + .03], [1.7, 4.2, zf + .03], [-1.7, 4.2, zf + .03], S.pic('name'));
+  K.signPic(-2.1, 2.1, y0 + 2.62, y0 + 2.9, IN - .5, S.pic('limit')); for (const x of [-1.8, 1.8]) D.rod([x, y0 + 2.86, z(IN - .5)], [x, y0 + 3.2, z(IN)], .014, 0, HC.black, 3); K.signPic(4.2, 6.6, .55, .93, IN - .04, S.pic('where'));
+  for (const s of [-1, 1]) { const x = s * 4.4; H.box(x - .3, x + .3, 5.0, 5.2, z(IN - 2.4), z(IN - 2.9), 0, HC.steel, 'FBRLT'); K.box(x - .26, x + .26, 4.97, 5.0, z(IN - 2.45), z(IN - 2.85), TUBE, [.9, .75, .55], 'DB'); D.rod([x, 5.1, z(IN - 2.4)], [x, 5.0, z(IN)], .03, 0, HC.steel, 4); }
+  // walls beside the first metres of the way down
+  for (const s of [-1, 1]) { K.run(12, IN, s > 0 ? [[3.53, 0], [3.53, 1]] : [[-3.53, 1], [-3.53, 0]], W.CONC, C.conc, { step: 1.2, Y: base }); H.box(s * 3.75 - .2, s * 3.75 + .2, -.1, .95, z(IN), z(12), W.CONC, HC.pale, s > 0 ? 'FRT' : 'FLT'); for (let u = 12.4; u < IN; u += 1.5) H.rod([s * 3.75, .95, z(u)], [s * 3.75, 1.7, z(u)], .025, 0, HC.steel, 5); H.rod([s * 3.75, 1.7, z(12.2)], [s * 3.75, 1.7, z(IN)], .03, 0, HC.steel, 6); P.hard(s * 3.72, 12.2, .18, .2, 0, 1.4, 'wall'); }
+  K.mir = 1;
+  // the expressway: its wall, lamps, and what drives on it
+  for (let i = 0; i < 10; i++) { const a = lerp(-FAR, FAR, i / 10), b = lerp(-FAR, FAR, (i + 1) / 10); H.box(a, b, 6.2, 7.15, z(27.2), z(26.7), W.CONC, HC.conc, 'FT'); } for (let x = -90; x <= 90; x += 36) { H.rod([x, 6.3, z(28)], [x, 15.5, z(28)], .12, 0, HC.zinc, 6, .08); H.rod([x, 15.4, z(28)], [x, 15.9, z(31)], .06, 0, HC.zinc, 5); K.box(x - .16, x + .16, 15.76, 15.9, z(31.4), z(30.3), TUBE, [.5, .46, .36], 'FDRL'); }
+  const cars = [[0, 27, 11, '#c9c4b8'], [1, 34, 12, '#8c3b32'], [2, 30, -9.6, '#d9d6cf'], [0, 52, 11.4, '#3f5f8a'], [3, 44, -10.4, '#d8d8d4'], [2, 74, 12, '#30343a'], [1, 96, -10, '#3c6a58']]; cars.forEach(([k, x0, v, c]) => { const m = truck(k, hex(c), v > 0), y = 6.35, u = v > 0 ? 30 : 34.5; P.stand(m, x0, y, u); let x = x0 * (v > 0 ? -1 : 1) + v * 2; P.tick((q, dt) => { x += v * dt; if (Math.abs(x) > 115) x = -Math.sign(v) * 115; m.position.x = x; }); });
+}
+// what drives up there, seen from its side: a lorry, a coach, a car, a van. right: which way it goes
+const TRUCKS = new Map(); function truck(k, c, right) {
+  const key = k + '/' + right + c, had = TRUCKS.get(key); if (had) return had.clone(); const s = right ? 1 : -1, li = (nx, ny) => .1 + .16 * Math.max(0, ny), m = S.loose(K => { const B = (a, b, y0, y1, col, L = 0, z = 1.2) => K.box(Math.min(s * a, s * b), Math.max(s * a, s * b), y0, y1, -z, z, L, col, 'FBRLT'), gl = hex('#20262c');
+    if (k === 0) { B(-5.6, 2.6, 1.0, 3.7, c); B(3, 5.1, .7, 3.1, hex('#c9c9c4')); B(4.3, 5.13, 1.9, 2.8, gl); B(-5.6, 5, .6, 1, C.blk); } else if (k === 1) { B(-5.8, 5.8, .6, 3.4, c); B(-5.4, 5.83, 1.9, 2.95, [.42, .34, .2], LIT, 1.22); } else if (k === 2) { B(-2.2, 2.2, .35, .95, c, 0, .9); B(-1.5, 1.1, .95, 1.45, gl, 0, .8); } else { B(-2.4, 2.4, .4, 1.95, c, 0, .95); B(.6, 2.42, 1.2, 1.8, gl, 0, .96); }
+    const e = k < 2 ? 5.9 : 2.45, w = k < 2 ? 1.1 : .75; for (const z of [-w, w]) { K.box(s * e - .06, s * e + .06, .75, .95, z - .14, z + .14, TUBE, [.8, .74, .6], 'FBRL'); K.box(-s * e - .06, -s * e + .06, .8, 1, z - .14, z + .14, TUBE, [.3, .02, .01], 'FBRL'); } }, li); TRUCKS.set(key, m); return m; }
+// out into the morning: hoardings of the building site on both sides, weeds, dust in the light
+function out(P, d) {
+  const { H, L, D, r } = P, z = u => P.z(u); P.floor(OUT, len + .05, -4.2, 4.2, u => base(u) + .02, G.GRAIN, hex('#a39a86')); for (const s of [-1, 1]) { P.floor(OUT - 6, len + .05, s > 0 ? 4.2 : -46, s > 0 ? 46 : -4.2, .05, G.GRASS, hex('#9a8f62'), 7);
+    for (let u = OUT + .6, i = 0; u < len - 1; u += 1.24, i++) H.box(s * 4.9 - .03, s * 4.9 + .03, .05, 2.45, z(u + 1.2), z(u), W.SEAM, i % 5 === 3 ? hex('#3f7f8c') : hex('#d5d8d2'), 'FRLT'); for (let i = 0; i < 9; i++) { const v = .8 + r() * .4; L.tuft(s * (4.2 + r() * .5), 0, z(OUT + 1 + r() * 11), .6, .7 + r() * .7, 4, [v * 1.1, v, v * .7], r); } H.box(s * 3.75 - .22, s * 3.75 + .22, -.1, 1, z(OUT + 4), z(OUT - .2), W.CONC, HC.pale, 'BRLT'); }
+  void D; S.veil(P, -3.6, 3.6, base(OUT) - .1, base(OUT) + 3.1, OUT + .4, [1.9, 1.5, .95], 46, 9);
+  for (let i = 0; i < 5; i++) { const u = OUT - 3 - i * 4.2, k = .035 * (1 - i * .16); d.X.quad([-3.3, base(u) + .02, d.X.dc - u], [3.3, base(u) + .02, d.X.dc - u], [3.0, base(u) + 2.7, d.X.dc - u], [-3.0, base(u) + 2.7, d.X.dc - u], 0, [1.0 * k, .74 * k, .42 * k]); }
+}
+
+/* ---------- light, ceilings, the edge to slide along ---------- */
+export const roof = u => u > IN && u < OUT ? sec(u)[2] + sec(u)[3] * .92 : undefined;
+export const mood = u => u > IN - 1 && u < OUT + 3 ? { k: 1, abs: 1, expo: 1.7, env: .14, hemi: u > 111 && u < 126 ? .7 : .6, tint: u > 111 && u < 126 ? 0xb9d6ff : u > 126 && u < 168 ? 0xe6f2ee : 0xffcf96, lamp: { gap: 6, y: 2.7, k: 5, far: 11, col: u > 112 && u < 126 ? 0xb9dcff : u > 126 && u < 168 ? 0xe9fff8 : 0xffa648 }, ...(u > 158 ? { out: OUT + 3 - u, reach: 50 } : { fog: 0x14100c, near: 40, far: 170 }) } : null;
+const RAIL = { u: 176, len: 24, x: 2.95, h: .95 };
+export const rails = [{ ...RAIL, name: '벽 손잡이', kind: 'steel' }];
+export const en = { '벽 손잡이': 'Wall handrail' };
+
+/* ---------- what is in the way ---------- */
+export const things = {
+  bollard: { dim: [.1, .1, .85], n: 1, say: '볼라드에 부딪힘', why: ['볼라드 충돌', '굴다리 입구의 볼라드 사이는 가운데로 지나가세요.'], en: ['Hit a bollard', 'Hit a bollard', 'Go through the middle, between the bollards at the way in.'], make(K) { K.rod([0, 0, 0], [0, .82, 0], .085, 0, hex('#d9a92a'), 10); K.rod([0, .82, 0], [0, .87, 0], .085, 0, hex('#d9a92a'), 10, .04); for (const y of [.3, .55]) K.rod([0, y, 0], [0, y + .12, 0], .09, 0, HC.black, 10); } },
+  sandbag: { dim: [.85, .32, .5], n: 2, say: '모래주머니에 걸림', why: ['모래주머니에 걸림', '물막이 모래주머니는 낮아서 뛰어넘을 수 있어요.'], en: ['Tripped on sandbags', 'Tripped on sandbags', 'The sandbags against flooding are low enough to jump.'], make(K, r) { const bag = (x, y, z, w) => { const c = mul(hex('#b9ab86'), .85 + r() * .25), k = K.p.length / 3, n = 8, m = 4; for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) { const a = i / m * Math.PI, b = j / n * TAU, q = Math.sin(a) ** .55; K.vert(x + Math.cos(a) * w, y + .125 + Math.sin(b) * q * .125, z + Math.cos(b) * q * .2, Math.cos(a) * .5, Math.sin(b) * q, Math.cos(b) * q, c, i, j, 0); } for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) { const a = k + i * (n + 1) + j; K.i.push(a, a + n + 1, a + n + 2, a, a + n + 2, a + 1); } }; bag(-.42, 0, 0, .4); bag(.42, 0, .04, .4); bag(0, .22, .02, .42); bag(-.3, 0, .26, .36); bag(.4, 0, .3, .36); } }
+};
+const cyclist = (v, off) => ({ ACT, CITY }) => { const g = ACT.cyclist('any', CITY.PROPS && CITY.PROPS.pubbike), face = v > 0 ? 0 : Math.PI; g.rotation.y = face; return { g, t: 'cyclist', why: 'cyclist', v, off, face, path: 1 }; };
+export function rows(r) {
+  const out = [], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]); let s = sd();
+  out.push([12.6, 'bollard', -1.25, { turn: 0 }], [12.6, 'bollard', 1.25, { turn: 0 }], [25, 'cups', 0, { n: 4 }]);
+  out.push([36, 'walk', s * 1.7, { to: sd() }], [36, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([53, 'own', s * 1.5, { make: cyclist(-3.4, s * 1.5) }], [54, 'cups', -s * 1.8, { n: 4 }]);
+  out.push([73, 'sandbag', 0, { turn: 0 }]);   // in the middle of the pipe: over it, or up the side
+  for (const [u, x, n] of [[79, -2.5, 5], [97, -2.75, 9], [133, 2.4, 5], [153, 2.75, 9]]) out.push([u, 'cups', x, { n, gap: 2.2, y: bank(u, x)[0] }]);   // the outer side of each corner, half way up
+  s = sd(); out.push([121, 'walk', s * 1.9, { to: 1, stand: r() < .5 }], [120, 'cups', -s * 1.2, { n: 3 }]);
+  s = sd(); out.push([186, r() < .5 ? 'sandbag' : 'walk', -1.2 + r() * .6, { to: -1 }], [188, 'cups', 2.95, { n: 6, gap: 2.4, y: .95 }], [198, 'own', -1.6, { make: cyclist(-3.2, -1.6) }], [213, 'cups', s * .8, { n: 4 }]); return out;
+}
+export const folk = [{ u: 5, x: -14, v: 1, y: 0 }, { u: 13.4, x: 12, y: .15, lo: 9, hi: 30 }, { u: 13, x: -7, y: .15, at: 's' }, { u: 13.6, x: -18, y: .15, lo: -34, hi: -10 }, { u: 215, x: -4.1, y: .05, at: 's' }];
+void THREE; void ROOM;
