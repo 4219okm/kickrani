@@ -3,7 +3,7 @@
 export const MISSIONS = [
   { id: '1-1', zone: 'pangyo', seed: 1101,
     name: { ko: '노트북 배달', en: 'Laptop Run' },
-    brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 링 한가운데를 지나면 완벽!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a perfect!' },
+    brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 고리 한가운데를 지나면 완벽!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a perfect!' },
     d0: 2280, d1: 4080, handoffs: [2700, 3200, 3700],   // 동판교로: the long straight road between the cafe street and the stream trail
     tod: .12, weather: 'clear', traffic: 1, clock: null,
     medals: { dev: 47.6, gold: 51.5, silver: 59, bronze: 68.8 }, sky: 'oct-clear' },   // node tools/medals.cjs 1-1 (bot 48.6 s)
@@ -20,7 +20,7 @@ export const MISSIONS = [
     medals: { dev: 64.6, gold: 68.3, silver: 78, bronze: 91 } },   // node tools/medals.cjs 1-2 (bot 65.02 s)
   { id: '1-3', zone: 'pangyo', seed: 1301,
     name: { ko: '버스 점프', en: 'Bus Jump' },
-    brief: { ko: '점프대를 타고 서 있는 버스를 넘으세요. 공중에서 한 번 더 뛰어 황금 컵 링을 지나면 2초 단축!', en: 'Take the ramp over the waiting bus. Jump again in the air through the golden-cup ring for 2 s off!' },
+    brief: { ko: '점프대를 타고 서 있는 버스를 넘으세요. 공중에서 한 번 더 뛰어 황금 컵 고리를 지나면 2초 단축!', en: 'Take the ramp over the waiting bus. Jump again in the air through the golden-cup ring for 2 s off!' },
     d0: 2250, d1: 4150, handoffs: [3000, 3550],   // 동판교로
     ramps: [2700, 3250, 3800],   // a ramp in the middle lane, a bus standing 22 m past it, a golden-cup ring over the bus
     tod: .52, weather: 'cloudy', sky: 'late-summer-evening', bay: 1, traffic: 1, clock: null,
@@ -46,7 +46,7 @@ export const MISSIONS = [
     medals: { dev: 50.1, gold: 52.6, silver: 60.1, bronze: 70.1 } },   // node tools/medals.cjs 1-6 (bot 50.07 s)
   { id: 'boss', zone: 'pangyo', seed: 1901,
     name: { ko: '9시 셔틀', en: 'The 9 O\'Clock Shuttle' },
-    brief: { ko: '떠나는 셔틀버스를 따라잡아 창문으로 USB를 건네세요. 링이 버스와 함께 움직여요!', en: 'Catch the departing shuttle and hand the USB in at its window. The ring moves with the bus!' },
+    brief: { ko: '떠나는 셔틀버스를 따라잡아 창문으로 USB를 건네세요. 고리가 버스와 함께 움직여요!', en: 'Catch the departing shuttle and hand the USB in at its window. The ring moves with the bus!' },
     d0: 4350, d1: 6480, handoffs: [],   // the stream trail, then the Techno Valley road
     shuttle: { d: 5550, v: 12, x: 3, windows: [0], swerve: 120 },   // starts 1050 m ahead; windows: metres from its middle; it moves over a lane when 120 m ahead of the rider
     tod: .114, weather: 'clear', sky: 'oct-clear', traffic: 1, clock: null,

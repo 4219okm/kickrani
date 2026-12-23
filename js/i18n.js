@@ -100,17 +100,17 @@ const EN = {
   '물에 빠짐': 'Splash!', '징검다리 사이는 점프로 건너요.': 'Jump the gaps between the stepping stones.', '벨': 'Bell', '사진': 'Photo',
   '백플립': 'Backflip', '더블 백플립': 'Double backflip', '트리플 백플립': 'Triple backflip', '슈퍼맨': 'Superman', '더블 슈퍼맨': 'Double Superman', '트리플 슈퍼맨': 'Triple Superman',
   '카빙': 'Carve', '딥 카빙': 'Deep carve', '풀 카빙': 'Full carve', '점프': 'Jump', '대점프': 'Big air', '지붕 점프': 'Roof bounce', '슬립스트림': 'Slipstream', '아슬아슬': 'Close call', '초근접': 'So close', '틈새 돌파': 'Threaded the gap',
-  '좌우로 끌기': 'Drag to steer', '← → 로 피하기': '← → to steer', '탭하면 점프': 'Tap to jump', '스페이스로 점프': 'Space to jump', '초록 고리로!': 'Green ring!', '튕기면 회전': 'Flick to spin', '← → 로 회전': '← → to spin', '좋아요!': 'Nice!',
+  '벨 매너!': 'Good manners!', '좌우로 끌기': 'Drag to steer', '← → 로 피하기': '← → to steer', '탭하면 점프': 'Tap to jump', '스페이스로 점프': 'Space to jump', '초록 고리로!': 'Green ring!', '튕기면 회전': 'Flick to spin', '← → 로 회전': '← → to spin', '좋아요!': 'Nice!',
   // what a fall was
   '자동차와 부딪힘': 'Hit a car', '택시와 부딪힘': 'Hit a taxi', '버스와 부딪힘': 'Hit a bus', '오토바이와 부딪힘': 'Hit a motorbike', '맞은편 차와 부딪힘': 'Hit an oncoming car', '고라니와 부딪힘': 'Hit a water deer', '보행자와 부딪힘': 'Hit a pedestrian', '자전거와 부딪힘': 'Hit a cyclist', '강아지 앞에서 넘어짐': 'Fell for a dog', '배달 로봇과 부딪힘': 'Hit a robot',
   '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '벤치에 부딪힘': 'Hit a bench', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
   '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
   '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colours', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
-  '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데로 지나가면 더 많이': 'ride through the middle for more',
+  '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데면 더 많이': 'more in the middle',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
-  [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} pts to your best`],
+  [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} ${a === '1' ? 'pt' : 'pts'} to your best`],
   [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
   [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],
   [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`], [/^한 바퀴! \+([\d,]+)$/, (m, a) => `One lap! +${a}`], [/^오늘 최고까지 ([\d,.]+)점$/, (m, a) => `${a} pts to today's best`],
@@ -122,7 +122,7 @@ const RULES = [
   [/^최고 기록 ([\d,.]+)점$/, (m, a) => `Best ${a} pts`], [/^(오전|오후) (\d+:\d+)$/, (m, p, t) => `${t} ${p === '오전' ? 'AM' : 'PM'}`],
   [/^화질 (\d+)\/(\d+)$/, (m, a, b) => `Quality ${a}/${b}`], [/^초당 ([\d-]+)프레임$/, (m, a) => `${a} fps`], [/^해상도 (\d+×\d+)$/, (m, a) => `${a} px`],
   [/^드로콜 ([\d,]+)회$/, (m, a) => `${a} draw calls`],
-  [/^따르릉 · (\d+)명 비켜섬$/, (m, a) => `Ring ring · ${a} stepped aside`], [/^벨 매너 체인 \+1(?: · (\d+))?$/, (m, a) => `Bell manners chain +1${a ? ' · ' + a : ''}`],
+  [/^따르릉 · (\d+)명 비켜섬$/, (m, a) => `Ring ring · ${a} stepped aside`],
   [/^다리 (\d+)\/(\d+) · 부스트 \+(\d+)%$/, (m, a, b, c) => `Bridge ${a}/${b} · boost +${c}%`], [/^찰칵! 고라니 인증 (\d+)\/(\d+) · -1\.5초$/, (m, a, b) => `Snap! Deer ${a}/${b} · -1.5 s`],
   [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
 ];

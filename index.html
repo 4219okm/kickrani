@@ -78,7 +78,7 @@ html[lang=en] #start h2{font-size:clamp(38px,12vw,48px)}
 #why2,.sub{font-size:14px;opacity:.85}#best{font-size:15px;font-weight:700;color:var(--amber)}#best:empty,#moment:empty,#rNext:empty{display:none}
 .nums{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0;gap:8px}.nums div{border-top:2px solid rgba(255,255,255,.22);padding-top:4px}.nums dt{font-size:12px;line-height:1.3;opacity:.75}.nums dd{margin:0;font-weight:900;font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums}
 #moment{font-size:15px;font-weight:700}#moment span{opacity:.75;font-weight:400;margin-right:8px}
-#lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:var(--amber);font-weight:700;font-size:15px}
+#lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85;text-wrap:balance}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:var(--amber);font-weight:700;font-size:15px}
 #over .alt,#result .alt{background:rgba(255,255,255,.14)}
 @media(max-height:760px),(orientation:portrait){#why2,#goalsOver{display:none}}
 #result.fail #rTitle{color:#ff7a8a}#rMedal{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:18px}#rMedal .med{width:20px;height:20px}
@@ -145,11 +145,12 @@ body.menu #pauseBtn,body.menu #mClock,body.menu #evBanner,body.menu #evStrip{dis
 body.diving #pauseBtn,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
 body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */
 #mClock{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:10px;background:rgba(var(--night),.62);color:#fff;font:400 30px/1.2 var(--disp);font-variant-numeric:tabular-nums;z-index:5;pointer-events:none}#mClock.low{color:#ff7a8a}
-#evBanner{position:absolute;top:74px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 24px));padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.3 var(--disp);text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
+#evBanner{position:absolute;top:74px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 24px));padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.3 var(--disp);text-align:center;text-wrap:balance;word-break:keep-all;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
 /* an event's result: in the lower left corner over the speed, clear of the rider and next to the thumb */
 #evStrip{position:absolute;left:10px;bottom:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 108px);min-height:56px;padding:6px 6px 6px 14px;border-radius:16px;background:rgba(var(--night),.9);color:#fff;font:700 14px/1.3 "Noto Sans KR",sans-serif;z-index:6;box-shadow:inset 4px 0 0 var(--lime)}
-#evStrip.fail{box-shadow:inset 4px 0 0 #ff5a6e}#evText{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#evAgain{min-height:44px;padding:0 16px;border-radius:12px;font-size:16px;flex:none}
-@media(max-width:700px),(max-height:500px){#evBanner{font-size:17px;padding:8px 14px}}
+#evStrip.fail{box-shadow:inset 4px 0 0 #ff5a6e}#evText{word-break:keep-all;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}#evAgain{min-height:44px;padding:0 16px;border-radius:12px;font-size:16px;flex:none}
+@media(max-width:700px),(max-height:500px){#evBanner{font-size:17px;padding:8px 14px}html[lang=en] #evBanner{font-size:15px}}
+@media(max-width:700px){#evStrip{bottom:10px;padding-top:4px;padding-bottom:4px}}   /* three lines at the most, still under the bell */
 @media(max-height:500px) and (orientation:landscape){#bellBtn{left:166px;bottom:12px}#photoBtn{left:232px;bottom:12px}#lobbyBtn{left:auto;right:100px;bottom:20px;transform:none}#evStrip{bottom:78px;max-width:330px}}   /* a phone on its side: beside the speed, the left column free for the words */
 @keyframes evIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(pointer:coarse){.hKey{display:none}}@media(pointer:fine){.hTouch{display:none}}
