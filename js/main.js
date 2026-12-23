@@ -1906,7 +1906,7 @@ function stepIn(dt) {
     const o = dyn[i], g = o.g;
     const prevZ = g.position.z;
     g.position.z += dz - o.v * dt;
-    if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
+    if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d) + (o.hop ? o.hop(d) : 0); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
     if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
     if ((o.t === 'taxi' || o.t === 'car' && !run && !o.cups && lapInfo(RS.lap).swerve) && !o.lc && g.position.z > -90 && g.position.z < -30 && sim.rand() < dt * .8) { // sudden lane change with blinker

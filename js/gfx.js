@@ -394,6 +394,7 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
     vec3 o = clamp( ( ( a + b + c + d ) * w + e ) / ( 1. + 4. * w ), lo * .8, hi + ( 1. - hi ) * .2 );
     return o / max( 1. - max( o.r, max( o.g, o.b ) ), 1e-3 );
   }
+  float dist( float a ){ return uProj.z * uProj.w / ( uProj.w - a * ( uProj.w - uProj.z ) ); }   // metres off, from a depth
   void main(){
     // raindrops on the lens: cells with a drop that slides down and refracts the image
     vec2 lo = vec2( 0. );
@@ -418,10 +419,13 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
     if ( mb.x > .001 ) {
       vec2 t = abs( d ) * 2. * uProj.xy; float side = 10. / max( t.x, 1e-3 ), z = d.y < 0. ? min( side, mb.y / max( t.y, 1e-3 ) ) : side * ( 1. + 9. * smoothstep( 9., 24., side * t.y ) );   // higher up the street's side than trees and lamps reach there is mostly sky
      
-      if ( depthK > .5 ) { float q = min( mb.x / z, mb.z ), a = 1.; for ( int i = 0; i < 4; i ++ ) a = min( a, texture2D( tDepth, c + d * ( 1. - float( i ) * .3 * q ) ).x );   // the nearest thing whose smear could reach here: its edge runs out into the sky behind it
-        z = max( z, uProj.z * uProj.w / ( uProj.w - a * ( uProj.w - uProj.z ) ) ); }
+      float sm = min( mb.x / z, mb.z );
+      if ( depthK > .5 ) {   // how far this spot itself smears, and the nearest things whose smear could reach here: their edge runs out into what is behind them, the less the fewer of the looks find them (all or nothing left a rim of torn dots round every tree)
+        float q = sm, lm, n = 0., jd = ign( gl_FragCoord.xy + 17. ); sm = min( mb.x / max( z, dist( texture2D( tDepth, uv0 ).x ) ), mb.z ); lm = sm;
+        for ( int i = 0; i < 8; i ++ ) { float l = min( mb.x / max( z, dist( texture2D( tDepth, c + d * ( 1. - ( float( i ) + jd ) * .125 * q ) ).x ) ), mb.z ); if ( l > sm * 1.25 ) n += .125; lm = max( lm, l ); }
+        sm = mix( sm, lm, smoothstep( 0., .75, n ) ); }
       keep = smoothstep( 5., 11., texture2D( tScene, uv0 ).a );
-      len = max( len, min( mb.x / z, mb.z ) * ( 1. - keep ) );
+      len = max( len, sm * ( 1. - keep ) );
     }
     vec3 col;
     if ( ca > .001 ) {            // boost: radial blur with the colours pulled apart

@@ -405,7 +405,7 @@ export function setModels(src) {
 }
 export function scanned(k, cast = true) {
   const g = new THREE.Group(); g.userData.baked = 1;
-  for (const p of MODELS[k]) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = cast; m.receiveShadow = !p.leaf; g.add(m); }
+  for (const p of MODELS[k]) { const m = new THREE.Mesh(PROPS.mob && !p.leaf ? thin(p.geo, .3, .012) : p.geo, p.mat); m.castShadow = cast; m.receiveShadow = !p.leaf; g.add(m); }   // (a timber box is 2 600 triangles, a dozen of them in a row)
   return g;
 }
 /* ---------- street props from the 3D generator (signal mast, street light, bus shelter, shared bikes, bins, hydrant) ---------- */

@@ -73,10 +73,12 @@ function walkerAt(z, off, dir) {
   const face = dir > 0 ? 0 : Math.PI; g.rotation.y = face;
   return X.addDyn({ g, t: 'pwalk', why: 'pwalk', v: -dir * rnd(1.1, 1.5), x: g.position.x, off, face, path: 1, refuge });
 }
+// over the open water between the stepping stones a cyclist hops as the rider does (they rolled across it)
+const hop = d => { const c = conf()[0]; for (const q of TR.STONES.gaps) { const u = (d - c - q) / (TR.STONES.L / 2 + 1.9); if (u > -1 && u < 1) return .7 * (1 - u * u); } return 0; };
 function cyclistAt(z, off, v) {
   const d = X.dist - z, g = ACT.cyclist(pick(['casual', 'jog', 'office', 'any']), CITY.PROPS.pubbike);
   const face = v > 0 ? 0 : Math.PI; g.rotation.y = face; g.position.set(CO.px(d) + off, CO.py(d), z);
-  return X.addDyn({ g, t: 'cyclist', why: 'cyclist', v, x: g.position.x, off, face, path: 1 });
+  return X.addDyn({ g, t: 'cyclist', why: 'cyclist', v, x: g.position.x, off, face, path: 1, hop: stonesOn() ? hop : null });
 }
 function deerAt(d, u) {   // the photo deer (T3): grazing on the far side of the footpath, 10-20 m from the trail; never on the way
   const g = ACT.gorani(), z = X.dist - d; g.position.set(U(d, u), RV.groundAt(u, d), z); g.rotation.y = W * u < 0 ? 0 : Math.PI; if (g.userData.mirror && W * u < 0) g.scale.z = -1;
