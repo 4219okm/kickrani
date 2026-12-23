@@ -77,9 +77,13 @@ vec2 tower( float d ) { float k = floor( ( d - ${OFF.toFixed(1)} ) / 96. ), q = 
 	return abs( q - a.x ) < a.y ? vec2( a.z, ( q - a.x ) / a.y * .5 + .5 ) : b.y > 0. && abs( q - b.x ) < b.y ? vec2( b.z, ( q - b.x ) / b.y * .5 + .5 ) : vec2( 0. ); }`,
   sky: `	{ float ax = max( abs( R.x ), .035 ), al = uD - vWP.z, ru = max( 0., vS.x - vRU.x ), wb = ( w0 - .5 ) * .03, s1 = ( ru + 52. ) / ax, s2 = ( ru + 12. ) / ax;   // along the ray to the flats, to the trees
 	vec2 tw = tower( al - R.z * s1 ); float hb = R.y * s1, hv = pt1( hb / 3. ) * pt1( tw.y * 14. ); vec3 fc = mix( mix( vec3( .62, .55, .46 ), vec3( .24, .2, .19 ), step( .82, tw.y ) ), vec3( .2, .23, .26 ), hv * .55 ) * ( uDay * .95 + .02 ) + uHaze * .12 + vec3( 1., .7, .36 ) * hv * uNight * .5;
-	sky = mix( sky, fc, .86 * step( .5, tw.x ) * smoothstep( tw.x * 1.02, tw.x * .98, hb + wb * 40. ) );
+	float fz = 1., fy = 1.;
+	#ifdef USE_FOG
+	fz = 1. - smoothstep( fogNear, fogFar, wd + s1 ); fy = 1. - smoothstep( fogNear, fogFar, wd + s2 );   // what mist hides, the water does not show either
+	#endif
+	sky = mix( sky, fc, fz * .86 * step( .5, tw.x ) * smoothstep( tw.x * 1.02, tw.x * .98, hb + wb * 40. ) );
 	float tz = al - R.z * s2, tt = 6.5 + 4.5 * wn( vec2( tz * .16, 3. ) ) + 1.6 * wn( vec2( tz * .7, 8. ) ), ht = R.y * s2;
-	vec3 tc = mix( vec3( .035, .06, .015 ), vec3( .11, .16, .04 ), wn( vec2( tz * .5, ht * .8 ) ) ) * ( uDay * 1.5 + .03 ) + uHaze * .05; sky = mix( sky, tc, smoothstep( tt * 1.08, tt * .82, ht + wb * 14. ) ); }
+	vec3 tc = mix( vec3( .035, .06, .015 ), vec3( .11, .16, .04 ), wn( vec2( tz * .5, ht * .8 ) ) ) * ( uDay * 1.5 + .03 ) + uHaze * .05; sky = mix( sky, tc, fy * smoothstep( tt * 1.08, tt * .82, ht + wb * 14. ) ); }
 ` };
 
 /* ---------- one length of the valley ---------- */

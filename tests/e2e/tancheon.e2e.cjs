@@ -88,7 +88,7 @@ test('valleyFitsTogether: every length of the valley meets the next without a st
     let step = 0, level = 0, twice = 0; for (const K of kinds) for (const d of [0, RV.L]) end(K, d).forEach((y, i) => { step = Math.max(step, Math.abs(y - a[i])); });
     for (const K of kinds.slice(0, 8)) for (let d = 0; d <= RV.L; d += 4) for (let u = -5.9; u <= 2.5; u += .7) level = Math.max(level, Math.abs(RV.height(K, u, d)));
     for (let k = -3; k < 60; k++) if (RV.kindAt(k) === RV.kindAt(k + 1)) twice++;
-    __K.startMission('T3'); __K.sim(1); const deer = __K.dynList.filter(o => o.t === 'deer').map(o => +(o.g.position.y - RV.groundAt(o.g.position.x - __K.CO.px(o.d), o.d)).toFixed(3)), lens = __K.scenery.filter(o => o.userData.tan && o.userData.span === RV.L).length;
+    __K.startMission('T3'); for (let i = 0; i < 40 && !__K.dynList.some(o => o.t === 'deer'); i++) __K.sim(1); const deer = __K.dynList.filter(o => o.t === 'deer').map(o => +(o.g.position.y - RV.groundAt(o.g.position.x - __K.CO.px(o.d), o.d)).toFixed(3)), lens = __K.scenery.filter(o => o.userData.tan && o.userData.span === RV.L).length;
     return { step, level, twice, deer, lens };
   });
   assert.ok(r.step < 1e-6, 'a step of ' + r.step); assert.ok(r.level < .05, 'the trail lies ' + r.level); assert.equal(r.twice, 0);
