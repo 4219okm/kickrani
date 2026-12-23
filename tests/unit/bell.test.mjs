@@ -53,3 +53,14 @@ test('photo: the deer counts only when on screen and at a distance; never for ge
   assert.equal(TR.photoOk({ x: 0, y: 0, z: .9 }, 4), false, 'too close: no score for coming near');
   assert.equal(TR.photoOk({ x: 0, y: 0, z: .9 }, 60), false, 'too far');
 });
+// zone 2: the red walk lies 3.6-5.8 m from the middle, on the side away from the river (water = +1: the river on the right)
+test('refuge: on the riverside trail those asked aside go to the red walk, never stop on the grass between the paths', () => {
+  for (const water of [1, -1]) {
+    const at = off => water * TR.refuge(water * off, water);
+    for (const off of [-2.4, -2.8, -3.3, -3.6]) assert.equal(at(off), -4.2, 'from the edge of the bike path to the red walk');
+    assert.equal(at(-5), -5); assert.equal(at(-6.6), -5.5, 'not off the walk into the lamps');
+    for (const off of [2.8, 3.3, 1.2, 0, -1.6, -2.2]) assert.equal(at(off), off, 'on the bike path and by the river: as asked');
+  }
+  const w = who('pwalk', -30, -1.8, { path: 1, off: -1.8, refuge: o => TR.refuge(o, 1) }), c = who('cyclist', -30, -1.2, { path: 1, off: -1.2 });
+  B.ring([w, c], 0); assert.equal(w.offT, -4.2); assert.equal(c.offT, -2.4);
+});

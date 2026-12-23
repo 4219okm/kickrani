@@ -90,9 +90,9 @@ export function initCity(aniso) {
   C.tuft.onBeforeCompile = sh => {
     sh.uniforms.uWind = C.wind; sh.uniforms.uTS = C.tuftSize;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float top = max( position.y - .2, 0. ), ph = position.x * 1.3 + position.z * .9;
+      { float top = step( .5, fract( uv.y * 2. ) ) * .5, ph = position.x * 1.3 + position.z * .9;
         transformed.x += sin( uWind * 2.1 + ph ) * top * .07; transformed.z += cos( uWind * 1.7 + ph * 1.4 ) * top * .05;
-        transformed.y *= 1. - smoothstep( 125., 160., length( ( modelViewMatrix * vec4( position, 1. ) ).xyz ) ); }`);
+        transformed.y -= 2. * smoothstep( 125., 160., length( ( modelViewMatrix * vec4( position, 1. ) ).xyz ) ); }   // (from the root of each: on a high bank the whole card swung, by the water it rose out of it)`);
     // a card is seen from either side: its normal stays up on both (the stock shader turns it over on the back, which
     // would light half the plants from below), and thin blades keep their cover as they shrink with distance
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uTS;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = nonPerturbedNormal = normalize( vNormal );')

@@ -17,3 +17,6 @@ export function bridgeFall(s) { s.streak = 0; }
 // v: the deer's position projected to the screen (x, y -1..1, z < 1 in front of the camera); far: its distance from the rider (m)
 export const PHOTO = { edge: .85, near: 8, far: 48 };   // far: a phone's lens is narrow, the deer on the bank comes into the picture some way ahead
 export const photoOk = (v, far) => v.z < 1 && Math.abs(v.x) < PHOTO.edge && Math.abs(v.y) < PHOTO.edge && far >= PHOTO.near && far <= PHOTO.far;
+// the bell asks a walker aside to off (m from the middle, water: +1 or -1, the river's side): not onto the strip of grass between the bike path
+// and the red walk but over it, to the red walk, and not off that on its other side. Toward the river there is no walk: as it was asked
+export const refuge = (off, water) => water * off < -2.3 ? water * Math.max(-5.5, Math.min(-4.2, water * off)) : off;

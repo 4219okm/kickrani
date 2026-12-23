@@ -53,7 +53,7 @@ function paint(hex) {
 }
 
 /* ---------- IK helpers (world space, rest-pose independent) ---------- */
-function aim(bone, child, target) {
+export function aim(bone, child, target) {
   bone.getWorldPosition(_a); child.getWorldPosition(_b);
   _c.subVectors(_b, _a).normalize(); _d.subVectors(target, _a).normalize();
   _q1.setFromUnitVectors(_c, _d);
@@ -63,7 +63,7 @@ function aim(bone, child, target) {
   bone.updateMatrixWorld(true);
 }
 const _e = V(), _p = V(), _t = V();
-function twoBone(up, mid, end, target, pole) {
+export function twoBone(up, mid, end, target, pole) {
   up.getWorldPosition(_e);
   const la = _a.copy(mid.getWorldPosition(_b)).distanceTo(_e);
   const lb = mid.getWorldPosition(_b).distanceTo(end.getWorldPosition(_c));
@@ -83,7 +83,7 @@ function frame(bone, l1, l2, w1, w2) {
   _q1.setFromRotationMatrix(_m2.multiply(_m1.transpose()));
   bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_q1)); bone.updateMatrixWorld(true);
 }
-function rotWorld(bone, axis, ang) {
+export function rotWorld(bone, axis, ang) {
   _q1.setFromAxisAngle(axis, ang); bone.getWorldQuaternion(_q2); _q1.multiply(_q2);
   bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_q1)); bone.updateMatrixWorld(true);
 }

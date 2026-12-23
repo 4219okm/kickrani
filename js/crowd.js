@@ -13,8 +13,8 @@ import { M } from './actors.js';
 const POSES = 4, CELL = 8, U = { t: { value: 0 } }, CAP = 40;
 let KIND = null, shade = null, MOB = false, cells = [], next = 0, built = false;
 export const stats = { n: 0, kinds: 0 };
-// a figure in the moments of a clip, as one shape with four positions a point
-function still(name, clip, keep) {
+// a figure in the moments of a clip, as one shape with four positions a point. fix(f, k, g): bends its bones further at moment k (js/tanfolk.js)
+export function still(name, clip, keep, fix) {
   const f = PPL.folkFigure(name); if (!f) return null;
   const c = PPL.clip(clip), g = new THREE.Group(); f.root.scale.setScalar(f.tall); g.add(f.root);
   const mix = new THREE.AnimationMixer(f.root), act = mix.clipAction(c); act.play();
@@ -22,7 +22,7 @@ function still(name, clip, keep) {
   for (let i = 0; i < src.length; i++) { let j = used.get(src[i]); if (j === undefined) { j = from.length; used.set(src[i], j); from.push(src[i]); } idx[i] = j; }
   const geo = new THREE.BufferGeometry(), P = G0.attributes.position, v = new THREE.Vector3(), n = from.length;
   for (let k = 0; k < POSES; k++) {
-    act.time = k / POSES * c.duration; mix.update(0); g.updateMatrixWorld(true); f.mesh.skeleton.update(); f.mesh.updateMatrixWorld(true);
+    act.time = k / POSES * c.duration; mix.update(0); if (fix) { g.updateMatrixWorld(true); fix(f, k, g); } g.updateMatrixWorld(true); f.mesh.skeleton.update(); f.mesh.updateMatrixWorld(true);
     const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, from[i]); f.mesh.applyBoneTransform(from[i], v); v.applyMatrix4(f.mesh.matrixWorld).toArray(p, i * 3); }
     if (clip !== 'idle') { let x = 0, z = 0; for (let i = 0; i < n; i++) { x += p[i * 3]; z += p[i * 3 + 2]; } x /= n; z /= n; for (let i = 0; i < n; i++) { p[i * 3] -= x; p[i * 3 + 2] -= z; } }   // on the spot: the walk itself is the instance's
     geo.setAttribute(k ? 'pose' + k : 'position', new THREE.BufferAttribute(p, 3));
@@ -31,7 +31,7 @@ function still(name, clip, keep) {
   geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals(); f.mesh.skeleton.dispose();
   return { geo, mat: f.mesh.material, dur: c.duration };
 }
-function alive(mat, dur) {   // the picture of the figure, its shape blended between the four moments
+export function alive(mat, dur) {   // the picture of the figure, its shape blended between the four moments
   const m = new THREE.MeshStandardMaterial({ map: mat.map, roughness: .9, metalness: 0, envMapIntensity: mat.envMapIntensity ?? 1 }), hz = (1 / dur).toFixed(4); m.name = 'crowd';
   m.onBeforeCompile = sh => { sh.uniforms.uStep = U.t;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pose1, pose2, pose3; attribute vec2 iStep; uniform float uStep;').replace('#include <begin_vertex>', `float stepW = fract( iStep.x + uStep * iStep.y * ${hz} ) * 4., stepF = fract( stepW );
