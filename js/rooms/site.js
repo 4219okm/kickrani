@@ -114,8 +114,7 @@ const dust = (P, n, u0, u1, o = {}) => GR.motes(P, { n, x0: -9, x1: 9, y0: .2, y
 // a low bank of dust that the first sun catches
 // one sheet of net, seen from both sides: folds as light and dark over its corners
 const net = (P, q, c, r = P.r) => { const k = q.map(() => mul(c, .72 + r() * .5)); P.H.quad(...q, CLOTH + W.STUCCO, k); P.H.quad(q[1], q[0], q[3], q[2], CLOTH + W.STUCCO, [k[1], k[0], k[3], k[2]]); };
-const haze = (P, x, u, w, h, k) => { const K = P.own(hazeM(), { cast: false, recv: false, order: 4 }), z = P.z(u); K.quad([x - w / 2, .05, z], [x + w / 2, .05, z], [x + w / 2, h, z], [x - w / 2, h, z], 0, [k, k, k], [0, 1, 1, 1, 1, 0, 0, 0]); };
-const HM = {}; const hazeM = () => HM.m || (HM.m = (() => { const t = TX.canvasTex(256, 128, (g, w, h) => { const I = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = noise(x * .03, y * .06) * .6 + noise(x * .09 + 4, y * .16) * .4, a = Math.sin(Math.PI * x / w) ** .7 * sm((y / h) * 1.15 - .1 + (n - .5) * .7) * sm((1 - y / h) * 6), o = (y * w + x) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = 255 * a; I.data[o + 3] = 255; } g.putImageData(I, 0, 0); }); return new THREE.MeshBasicMaterial({ map: t, color: 0xffd6a0, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); })());
+const haze = (P, x, u, w, h, k) => GR.haze(P, x, u, .05, w, h, k);
 
 /* ---------- the pieces ---------- */
 function gateIn(P) {
