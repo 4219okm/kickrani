@@ -39,9 +39,9 @@ seg(60, 'ramp', WR, 6.8, 1.5, 20, { bR: 1, bridge: 1, hint: '나드리육교 진
 seg(60, 'deck', WL, 6.8, 1.5, 20, { bR: 1, bL: 1, bridge: 1 });
 seg(60, 'ramp', WL, .16, 1.5, 20, { bL: 1, bridge: 1 });
 seg(15, 'walk', WL, .16, 2.4, 22, { onL: 1 });
-seg(40, 'door', MX, .16, 2.2, 18, { bL: 1, mall: 1, hint: '백화점 정문 진입' });
-seg(180, 'mall', MX, .16, 4.5, 18, { bL: 1, mall: 1, indoor: 1 });
-seg(40, 'door', WL, .16, 2.2, 18, { bL: 1, mall: 1 });
+seg(40, 'door', MX, .16, 2.2, 23, { bL: 1, mall: 1, hint: '백화점 정문 진입' });
+seg(180, 'mall', MX, .16, 4.5, 24, { bL: 1, mall: 1, indoor: 1 });
+seg(40, 'door', WL, .16, 2.2, 23, { bL: 1, mall: 1 });
 seg(20, 'walk', WL, .16, 2.4, 22, { onL: 1 });
 seg(60, 'cross', 0, 0, 2.6, 22, { bL: 1, cross: 1, hint: '횡단보도 건너 차도 합류' });
 export let CAFE = null;

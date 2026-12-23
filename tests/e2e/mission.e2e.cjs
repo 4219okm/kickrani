@@ -87,3 +87,50 @@ test('noGhostOnSecondRun: after one finished ride, the next ride shows no ghost 
   assert.equal(r.vis, false, JSON.stringify(r)); assert.equal(r.shown, false);
   assert.ok(r.saved, 'best track saved ' + JSON.stringify(r));
 }));
+// rides mission id, the rings hit (hit(i): the i-th ring met, counted from 0) or missed by 3 m, untouchable; until the end of the run, at most sec seconds
+const rideRings = (p, id, hit, sec = 160) => p.evaluate(([id, hit, sec]) => {
+  const K = __K, h = new Function('i', 'return ' + hit); K.setAuto(false); K.startMission(id); let i = -1, last = null; const ends = [], run = K.run;
+  for (let k = 0; k < sec * 60 && run.state !== 'done'; k++) { K.P.inv = 99; if (K.hand && K.hand !== last) { last = K.hand; i++; } if (K.hand && !K.hand.judged) K.P.x = h(i) ? K.hand.x : K.hand.x + (K.hand.x > K.P.cx ? -3 : 3); else if (id !== '1-1') K.P.x = K.P.cx + 1.6; K.sim(1 / 60); if (ends[ends.length - 1] !== run.end) ends.push(run.end); }
+  return { res: run.res, ends, d: K.st.dist, d1: run.def.d1, grades: run.grades };
+}, [id, hit, sec]);
+test('missionScrape: a touch along a car\'s side on a mission costs one second and some speed, never a fall', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    const K = __K; K.setAuto(false); K.startMission('1-1'); K.P.inv = 99; K.sim(5); K.P.inv = 0; for (const o of K.dynList) o.g.position.z = 60;
+    const c = K.spawnTraffic(true, -14, 0), v0 = K.st.speed; let low = v0; for (let i = 0; i < 150; i++) { for (const o of K.dynList) if (o !== c) o.g.position.z = 60; if (!K.run.scrapes) K.P.x = c.g.position.x + c.g.userData.w / 2 + (c.g.position.z < -1 ? .9 : .12); K.sim(1 / 60); low = Math.min(low, K.st.speed); }
+    return { scrapes: K.run.scrapes, falls: K.run.falls, pen: K.run.penalty, low: low / v0, batt: K.batt };
+  });
+  assert.deepEqual([r.scrapes, r.falls, r.pen, r.batt], [1, 0, 1, 100]); assert.ok(r.low < .9, JSON.stringify(r));
+}));
+test('missedWaitsFurtherOn: a customer missed right before the end waits behind it, the end moves on, and the run can still be won', () => withGame(async p => {
+  const r = await rideRings(p, '1-1', 'i < 2 || i > 3'); assert.equal(r.grades.MISS, 2, JSON.stringify(r)); assert.ok(!r.res.failed, JSON.stringify(r)); assert.ok(r.ends.length === 2 && r.ends[1] > r.d1 + 200, JSON.stringify(r)); assert.ok(r.d >= r.ends[1]);
+}));
+test('lostSaysSo: customers missed again and again, or too few golden cups left ahead: the run ends there and says why', () => withGame(async p => {
+  const a = await rideRings(p, '1-1', 'false'); assert.equal(a.res.failed, 'served', JSON.stringify(a)); assert.equal(a.grades.MISS, 4); const b = await rideRings(p, '1-4', 'true'); assert.equal(b.res.failed, 'cups', JSON.stringify(b)); assert.ok(b.d < b.d1 - 400, 'not at its end only: ' + b.d);
+}));
+test('ringsKeptClear: on a mission nothing stands or crosses right before a customer, nor just behind', () => withGame(async p => {
+  const r = await p.evaluate(() => { const K = __K, bad = [], seen = new Set(), T = ['cone', 'fence', 'jersey', 'ped', 'ramp', 'gorani']; K.setAuto(false); let n = 0;
+    for (const id of ['1-1', '1-5', '1-2']) { K.startMission(id); const run = K.run, hs = run.hs.slice(); for (let i = 0; i < 60 * 45 && run.state !== 'done'; i++) { K.P.inv = 99; if (K.hand && !K.hand.judged) K.P.x = K.hand.x; K.sim(1 / 60); if (i % 20) continue; for (const o of K.dynList) if (T.includes(o.t) && !o.mf && !(o.t === 'ped' && !o.jay) && !seen.has(o)) { seen.add(o); n++; const D = K.st.dist - o.g.position.z; if (hs.some(h => D > h - 29 && D < h + 13)) bad.push([id, o.t, Math.round(D)]); } } }
+    return { bad, n }; });
+  assert.ok(r.n > 20, 'something was set out: ' + r.n); assert.deepEqual(r.bad, []);
+}));
+test('flowOnMissions: the flow and the pushes speed a mission up as well, half as much as the free ride', () => withGame(async p => {
+  const r = await p.evaluate(() => { const K = __K, top = (go, d) => { go(); K.setAuto(false); K.set({ dist: d }); let v = 0; for (let i = 0; i < 360; i++) { K.P.inv = 99; K.MV.flow = K._f; K.clearAhead(); K.sim(1 / 60); v = K.st.speed; } return v; };
+    const m = f => { K._f = f; return top(() => K.startMission('1-1'), 2500); }, c = f => { K._f = f; return top(() => { K.start(2350); K.RIDE.off(); }, 2500); }; return { m: m(1) - m(0), c: c(1) - c(0) }; });
+  assert.ok(r.m > 5 && r.m < 9, JSON.stringify(r)); assert.ok(r.c > 11, JSON.stringify(r));
+}));
+test('missionHud: the next customer\'s plate as on the free ride, the medal still in reach with its seconds, rewards in seconds, and the gap to the best run', () => withGame(async p => {
+  await p.evaluate(() => { const K = __K; localStorage.setItem('x', 1); K.setAuto(false); K.startMission('1-1'); K.settle(); K.run.was = [99, 99, 99]; for (let i = 0; i < 60 * 40 && !(K.hand && K.hand.D - K.st.dist < 200); i++) { K.P.inv = 99; K.clearAhead(); K.sim(1 / 60); } });
+  await p.waitForFunction(() => __K.hudText.some(t => /^\d+m$/.test(t)) && __K.hud.some(e => e.k === 'medal' && e.medal === 'gold'), null, { timeout: 5000 });
+  const r = await p.evaluate(() => { const K = __K; for (let i = 0; i < 60 * 12 && !K.run.next; i++) { K.P.inv = 99; K.clearAhead(); if (K.hand) K.P.x = K.hand.x; K.sim(1 / 60); } return { pops: K.pops.map(q => q.t), gap: K.run.gap && K.run.gap.v }; });
+  assert.ok(r.pops.includes('완벽 -0.5초'), JSON.stringify(r)); assert.ok(!r.pops.some(t => /\+\d/.test(t)), 'no points on a mission ' + r.pops); assert.ok(r.gap < 0); await p.waitForFunction(() => __K.hudText.some(t => /^최고보다 -\d/.test(t)), null, { timeout: 5000 });
+}, { viewport: { width: 390, height: 780 } }));
+test('mostServedIsFinished: with two of three customers a mission is finished without a medal, the page says how many, and the next one opens', () => withGame(async p => {
+  const r = await rideRings(p, '1-1', 'i < 2'); assert.equal(r.res.failed, undefined, JSON.stringify(r)); assert.deepEqual(r.res.part, { what: 'served', got: 2, of: 3 }); assert.equal(r.res.medal, null);
+  await p.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 15000 });
+  const q = await p.evaluate(() => ({ t: document.getElementById('rTitle').textContent, m: document.getElementById('rMedal').textContent, next: !document.getElementById('rNextMission').hidden, fail: document.getElementById('result').classList.contains('fail'), save: JSON.parse(localStorage.getItem('kickrani-save1')).m['1-1'] }));
+  assert.equal(q.t, '배달 완료!'); assert.equal(q.m, '손님 2/3 · 모두 전달하면 메달'); assert.equal(q.next, true); assert.equal(q.fail, false); assert.deepEqual([q.save.best, q.save.medal, q.save.done], [null, null, 1]);
+}));
+test('fallClearsPraise: a fall takes the good words off the screen; only its own line is left', () => withGame(async p => {
+  const r = await p.evaluate(() => { const K = __K; K.start(2400); K.airDone(); K.RIDE.off(); K.setAuto(false); K.sim(2); K.clearAhead(); K.popSide('초근접!', '#fff', 1); K.pop('완벽한 전달! +900', '#9dff3a'); K.P.inv = 0; K.hitBy('fence'); return { side: K.sideWord, pops: K.pops.map(q => q.t) }; });
+  assert.equal(r.side, null); assert.equal(r.pops.length, 1, JSON.stringify(r)); assert.doesNotMatch(r.pops[0], /전달/);
+}));

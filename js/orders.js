@@ -5,17 +5,21 @@
 import { makeRng } from './rng.js';
 import { judge } from './mission.js';
 export const PAY = {
-  PERFECT: { n: 2, pts: 300, batt: 28, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 12, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 8, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
+  PERFECT: { n: 2, pts: 300, batt: 30, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 7, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 4, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
-export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 28;   // PICK: what a battery on the road gives (%)
+export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 18;   // PICK: what a battery on the road gives (%)
 export const EASY = 7, AGAIN = 22, SOON = 20;
 // what a fall costs. first: the player's first ride, whose first three are cheap; n: falls so far this ride; since: seconds since the last, was:
 // what that one cost: the second of a row is the dear one, a third is not made worse
 export const fallCost = ({ first, n, since, was }) => first && n < 3 ? EASY : n && since < SOON && was !== AGAIN ? AGAIN : FALL;
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
-export const drain = ridden => (.042 + .004 * Math.max(0, ridden) / 1000);
+export const drain = ridden => (.058 + .003 * Math.max(0, ridden) / 1000);
+// a rider in the flow (0..1) gets further on it: skill buys riding time
+export const THRIFT = .5, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
+// each further PERFECT in a row brings more battery: so much a time, at the most so much
+export const ROW = { add: 7, max: 28 };
 // the battery level below which the next pick-up is a battery: enough to get to it (a pick-up comes up 340 m ahead)
-export const low = ridden => Math.min(55, 18 + 400 * drain(ridden));
+export const low = ridden => Math.min(55, 14 + 400 * drain(ridden));
 // the three places of a ring across a way of half width hw, from its middle
 export const spots = hw => { const e = Math.max(.85, Math.min(hw - .8, 3.2)); return [-e, 0, e]; };
 // the safe one of two rings is a GOOD at most
@@ -25,6 +29,10 @@ export const CLEAR = { before: 16, after: 3, side: 1.2 };
 export const clearLine = (cols, d, u) => !cols.some(c => c.d + c.hz > d - CLEAR.before && c.d - c.hz < d + CLEAR.after && Math.abs(c.u - u) < CLEAR.side + c.hx);
 // would a car at d, going cv, be within reach of the ring at D (`gap` metres ahead of the rider, who goes v) just as the rider gets there?
 export const inWay = ({ d, D, gap, v, cv }) => { const at = d + cv * Math.max(0, gap) / Math.max(8, v); return at > D - 12 && at < D + 22; };
+// is d where nothing may be set out because of a ring there? Ds: the rings still to come, all of a run's: what is set out stands 340 m on
+export const RING = { before: 30, after: 14 }, atRing = (d, Ds) => Ds.some(D => d > D - RING.before && d < D + RING.after);
+// where a rider at `from` going v comes up with something now at d that goes ov along the way itself (below 0: towards them)
+export const meetAt = (from, d, v, ov) => v - ov < 1 ? Infinity : from + (d - from) * v / (v - ov);
 export class Orders {
   constructor() { this.reset(0); }
   reset(d0, seed = 1) { this.next = d0 + FIRST; this.done = 0; this.run = 0; this.best = 0; this.perfect = 0; this.missed = 0; this.last = -1; this.rand = makeRng(seed); this.pair = false; }
@@ -41,7 +49,7 @@ export class Orders {
   hand(gr, D, gap, kind) {
     const p = PAY[gr]; this.next = D + gap; this.pair = this.two(); if (gr === 'MISS') { this.run = 0; this.missed++; return { ...p, run: 0 }; }
     if (++this.done === 3) this.pair = true; this.run = gr === 'PERFECT' ? this.run + 1 : 0; if (gr === 'PERFECT') this.perfect++; this.best = Math.max(this.best, this.run);
-    const pts = p.pts + Math.min(5, Math.max(0, this.run - 1)) * 60, batt = p.batt + 3 * Math.min(4, Math.max(0, this.run - 1));
+    const pts = p.pts + Math.min(5, Math.max(0, this.run - 1)) * 60, batt = p.batt + Math.min(ROW.max, ROW.add * Math.max(0, this.run - 1));
     return { ...p, pts: kind === 'car' ? pts * 2 : pts, batt: kind === 'car' ? batt + 6 : batt, run: this.run };
   }
 }

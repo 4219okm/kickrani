@@ -17,7 +17,7 @@ export function createRings(c) {
   function free(D) { const s = solids(D), u = spots(CO.phw(D)); return [0, 1, 2].filter(k => clearLine(s, D, u[k])); }
   // a ring at D in place k, its customer at the edge of the way on that side (on the road always at the kerb)
   function put(D, k, kind) {
-    const side = k === 0 && !CO.onRoad(D) ? -1 : 1, ring = HO.makeRing(), post = HO.makePost(side), cx = CO.px(D), e = CO.phw(D);
+    const side = k === 0 && !CO.onRoad(D) ? -1 : 1, ring = HO.makeRing(kind === 'rush' ? 'car' : undefined), post = HO.makePost(side), cx = CO.px(D), e = CO.phw(D);
     const h = { D, k, ring, post, x: cx + spots(e)[k], judged: false, kind };
     ring.position.set(h.x, CO.py(D), c.dist - D); post.position.set(cx + side * (e + .35), CO.py(D) + (CO.segAt(D).way ? 0 : .16), c.dist - D);
     scene.add(ring, post); c.warm(ring); c.warm(post); return h;

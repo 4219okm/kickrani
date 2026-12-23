@@ -11,6 +11,8 @@ test('saveSurvivesThrowingStorage', () => {
   const s = makeSave(bad); assert.deepEqual(s.get('1-1'), { best: null, medal: null }); assert.deepEqual(s.record('1-1', 50, 'gold'), { newBest: true });
   assert.equal(s.ghost('1-1'), null); s.setGhost('1-1', [1, 2, 3]);
 });
+test('the score at each customer is kept with the best run only', () => { const st = mem(), s = makeSave(st); assert.deepEqual(s.splits('1-1'), []); s.record('1-1', 60, null, [20, 40]); s.record('1-1', 70, null, [10, 30]); assert.deepEqual(s.splits('1-1'), [20, 40]); s.record('1-1', 50, null, [18, 33.456]); assert.deepEqual(makeSave(st).splits('1-1'), [18, 33.46]); s.record('1-1', 49, null); assert.deepEqual(s.splits('1-1'), []); });
+test('a mission finished without all its customers is done, with no time and no medal to its name', () => { const st = mem(), s = makeSave(st); assert.equal(s.done('1-1'), false); s.pass('1-1'); assert.equal(s.done('1-1'), true); assert.deepEqual(s.get('1-1'), { best: null, medal: null }); assert.equal(makeSave(st).done('1-1'), true); assert.equal(s.record('1-1', 60, null).newBest, true); s.record('1-2', 60, null); assert.equal(s.done('1-2'), true, 'a time says so too'); });
 test('corruptJson', () => { const st = mem(); st.setItem('kickrani-save1', '{'); assert.deepEqual(makeSave(st).get('1-1'), { best: null, medal: null }); });
 test('persists across instances', () => { const st = mem(); makeSave(st).record('1-1', 52, 'gold'); makeSave(st).setGhost('1-1', [5, 6]); const s = makeSave(st); assert.equal(s.get('1-1').best, 52); assert.deepEqual(s.ghost('1-1'), [5, 6]); });
 test('saveSurvivesThrowingStorageGetter', () => {
