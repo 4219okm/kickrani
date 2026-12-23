@@ -3021,7 +3021,7 @@ function advance(dt) {
 let last = performance.now();
 
 function loop(now) {
-  requestAnimationFrame(loop);
+  requestAnimationFrame(loop); if (mode === 'load') { last = now; return; }   // nothing is drawn behind the loading cover: each picture there would hold up what is being made ready
   { const off = mode !== 'play' || P.walk || CR.busy; if (boostEl.hidden !== off) boostEl.hidden = off; if (pauseEl.hidden !== (mode !== 'play' && mode !== 'pause')) pauseEl.hidden = !pauseEl.hidden;
     // the boost button is its own gauge: a ring that fills with coffee, bright once it is full, running down while it lasts
     if (!off) { const g = Math.round((boost > 0 ? boost / 4.5 : gauge) * 100), c = boost > 0 ? 'on' : gauge >= 1 ? 'full' : ''; if (g !== boostEl.g) { boostEl.g = g; boostEl.style.setProperty('--g', g + '%'); } if (c !== boostEl.c) { boostEl.c = c; boostEl.classList.toggle('on', c === 'on'); boostEl.classList.toggle('full', c === 'full'); } }
