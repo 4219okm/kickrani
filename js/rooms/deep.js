@@ -10,7 +10,7 @@
      d.S  what is always there (walls, ceiling, columns, cars): the cafe street's wall layers (KIT.W), tones, the room's own picture (ART)
      d.N  the same, only close by (small things)      d.F  the floor (KIT.G layers)      d.X  light laid over it (additive)
    Kinds of face, added to the layer: 0 lit by the lamps, GLOSS lacquer and steel (lamps glide over it), LIT shines by itself in its own colour,
-   TUBE a lamp (eight times its colour); ART: a part of the room's picture (uv from S.pic(name)), + LIT / GLOSS as before */
+   TUBE a lamp (eight times its colour); on a floor GLOSS is smooth stone in slabs; ART: a part of the room's picture (uv from S.pic(name)), + LIT / GLOSS as before */
 import * as THREE from 'three';
 import * as BEND from '../bend.js';
 import { KIT } from '../promenade.js';
@@ -85,7 +85,8 @@ float lampAt( vec2 p, float b ){ float s = 0.; for ( int i = 0; i < 3; i ++ ) { 
 	if ( kd > 3.5 ) { al *= texture2D( uArt, vTx.xy ).rgb; kd -= 4.; } else al *= texture( tA, vec3( vTx.xy, ly ) ).rgb * uAvg[ int( ly ) ];
 	{ float hl = length( hd ), sp = pow( smoothstep( .66, 1., dot( hd, uHv ) / hl ), 2.2 ) * smoothstep( 1., 7., hl ), hc = max( 0., .18 - .82 * dot( hd, vN ) / hl ); vec3 li = vLit.rgb * aw + uDay * ( 1. - vColor.a ) + vec3( 1., .95, .85 ) * ( uHead.w * sp * hc / ( 1. + hl * hl * .012 ) * smoothstep( 0., 2., -hd.z ) );
 	diffuseColor.rgb = kd > .5 && kd < 2.5 ? al * ( kd > 1.5 ? 8. * aw : 1. ) : al * li; }
-${kind === 'floor' ? `	{ float n1 = vn( vec2( vCP.x, u0 ) * .55 ), n2 = vn( vec2( vCP.x, u0 ) * 2.7 + 7. ); vec3 rv = normalize( vFogRay ); float F = .035 + .965 * pow( 1. - clamp( - rv.y, 0., 1. ), 4.6 );
+${kind === 'floor' ? `	if ( kd > 2.5 ) { vec2 s = vec2( vCP.x + .6, u0 ) / 1.2, g = abs( fract( s ) - .5 ); float far = smoothstep( 34., 12., length( hd ) ); diffuseColor.rgb = vLit.rgb * mix( diffuseColor.rgb / max( vLit.rgb, vec3( .02 ) ), vColor.rgb * uAvg[ int( ly ) ], .8 ) * ( .86 + .28 * h2( floor( s ) ) ) * ( 1. - .42 * far * smoothstep( .485, .496, max( g.x, g.y ) ) ); }   // GLOSS on a floor: smooth slabs of 1.2 m
+	{ float n1 = vn( vec2( vCP.x, u0 ) * .55 ), n2 = vn( vec2( vCP.x, u0 ) * 2.7 + 7. ); vec3 rv = normalize( vFogRay ); float F = .035 + .965 * pow( 1. - clamp( - rv.y, 0., 1. ), 4.6 );
 	float gl = vLit.w < .5 ? vLit.w * 2. * ( .72 + .4 * n1 ) : mix( .22 + .3 * n1, 1., smoothstep( .47, .56, n1 * .7 + n2 * .3 + ( vLit.w - .75 ) * 1.6 ) );   // up to .5: evenly polished; above: puddles on a duller floor
 	if ( vLit.w >= .5 ) diffuseColor.rgb *= 1. - .45 * smoothstep( .4, .56, n1 * .7 + n2 * .3 + ( vLit.w - .75 ) * 1.6 );
 	vec2 q = vCP.xz - uHead.xz - vec2( 0., .35 ); float up = clamp( 1. - ( uHead.y - vCP.y - .9 ) * .55, 0., 1. ); diffuseColor.rgb *= 1. - .72 * up * exp( - q.x * q.x * 9. - q.y * q.y * 2.6 );
