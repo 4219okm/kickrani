@@ -16,6 +16,8 @@ vec3 phSky( vec3 d, vec3 s ){
 	if ( phK.y > .003 ) c = mix( c, phPic( phB, u, el, phEl.y, phEl.w ), phK.y );
 	if ( phK.z > .003 ) c = mix( c, phPic( phO, u, el, 35., 35. ), phK.z );
 	c = mix( c, dot( c, vec3( .3, .5, .2 ) ) * vec3( .055, .075, .15 ), phDark ) * phTint;
+	// clouds and blue held apart from the glare round the sun, as an eye does it; not under grey cloud, not by night
+	{ float l = max( dot( c, vec3( .3, .5, .2 ) ), .001 ), w = ( 1. - phDark ) * ( 1. - phK.z ); c = max( mix( vec3( l ), c, 1. + .4 * w ), 0. ) * mix( 1., .85, w ) * pow( clamp( l / 1.3, .04, 1.6 ), .3 * w ); }
 	return mix( c, phFog, smoothstep( .11, -.012, d.y ) * phK.w );
 }`;
 export const PHOTO_USE = 'if ( phK.x > .003 ) c = mix( c, phSky( direction, normalize( vSunDirection ) ), phK.x );';

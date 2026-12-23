@@ -2297,7 +2297,7 @@ let envTex = null, weatherK = { rain: 0, cloud: .15 }, indoorK = 0, probeT = 0;
 // the light of the rooms (js/rooms.js mood): dimK how much of the day is shut out where the rider is, eyeK how far their eyes have got used to it. The eyes come
 // after: dark at first on the way in, and out again into a day that is all white for a moment
 let dimK = 0, eyeK = 0, MOOD = null, glossK = 0;   // glossK: how much a room's polished floor or wet stone mirrors what stands on it (mood.gloss; the film pass draws it: js/gfx.js wetK)
-const _c3 = new THREE.Color(), AMBK = .5, RAYK = .45;   // AMBK: mean sky radiance as a share of the horizon colour
+const _c3 = new THREE.Color(), AMBK = .5, RAYK = .14;   // AMBK: mean sky radiance as a share of the horizon colour
 // the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
 // given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
 // stall of seconds on a phone, on the first lap and partly on the second, until every variant was cached)

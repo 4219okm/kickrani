@@ -362,7 +362,7 @@ export class Post {
       void main(){
         vec2 d = ( vUv - sunUV ) * vec2( aspect, 1. ); float r2 = dot( d, d );
         float open = clamp( 1. - texture2D( tScene, vUv ).a, 0., 1. );   // glows and sprites stack the scene's alpha past 1: never a negative shaft
-        gl_FragColor = vec4( open * ( exp( -r2 * 5. ) * .24 + exp( -r2 * 40. ) ) );
+        gl_FragColor = vec4( open * ( exp( -r2 * 14. ) * .1 + exp( -r2 * 60. ) ) );
       }`);
     this.rayBlur = mat({ tIn: { value: null }, sunUV: { value: new THREE.Vector2() }, uStep: { value: 1 } }, `uniform sampler2D tIn; uniform vec2 sunUV; uniform float uStep; varying vec2 vUv;
       void main(){
