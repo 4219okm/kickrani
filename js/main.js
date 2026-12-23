@@ -33,7 +33,7 @@ import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity, PLACES } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom, learn } from './i18n.js';
-import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { standable } from './roomplan.js';
+import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { standable, hourAt } from './roomplan.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
@@ -137,14 +137,16 @@ function dayT(d) {
   const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
 }
+const _hr = [0, 0];
 function dayState(d) {
   if (skyP) return SKY.skyState(skyP, bends() ? bends().slow(d) * 57.2958 : SKY.headingAt(d, CO.COURSE));
-  let t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
+  const h = CO.roomsOn() && window.__tod === undefined ? hourAt(d, LOOP, _hr) : null;   // the rooms have hours of their own
+  let t = h ? h[0] % 1 : window.__tod ?? dayT(d); // __tod: dev override of the time of day
   if (AIR.k) t = lerp(t, .27, smooth(clamp((AIR.h - 40) / 620, 0, 1)));   // from the sky the town lies in full daylight; down among the buildings the ride's own hour has come
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
   const a = DAY[i], b = DAY[i + 1], f = smooth((t - a[0]) / (b[0] - a[0]));
   const col = (x, y) => tmpC1.set(x).lerp(tmpC2.set(y), f).getHex();
-  return { t, el: lerp(a[1], b[1], f), az: lerp(a[2], b[2], f), sunCol: col(a[3], b[3]), sunI: lerp(a[4], b[4], f), hemiI: lerp(a[5], b[5], f), fog: col(a[6], b[6]), envI: lerp(a[7], b[7], f), expo: lerp(a[8], b[8], f) };
+  return { t, el: lerp(a[1], b[1], f), az: h ? h[1] : lerp(a[2], b[2], f), sunCol: col(a[3], b[3]), sunI: lerp(a[4], b[4], f), hemiI: lerp(a[5], b[5], f), fog: col(a[6], b[6]), envI: lerp(a[7], b[7], f), expo: lerp(a[8], b[8], f) };
 }
 const CLK = [[0, 7.5], [.38, 12.5], [.55, 17], [.64, 19], [.70, 20.3], [.78, 23], [.92, 28.5], [.97, 30.3], [1, 31.5]];
 const clockText = t => { let i = 0; while (i < CLK.length - 2 && CLK[i + 1][0] <= t) i++; const a = CLK[i], b = CLK[i + 1]; const hrs = lerp(a[1], b[1], (t - a[0]) / (b[0] - a[0])) % 24; const h = Math.floor(hrs), m = Math.floor((hrs % 1) * 60); return `${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`; };
