@@ -20,7 +20,7 @@ export function makeFlow(scene, n) {
       float flip = mix( 1., .35 + .65 * abs( sin( t * 5. + seed.x * 30. ) ), isLeaf );
       p += side * position.x * w * flip + vec3( 0., 0., 1. ) * position.y * l;
       vec3 c = isLeaf > .5 ? mix( vec3( .20, .34, .08 ), vec3( .62, .50, .14 ), seed.y ) : vec3( .92, .9, .84 );
-      float near = smoothstep( ${L - 5}., 26., -z ) * smoothstep( 5., 1.5, z );
+      float near = smoothstep( ${L - 5}., 26., -z ) * smoothstep( 5., 1.5, z ) * smoothstep( 2., 4.2, distance( cameraPosition, p ) );   // a speck right before the lens would be a pale blot over the road
       vC = vec4( c, near * ( isLeaf > .5 ? .95 : .5 ) * clamp( w * 2.4 / ( w + pull * .28 ), .22, 1. ) ); vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
     }`,
     fragmentShader: `uniform vec3 light; uniform float k; varying vec2 vUv; varying vec4 vC;

@@ -73,11 +73,24 @@ test('tancheonMemory: riding the trail and the loop by turns does not pile up sh
 test('confluenceDeckIsTrailSized: the crossing keeps its own scale and its deck is about 5.4 m wide', () => withGame(async p => {
   const r = await p.evaluate(() => {
     __K.setAuto(true); __K.startMission('T1'); __K.sim(4.5); const T = __K.THREE, out = [];
-    __K.scene.traverse(o => { if (o.isMesh && o.material.color && o.material.color.getHexString() === '8a6a4c') {
+    __K.scene.traverse(o => { if (o.isMesh && o.name === 'planks') {
       o.updateWorldMatrix(true, false); const b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3());
       out.push({ w: +s.x.toFixed(1), l: +s.z.toFixed(1), parentScale: o.parent.scale.toArray() }); } });
     return out;
   });
   assert.ok(r.length >= 1, 'a deck: ' + JSON.stringify(r));
   for (const d of r) { assert.ok(d.w < 7 && d.l < 30, JSON.stringify(d)); assert.deepEqual(d.parentScale, [1, 1, 1]); }
+}));
+// the valley is made of a few lengths laid end to end (js/riverside.js): any two must fit, the trail must be level ground, and what stands on the bank must stand on it
+test('valleyFitsTogether: every length of the valley meets the next without a step, the trail is level, and the deer stand on the ground', () => withGame(async (p, errors) => {
+  const r = await p.evaluate(async () => {
+    const RV = await import('./js/riverside.js'), kinds = [0, 1, 2, 3, 4, 5, 6, 7].map(RV.kindAt).concat([RV.mouthKind(8), RV.mouthKind(34)]), end = (K, d) => { const o = []; for (let u = -40; u <= 110; u += .5) o.push(RV.height(K, u, d)); return o; }, a = end(kinds[0], 0);
+    let step = 0, level = 0, twice = 0; for (const K of kinds) for (const d of [0, RV.L]) end(K, d).forEach((y, i) => { step = Math.max(step, Math.abs(y - a[i])); });
+    for (const K of kinds.slice(0, 8)) for (let d = 0; d <= RV.L; d += 4) for (let u = -5.9; u <= 2.5; u += .7) level = Math.max(level, Math.abs(RV.height(K, u, d)));
+    for (let k = -3; k < 60; k++) if (RV.kindAt(k) === RV.kindAt(k + 1)) twice++;
+    __K.startMission('T3'); __K.sim(1); const deer = __K.dynList.filter(o => o.t === 'deer').map(o => +(o.g.position.y - RV.groundAt(o.g.position.x - __K.CO.px(o.d), o.d)).toFixed(3)), lens = __K.scenery.filter(o => o.userData.tan && o.userData.span === RV.L).length;
+    return { step, level, twice, deer, lens };
+  });
+  assert.ok(r.step < 1e-6, 'a step of ' + r.step); assert.ok(r.level < .05, 'the trail lies ' + r.level); assert.equal(r.twice, 0);
+  assert.ok(r.deer.length && r.deer.every(y => y === 0), r.deer.join()); assert.ok(r.lens >= 5, r.lens + ' lengths laid out'); assert.deepEqual(errors, []);
 }));

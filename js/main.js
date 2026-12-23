@@ -79,7 +79,9 @@ const ZONES = CO.ZONES;
 const LOOP = CO.LOOP;
 // where the drawn way bends and climbs (js/bend.js): the roads; the square, the footbridge, the store and the stream trail have bends of their own
 const ROADS = new BEND.Way([[860, 1790], [2240, 4200], [4880, CO.S(-190)]], LOOP);
-const bends = () => CO.COURSE === 'pangyo' && !AIR.k ? ROADS : null;
+// the 탄천 runs as it does on the map: its real bearing by the metre, smoothed, with a slight sway where it is straight
+const TANWAY = new BEND.Way([], 6400, { head: TW.bearing, climb: d => .007 * Math.sin(d / 97) + .004 * Math.sin(d / 41 + 1) });
+const bends = () => AIR.k ? null : CO.COURSE === 'pangyo' ? ROADS : TANWAY;
 // the list starts where the ride does (판교역 exit 1), its distances counted from there
 const wayAt = z => { if (CO.COURSE !== 'pangyo') return z.at; const v = (z.at + CO.INTRO) % LOOP; return v > LOOP - 200 ? 0 : v; };
 const renderRoute = () => { $('route').innerHTML = ZONES.map((z, i) => [wayAt(z), i, z]).sort((a, b) => a[0] - b[0]).map(([d, i, z]) => `<li id="z${i}"><b>${L(z.name)}</b>${(d / 1000).toFixed(1)}km</li>`).join(''); }; renderRoute();
@@ -913,7 +915,7 @@ function spawnShopper(z) {
 }
 // obstacles on the course when it leaves the road: walkers, joggers, shoppers, kiosks, delivery bikes on the sidewalk
 let sz = SP;   // where the spawners put things: the far end, or nearer while a ride's opening is laid out (prefill)
-const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
+const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return TW.active() ? TW.footing(x, dist - z) : CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
@@ -1435,7 +1437,7 @@ function autoTo(vx, dt) {
 // cruising speed at distance d: the base pace grows with distance; off-road sections ease it instead of braking hard
 // (their cap grows with the base speed, is read far enough ahead to start slowing early, and is approached gently)
 // how hard the way ahead turns under the rider, m/s² (right positive): the drawn bends of the roads and the course's own swings
-const sideG = d => { const k = CO.segAt(d).kind; return speed * speed * ((bends() ? ROADS.curve(d) : 0) + (k === 'road' || k === 'park' || k === 'trail' || k === 'walk' ? clamp((CO.slopeX(d + 5) - CO.slopeX(d - 5)) / 10, -.012, .012) : 0)); };
+const sideG = d => { const k = CO.segAt(d).kind; return speed * speed * ((bends() ? bends().curve(d) : 0) + (k === 'road' || k === 'park' || k === 'trail' || k === 'walk' ? clamp((CO.slopeX(d + 5) - CO.slopeX(d - 5)) / 10, -.012, .012) : 0)); };
 function cruise(d, v) {
   const base = clamp(24 + d * .003, 24, 42), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
   return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
@@ -1924,7 +1926,7 @@ function updateLook(dt, rdt) {
   const el = THREE.MathUtils.degToRad(ds.el), az = THREE.MathUtils.degToRad(ds.az);
   if (ds.dir) sunDir.fromArray(ds.dir); else sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
   // on a bend the rider turns and the sky stays: the sun and the picture round it swing the other way
-  const turn = bends() ? ROADS.heading(dist) : 0; if (turn) sunDir.applyAxisAngle(_up, turn);
+  const turn = bends() ? bends().heading(dist) : 0; if (turn) sunDir.applyAxisAngle(_up, turn);
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
   SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
@@ -2017,6 +2019,7 @@ function updateParticles(dt) {
   const mtx = new THREE.Matrix4();
   for (let i = 0; i < SL_N; i++) {
     const d = slData[i]; d.z += (speed * 2.4) * dt; if (d.z > 12) { d.z = fxRnd(-100, -60); d.x = P.x + fxRnd(-14, 14); d.y = P.gy + fxRnd(.3, 8); if (Math.abs(d.x - P.x) < 2.2 && d.y - P.gy < 2.6) d.x += 4 * Math.sign(d.x - P.x || 1); }
+    if (d.z > -8 && Math.hypot(d.x - cam.position.x, d.y - cam.position.y) < 1.8) d.x += 3.6 * Math.sign(d.x - cam.position.x || 1);   // right before the lens a streak would be a pale blot over the road
     mtx.makeRotationX(-Math.PI / 2); mtx.setPosition(d.x, d.y, d.z); speedLines.setMatrixAt(i, mtx);
   }
   speedLines.instanceMatrix.needsUpdate = true; speedLines.visible = sl > .01;
@@ -2049,9 +2052,9 @@ function initWheels() {
 function wheelFx(dt, look) {
   if (!WFX) return;
   const D = dist + viewZ, dz = D - wfxD; wfxD = D; if (Math.abs(dz) > 8) WFX.clear();
-  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.trail ? [.66, .57, .43] : sg.pl || sg.cafe ? [.74, .73, .71] : [.58, .57, .55];
+  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.trail && !TW.active() ? [.66, .57, .43] : sg.pl || sg.cafe ? [.74, .73, .71] : [.58, .57, .55];
   WFX.tick({ x: P.x + Math.sin(P.yaw) * .445, z: viewZ + Math.cos(P.yaw) * .445, y: CO.py(dist - .4), dz: Math.abs(dz) > 8 ? 0 : dz, dt, on: mode === 'play' && !P.walk && !CR.busy && speed > 2, air: P.air, boost: boost > 0, speed, wet, night: look.nightK,
-    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.trail ? .9 : .3 });
+    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.trail && !TW.active() ? .9 : .3 });
 }
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
@@ -2546,7 +2549,7 @@ function drawFrame(dt, rdt) {
   STREAM.tick(dist + viewZ, T, mode === 'play' ? dt : rdt, sun, mode === 'play');
   speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
-  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK), indoorK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
+  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK) * (1 - .5 * look.nightK), indoorK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
   FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
@@ -2558,7 +2561,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -2578,7 +2581,7 @@ LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem,
 CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
-  get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },
+  get dist() { return dist; }, get viewDist() { return dist + viewZ; }, get dyn() { return dyn; }, get far() { return far; }, mob: MOB,
   get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, flash: v => { flash = Math.max(flash, v); } });
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);

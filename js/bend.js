@@ -8,11 +8,13 @@ export const CELL = 8, BACK = 40, NODES = (REACH + 20 + BACK) / CELL;
 const STEP = 10, TAU = Math.PI * 2, ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 // parts: [d0, d1, lateral, vertical]: where the way may bend and how strongly (1: the full swing); loop: the length of a lap
 export class Way {
+  // o.head, o.climb: the bearing (rad) and the grade by the metre, given as they are instead
   constructor(parts, loop, o = {}) {
     const { turn = .23, wave = 500, grade = .036, roll = 640, ease = 130 } = o, n = Math.ceil(loop / STEP);
     this.loop = loop; this.n = n; this.step = loop / n; this.H = new Float64Array(n + 1); this.V = new Float64Array(n + 1);
     for (let i = 0; i < n; i++) { const d = i * this.step; for (const [a, b, k = 1, kv = k] of parts) { if (d <= a || d >= b) continue; const L = b - a, u = d - a, e = Math.min(ease, L * .35), w = ss(u / e) * ss((b - d) / e), W = L / Math.max(1, Math.round(L / wave)), G = L / Math.max(1, Math.round(L / roll)), s = Math.round(a / 7) % 2 ? 1 : -1;
       this.H[i] += k * w * turn * s * (Math.sin(TAU * u / W) + .34 * Math.sin(TAU * u / W * 2.3 + 1)); this.V[i] += kv * w * grade * (Math.sin(TAU * u / G + 2.1) + .3 * Math.sin(TAU * u / G * 2.6)); } }
+    if (o.head) for (let i = 0; i < n; i++) { this.H[i] = o.head(i * this.step); this.V[i] = o.climb ? o.climb(i * this.step) : 0; }
     this.H[n] = this.H[0]; this.V[n] = this.V[0];
     const int = a => { const r = new Float64Array(n + 1); for (let i = 0; i < n; i++) r[i + 1] = r[i] + (a[i] + a[i + 1]) / 2 * this.step; return r; }; this.X = int(this.H); this.Y = int(this.V);
   }

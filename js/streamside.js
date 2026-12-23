@@ -17,8 +17,8 @@ let MOB = false, SRC = null, M = null, ROOT = null, LIFE = null;
 export function init(o) { MOB = o.mob; SRC = o; }
 
 /* ---------- solid things in plain colours, all drawn as one ---------- */
-const col = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
-class Solid {
+export const col = (hex, k = 1) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
+export class Solid {
   constructor() { this.p = []; this.n = []; this.c = []; this.i = []; }
   quad(a, b, c, d, n, k) { const o = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); for (let j = 0; j < 4; j++) { this.n.push(...n); this.c.push(...k); } this.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   box(x, y0, y1, z, hw, hd, k, ux = 1, uz = 0, bottom = false) {
@@ -87,25 +87,27 @@ function materials() {
   };
   const willow = C.leaves[1].clone(); willow.onBeforeCompile = C.leaves[1].onBeforeCompile; willow.customProgramCacheKey = C.leaves[1].customProgramCacheKey; willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
   return {
+    cherry: () => leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xfff4f6, 1.02),   // made when it is asked for
     ground, trail, willow, blossom: leaf([['color', '#e2587f'], ['color-dodge', '#a8989c'], ['screen', '#4a2a36']], 0xffd6de, 1), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
-    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: .85 }), water: waterMat(T.pebble), bird: birdMat(), sign: signMat(), mist: mistMat()
+    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: .85 }), water: waterMat(T.pebble), peb: T.pebble, bird: birdMat(), sign: signMat(), mist: mistMat()
   };
 }
 /* The stream: a shallow bed of stones seen through it, the sky, the sun and the green banks lying on it, broken where it runs over stones.
    uv: metres from its middle, metres along it; aS: half its width, how rough it runs, how much foam */
 const WU = { uSunC: { value: new THREE.Color(1, .9, .7) } };
-function waterMat(peb) {
+// river: the wide 탄천 (riverside.js) instead: { far: how the far bank stands, in GLSL: float farTop(d along, run across) }
+export function waterMat(peb, river) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .16, metalness: 0, envMapIntensity: 0, emissive: 0xffffff });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, PZ.uniforms, WU, { uT: C.wind, tPeb: { value: peb } });
+    Object.assign(sh.uniforms, PZ.uniforms, WU, { uT: C.wind, tPeb: { value: peb } }, river ? river.uniforms : {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aS; varying vec3 vWP, vS; varying vec2 vRU;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRU = uv; vS = aS; vWP = ( modelMatrix * vec4( position, 1. ) ).xyz;');
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP, vS; varying vec2 vRU; uniform float uDay, uNight, uT; uniform vec3 uHaze, uZen, uSun, uSunC; uniform sampler2D tPeb;
 float wh( vec2 p ) { p = fract( p * vec2( .1031, .1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 float wn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( wh( i ), wh( i + vec2( 1., 0. ) ), f.x ), mix( wh( i + vec2( 0., 1. ) ), wh( i + 1. ), f.x ), f.y ); }
-float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) * uT ) * .55 + wn( p * vec2( 2.1, 1.3 ) + vec2( -.2, 1.1 ) * uT ) * ( .12 + .3 * r ) + wn( p * vec2( 6.1, 3.7 ) + vec2( .3, 2.6 ) * uT ) * ( .035 + .26 * r ); }`)
-      .replace('#include <map_fragment>', `float wd = length( vWP - cameraPosition ), rf = vS.y, w0 = wv( vRU, rf ), wk = ( .4 + 1.1 * rf ) / ( 1. + wd * .03 );
+float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) * uT ) * .55 + wn( p * vec2( 2.1, 1.3 ) + vec2( -.2, 1.1 ) * uT ) * ( .12 + .3 * r ) + wn( p * vec2( 6.1, 3.7 ) + vec2( .3, 2.6 ) * uT ) * ( .035 + .26 * r ); }${river ? river.pars : ''}`)
+      .replace('#include <map_fragment>', `float wd = length( vWP - cameraPosition ), rf = vS.y, w0 = wv( vRU, rf ), wk = ( .4 + 1.1 * rf ) / ( 1. + wd * ${river ? '.06' : '.03'} )${river ? ' * .62' : ''};
 	vec3 wN = normalize( vec3( ( w0 - wv( vRU + vec2( .1, 0. ), rf ) ) * 1.5 * wk, 1., ( wv( vRU + vec2( 0., .1 ), rf ) - w0 ) * 1.5 * wk ) ), wV = normalize( vWP - cameraPosition );
 	float edge = clamp( 1. - abs( vRU.x ) / vS.x, 0., 1. ), deep = 1. - exp( -edge * vS.x * .55 );
 	vec3 bed = texture2D( tPeb, vRU / 2.3 + wN.xz * .35 + wV.xz * .12 ).rgb; bed = mix( bed * vec3( .62, .6, .42 ), bed * vec3( .16, .2, .1 ) + vec3( .008, .016, .008 ), deep );
@@ -118,12 +120,12 @@ float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) *
 	float run = ( R.x > 0. ? vS.x - vRU.x : vS.x + vRU.x ) * hz / max( abs( R.x ), .035 ), top = ( 1.6 + 3.4 * wn( vec2( vRU.y * .22, R.x > 0. ? 3. : 9. ) ) ) / ( run + 1.6 );
 	vec3 bank = mix( vec3( .045, .07, .016 ), vec3( .1, .135, .035 ), wn( vRU * vec2( .3, 1.4 ) ) ) * ( uDay * 1.6 + .03 ) + uHaze * .04;
 	sky = mix( bank, sky, smoothstep( top * .62, top * 1.05, el + ( w0 - .5 ) * .05 ) );
-	vec2 gq = vRU * vec2( 13., 8. ) + uT * vec2( .6, 3.4 ), gc = floor( gq ), gu = fract( gq ) - .5; vec2 gt = vec2( wh( gc ), wh( gc + 17.3 ) ) - .5;
+${river ? river.sky : ''}	vec2 gq = vRU * vec2( 13., 8. ) + uT * vec2( .6, 3.4 ), gc = floor( gq ), gu = fract( gq ) - .5; vec2 gt = vec2( wh( gc ), wh( gc + 17.3 ) ) - .5;
 	float gd = max( dot( reflect( wV, normalize( vec3( gt.x * .34, 1., gt.y * .34 ) ) ), uSun ), 0. ), gl = mix( smoothstep( .996, .9995, gd ) * smoothstep( .3, .02, dot( gu, gu ) * 1.6 ) * smoothstep( 1.5, 9., wd ), .09 * pow( gd, 60. ), smoothstep( 30., 80., wd ) );
 	totalEmissiveRadiance = sky * wF + uSunC * gl * 4. * uDay * ( 1. - fo ) + vec3( .9, .7, .45 ) * uNight * wF * .012; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .9, fo );');
   };
-  m.customProgramCacheKey = () => 'streamwater'; return m;
+  m.customProgramCacheKey = () => river ? 'riverwater' : 'streamwater'; return m;
 }
 // a bird: its wings (aW: how far out) beat as hard as aF says, or lie folded along the body
 function birdMat() {
@@ -283,7 +285,7 @@ function plants(out, r) {
   }
 }
 // a willow: a short leaning stem, boughs that rise and arch over, and from them long curtains of leaves hanging to near the ground
-function willowGeo(r) {
+export function willowGeo(r) {
   const wood = new Solid(), P = [], N = [], U = [], K = [], I = [], bark = [.15, .115, .085], D = SCAN.data, cards = D ? D.cards.near : null; wood.tube([[0, -.4, 0], [.12, 1.1, .05], [.3, 2.3, .02], [.38, 3.1, -.1]], [.34, .27, .24, .2], bark, 8);
   const NB = 13; for (let b = 0; b < NB; b++) {
     const a = b * 2.39996 + r() * .5, reach = 1.6 + r() * 2.5, hi = 5.4 + r() * 2, bx = Math.cos(a), bz = Math.sin(a), pts = [], n = MOB ? 4 : 6; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([.38 + bx * reach * Math.pow(t, 1.15), 2.8 + (hi - 2.8) * Math.sin(t * 2.05) / .99, -.1 + bz * reach * Math.pow(t, 1.15)]); } wood.tube(pts, pts.map((_, i) => .11 * (1 - i / (n + 1)) + .012), bark, MOB ? 3 : 4);
@@ -337,7 +339,7 @@ function skyline(out) {
 }
 
 /* ---------- life: ducks and herons on the water, people on the bridges and the upper walk ---------- */
-function birdGeo(heron) {
+export function birdGeo(heron) {
   const s = new Solid(), W = [], ball = (x, y, z, rx, ry, rz, k, a = 8, b = 6) => { const g = new THREE.SphereGeometry(1, a, b), o = s.p.length / 3, P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { s.p.push(x + P.getX(i) * rx, y + P.getY(i) * ry, z + P.getZ(i) * rz); const n = new THREE.Vector3(N.getX(i) / rx, N.getY(i) / ry, N.getZ(i) / rz).normalize(); s.n.push(n.x, n.y, n.z); s.c.push(...k); } for (const i of g.index.array) s.i.push(i + o); };
   const wing = (span, y, z, ch, k, tip) => { while (W.length < s.p.length / 3) W.push(0); for (const e of [-1, 1]) { const pt = [0, .5, 1], o = s.p.length / 3; for (const t of pt) for (const f of [0, 1]) { s.p.push(e * (.06 + span * t), y + .02, z + (f ? ch * (1 - t * .45) : -ch * .25 + t * ch * .35)); s.n.push(0, 1, 0); s.c.push(...(t === 1 ? tip : k)); W.push(span * t * t + .002); } for (let i = 0; i < 2; i++) s.i.push(o + i * 2, o + i * 2 + 1, o + i * 2 + 3, o + i * 2, o + i * 2 + 3, o + i * 2 + 2); } };
   if (heron) {   // white, on long dark legs; it looks toward -z
@@ -394,6 +396,8 @@ function build() {
   for (const f of [groundMeshes, trails, waterMesh, built, stones, plants, bushes, skyline, life]) run(f);
   return g;
 }
+export const materialsOf = () => { warm(); return M; };   // lent to the 탄천 valley (riverside.js)
+export const sunOn = sun => { WU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity); };
 export const warm = () => ROOT || (ROOT = build());   // made at load, once the trees' pictures are there
 export function pieces() {
   const P = [{ d: A, make: () => { warm(); settle(); return { g: ROOT, d0: A }; } }];
