@@ -2217,7 +2217,7 @@ function addReflections(g) {
 let envTex = null, weatherK = { rain: 0, cloud: .15 }, indoorK = 0, probeT = 0;
 // the light of the rooms (js/rooms.js mood): dimK how much of the day is shut out where the rider is, eyeK how far their eyes have got used to it. The eyes come
 // after: dark at first on the way in, and out again into a day that is all white for a moment
-let dimK = 0, eyeK = 0, MOOD = null;
+let dimK = 0, eyeK = 0, MOOD = null, glossK = 0;   // glossK: how much a room's polished floor or wet stone mirrors what stands on it (mood.gloss; the film pass draws it: js/gfx.js wetK)
 const _c3 = new THREE.Color(), AMBK = .5, RAYK = .45;   // AMBK: mean sky radiance as a share of the horizon colour
 // the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
 // given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
@@ -2273,7 +2273,7 @@ function updateLook(dt, rdt) {
     tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.42, .12, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
   indoorK += ((P.indoor && !CO.roomAt(dist) ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
-  const md = CO.roomsOn() && !AIR.k ? RM.moodAt(dist + 3) : null; if (md) MOOD = md; dimK = md ? lerp(dimK, md.k, Math.min(1, rdt * 14)) : Math.max(0, dimK - rdt * 7); eyeK += ((md ? md.k : 0) - eyeK) * Math.min(1, rdt * (md && md.k > eyeK ? 2.6 : 1.9));
+  const md = CO.roomsOn() && !AIR.k ? RM.moodAt(dist + 3) : null; if (md) MOOD = md; glossK += ((md && md.gloss || 0) - glossK) * Math.min(1, rdt * 6); dimK = md ? lerp(dimK, md.k, Math.min(1, rdt * 14)) : Math.max(0, dimK - rdt * 7); eyeK += ((md ? md.k : 0) - eyeK) * Math.min(1, rdt * (md && md.k > eyeK ? 2.6 : 1.9));
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
@@ -2986,7 +2986,7 @@ function drawFrame(dt, rdt) {
   STREAM.tick(dist + viewZ, T, mode === 'play' ? dt : rdt, sun, mode === 'play');
   speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
-  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK) * (1 - .5 * look.nightK), indoorK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
+  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK) * (1 - .5 * look.nightK), indoorK, glossK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
   FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
