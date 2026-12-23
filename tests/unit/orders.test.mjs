@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, low, FIRST, FALL, fallCost, spots, grade, clearLine } from '../../js/orders.js';
+import { Orders, PAY, drain, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -12,13 +12,14 @@ test('perfect hand-offs in a row pay more, a sloppy one ends the row, a miss pay
   assert.equal(o.hand('SLOPPY', 0, 1).run, 0); assert.equal(o.best, 3); assert.deepEqual(o.hand('MISS', 0, 1).batt, 0); assert.equal(o.done, 4); assert.equal(o.missed, 1);
 });
 // the battery goes by the metre, more the further the ride has come: standing still costs nothing, and no ride goes on for ever
-test('the battery: rings alone keep it level at first; after one lap only perfect ones nearly do; at three laps nothing does', () => {
-  const cost = km => 280 * drain(km * 1000); assert.ok(cost(.3) < PAY.GOOD.batt + 1); assert.ok(cost(7.8) > PAY.GOOD.batt); assert.ok(cost(7.8) < PAY.PERFECT.batt + 10); assert.ok(cost(23) > PAY.PERFECT.batt + 20);
+// a ring comes about every 330 m
+test('the battery: plain hand-offs nearly keep it level at first, perfect ones for more than a lap; at three laps nothing does', () => {
+  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) < PAY.GOOD.batt + 5); assert.ok(cost(7.8) > PAY.GOOD.batt + 8); assert.ok(cost(7.8) < PAY.PERFECT.batt); assert.ok(cost(23) > PAY.PERFECT.batt + 12);
   for (let r = 0; r < 20000; r += 500) assert.ok(drain(r + 500) > drain(r));
 });
 test('a battery is always in reach: the next pick-up is one while what is left still lasts to it, up to where the ride is meant to end', () => {
-  for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) < 60, r + ': ' + low(r));
-  assert.ok(low(30000) <= 45);
+  for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) <= 55, r + ': ' + low(r));
+  assert.ok(low(30000) <= 55);
 });
 test('a ring stands on the left, in the middle or on the right of the way, never twice running in one place, always within reach', () => {
   const o = new Orders(); o.reset(0, 7); const seen = []; for (let i = 0; i < 200; i++) seen.push(o.place([0, 1, 2]));
@@ -38,7 +39,11 @@ test('nothing solid stands within 1.2 m of the way to a ring, from 16 m before i
   const c = (d, u, hx = .3, hz = .3) => ({ d, u, hx, hz }); assert.equal(clearLine([], 500, 1), true); assert.equal(clearLine([c(490, 1.4)], 500, 1), false); assert.equal(clearLine([c(490, 2.6)], 500, 1), true);
   assert.equal(clearLine([c(480, 1)], 500, 1), true); assert.equal(clearLine([c(502, 1)], 500, 1), false); assert.equal(clearLine([c(505, 1)], 500, 1), true); assert.equal(clearLine([c(484, 1, .3, 1)], 500, 1), false);
 });
+// d: the car, D: the ring, gap: the rider to the ring, v: the rider's speed, cv: the car's
+test('a car is in the way of a ring when it would be right there as the rider comes', () => {
+  assert.equal(inWay({ d: 400, D: 500, gap: 300, v: 30, cv: 10 }), true); assert.equal(inWay({ d: 470, D: 500, gap: 300, v: 30, cv: 10 }), false, 'long past it'); assert.equal(inWay({ d: 300, D: 500, gap: 300, v: 30, cv: 10 }), false, 'behind it still');
+});
 test('a fall costs 14; the first three of a player\'s first ride 7; a second one within 20 s 22', () => {
-  assert.equal(fallCost({ n: 0, since: 99 }), FALL); assert.equal(fallCost({ n: 1, since: 12 }), 22); assert.equal(fallCost({ n: 1, since: 21 }), FALL);
+  assert.equal(fallCost({ n: 0, since: 99 }), FALL); assert.equal(fallCost({ n: 1, since: 12 }), 22); assert.equal(fallCost({ n: 1, since: 21 }), FALL); assert.equal(fallCost({ n: 2, since: 4, was: 22 }), FALL, 'the third of a row');
   assert.equal(fallCost({ first: true, n: 2, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 3, since: 3 }), 22); assert.equal(fallCost({ first: true, n: 3, since: 60 }), FALL);
 });

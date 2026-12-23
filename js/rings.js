@@ -22,19 +22,20 @@ export function createRings(c) {
     ring.position.set(h.x, CO.py(D), c.dist - D); post.position.set(cx + side * (e + .35), CO.py(D) + (CO.segAt(D).way ? 0 : .16), c.dist - D);
     scene.add(ring, post); c.warm(ring); c.warm(post); return h;
   }
-  // a car ahead going the rider's way that they come up with somewhere between `from` and `to` metres on: {o, D, off}, off: the ring beside it
+  // a car ahead going the rider's way that they come up with somewhere between `from` and `to` metres on: {o, D, off}, off: the ring beside it.
+  // One in the kerb lane would stand in front of the safe ring: it moves over to the middle one (over)
   function car(from, to, speed, ok) {
     for (const o of c.dyn) {
       if (o.t !== 'car' || o.dead || o.hid || o.lc === 1 || o.cups || !(o.v > 0) || !CO.onRoad(c.dist - o.g.position.z)) continue;
       const z = -o.g.position.z, v = Math.max(speed, 22); if (z < 40 || o.v > v - 6) continue;
       const D = c.dist + z * v / (v - o.v); if (D < c.dist + from || D > c.dist + to || !ok(D) || !CO.onRoad(D - 60) || !CO.onRoad(D + 60) || !free(D).includes(2)) continue;
-      const side = o.x > 1 ? -1 : o.x < -1 ? 1 : -1, off = side * ((o.g.userData.w || 1.9) / 2 + .95); if (o.x + off > 1.9 || o.x + off < -CO.phw(D) + .45) continue;
-      return { o, D, off };
+      const over = o.x > 1; if (over && !c.spotFree(0, -z - 7, -z + 7, 1.2, 'solid')) continue;
+      return { o, D, over, off: (o.x < -1 ? 1 : -1) * ((o.g.userData.w || 1.9) / 2 + .95) };
     }
     return null;
   }
   // the ring beside car q.o: it goes along with it (follow, once a step). gone: the car is no longer there to follow
-  function beside(q) { const ring = HO.makeRing('car'); q.o.lc = 2; scene.add(ring); c.warm(ring); const r = { ...q, ring, judged: false, gone: false }; follow(r); return r; }
+  function beside(q) { const ring = HO.makeRing('car'); if (q.over) { q.o.tx = 0; q.o.lc = 1; q.o.blinkT = 0; } else q.o.lc = 2; scene.add(ring); c.warm(ring); const r = { ...q, ring, judged: false, gone: false }; follow(r); return r; }
   function follow(r) {
     const g = r.o.g, d = c.dist - g.position.z; r.z = g.position.z; if (r.o.dead || r.o.off || !c.dyn.includes(r.o) || !CO.onRoad(d)) { r.gone = true; r.ring.visible = false; return; }
     r.x = g.position.x + r.off; r.ring.position.set(r.x, CO.py(d), r.z); r.ring.visible = !r.judged;

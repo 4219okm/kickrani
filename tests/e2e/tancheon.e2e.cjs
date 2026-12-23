@@ -15,6 +15,20 @@ test('tancheonMissionsFinish: the auto-drive rides T1-T5 to their ends without a
   }
   assert.deepEqual(errors, []);
 }));
+// the three channels of T4 are as wide as the trail: whoever does not jump falls in, comes out on the far side and rides on (the mission can always be ended)
+test('splashIsCrossed: a rider who never jumps falls into each channel once and still gets to the end of T4', () => withGame(async p => {
+  const r = await p.evaluate(() => { const K = __K; K.setAuto(false); K.startMission('T4'); K.airDone(); let last = K.st.dist, stuck = 0, most = 0, wet = 0, f = 0; const hits = K.hitLog.length;
+    for (let i = 0; i < 1500 && K.run && !K.run.res; i++) { K.sim(.1); const d = K.st.dist; stuck = d - last < .05 ? stuck + .1 : 0; most = Math.max(most, stuck); last = d; if (K.run.falls > f) { f = K.run.falls; if (Math.abs(d - 3085) < 40) wet++; } }
+    return { state: K.run.state, falls: K.run.falls, wet, most: +most.toFixed(1), at: Math.round(last) }; });
+  assert.equal(r.state, 'done', JSON.stringify(r)); assert.ok(r.wet >= 1 && r.wet <= 3, JSON.stringify(r)); assert.ok(r.most < 2.5, JSON.stringify(r));
+}));
+// T2 and T5 have no customers to miss: their bronze has to be quicker than holding the middle of the trail and doing nothing else
+test('noMedalForTheMiddle: holding the middle of the trail to the end earns no medal', () => withGame(async p => {
+  for (const id of ['T2', 'T5']) {
+    const r = await p.evaluate(id => { const K = __K; K.setAuto(false); K.startMission(id); K.airDone(); for (let i = 0; i < 9000 && !K.run.res; i++) { K.P.x += Math.max(-.02, Math.min(.02, K.CO.px(K.st.dist) - K.P.x)); K.sim(1 / 60); } return { state: K.run.state, medal: K.run.res && K.run.res.medal, t: K.run.res && K.run.res.time }; }, id);
+    assert.equal(r.state, 'done', id + ' ' + JSON.stringify(r)); assert.equal(r.medal, null, id + ' ' + JSON.stringify(r));
+  }
+}));
 // a walker on the bike path ahead, the rider riding straight at the middle: the bell sends them 1.2 m aside, and passing them
 // clear of them is one more on the chain
 test('bellMovesWalkerAndChains: on a mission, a rung bell moves a walker aside and passing them is chain +1', () => withGame(async p => {
