@@ -24,6 +24,13 @@ const EN = {
   '판교 백화점': 'Pangyo Department Store', '1층 아트리움 관통': 'Straight through the atrium', '쇼핑객 주의': 'Mind the shoppers',
   '판교역로 횡단': 'Pangyoyeok-ro Crossing', '횡단보도 건너 차도 합류': 'Cross and rejoin the road',
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
+  // the places of the new course (js/roomplan.js) and the line under each name
+  '먹자골목 뒷길': 'Behind the Eateries', '좁은 골목': 'a narrow lane', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
+  '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '담장 골목': 'walled lanes', '전망 길': 'a view', '계단': 'steps',
+  '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
+  '공사장': 'Building Site', '관 속으로': 'through a pipe', '흙더미 도약': 'off the dirt heap', '짓다 만 건물': 'a half-built house', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
+  '공중 정원': 'Sky Garden', '유리 다리': 'glass bridges', '지상 9m': '9 m up', '선큰 광장': 'Sunken Plaza', '계단 아래': 'down the steps', '분수': 'fountains', '식당가': 'food court',
+  '뒷산 숲길': 'Hill Trail', '흙길': 'dirt', '뿌리': 'roots', '통나무': 'logs', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',
   '화랑공원': 'Hwarang Park', '산책로 질주': 'Race the park trail', '조깅하는 시민 주의': 'Watch for joggers',
   '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
   '백현동 카페거리': 'Baekhyeon Cafe Street', '보행자 거리': 'A street for walkers', '개울을 끼고': 'Along the little stream',
