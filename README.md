@@ -67,6 +67,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/rings.js` | 고리가 서는 자리: 왼쪽·가운데·오른쪽, 달리는 차 옆 |
 | `js/laps.js` | 한 바퀴마다 새로운 것, 오늘 최고와 최고 기록 |
 | `js/goals.js` · `js/looks.js` | 오늘의 목표 세 가지 / 꾸미기 색과 여는 조건 |
+| `js/hudkit.js` · `js/gesture.js` | 화면 글의 규칙(첫 안내, 겹치지 않는 자리, 넘어진 이유, 메달까지) / 손가락·키 안내 그림 |
 | `js/bend.js` | 길이 휘고 오르내리게 보이도록 화면만 굽히는 셰이더 (충돌 계산은 곧은 길 그대로) |
 | `js/thin.js` | 멀리 있는 차·사람·나무·소품을 삼각형이 적은 형태로 바꿔 그림 (휴대폰 부담을 절반으로). 단순화는 `js/vendor/meshopt_simplifier.js`([meshoptimizer](https://github.com/zeux/meshoptimizer), MIT) |
 | `js/flow.js` | 옆으로 흘러가는 먼지와 잎 |

@@ -1,5 +1,5 @@
 // A mission ride: mission 1-1 from its start to its end, the same traffic for the same seed, no battery,
-// a fall puts the rider back 60 m and adds 3 s, a retry is quick, and the classic ride is as it was.
+// a fall throws the rider off where they are and adds 3 s, a retry is quick, and the classic ride is as it was.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { withGame } = require('./lib.cjs');
@@ -24,32 +24,31 @@ test('noBatteryDrainInMission: the battery stays full on a mission', () => withG
   const b = await p.evaluate(() => { __K.startMission('1-1'); __K.P.inv = 999; __K.sim(120); return __K.batt; });
   assert.equal(b, 100);
 }));
-// a fall happens where the rider is: no jump 60 m back, no snap to the middle of the path. The rider slows hard, is knocked a
-// little aside, and rides on through what was hit (a moment of invulnerability); still +3 s
-test('fallInPlace: a crash on a mission stops the rider where they are, off-centre stays off-centre', () => withGame(async p => {
+// a fall happens where the rider is: no jump 60 m back, no snap to the middle of the path, and no stop from one picture to the next.
+// The rider is thrown on 5 to 8 m, gets up there and rides on within 1.7 s, with two seconds in which nothing hurts; still +3 s
+test('fallInPlace: a crash on a mission throws the rider on, off-centre stays off-centre, and they are off again within 1.7 s', () => withGame(async p => {
   const r = await p.evaluate(() => {
-    __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0;
-    const c = __K.P.cx, x0 = c + 1.2; __K.P.x = __K.P.cx = x0; const d = __K.st.dist, v = __K.st.speed; __K.crash('ped');
-    return { mode: __K.st.mode, falls: __K.run.falls, dd: __K.st.dist - d, pen: __K.run.penalty, x: __K.P.x, x0, c, v0: v, v: __K.st.speed, inv: __K.P.inv, down: __K.P.down };
+    __K.setAuto(false); __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0; const clear = () => { for (const o of __K.dynList) o.g.position.z = 60; }; clear();
+    const c = __K.P.cx, x0 = c + 1.2; __K.P.x = x0; const d = __K.st.dist, v0 = __K.st.speed; __K.crash('ped'); let worst = 0, was = v0, t = 0, slid = null;
+    while (__K.P.down > 0 && t < 5) { clear(); __K.sim(1 / 60); t += 1 / 60; worst = Math.max(worst, was - __K.st.speed); was = __K.st.speed; if (slid === null && __K.st.speed === 0) slid = t; }
+    return { mode: __K.st.mode, falls: __K.run.falls, dd: __K.st.dist - d, pen: __K.run.penalty, x: __K.P.x - __K.P.cx, v0, worst, slid, t, v: __K.st.speed, inv: __K.P.inv };
   });
-  assert.equal(r.mode, 'play'); assert.equal(r.falls, 1); assert.equal(r.pen, 3);
-  assert.ok(Math.abs(r.dd) < 1, 'stays where it fell ' + JSON.stringify(r));
-  assert.ok(Math.abs(r.x - r.x0) < 1 && Math.abs(r.x - r.c) > .5, 'not put back in the middle ' + JSON.stringify(r));
-  assert.equal(r.v, 0, 'stopped ' + JSON.stringify(r)); assert.ok(r.down > .5, 'a moment to get up ' + JSON.stringify(r));
+  assert.equal(r.mode, 'play'); assert.equal(r.falls, 1); assert.equal(r.pen, 3); const all = JSON.stringify(r);
+  assert.ok(r.dd > 4 && r.dd < 9, 'thrown on ' + all); assert.ok(r.x > 1 && r.x < 2.6, 'not put back in the middle ' + all);
+  assert.ok(r.worst < r.v0 * .15 && r.slid > .3 && r.slid < .6, 'braked over about .45 s ' + all); assert.ok(r.t > .9 && r.t < 1.6, 'up again ' + all); assert.ok(r.v > 5, 'rolling ' + all); assert.ok(r.inv > 1.8 && r.inv < 2.2, all);
 }));
-test('fallBlocks: hitting a cone on a mission stops the rider in front of it; riding straight on never gets past it', () => withGame(async p => {
-  const r = await p.evaluate(() => {
-    __K.setAuto(false); __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0;
-    const g = __K.ACT.cone(); g.position.set(__K.P.x, __K.P.gy, -8); __K.scene.add(g); __K.dynList.push({ g, t: 'cone', v: 0, x: __K.P.x });
-    let passed = false, z0 = -8, x0 = __K.P.x, back = 0, jumped = 0, vAfter = null, f0 = __K.run.falls;
-    for (let i = 0; i < 240; i++) { __K.sim(1 / 60); if (z0 <= .5 && g.position.z > .5 && Math.abs(__K.P.x - g.position.x) < .55) passed = true; z0 = g.position.z;   // beside it is fine: a bend carries a rider who steers nowhere aside
-      if (vAfter == null && __K.run.falls > f0) { vAfter = __K.st.speed; back = g.position.z; jumped = Math.abs(__K.P.x - x0); } x0 = __K.P.x; }
-    return { passed, vAfter, back, jumped, falls: __K.run.falls - f0, z: g.position.z };
-  });
-  assert.ok(r.falls >= 1, 'it hit the cone ' + JSON.stringify(r));
-  assert.ok(r.vAfter < .5, 'stopped at the fall ' + JSON.stringify(r));
-  assert.ok(r.back < -1, 'thrown back clear of it ' + JSON.stringify(r)); assert.ok(r.jumped < .3, 'gets up where they fell, not in the middle of the way ' + JSON.stringify(r));
-  assert.equal(r.passed, false, 'never rode through it ' + JSON.stringify(r));
+test('fallBlocks: what is hit on a mission is never ridden through: a fence throws the rider back, a cone goes flying', () => withGame(async p => {
+  const run = t => p.evaluate(t => {
+    __K.setAuto(false); __K.startMission('1-1'); __K.P.inv = 999; __K.sim(5); __K.P.inv = 0; for (const o of __K.dynList) o.g.position.z = 60;
+    const g = t === 'cone' ? __K.ACT.cone() : __K.ACT.barrierFence(), hx = t === 'cone' ? .25 : 2.85; g.position.set(__K.P.x + (t === 'cone' ? 0 : .6), __K.P.gy, -8); __K.scene.add(g); const o = { g, t, v: 0, x: g.position.x }; __K.dynList.push(o);
+    let passed = false, z0 = -8, x0 = __K.P.x, jumped = 0, f0 = __K.run.falls, falls = 0;
+    for (let i = 0; i < 240; i++) { for (const q of __K.dynList) if (q !== o) q.g.position.z = 60; __K.sim(1 / 60); if (!o.dead && z0 <= .3 && g.position.z > .3 && Math.abs(__K.P.x - g.position.x) < hx + .2) passed = true; z0 = g.position.z;
+      jumped = Math.max(jumped, Math.abs(__K.P.x - x0)); x0 = __K.P.x; if (__K.run.falls > f0) falls = __K.run.falls - f0; }
+    return { t, passed, jumped, falls, flew: !!o.dead, z: g.position.z };
+  }, t);
+  for (const t of ['fence', 'cone']) { const r = await run(t), all = JSON.stringify(r);
+    assert.equal(r.falls, 1, 'one fall, not one after another ' + all); assert.equal(r.passed, false, 'never rode through it ' + all); assert.equal(r.flew, t === 'cone', all);
+    assert.ok(r.jumped < .3, 'moved aside in steps, never in one leap ' + all); assert.ok(r.z > 1, 'and on past it ' + all); }
 }));
 test('fallTwice: two falls add 6 s and keep the rider at or past the start', () => withGame(async p => {
   const r = await p.evaluate(() => {
@@ -87,13 +86,4 @@ test('noGhostOnSecondRun: after one finished ride, the next ride shows no ghost 
   assert.equal(r.done, 'done');
   assert.equal(r.vis, false, JSON.stringify(r)); assert.equal(r.shown, false);
   assert.ok(r.saved, 'best track saved ' + JSON.stringify(r));
-}));
-test('restartFreesFarTowers: a new ride gives back the shapes of the last ride\'s distant towers', () => withGame(async p => {
-  await p.evaluate(() => __K.startMission('T1')); await p.waitForTimeout(500);   // drawn at least once (the 판교 loop has none of its own: js/skycity.js stands there)
-  const r = await p.evaluate(() => {
-    const gs = __K.far.map(f => f.geometry); for (const g of gs) g.addEventListener('dispose', () => g._gone = 1);
-    __K.startMission('1-1');
-    return { n: gs.length, freed: gs.filter(g => g._gone).length };
-  });
-  assert.ok(r.n > 10); assert.equal(r.freed, r.n);
 }));

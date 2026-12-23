@@ -80,11 +80,11 @@ export function headingAt(d, course = 'pangyo') {
 // at: local time in Pangyo (KST, UTC+9). weather: the game's weather word (rain particles, the HUD). overcast: 0..1 how grey the
 // whole sky goes (the renderer's cloud blend). rain: 0..1 how hard it rains. low, high: cover of the two cloud layers (0..1).
 // fog: [near, far] of the haze in m. turb, ray: the sky model's turbidity and Rayleigh scale. tint: [fog hex, share],
-// sunTint: [sun hex, share]. wet: how wet the road is. stars: how many stars the city's glow leaves (1 = all). Colours were judged by eye against photos of Pangyo's skies.
+// sunTint: [sun hex, share]. wet: how wet the road is. stars: how many stars the city's glow leaves (1 = all). pic: the photo to hang (js/skyphoto.js) where the sun's height alone would give two of them the same one. Colours were judged by eye against photos of Pangyo's skies.
 export const PRESETS = {
   'oct-clear': { at: '2026-10-15T10:40', weather: 'clear', overcast: .04, rain: 0, low: .3, high: .28, fog: [140, 900], turb: 1.1, ray: 3.1,
     name: { ko: '맑은 10월 낮', en: 'Clear October day' } },
-  'late-summer-evening': { at: '2026-08-28T18:35', weather: 'clear', overcast: .12, rain: 0, low: .5, high: .35, fog: [110, 700], turb: 2.4, ray: 2.6, wet: .55,
+  'late-summer-evening': { at: '2026-08-28T18:35', weather: 'clear', overcast: .12, rain: 0, low: .5, high: .35, fog: [110, 700], turb: 2.4, ray: 2.6, wet: .55, pic: 'dawn',
     tint: ['#d8b9a0', .35], name: { ko: '비 갠 늦여름 저녁', en: 'Late-summer evening after rain' } },
   'winter-sunset': { at: '2026-12-22T17:08', weather: 'clear', overcast: .06, rain: 0, low: .12, high: .5, fog: [120, 800], turb: 1.8, ray: 2.4,
     tint: ['#e3a888', .25], name: { ko: '동지 노을', en: 'Winter-solstice sunset' } },

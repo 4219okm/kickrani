@@ -1,5 +1,5 @@
-// 킥라니 — zone 2, the 탄천 riverside trail (js/tancheon.js, from OpenStreetMap): the ground, the bank, the bridges overhead,
-// the people and cyclists on the trail, and the zone's mission set pieces (bridge counter, the deer photo, stepping stones,
+// 킥라니 — zone 2, the 탄천 riverside trail (js/tancheon.js, from OpenStreetMap): what stands along the way (the valley itself is in
+// riverside.js), the people and cyclists on the trail, and the zone's mission set pieces (bridge counter, the deer photo, stepping stones,
 // golden cups among cherry petals). No cars here. main.js hands over what it owns through init(ctx).
 import * as THREE from 'three';
 import * as CITY from './city.js';
@@ -8,6 +8,7 @@ import * as CO from './course.js';
 import * as TC from './tancheon.js';
 import * as TR from './tanrules.js';
 import * as TX from './tex.js';
+import * as RV from './riverside.js';
 import * as A from './audio.js';
 import { sim } from './rng.js';
 
@@ -16,102 +17,30 @@ const U = (d, u) => CO.px(d) + W * u;       // a point u metres toward the water
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
 const rnd = (a, b) => a + sim.rand() * (b - a), pick = a => a[Math.floor(sim.rand() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const BANK = { top: 5.6, foot: -16, crest: -25 };   // the embankment (u, toward the land is -)
-const DECK = { road: 7.2, foot: 6.3, rail: 7.6 };
-let X = null, on = false, def = null, ground = null, st = null;
-const CUR = { chunk: 0, tree: 0, bridge: 0, walk: 0 };
+let X = null, on = false, birds = false, def = null, st = null;
+const CUR = { tile: 0, home: 0, tree: 0, bridge: 0, walk: 0 };
 const M = {};
 function mats() {
-  if (M.bike) return;
-  M.bike = new THREE.MeshStandardMaterial({ color: 0x5c5f63, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2 });
-  M.line = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: .6, polygonOffset: true, polygonOffsetFactor: -3 });
-  M.edgeL = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: .6, polygonOffset: true, polygonOffsetFactor: -3 });
-  M.foot = new THREE.MeshStandardMaterial({ color: 0xc9b79a, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 });
-  M.conc = new THREE.MeshStandardMaterial({ color: 0xc8c6c0, roughness: .8 });
-  M.concD = new THREE.MeshStandardMaterial({ color: 0x9d9b95, roughness: .85 });
-  M.steel = new THREE.MeshStandardMaterial({ color: 0x3f8c8a, roughness: .45, metalness: .5 });
-  M.rail = new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: .3, metalness: .8 });
+  if (M.stone) return;
   M.stone = new THREE.MeshStandardMaterial({ color: 0xa8a294, roughness: .9, flatShading: true });
-  M.plank = new THREE.MeshStandardMaterial({ color: 0x8a6a4c, roughness: .85 });
-  M.water = new THREE.MeshStandardMaterial({ color: 0x3d6272, roughness: .08, metalness: .25, envMapIntensity: 1.3 });
-  M.mud = new THREE.MeshStandardMaterial({ color: 0x6f6a55, roughness: 1 });
   M.gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, roughness: .25, metalness: .9, emissive: 0x5a3a00, emissiveIntensity: .6 });
   M.glow = new THREE.SpriteMaterial({ map: TX.glow('255,255,255', 128, 2.6), color: 0xffd23f, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   M.ringM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  // cherry blossom: the street trees' leaf material in pink (city.js C.leaves), added once as a leaf colour of its own
-  const L0 = CITY.C.leaves[0], pk = L0.clone(); pk.map = TX.foliage(11, 338, 26, 12); pk.color.set(0xffffff); pk.onBeforeCompile = L0.onBeforeCompile; pk.customProgramCacheKey = L0.customProgramCacheKey?.bind(L0);
-  pk.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: pk.map, alphaTest: .5, side: THREE.DoubleSide });
-  M.pinkI = CITY.C.leaves.push(pk) - 1;
 }
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = (() => { const g = f(); g.userData.shared = 1; return g; })());
-const box = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
-// a strip that follows the trail between lateral offsets a..b (+ toward the water), at height y, from d0 to d1, local to anchor A
-function band(A, d0, d1, a, b, y, step = 4) {
-  const pos = [], uv = [], idx = []; let n = 0;
-  for (let d = d0; ; d += step) {
-    const dd = Math.min(d, d1), x = CO.px(dd), z = -(dd - A), xa = x + W * a, xb = x + W * b;
-    pos.push(Math.min(xa, xb), y, z, Math.max(xa, xb), y, z); uv.push(0, dd / 4, 1, dd / 4);
-    if (n) { const i = n * 2; idx.push(i - 2, i - 1, i, i - 1, i + 1, i); }
-    n++; if (dd >= d1) break;
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  return g;
-}
 const mesh = (g, m, x = 0, y = 0, z = 0, cast = false, recv = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = recv; return o; };
 const conf = () => TC.CONF.find(c => c[1] === '운중천');
 const stonesOn = () => !!(def && def.tanStones);
+const HOMES = 420;   // flats are seen from further than the trail
 const CONF_HALF = () => stonesOn() ? 34 : 8;   // how much of the trail the 운중천's mouth takes (wider on the stepping-stone mission)
 
-/* ---------------- the fixed ground: floodplain, river, far bank, the embankment with its top path ---------------- */
-function buildGround() {
-  const gp = X.groundPlane, T = X.tex, n0 = X.scene.children.length;
-  const lo = (a, b) => [Math.min(W * a, W * b), Math.max(W * a, W * b)];
-  const p1 = gp(...lo(-16.5, 10.5), 0, T.grass, 6, { color: 0xa9bf8f }); X.uneven(p1.material, 2);
-  const wl = lo(9.5, 92), w = new THREE.Mesh(new THREE.PlaneGeometry(wl[1] - wl[0], 900).rotateX(-Math.PI / 2), M.water); w.position.set((wl[0] + wl[1]) / 2, -.45, -410); w.receiveShadow = true; X.scene.add(w);
-  const mud = lo(8.5, 11), md = new THREE.Mesh(new THREE.PlaneGeometry(mud[1] - mud[0], 900).rotateX(-Math.PI / 2), M.mud); md.position.set((mud[0] + mud[1]) / 2, -.2, -410); md.rotation.z = W * .08; X.scene.add(md);
-  gp(...lo(91, 240), .25, T.grass, 6, { color: 0x9fb585 });
-  // the embankment: grass rising from its foot to the crest, the path along its top, the flat beyond
-  const run = BANK.foot - BANK.crest, len = Math.hypot(run, BANK.top), sl = gp(0, len, 0, T.grass, 6, { color: 0xa3bb88 });
-  sl.position.x = W * (BANK.foot + BANK.crest) / 2; sl.position.y = BANK.top / 2; sl.rotation.z = -W * Math.atan2(BANK.top, run);
-  gp(...lo(BANK.crest - .02, BANK.crest - 4), BANK.top, T.pavers, 2.2, { color: 0xc9b79a });
-  gp(...lo(BANK.crest - 4, -120), BANK.top - .01, T.grass, 6, { color: 0xa9bf8f });
-  ground = X.scene.children.slice(n0); for (const o of ground) o.visible = false;
-}
-function showGround(v) { if (!ground && v) buildGround(); if (ground) for (const o of ground) o.visible = v; X.pangyoGround(!v); }
-
 /* ---------------- pieces along the trail ---------------- */
-// one stretch of the trail: the bike path (two lanes, a yellow centre line, white edges), the footpath on the land side, and reeds
-// along the water's edge. Where the 운중천 comes in, a low plank bridge (or, on T4, the stepping stones) instead
-function chunk(d0, d1) {
-  const A = d0, g = new THREE.Group(); g.userData.span = d1 - d0; g.userData.tan = 1;
-  const c = conf(), cx = c ? c[0] : -1e9, h = CONF_HALF();
-  const parts = cx > d0 - h && cx < d1 + h ? [[d0, Math.max(d0, cx - h)], [Math.min(d1, cx + h), d1]].filter(([a, b]) => b - a > .5) : [[d0, d1]];
-  for (const [a, b] of parts) {
-    g.add(mesh(band(A, a, b, -2.5, 2.5, .03), M.bike));
-    g.add(mesh(band(A, a, b, -2.5, -2.36, .035), M.edgeL)); g.add(mesh(band(A, a, b, 2.36, 2.5, .035), M.edgeL));
-    for (let d = Math.ceil(a / 6) * 6; d + 3 < b; d += 6) g.add(mesh(band(A, d, d + 3, -.06, .06, .037, 3), M.line));
-    g.add(mesh(band(A, a, b, -5.9, -3.5, .04), M.foot));
-  }
-  const r = lcg(Math.floor(d0) * 31 + 7);
-  for (let d = d0 + r() * 4; d < d1; d += 3 + r() * 4) {   // reeds along the water's edge
-    if (Math.abs(d - cx) < h + 4) continue;
-    const rd = CITY.reeds(0); rd.position.set(U(d, 9.2 + r() * 2.2), -.35, -(d - A)); rd.scale.setScalar(1.4 + r() * .8); g.add(rd);
-  }
-  return g;
-}
-// the 운중천 running in under the trail: its water across the floodplain, a low plank bridge for the trail, or the stones (T4)
+// the stepping stones over the 운중천's mouth (T4) with three gaps of open water between them, to be jumped; else a plank bridge
 function confPiece(cd) {
-  const A = cd, g = new THREE.Group(), h = CONF_HALF(); g.userData.span = h + 4; g.userData.tan = 1;
-  const lo = Math.min(W * BANK.foot, W * 10), hi = Math.max(W * BANK.foot, W * 10);
-  const wt = mesh(geo('pl', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), M.water, (lo + hi) / 2, -.4, 0, false); wt.scale.set(hi - lo, 1, h * 2 - 2); g.add(wt);   // (add() returns the group: the stretch goes on the water itself)
-  for (const s of [-1, 1]) { const e = mesh(box(), M.stone, (lo + hi) / 2, -.2, s * (h - 1)); e.scale.set(hi - lo, .5, 1.2); g.add(e); }
-  const cols = [];
-  if (!stonesOn()) {   // the plank bridge: deck and rails
-    const dk = mesh(box(), M.plank, CO.px(cd), .1, 0, true); dk.scale.set(5.4, .16, h * 2 + 1); g.add(dk);
-    for (const s of [-1, 1]) { const rl = mesh(box(), M.rail, CO.px(cd) + s * 2.75, .7, 0, true); rl.scale.set(.08, .08, h * 2 + 1); g.add(rl);
-      for (let z = -h; z <= h; z += 2.5) { const p = mesh(box(), M.rail, CO.px(cd) + s * 2.75, .4, z, true); p.scale.set(.07, .6, .07); g.add(p); } }
-  } else {   // three gaps of open water between broad stepping stones: jump each one
+  const g = new THREE.Group(), h = CONF_HALF(), cols = []; g.userData.span = h + 4; g.userData.tan = 1;
+  if (!stonesOn()) g.add(RV.planks(h));
+  else {
     const gaps = [-22, 0, 22], L = 3;
     for (let z = -h + .5; z < h - .5; z += 1.1) {
       if (gaps.some(q => Math.abs(z - q) < L / 2 + .3)) continue;
@@ -121,35 +50,12 @@ function confPiece(cd) {
     }
     for (const q of gaps) cols.push({ x: CO.px(cd - q), z: q, hx: 3.1, hz: L / 2, h: .28, why: 'water' });
   }
-  g.position.x = 0;
   return { g, cols };
 }
-// a bridge overhead: a deck across the whole river and floodplain, piers in the water and on the grass (never on the trail), its
-// fascia toward the rider with the bridge's real name on a plate where it is public
-function bridge(a, b, kind, name) {
-  const g = new THREE.Group(), dep = b - a, yb = DECK[kind] || 7, th = kind === 'foot' ? .55 : 1.3, x0 = W * -44, x1 = W * 118, cx = (x0 + x1) / 2, wx = Math.abs(x1 - x0);
-  g.userData.span = dep / 2 + 6; g.userData.tan = 1; g.userData.bridge = 1;
-  const deck = mesh(box(), kind === 'foot' ? M.steel : M.conc, cx, yb + th / 2, 0, true); deck.scale.set(wx, th, dep); g.add(deck);
-  const fas = mesh(box(), M.concD, cx, yb + th + .35, 0, true); fas.scale.set(wx, .7, Math.max(.3, dep - .2)); if (kind !== 'foot') g.add(fas);
-  for (const s of [-1, 1]) {   // parapets / handrails on both edges
-    const p = mesh(box(), kind === 'foot' ? M.rail : M.conc, cx, yb + th + (kind === 'foot' ? .55 : .5), s * (dep / 2 - .15), true); p.scale.set(wx, kind === 'foot' ? .08 : 1, .25); g.add(p);
-    if (kind === 'foot') for (let u = -44; u < 118; u += 2.4) { const q = mesh(box(), M.rail, W * u, yb + th + .3, s * (dep / 2 - .15)); q.scale.set(.06, .6, .06); g.add(q); }
-  }
-  const rows = dep > 14 ? [-dep / 2 + 4, dep / 2 - 4] : [0], us = kind === 'foot' ? [-11, 34, 74] : [-11, 18, 40, 62, 86, 108];
-  for (const z of rows) for (const u of us) {
-    const p = mesh(geo('pier', () => new THREE.CylinderGeometry(.6, .7, 1, 16).translate(0, .5, 0)), M.conc, W * u, -.5, z, true); p.scale.set(kind === 'foot' ? .6 : 1, yb + .5, kind === 'foot' ? .6 : 1); g.add(p);
-  }
-  if (kind !== 'foot') for (const z of rows) { const cap = mesh(box(), M.concD, cx, yb - .3, z, true); cap.scale.set(wx, .6, 1.6); g.add(cap); }
-  if (name) for (const u of [0, 38]) {
-    const lb = CITY.labelMesh(name, 5.4, 1.1, '#1f4f7a', '#ffffff', null, true, '#ffffff'); lb.position.set(W * u, yb + th * .5 + (kind === 'foot' ? 0 : .2), dep / 2 + .05); g.add(lb);
-  }
-  return g;
-}
-// a cherry tree on the bank, pink in the cherry-blossom mission and green on the others
-function bankTree(d, u, r) {
-  const y = u <= BANK.crest ? BANK.top : u < BANK.foot ? BANK.top * (BANK.foot - u) / (BANK.foot - BANK.crest) : 0;
-  const t = CITY.tree(U(d, u), .95 + r() * .3, 0, true, false); t.position.y = y - .15;
-  if (def && def.tanCherry) t.userData.tree.lm = M.pinkI;
+// a tree on the bank: in blossom in the cherry mission, green on the others
+function bankTree(d, u, r, size = 1) {
+  const t = CITY.tree(U(d, u), (.95 + r() * .3) * size, 0, true, false); t.position.y = RV.groundAt(u, d) - .15;
+  if (def && def.tanCherry) t.userData.tree.lm = RV.blossom();
   return t;
 }
 
@@ -166,7 +72,7 @@ function cyclistAt(z, off, v) {
   return X.addDyn({ g, t: 'cyclist', why: 'cyclist', v, x: g.position.x, off, face, path: 1 });
 }
 function deerAt(d, u) {   // the photo deer (T3): grazing on the far side of the footpath, 10-20 m from the trail; never on the way
-  const g = ACT.gorani(), z = X.dist - d; g.position.set(U(d, u), 0, z); g.rotation.y = W * u < 0 ? 0 : Math.PI; if (g.userData.mirror && W * u < 0) g.scale.z = -1;
+  const g = ACT.gorani(), z = X.dist - d; g.position.set(U(d, u), RV.groundAt(u, d), z); g.rotation.y = W * u < 0 ? 0 : Math.PI; if (g.userData.mirror && W * u < 0) g.scale.z = -1;
   return X.addDyn({ g, t: 'deer', v: 0, x: g.position.x, d });
 }
 function cupAt(d, off, y = 1) {   // a golden cup (T5): -1 s when picked up
@@ -202,44 +108,45 @@ function petalStep(dt, dz) {
 }
 
 /* ---------------- the zone's life cycle ---------------- */
-export function init(ctx) { X = ctx; }
+export function init(ctx) { X = ctx; RV.init(ctx); }
+export const footing = (x, d) => RV.groundAt(W * (x - CO.px(d)), d);   // the ground under a point of the valley (the water deer comes up the bank)
 export const active = () => on;
 // called as a ride begins: on (with the mission, or null) for 탄천, off for 판교
 export function enter(zone, mission) {
   const want = zone === 'tancheon';
   if (want) mats();
-  if (want !== on) { on = want; CO.setCourse(want ? 'tancheon' : 'pangyo'); showGround(want); }
+  if (want !== on) { on = want; CO.setCourse(want ? 'tancheon' : 'pangyo'); X.pangyoGround(!want); }
   def = want ? mission : null;
+  if (want) { RV.setMouth(CONF_HALF()); RV.warm(CONF_HALF()); if (!birds) { RV.birds(X.scene); birds = true; } RV.reset(); } RV.show(want);
   st = want && mission ? { bridges: TR.bridgeRun(TC.BRIDGES, mission.d0, mission.d1), photos: 0, shots: 0, cups: 0, cupN: (mission.tanCups || []).length, slip: 0, flash: 0 } : null;
   petalsOn(!!(want && mission && mission.tanCherry));
 }
 export const info = () => st && { bridges: st.bridges.passed + '/' + st.bridges.total, photos: def.tanDeer ? st.photos + '/' + def.tanDeer.length : null, cups: st.cupN ? st.cups + '/' + st.cupN : null, flash: st.flash };
 // the world from scratch around where the ride is (main.js has cleared what was there)
 export function seed() {
-  const dist = X.dist; CUR.chunk = Math.floor((dist - 120) / 80) * 80; CUR.tree = dist - 60; CUR.walk = 0;
+  const dist = X.dist; CUR.tile = CUR.home = Math.floor((dist - 60 - RV.OFF) / RV.L); CUR.tree = dist - 60; CUR.walk = 0;
   CUR.bridge = TC.BRIDGES.findIndex(b => b[1] > dist - 60); if (CUR.bridge < 0) CUR.bridge = TC.BRIDGES.length;
   CUR.conf = false; CUR.deer = 0; CUR.cup = 0; CUR.pel = 0;
   pieces(); for (let i = 0; i < 9; i++) { const z = -i * 30 - 12; spawnFolk(z); }
-  // far blocks of flats on both sides, beyond the bank and the river
-  const far = X.far; for (const f of far) { X.scene.remove(f); f.geometry.dispose(); } far.length = 0;
-  for (let z = -900; z < 0; z += rnd(22, 48)) for (const s of [-1, 1]) { const t = CITY.farTower(s); t.position.x = s === W ? W * rnd(150, 230) : -W * rnd(48, 120); t.position.y += s === W ? 0 : BANK.top; t.position.z = z; X.scene.add(t); far.push(t); }
+  for (let z = -900; z < 0; z += rnd(22, 48)) { rnd(0, 1); rnd(0, 1); }   // (the dice the far blocks used to take: a mission's people come as they always did)
 }
 // everything that comes into range ahead (SP m), as the rider rides on
 function pieces() {
   const dist = X.dist, ahead = dist - X.SP;
-  while (CUR.chunk < ahead) { const d0 = CUR.chunk, d1 = d0 + 80; if (d1 > dist - 80) X.place(chunk(d0, d1), dist - d0); CUR.chunk = d1; }
-  while (CUR.tree < ahead) {   // cherry trees in a row along the bank, with a lamp and a bench now and then by the footpath
+  for (; RV.OFF + CUR.tile * RV.L < ahead; CUR.tile++) { const d0 = RV.OFF + CUR.tile * RV.L; if (d0 + RV.L > dist - 60) X.place(RV.valley(CUR.tile, d0, CUR.tile === RV.mouthK ? CONF_HALF() : 0), dist - d0); }
+  for (; RV.OFF + CUR.home * RV.L < ahead + HOMES; CUR.home++) { const d0 = RV.OFF + CUR.home * RV.L; if (d0 + RV.L > dist - 60) X.place(RV.houses(CUR.home, d0), dist - d0); }
+  while (CUR.tree < ahead) {   // trees: a row beyond the walk on the embankment, some on its slope, a row across the river, and groves by the footpath that shade the trail
     const d = CUR.tree, r = lcg(Math.floor(d) * 13 + 5);
     if (!nearBridge(d, 6) && !nearConf(d, CONF_HALF() + 6)) {
-      X.place(bankTree(d, -19.5 - r() * 2, r), dist - d); if (r() < .7) X.place(bankTree(d + 4.5, -26.5 - r() * 2.5, r), dist - d - 4.5);
-      if (r() < .18) { const b = CITY.furniture('bench', U(d, -6.6), -W); b.rotation.y = W > 0 ? -Math.PI / 2 : Math.PI / 2; X.place(b, dist - d); }
-      else if (r() < .1) X.place(CITY.tree(U(d, 13 + r() * 6), 1.1, Math.floor(r() * 5), true, false), dist - d);
+      if (r() < .8) X.place(bankTree(d, -29.8 - r() * 1.5, r, 1.1), dist - d); if (r() < .34) X.place(bankTree(d + 4.5, -19.5 - r() * 2.5, r), dist - d - 4.5);
+      if (Math.sin(d / 61) > -.1 && !(def && def.tanDeer || []).some(q => Math.abs(q[0] - d) < 16)) X.place(bankTree(d + 2, -8.1 - r() * 1.1, r, .92), dist - d - 2);
+      if (r() < .8) X.place(bankTree(d + 6, 62 + r() * 5, r, 1.15), dist - d - 6);   // and along the far bank
     }
     CUR.tree += 9 + r() * 3;
   }
   while (CUR.bridge < TC.BRIDGES.length && TC.BRIDGES[CUR.bridge][0] < ahead) {
     const [a, b, kind, name] = TC.BRIDGES[CUR.bridge++];
-    if (b > dist - 70) X.place(bridge(a, b, kind, name), dist - (a + b) / 2);
+    if (b > dist - 70) X.place(RV.bridge(a, b, kind, name), dist - (a + b) / 2);
   }
   const c = conf();
   if (c && !CUR.conf && c[0] - CONF_HALF() < ahead) { CUR.conf = true; if (c[0] + CONF_HALF() > dist - 60) { const { g, cols } = confPiece(c[0]); X.place(g, dist - c[0], cols.length ? cols : undefined); } }
@@ -266,7 +173,7 @@ function spawnFolk(z = X.SP) {
   else if (r < .78) cyclistAt(z, rnd(.9, 1.4), rnd(5, 7.5));
   else if (r < .97) cyclistAt(z, -rnd(.9, 1.4), -rnd(5, 7));
   else if (!def || !def.tanDeer) {   // a water deer that bolts across the trail from the reeds
-    const g = ACT.gorani(), sd = W, cx = CO.px(d); g.position.set(cx + sd * 9, 0, z); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1;
+    const g = ACT.gorani(), sd = W, cx = CO.px(d); g.position.set(cx + sd * 9, RV.groundAt(9, d), z); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1;
     X.addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: 0 });
   }
 }
@@ -301,6 +208,7 @@ export function step(dt, dz) {
   }
   petalStep(dt, dz);
 }
+export function frame(dt, t, sun) { if (on) RV.tick(X.viewDist, t, dt, sun); }   // the birds and the water, by the picture
 // T3's photo button: the deer counts when it is in the picture and some way off (tanrules photoOk). One photo per deer
 const _v = new THREE.Vector3();
 export function photo() {
@@ -323,3 +231,4 @@ export function auto() {
 }
 export function fell() { if (st) TR.bridgeFall(st.bridges); }
 export const PEOPLE = ['pwalk', 'cyclist'];
+export { bearing } from './riverside.js';

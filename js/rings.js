@@ -10,7 +10,7 @@ export function createRings(c) {
   function solids(D) {
     const out = [], add = (x, d, hx, hz) => { if (Math.abs(d - D) < 40) out.push({ d, u: x - CO.px(d), hx, hz }); };
     for (const o of c.scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost) for (const q of cs) add(o.position.x + (q.x || 0), c.dist - o.position.z - (q.z || 0), q.hx, q.hz); }
-    for (const o of c.dyn) if (STILL.has(o.t) && !o.dead) { const s = DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z, s[0], s[1]); }
+    for (const o of c.dyn) if (STILL.has(o.t) && !o.dead) { const s = o.r ? [o.r.half, o.r.len / 2] : DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z - (o.r ? o.r.len / 2 : 0), s[0], s[1]); }   // a ramp's lip is its origin (js/ride.js)
     return out;
   }
   // the places at D a ring can take (0 left, 1 middle, 2 right)

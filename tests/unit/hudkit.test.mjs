@@ -1,0 +1,47 @@
+// The first rides' prompts, what a fall and a result say, where words on the picture stand (js/hudkit.js).
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, popRows, bestMoment } from '../../js/hudkit.js';
+const ride = (l, sec, s = {}) => { const seen = []; for (let i = 0; i < sec * 60; i++) { l.tick(1 / 60, s); seen.push(l.tip); } return seen; };
+
+test('one prompt at a time, each at most four seconds', () => {
+  const l = new Lesson(); l.begin(1); const seen = ride(l, 30, { ring: true }); let run = 0, last = null;
+  for (const t of seen) { run = t && t === last ? run + 1 : 1; last = t; assert.ok(!t || run <= SHOW * 60 + 1, t + ' stood ' + run / 60 + ' s'); }
+  assert.deepEqual([...new Set(seen.filter(Boolean))], ['steer', 'jump', 'ring']);
+});
+test('what is asked for ends the prompt and is praised for a moment', () => {
+  const l = new Lesson(); l.begin(1); ride(l, 1); assert.equal(l.tip, 'steer'); l.tick(1 / 60, { moved: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, 'jump'); l.tick(1 / 60, { jumped: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, null, 'the ring is not near yet');
+  l.tick(1 / 60, { ring: true }); assert.equal(l.tip, 'ring');
+});
+test('no warning talks over a first ride until the jump is done; one who never jumps is not left without warnings for good', () => {
+  const l = new Lesson(); l.begin(1); assert.ok(l.quiet); ride(l, 1); l.tick(1 / 60, { moved: true }); ride(l, 1); assert.ok(l.quiet); l.tick(1 / 60, { jumped: true }); assert.equal(l.quiet, false);
+  const m = new Lesson(); m.begin(1); ride(m, 40); assert.equal(m.quiet, false); const o = new Lesson(); o.begin(3); assert.equal(o.quiet, false); assert.equal(o.tip, null);
+});
+test('a jump made before it is asked for counts', () => { const l = new Lesson(); l.begin(1); l.tick(1 / 60, { jumped: true }); assert.equal(l.quiet, false); ride(l, 1, { moved: true }); ride(l, 2); assert.notEqual(l.tip, 'jump'); });
+test('the first big ramp of the first two rides slows time to .4 for .8 s and shows the flick; not the second ramp, not the third ride', () => {
+  for (const n of [1, 2, 3]) { const l = new Lesson(); l.begin(n); assert.equal(l.slow, 1); l.ramp(); if (n === 3) { assert.equal(l.slow, 1); assert.equal(l.flick, 0); continue; }
+    let t = 0; for (; l.slow <= .401; t += 1 / 60) l.real(1 / 60, true); assert.ok(t > .75 && t < .87, 'slow for ' + t); assert.ok(l.flick > 0); for (let i = 0; i < 180; i++) l.real(1 / 60, true); assert.equal(l.slow, 1); assert.equal(l.flick, 0); l.ramp(); assert.equal(l.slow, 1, 'once a ride'); }
+});
+test('the flick goes once the trick has begun, or the wheels are down', () => { for (const [air, trick] of [[true, true], [false, false]]) { const l = new Lesson(); l.begin(1); l.ramp(); l.real(.1, true); l.real(1 / 60, air, trick); assert.equal(l.slow, 1); assert.equal(l.flick, 0); } });
+
+test('a fall is named by its cause, with what it cost', () => {
+  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
+  for (const k in CAUSE) assert.ok(CAUSE[k].length <= 14, CAUSE[k]);
+});
+test('the result says what was reached and how far the next medal is, never "no medal, new best"', () => {
+  const m = { dev: 43, gold: 45.6, silver: 52.1, bronze: 60.8 };
+  assert.deepEqual(medalLines({ time: 84, medal: null, first: true, newBest: true }, m), { head: '첫 완주!', next: ['bronze', 23.2] });
+  assert.deepEqual(medalLines({ time: 70, medal: null, newBest: true }, m), { head: '최고 기록!', next: ['bronze', 9.2] });
+  assert.deepEqual(medalLines({ time: 70, medal: null }, m), { head: '', next: ['bronze', 9.2] });
+  assert.deepEqual(medalLines({ time: 50, medal: 'silver', newBest: true }, m), { medal: 'silver', head: '최고 기록!', next: ['gold', 4.4] });
+  assert.deepEqual(medalLines({ time: 42, medal: 'dev', first: true, newBest: true }, m), { medal: 'dev', head: '첫 완주!', next: null });
+});
+test('a word at the side stays whole on the screen at its largest', () => {
+  for (const side of [-1, 1]) for (const x of [-50, 20, 200, 380, 500]) for (const w of [60, 130, 220]) { const r = fitSide(x, w, side, 390, 1.6), k = r.k * 1.6, a = side > 0 ? r.x : r.x - w * k, b = side > 0 ? r.x + w * k : r.x; assert.ok(a >= 11.9 && b <= 378.1, `${a}..${b}`); }
+});
+test('lines under one another never touch, at their largest', () => {
+  const ps = [{ s: 1.35, w: 300 }, { s: 1.05, w: 150 }, { s: 1, w: 500 }], rows = popRows(ps, 200, 19, 366); let b = 200;
+  rows.forEach((r, i) => { assert.ok(r.y - r.fs * r.k0 * .95 >= b - .01, i + ' starts above ' + b); b = r.y; assert.ok(ps[i].w * r.fs / 19 * r.k0 <= 366.1); });
+});
+test('the best moment of a ride: its richest chain, else its deliveries, else nothing', () => {
+  assert.equal(bestMoment({ chain: { n: 7, pts: 2340 }, orders: 3 }), '×7 연속 · 2,340점'); assert.equal(bestMoment({ chain: { n: 1, pts: 60 }, orders: 3, perfect: 2 }), '완벽한 전달 2번'); assert.equal(bestMoment({ orders: 3 }), '배달 3번'); assert.equal(bestMoment({}), '');
+});

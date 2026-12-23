@@ -296,7 +296,8 @@ const MASTS = [[5.6, -11.2, -Math.PI / 2, 1], [-14.6, 11.2, Math.PI / 2, 1], [-1
 /* ---------- the blue signs over the road ---------- */
 // up, right, left: [Korean, English] of where each way leads; no: the number of the provincial road to the right (a yellow plate with blue figures). A pole on the right pavement, its arm over the lanes
 const EN = { '판교역': 'Pangyo Stn', '판교역로': 'Pangyoyeok-ro', '동판교로': 'Dongpangyo-ro', '서현로': 'Seohyeon-ro', '서현': 'Seohyeon', '분당': 'Bundang', '대왕판교로': 'Daewangpangyo-ro', '판교로': 'Pangyo-ro', '분당내곡로': 'Bundangnaegok-ro', '운중천': 'Unjungcheon', '백현동': 'Baekhyeon-dong', '백현동 카페거리': 'Baekhyeon Café St', '운중천 산책로': 'Unjungcheon Trail', '판교테크노밸리': 'Pangyo Techno Valley', '삼평동': 'Sampyeong-dong', '운중동': 'Unjung-dong', '탄천': 'Tancheon', '서울': 'Seoul', '성남시청': 'Seongnam City Hall' };
-const SIGNS = [[1010, '백현동', '동판교로', '판교역'], [1290, '백현동 카페거리', '서현', null], [1535, '백현동 카페거리', null, '운중동'], [2425, '동판교로', '서현', '판교역로', 57], [2715, '운중천', '서현', '백현동'], [3025, '운중천', '분당', null], [3275, '운중천', '서현로', '판교역', 57], [3520, '운중천', '분당', '삼평동'], [3762, '대왕판교로', '탄천', '삼평동'], [3985, '운중천 산책로', '탄천', '판교역'], [5245, '판교로', '분당', '삼평동', 57], [5580, '판교역로', '서현', '운중동'], [5850, '판교역', '삼평동', '분당내곡로', 57], [6112, '판교역', '판교로', '서울'], [6480, '판교역', '서현', '성남시청']];
+// (none where a rider comes flying off a ramp: js/lines.js flight, tests/unit/lines.test.mjs)
+const SIGNS = [[1010, '백현동', '동판교로', '판교역'], [1290, '백현동 카페거리', '서현', null], [1535, '백현동 카페거리', null, '운중동'], [2425, '동판교로', '서현', '판교역로', 57], [2686, '운중천', '서현', '백현동'], [3056, '운중천', '분당', null], [3326, '운중천', '서현로', '판교역', 57], [3520, '운중천', '분당', '삼평동'], [3762, '대왕판교로', '탄천', '삼평동'], [3985, '운중천 산책로', '탄천', '판교역'], [5290, '판교로', '분당', '삼평동', 57], [5580, '판교역로', '서현', '운중동'], [5910, '판교역', '삼평동', '분당내곡로', 57], [6172, '판교역', '판교로', '서울'], [6480, '판교역', '서현', '성남시청']];
 function signTex(up, right, left, no) {
   const W0 = O.mob ? 512 : 1024, H0 = W0 / 2, k = W0 / 1024, font = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
   const t = TX.canvasTex(W0, H0, g => {
@@ -324,7 +325,7 @@ export function sign(up, right, left, no) {
     S.box(cx - w / 2, cx + w / 2, y, y + h, .1, .13, [.3, .31, .32], true); armG = S.geo(); armG.userData.shared = 1;
   }
   const a = new THREE.Mesh(armG, M.solid); a.castShadow = true; g.add(a);
-  const t = signTex(up, right, left, no), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .04 })); m.position.set(cx, y + h / 2, .134); g.add(m);
+  const t = signTex(up, right, left, no), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .04 })); m.position.set(cx, y + h / 2, .155); g.add(m);
   Object.assign(g.userData, { own: 1, baked: 1, reuse: 1, road: 1 }); return SG[key] = g;
 }
 // the red-brown surface of the bus bay before a shelter (which stands at the group's middle)

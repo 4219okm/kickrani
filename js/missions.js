@@ -3,7 +3,7 @@
 export const MISSIONS = [
   { id: '1-1', zone: 'pangyo', seed: 1101,
     name: { ko: '노트북 배달', en: 'Laptop Run' },
-    brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 링 한가운데를 지나면 PERFECT!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a PERFECT!' },
+    brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 링 한가운데를 지나면 완벽!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a perfect!' },
     d0: 2280, d1: 4080, handoffs: [2700, 3200, 3700],   // 동판교로: the long straight road between the cafe street and the stream trail
     tod: .12, weather: 'clear', traffic: 1, clock: null,
     medals: { dev: 47.6, gold: 51.5, silver: 59, bronze: 68.8 }, sky: 'oct-clear' },   // node tools/medals.cjs 1-1 (bot 48.6 s)
@@ -34,7 +34,7 @@ export const MISSIONS = [
     medals: { dev: 48.9, gold: 51.3, silver: 58.6, bronze: 68.4 } },   // node tools/medals.cjs 1-4 (bot 48.87 s)
   { id: '1-5', zone: 'pangyo', seed: 1501,
     name: { ko: '출근 러시', en: 'Rush Hour' },
-    brief: { ko: '30초 안에! PERFECT는 5초, GOOD은 3초를 벌어 줍니다. 시계가 0이 되면 실패.', en: '30 seconds! A PERFECT earns 5 s, a GOOD 3 s. When the clock hits zero, you fail.' },
+    brief: { ko: '30초 안에! 고리 한가운데는 5초, 그 옆은 3초를 벌어 줘요.', en: '30 seconds! Mid-ring earns 5 s, near it 3 s.' },
     d0: 2240, d1: 4150, handoffs: [2400, 2640, 2880, 3120, 3360, 3600, 3840, 4080],   // 동판교로: a post every 240 m, all on the road
     tod: .08, weather: 'cloudy', sky: 'morning-fog', bay: 1, traffic: 1, clock: { start: 30, perfect: 5, good: 3 },
     medals: { dev: 48.7, gold: 51.6, silver: 59, bronze: 68.8 } },   // node tools/medals.cjs 1-5 (bot 49.15 s)

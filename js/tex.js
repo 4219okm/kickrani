@@ -191,14 +191,16 @@ export function roadGrime() {
       gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(xm(x + o) - 14, 0, 28, H);
     }
-    for (let i = 0; i < 30; i++) { // patches & oil spots
-      g.fillStyle = `rgba(0,0,0,${Math.random() * .12})`;
-      g.beginPath(); g.ellipse(Math.random() * W, Math.random() * H, 10 + Math.random() * 40, 6 + Math.random() * 30, Math.random() * 3, 0, 7); g.fill();
+    // what drips from engines: a soft darker band down the middle of each lane, spots of oil in it, drawn out along the way
+    for (const x of [-10.5, -7.5, -4.5, -1.5, 1.5]) { const c = xm(x), gr = g.createLinearGradient(c - 12, 0, c + 12, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(c - 12, 0, 24, H); }
+    for (let i = 0; i < 26; i++) {
+      const x = xm(pickC(Math.random, [-10.5, -7.5, -4.5, -1.5, 1.5]) + (Math.random() - .5) * .9), y = Math.random() * H, q = 3 + Math.random() * 7; g.save(); g.translate(x, y); g.scale(1, 1.4 + Math.random() * 2.2);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, q); gr.addColorStop(0, `rgba(0,0,0,${.08 + Math.random() * .14})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-q, -q, q * 2, q * 2); g.restore();
     }
-    for (let i = 0; i < 4; i++) { // crack-seal lines
-      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.beginPath();
-      let x = Math.random() * W, y = Math.random() * H; g.moveTo(x, y);
-      for (let k = 0; k < 6; k++) { x += (Math.random() - .5) * 60; y += Math.random() * 40; g.lineTo(x, y); }
+    for (let i = 0; i < 5; i++) { // hair cracks, wandering across or along, some sealed with tar
+      const along = Math.random() < .5; g.strokeStyle = `rgba(0,0,0,${.16 + Math.random() * .16})`; g.lineWidth = 1 + Math.random() * 1.2; g.beginPath(); g.lineJoin = 'round';
+      let x = Math.random() * W, y = Math.random() * H * .7, a = along ? 1.57 : (Math.random() < .5 ? 0 : 3.14); g.moveTo(x, y);
+      for (let k = 0; k < 34; k++) { const b = a + (Math.random() - .5) * 1.7; x += Math.cos(b) * 7; y += Math.sin(b) * 7; a += (Math.random() - .5) * .22; g.lineTo(x, y); }
       g.stroke();
     }
   }, { repeat: 1 });
@@ -413,6 +415,14 @@ export function glow(rgb = '255,255,255', size = 256, pow = 3) {
   });
 }
 
+// the full moon: a pale disc, its darker seas, a rim that softens
+export function moon(size = 128) {
+  return canvasTex(size, size, (g, w, h) => {
+    const c = w / 2, r = w * .42; g.save(); g.beginPath(); g.arc(c, c, r, 0, 7); g.clip(); g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, w, h);
+    for (const [x, y, q, a] of [[-.32, -.3, .3, .34], [.02, -.34, .24, .3], [.28, -.2, .22, .32], [.42, .02, .18, .26], [-.5, .06, .3, .26], [-.2, .12, .26, .22], [.12, -.06, .2, .2], [-.1, .5, .16, .1]]) { const e = g.createRadialGradient(c + x * r, c + y * r, 0, c + x * r, c + y * r, q * r * 1.25); e.addColorStop(0, `rgba(112,116,128,${a})`); e.addColorStop(.6, `rgba(120,122,134,${a * .7})`); e.addColorStop(1, 'rgba(130,130,140,0)'); g.fillStyle = e; g.fillRect(0, 0, w, h); }
+    const e = g.createRadialGradient(c, c, r * .7, c, c, r); e.addColorStop(0, 'rgba(90,96,120,0)'); e.addColorStop(1, 'rgba(90,96,120,.34)'); g.fillStyle = e; g.fillRect(0, 0, w, h); g.restore();
+  });
+}
 export function flare() {
   return canvasTex(256, 256, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -590,9 +600,10 @@ export function patch(seed) {
   const r = rng(seed);
   return canvasTex(256, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.fillStyle = 'rgba(20,20,22,.55)'; g.beginPath();
-    const n = 10; for (let i = 0; i < n; i++) { const a = i / n * 6.283, rr = w * (.3 + r() * .15); g.lineTo(w / 2 + Math.cos(a) * rr, h / 2 + Math.sin(a) * rr * .8); } g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(10,10,10,.6)'; g.lineWidth = 3; g.stroke();
+    // a trench cut and filled: straight saw cuts, a little darker than the road, its joint sealed with tar
+    const x = 20 + r() * 24, y = 10 + r() * 20, u = w - x * 2, v = h - y * 2; g.fillStyle = 'rgba(22,22,25,.34)'; g.fillRect(x, y, u, v);
+    for (let i = 0; i < 900; i++) { g.fillStyle = r() < .5 ? 'rgba(120,120,124,.16)' : 'rgba(0,0,0,.18)'; g.fillRect(x + r() * u, y + r() * v, 2, 2); }
+    g.strokeStyle = 'rgba(8,8,9,.62)'; g.lineWidth = 3.5; g.strokeRect(x, y, u, v);
   });
 }
 export function grate() {

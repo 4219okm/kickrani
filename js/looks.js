@@ -7,9 +7,9 @@ export const LOOKS = {
   light: [['연두', 'Lime', '#9eff14'], ['파랑', 'Blue', '#2f8cff', ['km', 10]], ['주황', 'Orange', '#ff7a1a', ['flip', 20]], ['분홍', 'Pink', '#ff4fa0', ['perfect', 7]], ['얼음', 'Ice', '#9fe8ff', ['grind', 1000]], ['무지개', 'Rainbow', 'rainbow', ['order', 200]]],
 };
 const NEED = {
-  order: [n => `배달 ${n}번`, n => `${n} deliveries`], km: [n => `모두 ${n}km 달리기`, n => `Ride ${n} km in all`], near: [n => `아슬아슬 ${n}번`, n => `${n} close calls`], flip: [n => `공중 회전 ${n}번 착지`, n => `Land ${n} spins`],
-  chain: [n => `연속 ×${n}`, n => `A ×${n} chain`], roof: [n => `지붕 점프 ${n}번`, n => `${n} roof bounces`], grind: [n => `난간 타기 ${n}m`, n => `Grind ${n} m`], perfect: [n => `완벽한 전달 ${n}번 연속`, n => `${n} perfect hand-offs in a row`],
-  score: [n => `한 번에 ${n.toLocaleString('en-US')}점`, n => `${n.toLocaleString('en-US')} points in one ride`], streak: [n => `오늘의 목표 ${n}일 연속`, n => `All goals ${n} days in a row`],
+  order: [n => `배달 ${n}번`, n => `${n} deliveries`], km: [n => `모두 ${n}km 달리기`, n => `Ride ${n} km in all`], near: [n => `차 옆 스치기 ${n}번`, n => `Brush past ${n} cars`], flip: [n => `공중에서 ${n}바퀴`, n => `${n} spins in the air`],
+  chain: [n => `묘기 ${n}번 잇기`, n => `Link ${n} moves`], roof: [n => `지붕 밟고 뛰기 ${n}번`, n => `${n} roof bounces`], grind: [n => `난간 ${n}m 미끄러지기`, n => `Slide ${n} m on rails`], perfect: [n => `고리 한가운데로 ${n}번 연속`, n => `Mid-ring ${n} times in a row`],
+  score: [n => `한 판에 ${n.toLocaleString('en-US')}점`, n => `${n.toLocaleString('en-US')} points in one ride`], streak: [n => `오늘의 목표 ${n}일 연속`, n => `All goals ${n} days in a row`],
 };
 export const needText = (need, en) => NEED[need[0]][en ? 1 : 0](need[1]);
 const KEY = 'kickrani-looks', num = v => Number.isFinite(v) && v >= 0 ? v : 0;

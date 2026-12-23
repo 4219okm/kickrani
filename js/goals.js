@@ -2,16 +2,16 @@
 // A player's first day has three simple ones instead, which add up over the rides. Pure: no drawing.
 // kind: what is counted. best = the highest value counts (a run of things in a row); otherwise what the ride adds up to
 export const KINDS = {
-  order:   { ns: [6, 10, 15], ko: n => `한 번에 커피 ${n}잔 전달`, en: n => `Deliver ${n} coffees in one ride` },
-  perfect: { ns: [2, 3, 5], best: 1, ko: n => `완벽한 전달 ${n}번 연속`, en: n => `${n} perfect hand-offs in a row` },
-  near:    { ns: [10, 18, 30], ko: n => `한 번에 아슬아슬 ${n}번`, en: n => `${n} close calls in one ride` },
-  chain:   { ns: [6, 9, 12], best: 1, ko: n => `연속 ×${n} 받아 내기`, en: n => `Bank a ×${n} chain` },
-  grind:   { ns: [40, 80, 140], ko: n => `한 번에 난간 ${n}m 타기`, en: n => `Grind ${n} m in one ride` },
-  flip:    { ns: [2, 4, 6], ko: n => `한 번에 공중 회전 ${n}번`, en: n => `Land ${n} spins in one ride` },
-  km:      { ns: [3, 5, 8], ko: n => `한 번에 ${n}km 달리기`, en: n => `Ride ${n} km in one go` },
-  roof:    { ns: [1, 2, 3], ko: n => `한 번에 지붕 ${n}번 밟기`, en: n => `Bounce off ${n} car roofs in one ride` },
-  dry:     { ns: [1, 1.5, 2], best: 1, ko: n => `부스트 없이 ${n}km`, en: n => `Ride ${n} km without a boost` },
-  score:   { ns: [15000, 40000, 90000], best: 1, ko: n => `한 번에 ${n.toLocaleString('en-US')}점`, en: n => `${n.toLocaleString('en-US')} points in one ride` },
+  order:   { ns: [6, 10, 15], ko: n => `한 판에 커피 ${n}잔 배달하기`, en: n => `Deliver ${n} coffees in one ride` },
+  perfect: { ns: [2, 3, 5], best: 1, ko: n => `고리 한가운데로 ${n}번 연속`, en: n => `Mid-ring ${n} times in a row` },
+  near:    { ns: [10, 18, 30], ko: n => `한 판에 차 옆 스치기 ${n}번`, en: n => `Brush past ${n} cars in one ride` },
+  chain:   { ns: [6, 9, 12], best: 1, ko: n => `묘기 ${n}번 끊지 않고 잇기`, en: n => `Link ${n} moves in a row` },
+  grind:   { ns: [40, 80, 140], ko: n => `한 판에 난간 ${n}m 미끄러지기`, en: n => `Slide ${n} m on rails in one ride` },
+  flip:    { ns: [2, 4, 6], ko: n => `한 판에 공중에서 ${n}바퀴 돌기`, en: n => `Spin ${n} times in one ride` },
+  km:      { ns: [3, 5, 8], ko: n => `한 판에 ${n}km 달리기`, en: n => `Ride ${n} km in one go` },
+  roof:    { ns: [1, 2, 3], ko: n => `한 판에 차 지붕 ${n}번 밟고 뛰기`, en: n => n === 1 ? 'Bounce off a car roof' : `Bounce off ${n} car roofs in one ride` },
+  dry:     { ns: [1, 1.5, 2], best: 1, ko: n => `부스트 없이 ${n}km 달리기`, en: n => `Ride ${n} km without a boost` },
+  score:   { ns: [15000, 40000, 90000], best: 1, ko: n => `한 판에 ${n.toLocaleString('en-US')}점 넘기`, en: n => `Score ${n.toLocaleString('en-US')} in one ride` },
 };
 const SIMPLE = { order: [n => `배달 ${n}번`, n => `${n} deliveries`], jump: [n => `점프 ${n}번`, n => `${n} jumps`], km: [n => `${n}km 달리기`, n => `Ride ${n} km`] };
 export const FIRST_DAY = [{ k: 'order', lv: 0, n: 3, sum: 1 }, { k: 'jump', lv: 0, n: 5, sum: 1 }, { k: 'km', lv: 0, n: 1, sum: 1 }];
