@@ -1,4 +1,4 @@
-/* What the scooter's wheels do to the ground and the air: a ribbon of light drawn behind the rear wheel (lime; gold and long on a boost),
+/* What the scooter's wheels do to the ground and the air: a short ribbon of light behind the rear wheel (lime; gold on a boost),
    a glowing ring on each wheel, dust off dry ground, sparks and a dark tyre mark in a hard turn. Looks only: nothing here can be hit,
    and its dice are Math.random, never the game's seeded stream. Everything is a handful of small meshes made once and reused. */
 import * as THREE from 'three';
@@ -45,10 +45,10 @@ export function makeWheelFx(scene, { dot, rear, front, r }) {
       if (s.on && (n === 0 || since >= STEP)) { const p = past.pop(); p.x = x; p.y = y; p.z = z; p.s = s.air ? 0 : s.hard; p.cut = s.air ? 1 : 0; past.unshift(p); n = Math.min(N, n + 1); since = 0; }
       if (!s.on) n = 0;
       show += ((s.on && !s.air ? clamp((s.hard - .7) * 3.3, 0, 1) : 0) - show) * Math.min(1, dt * 5);   // the light is for a hard turn and the boost: riding along, the wheel only leaves a hint of it
-      const glow = (.01 + .03 * s.night + .1 * show) * clamp(s.speed / 20, 0, 1) + mix * .4, len = N * (.45 + .55 * mix), col = [0, 1, 2].map(k => LIME[k] + (GOLD[k] - LIME[k]) * mix);
+      const glow = (.01 + .03 * s.night + .1 * show) * clamp(s.speed / 20, 0, 1) + mix * .4, len = .9 + .6 * mix, col = [0, 1, 2].map(k => LIME[k] + (GOLD[k] - LIME[k]) * mix);
       const lay = (S, C, al, up) => { for (let i = 0; i < N; i++) { const q = i < n ? past[i] : past[Math.max(0, n - 1)], o = past[Math.min(Math.max(0, n - 1), i + 1)], hx = i === 0 && n ? x : q.x, hz = i === 0 && n ? z : q.z, tx = hx - o.x, tz = hz - o.z, L = Math.hypot(tx, tz) || 1, nx = L > .001 ? -tz / L : 1, nz = L > .001 ? tx / L : 0, k = i * 6, a = i < n && !q.cut ? al(i, q) : 0; S.p[k] = hx + nx * S.hw; S.p[k + 1] = S.p[k + 4] = q.y + up; S.p[k + 2] = hz + nz * S.hw; S.p[k + 3] = hx - nx * S.hw; S.p[k + 5] = hz - nz * S.hw; S.c.set([C[0], C[1], C[2], a, C[0], C[1], C[2], a], i * 8); } S.m.visible = n > 1; S.m.geometry.attributes.position.needsUpdate = true; S.m.geometry.attributes.color.needsUpdate = true; };
-      const fade = i => Math.pow(clamp(1 - i / len, 0, 1), 1.6);
-      lay(core, col, i => Math.min(.7, glow) * fade(i), .032); lay(halo, col, i => glow * .11 * fade(i), .03); lay(mark, [.02, .02, .025], (i, q) => q.s * .6 * clamp((N - i) / 8, 0, 1), .026);
+      const fade = q => Math.pow(clamp(1 - (q.z - z) / len, 0, 1), 1.6);   // gone within a metre and a half of the wheel: any longer it lay on the road like a yellow line
+      lay(core, col, (i, q) => Math.min(.7, glow) * fade(q), .032); lay(halo, col, (i, q) => glow * .11 * fade(q), .03); lay(mark, [.02, .02, .025], (i, q) => q.s * .6 * clamp((N - i) / 8, 0, 1), .026);
       ringMat.color.setRGB(col[0], col[1], col[2]).multiplyScalar(.35 + glow * .9); for (const m of rings) m.rotation.x -= (s.on ? s.speed : 0) * dt / r * .37;   // slowed, or it would seem to stand still
       under.material.color.setRGB(col[0], col[1], col[2]).multiplyScalar(mix * .12); under.visible = !s.air && mix > .02;
       // dust: a little all the time where the ground is loose, more in a turn, a burst on landing

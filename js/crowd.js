@@ -57,12 +57,16 @@ export function init({ scene, mob }) {
 }
 const some = (r, at) => { const l = KIND.filter(k => at.includes(k.at)); return l.length ? l[Math.floor(r() * l.length)] : null; };
 /* who is out in one stretch of 8 m: { k figure, x, d, y, yaw, v (m/s along the way, + away from the rider's start), ph, s size, c colour }
-   env.clear(x, d, r): no tree, post or bench stands there */
+   env.clear(x, d, r): no tree, post, bench or wall stands there, nor is it the riders' way */
 function people(i, env) {
   const d0 = i * CELL, d = d0 + CELL / 2, w = CO.wrap(d), s = CO.segAt(d), out = [], r = TX.rng((Math.floor(w / CELL) * 7919 + 13) % 2147483647 || 1); r(); r();
   const day = 1 - .62 * env.night, hw = CO.phw(d), px = CO.px(d);
-  const put = (k, x, dd, yaw, v, y) => { if (!k || !env.clear(x, dd, .42)) return; if (v && !(env.clear(x, dd + Math.sign(v) * 3, .42) && env.clear(x, dd + Math.sign(v) * 6, .42))) return;
-    const b = .86 + r() * .28; out.push({ k, x, d: dd, y, yaw, v, ph: r(), s: .95 + r() * .1, c: [b * (.96 + r() * .08), b, b * (.96 + r() * .08)] }); };
+  // how far the line at x is clear to both sides of dd: at its ends they turn round. 0: not far enough to walk
+  const room = (x, dd) => { if (!env.clear(x, dd, .42)) return 0; let a = dd, b = dd; while (dd - a < 21 && env.clear(x, a - 1.4, .42)) a -= 1.4; while (b - dd < 21 && env.clear(x, b + 1.4, .42)) b += 1.4; return b - a < 7 ? 0 : [a, b]; };
+  const put = (k, x, dd, yaw, v, y) => { if (!k) return; let d0 = dd, d1 = dd;
+    if (v) { let q = 0; for (const e of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.8, -2.8]) if (q = room(x + e, dd)) { x += e; break; } if (!q) return; [d0, d1] = q; }   // a little to the side where the line is not clear
+    else if (!env.clear(x, dd, .42)) return;
+    const b = .86 + r() * .28; out.push({ k, x, d: dd, d0, d1, y, yaw, v, tw: 0, ph: r(), s: .95 + r() * .1, c: [b * (.96 + r() * .08), b, b * (.96 + r() * .08)] }); };
   const walk = (x, at, y, sp = 1) => { const k = some(r, at), dir = r() < .5 ? 1 : -1, v = dir * (k && k.at === 'j' ? 2.9 + r() * .7 : k && k.at === 'e' ? .8 + r() * .2 : 1.15 + r() * .35) * sp; put(k, x, d0 + r() * CELL, dir > 0 ? Math.PI : 0, v, y); if (r() < .3) { const q = some(r, at); if (q && q.at === k.at) put(q, x + (x > px ? .62 : -.62), out.length ? out[out.length - 1].d + .2 : d, dir > 0 ? Math.PI : 0, v, y); } };
   const group = (x, y, n) => { const dd = d0 + r() * CELL, a0 = r() * 6.28; for (let q = 0; q < n; q++) { const a = a0 + q / n * 6.28 + r() * .4, gx = x + Math.cos(a) * .62, gd = dd - Math.sin(a) * .62; put(some(r, 's'), gx, gd, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, y); } };
   // someone who goes to and fro across, between x = a and b, clear of the riders' way
@@ -96,6 +100,7 @@ function people(i, env) {
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
 export function clear() { cells = []; built = false; }
+export const all = () => cells.flatMap(c => c[1]);
 export function tick(dist, t, dt, env) {
   if (!KIND) return; U.t.value = t % 4096; const AHEAD = MOB ? 120 : 200, on = env.on && CO.COURSE === 'pangyo';
   const last = Math.floor((dist + AHEAD) / CELL), first = Math.floor((dist - 14) / CELL);
@@ -104,10 +109,10 @@ export function tick(dist, t, dt, env) {
   while (cells.length && cells[0][0] < first) cells.shift();
   for (const k of KIND) k.n = 0; let b = 0;
   if (on) for (const [, l] of cells) for (const o of l) {
-    if (o.v) o.d += o.v * dt; if (o.vx) { o.x += o.vx * dt; if (o.x < o.lo && o.vx < 0 || o.x > o.hi && o.vx > 0) { o.vx = -o.vx; o.yaw = -o.yaw; } } const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
+    if (o.v) { o.d += o.v * dt; if (o.d < o.d0 && o.v < 0 || o.d > o.d1 && o.v > 0) { o.v = -o.v; o.yaw += Math.PI; o.tw = Math.PI; } } if (o.vx) { o.x += o.vx * dt; if (o.x < o.lo && o.vx < 0 || o.x > o.hi && o.vx > 0) { o.vx = -o.vx; o.yaw += Math.PI; o.tw = Math.PI; } } if (o.tw) o.tw = Math.max(0, o.tw - 6 * dt); const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
     const e = Math.min(1, (AHEAD - a) / 6);   // the furthest grow in: no one stands there all at once
-    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v || o.vx ? Math.max(.8, Math.abs(o.v || o.vx) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
-    if (a < 42 && env.shade) env.shade(o.x, o.y, -a, o.yaw, .2, .12, 1.68, 0, 2);
+    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw + o.tw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v || o.vx ? Math.max(.8, Math.abs(o.v || o.vx) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
+    if (a < 42 && env.shade) env.shade(o.x, o.y, -a, o.yaw + o.tw, .2, .12, 1.68, 0, 2);
     if (a < 60 && b < shade.instanceMatrix.count) shade.setMatrixAt(b++, _m.makeScale(1.05, 1, 1.05).setPosition(o.x, o.y + .02, -a));
   }
   stats.n = 0; for (const k of KIND) { k.m.count = k.n; k.m.visible = k.n > 0; stats.n += k.n; if (k.n) { k.m.instanceMatrix.needsUpdate = k.st.needsUpdate = k.m.instanceColor.needsUpdate = true; } }

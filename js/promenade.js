@@ -278,7 +278,7 @@ const LINES = [() => -wallX, () => -8.2, () => -7.9, () => -5.35, () => -5.05, (
   d => stream(d) - (HW + KERB) * stretch(d), d => stream(d) - HW * stretch(d), d => stream(d) + HW * stretch(d), d => stream(d) + (HW + KERB) * stretch(d)];
 function zone(x, d) {
   const p = px(d), s = stream(d), k = stretch(d), wet = d > S0 && d < S1, q = Math.abs(x - p), e = Math.abs(x - s) / k;
-  if (q < 3.5 && bridgeAt(d)) return 'deck'; if (wet && e < HW) return null; if (wet && e < HW + KERB) return 'kerb';
+  if (q < HWAY && bridgeAt(d)) return 'deck'; if (wet && e < HW) return null; if (wet && e < HW + KERB) return 'kerb';
   if (q < HWAY) return 'path'; if (q < 3.5) return 'char';
   const left = CO.cafeRight(d) > .5;   // the side with the lawns: over the stream
   if (left && x < p) { if (wet && x > s) return 'sett'; return x > -5.05 ? 'sett' : x > -5.35 || x < -7.9 && x > -8.2 ? 'char' : x > -7.9 ? 'walk' : 'weave'; }
@@ -288,6 +288,16 @@ function zone(x, d) {
 const LAYER = { path: G.SLAB, cream: G.SLAB, walk: G.SLAB, char: G.SETT, sett: G.SETT, weave: G.WEAVE, kerb: G.GRAIN, deck: G.PLANK };
 // how far to each side one may walk: up to the houses on this side of the stream
 export const foot = d => CO.cafeRight(CO.wrap(d)) > .5 ? [px(CO.wrap(d)) - 3.4, 10.4] : [-10.4, px(CO.wrap(d)) + 3.4];
+// is a spot r wide on that side clear of what stands there: walls (half a metre off them), tables and chairs, planters, boards, the posts at the ends, the stream?
+const FURN = [];
+export function clear(x, d, r) {
+  const w = CO.wrap(d), [a, b] = foot(w); if (x < a || x > b || Math.abs(x) > FACE - .5 - r) return false;
+  if (w > S0 && w < S1 && Math.abs(x - stream(w)) < (HW + KERB) * stretch(w) + r) return false;
+  for (const e of [D0 + 1.1, D0 + 13, D1 - 13, D1 - 1.1]) if (Math.abs(w - e) < .4 + r) return false;
+  if (Math.abs(x) > 9 - r && LIST) for (const q of LIST) if (q.s * x > 0 && Math.abs(q.d + q.h.W / 2 - w) < .3 + r) return false;
+  for (const l of FURN) if (l) for (const f of l) if (Math.abs(f[0] - x) < f[2] + r && Math.abs(f[1] - w) < f[3] + r) return false;
+  return true;
+}
 export const groundAt = (x, d) => { const w = CO.wrap(d); return Math.max(py(w), x > 4.4 ? .195 : .02); };
 function paving(T, a, b) {
   const K = T.K, z = d => T.dc - d, rows = new Set([a, b]);
@@ -313,9 +323,9 @@ function paving(T, a, b) {
   // the stream's two ends: a block of granite across it, the water coming out from under it
   for (const [v, s] of [[S0, 1], [S1, -1]]) if (v >= a && v < b) { const x = stream(v), y = Y; K.box(x - 1.25, x + 1.25, BED, y + .34, z(v) - .3, z(v) + .3, G.GRAIN, COL.kerb, 'FBRLT'); K.box(x - .5, x + .5, y - .12, y - .04, s > 0 ? z(v) - .5 : z(v) + .3, s > 0 ? z(v) - .3 : z(v) + .5, G.GRAIN, COL.kerbDark, 'FBRLT'); }
   // the bridges' low edge beams
-  for (const [p, q] of TURNS) { const d0 = p - 1.2, d1 = q + 1.2; if (d0 > b || d1 < a) continue; for (const s of [-1, 1]) for (let d = Math.max(a, d0); d < Math.min(b, d1) - .01; d += 1) { const e = Math.min(d + 1, d1, b), xa = px(d) + s * 3.56, xb = px(e) + s * 3.56, w = .15, y = Y + .2;
+  for (const [p, q] of TURNS) { const d0 = p - 1.2, d1 = q + 1.2; if (d0 > b || d1 < a) continue; for (const s of [-1, 1]) for (let d = Math.max(a, d0); d < Math.min(b, d1) - .01; d += 1) { const e = Math.min(d + 1, d1, b), xa = px(d) + s * 3.35, xb = px(e) + s * 3.35, w = .15, y = Y + .2;
       K.quad([xa - w, y, z(d)], [xa + w, y, z(d)], [xb + w, y, z(e)], [xb - w, y, z(e)], G.PLANK, COL.beam); K.quad([xa + w, y - .5, z(d)], [xb + w, y - .5, z(e)], [xb + w, y, z(e)], [xa + w, y, z(d)], G.PLANK, mul(COL.beam, .8)); K.quad([xb - w, y - .5, z(e)], [xa - w, y - .5, z(d)], [xa - w, y, z(d)], [xb - w, y, z(e)], G.PLANK, mul(COL.beam, .8));
-      if (d === Math.max(a, d0) || e === d1) { const dd = d === Math.max(a, d0) ? d : e, xx = px(dd) + s * 3.56; K.quad([xx - w, y - .3, z(dd)], [xx + w, y - .3, z(dd)], [xx + w, y, z(dd)], [xx - w, y, z(dd)], G.PLANK, COL.beam); K.quad([xx + w, y - .3, z(dd)], [xx - w, y - .3, z(dd)], [xx - w, y, z(dd)], [xx + w, y, z(dd)], G.PLANK, COL.beam); } } }
+      if (d === Math.max(a, d0) || e === d1) { const dd = d === Math.max(a, d0) ? d : e, xx = px(dd) + s * 3.35; K.quad([xx - w, y - .3, z(dd)], [xx + w, y - .3, z(dd)], [xx + w, y, z(dd)], [xx - w, y, z(dd)], G.PLANK, COL.beam); K.quad([xx + w, y - .3, z(dd)], [xx - w, y - .3, z(dd)], [xx - w, y, z(dd)], [xx + w, y, z(dd)], G.PLANK, COL.beam); } } }
 }
 // a lawn island with its granite kerb, between two edges that follow the stream; humped a little
 function island(T, d0, d1, xa, xb) {
@@ -658,19 +668,19 @@ function furniture() {
 let SITS = 0;
 // this lap's loose things of one stretch: [thing, how far from the stretch's middle]
 function extras(c, i) {
-  const out = [], put = (o, x, y, d) => { o.position.x = x; o.position.y = y; o.userData.prom = 1; out.push([o, c.dc - d]); return o; }, r = TX.rng(900 + i * 31);
+  const stand = FURN[i] = []; const out = [], put = (o, x, y, d) => { o.position.x = x; o.position.y = y; o.userData.prom = 1; out.push([o, c.dc - d]); return o; }, r = TX.rng(900 + i * 31);
   const prop = (k, x, d, ry, far, n = 1.6) => { const o = new THREE.Object3D(); o.userData.prop = { k, items: [[0, 0, 0, ry]], c: [0, 1, 0], r: n, far }; return put(o, x, groundAt(x, d), d); };
   for (const q of LIST) {
     if (q.d < c.a || q.d >= c.b) continue; const s = q.s, h = q.h, tr = h.hero || h.trade; if (h.door) { const o = new THREE.Object3D(); o.userData.lobby = { side: 1, d: h.W, name: SIGNS[h.sign][0], kind: 'cafe' }; put(o, FACE, Y, q.d); }
     if (q.d < D0 + 12 || q.d > D1 - 12) continue;
     // on the side of the street where the way runs the terrace keeps to the houses
     const right = CO.cafeRight(q.d), own = s > 0 ? right > .02 : right < .98, x = s * (own ? s > 0 ? 9.75 : 9.3 : 9.95);
-    if (['cafe', 'bakery', 'pasta', 'wine', 'ramen'].includes(tr)) { const n = Math.floor(h.W / 3.1), k = ['pmA', 'pmB', 'pmC'][Math.floor(r() * 3)]; for (let j = 0; j < n; j++) { const u = (j + .5) / n * h.W - h.W / 2; if (Math.abs(u) < 1.25 || h.stair && u * (s > 0 ? 1 : -1) * -h.stair > -.5) continue; if (r() < .12) continue; const d = q.d + u, ry = (r() - .5) * .5, X = x + (r() - .5) * .3; prop(k, X, d, ry, MOB ? 95 : 150);
+    if (['cafe', 'bakery', 'pasta', 'wine', 'ramen'].includes(tr)) { const n = Math.floor(h.W / 3.1), k = ['pmA', 'pmB', 'pmC'][Math.floor(r() * 3)]; for (let j = 0; j < n; j++) { const u = (j + .5) / n * h.W - h.W / 2; if (Math.abs(u) < 1.25 || h.stair && u * (s > 0 ? 1 : -1) * -h.stair > -.5) continue; if (r() < .12) continue; const d = q.d + u, ry = (r() - .5) * .5, X = x + (r() - .5) * .3; prop(k, X, d, ry, MOB ? 95 : 150); stand.push([X, d, .55, 1.05]);
       for (const e of [0, Math.PI]) if (r() < (MOB ? .42 : .55)) prop('pmSit' + Math.floor(r() * SITS), X + Math.sin(ry + e) * .72, d - Math.cos(ry + e) * .72, ry + e + Math.PI, MOB ? 48 : 80, 1); } }
-    prop('pmBoard', s * (own ? 10.3 : 10.6), q.d + (s > 0 ? 1.5 : -1.5), s > 0 ? -.35 - (r() < .5 ? 0 : 1.2) : .35 + (r() < .5 ? 0 : 1.2), 60, .8);
+    stand.push([s * (own ? 10.3 : 10.6), q.d + (s > 0 ? 1.5 : -1.5), .4, .4]); prop('pmBoard', s * (own ? 10.3 : 10.6), q.d + (s > 0 ? 1.5 : -1.5), s > 0 ? -.35 - (r() < .5 ? 0 : 1.2) : .35 + (r() < .5 ? 0 : 1.2), 60, .8);
   }
   // crowns that reach over the walk: slim street trees on the far side of the stream from the way
-  for (let d = Math.ceil((c.a - 11) / 23) * 23 + 11; d < c.b; d += 23) { if (d < D0 + 6 || d > D1 - 6) continue; const R = CO.cafeRight(d); if (R > .02 && R < .98) continue; const t = CITY.tree(0, .96 + r() * .12, d % 2 ? 0 : 1, false, false); t.userData.tree.ry = r() * 6; put(t, R > .5 ? -8.05 : 8.25, Y - .05, d); }
+  for (let d = Math.ceil((c.a - 11) / 23) * 23 + 11; d < c.b; d += 23) { if (d < D0 + 6 || d > D1 - 6) continue; const R = CO.cafeRight(d); if (R > .02 && R < .98) continue; const t = CITY.tree(0, .96 + r() * .12, d % 2 ? 0 : 1, false, false); t.userData.tree.ry = r() * 6; put(t, R > .5 ? -8.05 : 8.25, Y - .05, d); stand.push([R > .5 ? -8.05 : 8.25, d, .3, .3]); }
   // trees behind the hedges of the streets across
   if (i === 0 || i === CH.length - 2) for (const s of [-1, 1]) for (let x = i ? 30 : 46; x < 126; x += 9.5) { const t = CITY.tree(0, 1.05 + r() * .2, undefined, true, false); put(t, s * (x + r() * 3), 0, (i ? FAR : NEAR) - HALF - 4.2 - r() * 2); }
   if (i === 0 || i === CH.length - 2) { const d = i ? D1 - 13 : D0 + 13; const m = CITY.labelMesh('백현동 카페거리', 5.2, .74, '#23282a', '#f2ead8', null, true); const a = new THREE.Group(); a.add(m); a.userData.prom = 1; put(a, px(d), Y + 4.44 + .37, d - .1); }

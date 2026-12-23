@@ -18,8 +18,8 @@ test('twoRings: from the fourth order on sometimes a safe ring and one beside a 
     if (!pair) return null; const c = pair.car, o = { kind: pair.kind, n: K.OR.done, before, v: c.o.v }; let got = 0; for (let i = 0; i < 60 * 30 && !got; i++) { K.P.inv = 99; K.setBatt(50); K.P.x = c.x; const b = K.OR.done; K.sim(1 / 60); if (K.OR.done > b) got = K.batt - 50; else if (c.gone || c.judged) break; } return { ...o, got, both: pair.judged && c.judged }; });
   assert.ok(r, 'a pair came'); assert.equal(r.kind, 'safe'); assert.ok(r.n >= 3 && r.before === 0 && r.v > 0); assert.ok(r.got > 25, JSON.stringify(r)); assert.ok(r.both);
 }, old));
-test('firstRideFalls: 7 battery each for the first three falls of a player\'s first ride, then as for anyone', () => withGame(async p => {
-  const r = await go(p, () => { const K = __K, out = []; K.start(1000); K.airDone(); K.setAuto(false); K.sim(1); for (let i = 0; i < 4; i++) { K.clearAhead(); K.setBatt(80); K.P.inv = 0; K.hitBy('car'); out.push(Math.round(80 - K.batt)); K.sim(1); } return out; }); assert.deepEqual(r, [7, 7, 7, 22]);
+test('firstRideFalls: 7 battery for each fall of a player\'s first ride', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K, out = []; K.start(1000); K.airDone(); K.setAuto(false); K.sim(1); for (let i = 0; i < 4; i++) { K.clearAhead(); K.setBatt(80); K.P.inv = 0; K.hitBy('car'); out.push(Math.round(80 - K.batt)); K.sim(1); } return out; }); assert.deepEqual(r, [7, 7, 7, 7]);
 }));
 test('lapDone: once round is 5,000 points, one short line and more on the road; the third lap brings rain', () => withGame(async p => {
   const r = await go(p, () => { const K = __K, L = K.CO.LOOP; K.start(1000); K.airDone(); K.setAuto(false); const s = K.score; K.lapDone(); const a = { got: K.score - s, lap: K.RS.lap }; K.lapDone(); return { ...a, w: K.st.weather, third: K.RS.lap }; }); assert.deepEqual(r, { got: 5000, lap: 2, w: 'rain', third: 3 });
@@ -63,3 +63,13 @@ test('hallIsASlalom: the department store is ridden at about 95 km/h between row
     out.rows = clear.size; out.v = out.v.reduce((a, b) => a + b, 0) / out.v.length; return out; });
   assert.equal(r.rows, 6, JSON.stringify(r)); assert.equal(r.block, 0, 'the line of the cups is clear ' + JSON.stringify(r)); assert.ok(r.near >= 6, JSON.stringify(r)); assert.ok(r.v > 90 && r.v < 125, JSON.stringify(r));
 }, old));
+test('ringsClear: on three days\' whole rides nobody is in a customer\'s ring as the rider gets there, and no car drives before it over the last 45 m', () => withGame(async (p, errs) => {
+  const r = await p.evaluate(() => { const K = __K, out = { rings: 0, men: [], cars: [] }; window.__god = 1; K.tut.rides = 5; K.tut.served = true;
+    for (const day of [11, 13, 17]) { K.seed(day * 7919 + 13); K.start(); K.settle(); K.setAuto(true); let last = null, t = 0;
+      for (let i = 0; i < 60 * 300 && K.st.dist < 6900; i++) { K.setBatt(90); K.P.inv = 9; K.sim(1 / 60); const H = K.hand; if (!H || H.judged) continue; const D = K.st.dist, m = H.D - D; if (H !== last) { last = H; out.rings++; t = 0; }
+        for (const e of K.dynList) { if (e.dead || e.hid || !e.g.visible || H.car && e === H.car.o) continue; const z = -e.g.position.z, dx = Math.abs(e.g.position.x - H.x), car = ['car', 'taxi', 'bus'].includes(e.t);
+          if (car && dx < e.g.userData.w / 2 + .5 && m > 8 && m < 45 && z > 3 && z < m + 3) { if (++t === 12) out.cars.push([day, e.t, Math.round(H.D), e.lc, e.cups]); }
+          if (!car && ['pwalk', 'bike', 'robot', 'ped', 'gorani', 'walker'].includes(e.t) && Math.abs(m) < 1 && Math.abs(z) < 3 && dx < 1.25) out.men.push([day, e.t, Math.round(H.D)]); } } }
+    window.__god = 0; K.setAuto(false); return out; });
+  assert.ok(r.rings > 60, 'rings ' + r.rings); assert.deepEqual(r.men, []); assert.ok(r.cars.length <= 1, JSON.stringify(r.cars)); assert.deepEqual(errs, []);
+}));

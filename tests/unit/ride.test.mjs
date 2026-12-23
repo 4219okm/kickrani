@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver, clearOf, guardStep, giveWay, arcY } from '../../js/ride.js';
+import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver, clearOf, guardStep, SCRAPE, scrapeHold, giveWay, arcY } from '../../js/ride.js';
 const DT = 1 / 60;
 
 test('a ramp is climbed: from the road to its lip without a step, a quarter of a second for the big one', () => {
@@ -58,6 +58,14 @@ test('in the two seconds after a fall nothing is ridden through: round it, or he
   const cone = ride({ x: .1, z: -6, hx: .25, hz: .25, v: 0 }); assert.ok(cone.deep < .05 && cone.z > 5 && cone.step < .1, JSON.stringify(cone));
   const bus = ride({ x: .4, z: -12, hx: 1.25, hz: 6, v: 0 }); assert.ok(bus.deep < .05 && bus.z > 5, JSON.stringify(bus));
   const wall = ride({ x: 0, z: -6, hx: 4, hz: .3, v: 0 }); assert.ok(wall.z < -.4 && wall.v < .5, JSON.stringify(wall));
+});
+test('and the way round is steered: it says where to go in time for a scooter that needs a moment to turn', () => {
+  const [, , to] = guardStep(.1, 20, DT, [{ x: .1, z: -6, hx: .25, hz: .25, v: 0 }], -4, 4, .16); assert.ok(Math.abs(to - .1) > .55, 'beside it: ' + to);
+  assert.equal(guardStep(.1, 20, DT, [{ x: .1, z: -30, hx: .25, hz: .25, v: 0 }], -4, 4, .16)[2], .1, 'nothing near: nowhere else'); assert.equal(guardStep(2, 20, DT, [{ x: .1, z: -3, hx: .25, hz: .25, v: 0 }], -4, 4, .16)[2], 2, 'already beside it');
+});
+test('along a car scraped once the rider is held a hand off it, however hard they steer at it, and let go gently', () => {
+  let q = 0, v = -6, was = v, worst = 0; for (let i = 0; i < 90; i++) { v = scrapeHold(q, -6); q += v * DT; } assert.ok(q > SCRAPE.off - .03 && q < SCRAPE.off + .06, 'held at ' + q);
+  assert.equal(scrapeHold(.1, 4), 4, 'steering away is free'); assert.ok(scrapeHold(2, -6) === -6, 'and far off it is not felt'); assert.ok(SCRAPE.clear > SCRAPE.off);
 });
 test('cars give a ramp between the lanes a little room; a run of cups follows the flight', () => {
   assert.equal(giveWay(0, 1.5), -.55); assert.equal(giveWay(3, 1.5), .55); assert.equal(giveWay(-3, 1.5), 0); const r = RAMPS.big, T = flightTime(r); assert.ok(Math.abs(arcY(r, 0) - r.h) < 1e-9 && Math.abs(arcY(r, T)) < 1e-9 && arcY(r, r.up / r.G) > 6);
