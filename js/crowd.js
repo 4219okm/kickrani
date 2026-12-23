@@ -10,7 +10,7 @@ import * as TX from './tex.js';
 import { thin } from './thin.js';
 import { M } from './actors.js';
 
-const POSES = 4, CELL = 8, U = { t: { value: 0 } }, CAP = 40;
+const lerp = THREE.MathUtils.lerp, POSES = 4, CELL = 8, U = { t: { value: 0 } }, CAP = 40;
 let KIND = null, shade = null, MOB = false, cells = [], next = 0, built = false;
 export const stats = { n: 0, kinds: 0 };
 // a figure in the moments of a clip, as one shape with four positions a point
@@ -60,10 +60,15 @@ function people(i, env) {
     const b = .86 + r() * .28; out.push({ k, x, d: dd, y, yaw, v, ph: r(), s: .95 + r() * .1, c: [b * (.96 + r() * .08), b, b * (.96 + r() * .08)] }); };
   const walk = (x, at, y, sp = 1) => { const k = some(r, at), dir = r() < .5 ? 1 : -1, v = dir * (k && k.at === 'j' ? 2.9 + r() * .7 : k && k.at === 'e' ? .8 + r() * .2 : 1.15 + r() * .35) * sp; put(k, x, d0 + r() * CELL, dir > 0 ? Math.PI : 0, v, y); if (r() < .3) { const q = some(r, at); if (q && q.at === k.at) put(q, x + (x > px ? .62 : -.62), out.length ? out[out.length - 1].d + .2 : d, dir > 0 ? Math.PI : 0, v, y); } };
   const group = (x, y, n) => { const dd = d0 + r() * CELL, a0 = r() * 6.28; for (let q = 0; q < n; q++) { const a = a0 + q / n * 6.28 + r() * .4, gx = x + Math.cos(a) * .62, gd = dd - Math.sin(a) * .62; put(some(r, 's'), gx, gd, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, y); } };
+  // someone who goes to and fro across, between x = a and b, clear of the riders' way
+  const across = (a, b, y) => { const lo = Math.min(a, b), hi = Math.max(a, b), dd = d0 + r() * CELL, k = some(r, 'w'), dir = r() < .5 ? 1 : -1; for (let x = lo; x <= hi; x += 1.5) if (!env.clear(x, dd, .42)) return; const n = out.length; put(k, lerp(lo, hi, r()), dd, dir * Math.PI / 2, 0, y); if (out.length > n) Object.assign(out[n], { vx: dir * (1.15 + r() * .3), lo, hi }); };
   if (s.indoor || s.kind === 'door' || s.bridge) return out;
   if (s.pl) {   // the square and the pond park: people cross it on both sides of the riders' way
     if (s.deck) return out;
-    for (const e of [-1, 1]) { const x0 = px + e * (hw + 1.4), n = (MOB ? 1.1 : 1.7) * day; for (let q = 0; q < 2; q++) if (r() < n / 2) walk(x0 + e * r() * 17, 'wwe', env.floor(d)); if (r() < .3 * day) group(x0 + e * (2 + r() * 14), env.floor(d), 2 + Math.floor(r() * 3)); }
+    const at = w - CO.S(0), sq = at > -140 && at < 320, y = env.floor(d);   // on the square itself they come and go in numbers, the thickest by the way down to the trains
+    for (const e of [-1, 1]) { const x0 = px + e * (hw + 1.4), n = (sq ? (MOB ? 1.9 : 3) * (at > -70 && at < 60 ? 1.35 : 1) : MOB ? 1.1 : 1.7) * day; for (let q = 0; q < (sq ? 4 : 2); q++) if (r() < n / (sq ? 4 : 2)) walk(x0 + e * r() * r() * 24, 'wwe', y); if (r() < (sq ? .42 : .3) * day) group(x0 + e * (2 + r() * 14), y, 2 + Math.floor(r() * 3));
+      if (sq && r() < (MOB ? .35 : .6) * day) across(x0 + e * 1.2, x0 + e * (12 + r() * 14), y);   // over the square, to and from the towers at its sides
+      if ([93, 111, 297, 316].some(q => Math.abs(at - q) < CELL / 2)) for (let q = 0; q < 2; q++) if (r() < .8 * day) { const dir = at < 102 || at > 200 && at < 306 ? 1 : -1; put(some(r, 's'), x0 + e * (.6 + q * 1.1 + r() * .5), d, dir > 0 ? Math.PI : 0, 0, y); } }   // waiting to cross
     return out;
   }
   if (CO.inCafe(d, 4)) {   // the cafe street is thick with people, on both banks
@@ -90,9 +95,9 @@ export function tick(dist, t, dt, env) {
   while (cells.length && cells[0][0] < first) cells.shift();
   for (const k of KIND) k.n = 0; let b = 0;
   if (on) for (const [, l] of cells) for (const o of l) {
-    if (o.v) o.d += o.v * dt; const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
+    if (o.v) o.d += o.v * dt; if (o.vx) { o.x += o.vx * dt; if (o.x < o.lo && o.vx < 0 || o.x > o.hi && o.vx > 0) { o.vx = -o.vx; o.yaw = -o.yaw; } } const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
     const e = Math.min(1, (AHEAD - a) / 6);   // the furthest grow in: no one stands there all at once
-    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v ? Math.max(.8, Math.abs(o.v) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
+    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v || o.vx ? Math.max(.8, Math.abs(o.v || o.vx) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
     if (a < 42 && env.shade) env.shade(o.x, o.y, -a, o.yaw, .2, .12, 1.68, 0, 2);
     if (a < 60 && b < shade.instanceMatrix.count) shade.setMatrixAt(b++, _m.makeScale(1.05, 1, 1.05).setPosition(o.x, o.y + .02, -a));
   }

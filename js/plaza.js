@@ -10,6 +10,8 @@ import { TOWERS, POND } from './station.js';
 import { Build, ring, flat, uniforms as U } from './facade.js';
 import * as FC from './facade.js';
 import * as LM from './landmark.js';
+import * as KIT from './squarekit.js';
+import * as NM from './names.js';
 export { Build, ring, flat, U as uniforms };
 
 const { C, mesh, labelMesh } = CITY, Y = CO.SLAB, WATER = .3, LAWN = .5;
@@ -46,6 +48,7 @@ export function light(day, night, haze, zen, sun) { if (sun) U.uSun.value.copy(s
 function tower(t, k, fam, rich, split) {
   const [s, x, h, f] = t; let half = 0; for (let i = 1; i < f.length; i += 2) half = Math.max(half, Math.abs(f[i]));
   const g = FC.office(f, h, k + 40, fam, { rich, road: [-Math.sign(x), 0], split: split ? Math.sign(x) * 14 : null, ends: !split }); g.position.set(x, 0, 0);
+  const m = split ? Math.sign(x) * 14 : 0; if (h > 17 && (rich || split)) NM.put(g, split ? f.map((v, i) => i % 2 ? v * .74 : m + (v - m) * .74) : f, h, split ? 'ABCD'[k % 4] + '동' : ['연구동 A', '연구동 B', '연구동 C', '연구동 D', '업무동 1', '업무동 2', '업무동 3'][k % 7], { road: [-Math.sign(x), 0], rider: [0, 1], mob: MOB });   // a letter, high on its wall
   g.userData.tower = k + 1; g.userData.span = half; return { g, d0: CO.S(s), half };
 }
 
@@ -57,9 +60,9 @@ export const fromAir = {
   wear(p) { let x = 0, n = 0, best = 0, bd = 30; for (let i = 0; i < p.length; i += 2) { x += p[i] * 2 / p.length; n += p[i + 1] * 2 / p.length; } TOWERS.forEach((t, k) => { const d = Math.hypot(t[1] - x, t[0] - n); if (d < bd) { bd = d; best = airWear[k]; } }); return best; },
   shade: LM.shade,
   ground(g) {   // the square's paving, its bands of dark granite and the yellow line
-    g.fillStyle = '#b6aa98'; g.fillRect(-118, -138, 250, 233); g.fillRect(-60, 109, 120, 189); g.fillStyle = '#4a484a';
-    for (let s = -126; s < 298; s += 12) if (Math.abs(s - 102) > 8) g.fillRect(-60, s - .45, 120, .9);
-    for (const x of [-16, -4.2, 4.2, 16]) { g.fillRect(x - .3, -138, .6, 233); g.fillRect(x - .3, 109, .6, 189); } g.fillStyle = '#d8ac2c'; g.fillRect(-5.3, -138, .5, 233); g.fillRect(-5.3, 109, .5, 189);
+    g.fillStyle = '#c4c1b9'; g.fillRect(-118, -138, 250, 233); g.fillRect(-60, 109, 120, 189); g.fillStyle = '#8a8781';
+    for (let s = -126; s < 298; s += 12) if (Math.abs(s - 102) > 8) g.fillRect(-60, s - .225, 120, .45);
+    for (const x of [-16, -4.2, 4.2, 16]) { g.fillRect(x - .15, -138, .3, 233); g.fillRect(x - .15, 109, .3, 189); } g.fillStyle = '#d8ac2c'; g.fillRect(-5.3, -138, .5, 233); g.fillRect(-5.3, 109, .5, 189);
   }
 };
 
@@ -73,14 +76,19 @@ export const streetAt = s => STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2);
 // raised beds out on the square, well beside the way: [s, x, half their length along the way, half their width]
 const BEDS = [[-118, -15, 5.5, 2.6], [-118, 15, 5.5, 2.6], [-118, -28, 5.5, 3.4], [-118, 28, 5.5, 3.4], [-12, 23, 8, 2.8], [64, 19, 7, 2.8], [64, -18, 7, 2.8], [80, 29, 6, 3.6], [80, -29, 6, 3.6], [156, 26, 12, 3.4], [184, 26, 11, 3.4], [206, -22, 6, 3.2], [206, 26, 6, 3.2], [276, -20, 9, 3], [282, -34, 9, 4], [320, -18, 3.4, 5], [320, 18, 3.4, 5]].filter(b => [-1, 0, 1].every(k => LM.clear(b[1], b[0] + k * b[2], b[3] + 1)));
 export const inBed = (x, s, m = .6) => BEDS.some(b => Math.abs(s - b[0]) < b[2] + m && Math.abs(x - b[1]) < b[3] + m);
+// round planters with a tree each: [s, x, how wide, the tree's size]; and racks for bicycles: [s, x, how many fours]
+const ROUND = [[-104, -9.5, 1.7, 1.05], [-98, 12.5, 1.9, 1.15], [-78, -12, 2, 1.2], [-66, 21, 1.8, 1], [-52, -19, 2, 1.15], [-40, 17.5, 1.8, 1.1], [-34, -24, 1.7, 1], [12, -15, 1.9, 1.1], [30, 20, 1.8, 1.05], [34, -22, 2, 1.2], [48, -13.5, 1.7, 1], [50, 14, 1.9, 1.1]];
+const RACKS = [[-23, 15.5, 2], [-22, -14, 1], [40, 10.2, 2], [86, -12.5, 2]];
+export const inRound = (x, s, m = .5) => ROUND.some(b => Math.hypot(s - b[0], x - b[1]) < b[2] + m) || RACKS.some(b => Math.abs(x - b[1]) < 1 + m && Math.abs(s - b[0]) < b[2] * 1.5 + m);
+function sitter(x, y, yaw, k) { const o = new THREE.Object3D(); o.position.set(x, y, 0); o.userData.prop = { k: 'pmSit' + Math.floor(k * (MOB ? 3 : 4)), items: [[0, 0, 0, yaw]], c: [0, 1, 0], r: 1, far: MOB ? 60 : 110 }; return o; }
 function squarePiece() {
   const s0 = -138, g = group(330 + 130), z = s => -(s - s0), dark = new Build(), st = new Build(), tac = new Build(), road = new Build(), wh = new Build();
   let a = s0; for (const q of STREETS) { paving(g, a, q.s - q.w / 2, s0); a = q.s + q.w / 2; } paving(g, a, 326, s0);
   // the front edge: a low granite wall, broken by the ramp the way comes up on
   for (const [xa, xb] of [[-170, -4], [4, 170]]) st.box((xa + xb) / 2, 0, Y + .02, z(s0) + .2, (xb - xa) / 2, .2);
   // bands of dark granite across the square and along the way, and the yellow guiding line people who cannot see follow
-  for (let s = -126; s < 326; s += 12) if (!STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 1)) dark.rect(-60, 60, z(s + .45), z(s - .45), Y + .006, 6);
-  for (const x of [-4.2, 4.2, -16, 16]) { let c = s0; for (const q of [...STREETS, { s: 326, w: 0 }]) { dark.rect(x - .3, x + .3, z(q.s - q.w / 2), z(c), Y + .008, 6); if (x === -4.2) tac.rect(x - 1.1, x - .8, z(q.s - q.w / 2), z(c), Y + .012, .3); c = q.s + q.w / 2; } }
+  for (let s = -126; s < 326; s += 12) if (!STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 1)) dark.rect(-60, 60, z(s + .225), z(s - .225), Y + .006, 6);
+  for (const x of [-4.2, 4.2, -16, 16]) { let c = s0; for (const q of [...STREETS, { s: 326, w: 0 }]) { dark.rect(x - .15, x + .15, z(q.s - q.w / 2), z(c), Y + .008, 6); if (x === -4.2) tac.rect(x - 1.1, x - .8, z(q.s - q.w / 2), z(c), Y + .012, .3); c = q.s + q.w / 2; } }
   for (const q of STREETS) {   // the streets across, on the level of the square, a wide zebra where the way goes over
     road.rect(-170, 170, z(q.s + q.w / 2), z(q.s - q.w / 2), Y - .03, 5);
     for (let x = -4.6; x < 4.6; x += 1.15) wh.rect(x, x + .6, z(q.s + 2.6), z(q.s - 2.6), Y - .018);
@@ -90,16 +98,20 @@ function squarePiece() {
   const ramp = rampPiece(-150, -138, s0); g.add(ramp);
   g.add(dark.mesh(M.paveDark), st.mesh(M.stone), tac.mesh(M.tactile), road.mesh(M.asphalt), wh.mesh(M.paint));
   // stone seats that are also planters, a tree in each; slim lamps between them
-  const ex = [], seat = new Build(), soil = new Build(), pole = new Build(), wood = new Build(), r = lcg(91);
+  const ex = [], seat = new Build(), soil = new Build(), pole = new Build(), sits = [], r = lcg(91);
   for (let s = -20; s < 322; s += 13) for (const e of [-1, 1]) {
     if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 14) continue; const big = 1 + r() * .15; if (s < 60 || !LM.clear(e * 9.6, s, 5)) continue;   // the view of the arm over the way stays open; the number is drawn all the same, or everyone after it stands elsewhere
-    const x = e * 9.6; seat.box(x, Y, Y + .48, z(s), 1.5, 1.5); soil.rect(x - 1.2, x + 1.2, z(s) - 1.2, z(s) + 1.2, Y + .49); wood.box(x - e * 1.25, Y + .48, Y + .54, z(s), .24, 1.45);
+    const x = e * 9.6; KIT.drum(seat, soil, x, Y, Y + .48, z(s), 1.6, .42, MOB ? 14 : 20); sits.push([x, s, 1.42]);
     const t = CITY.tree(x, big, undefined, false, false); t.position.y = Y + .4; ex.push([t, z(s)]);
     if (Math.round(s) % 2) { const px = e * 6.4, pz = z(s + 6.5); pole.box(px, Y, Y + 5.2, pz, .06, .06); pole.box(px - e * .35, Y + 5.12, Y + 5.2, pz, .42, .09, 1, 0, true); }
   }
   for (const s of [-150 + 14, 93, 111, 296, 316]) for (let x = -14; x <= 14; x += 2) if (Math.abs(x) > 3.9) { pole.box(x, Y, Y + .85, z(s), .09, .09); }
-  g.add(seat.mesh(M.stone, true), soil.mesh(C.soil), pole.mesh(C.darkMetal, true), wood.mesh(M.deck));
+  // more of them out on the open square, off the way so that the arm over it stays in sight; racks of bicycles by the way out of the station
+  const shrub = [], k3 = lcg(1203); for (const [s, x, R, big] of ROUND) { if (!LM.clear(x, s, R + 1) || inBed(x, s, R + .5)) continue; KIT.drum(seat, soil, x, Y, Y + .5, z(s), R, .42, MOB ? 14 : 20); sits.push([x, s, R - .18]); const t = CITY.tree(x, big, Math.floor(k3() * 3), false, false); t.position.y = Y + .4; ex.push([t, z(s)]); for (let i = 0; i < 5; i++) { const a = i * 1.257 + k3() * .5; shrub.push([x + Math.cos(a) * (R - .8), z(s) + Math.sin(a) * (R - .8), .24 + k3() * .1, a]); } }
+  for (const [s, x, n] of RACKS) { KIT.hoops(pole, x, Y, z(s), n * 4); for (let k = 0; k < n; k++) { const o = new THREE.Object3D(); o.position.set(x, Y, 0); o.userData.prop = { k: 'pubbike', items: [0, 1, 2, 3].filter(() => k3() < .8).map(i => [.12, 0, (i - 1.5) * .72, Math.PI / 2 * Math.sign(x) + (k3() - .5) * .1]), c: [0, .72, 0], r: 1.9, far: MOB ? 60 : 95 }; ex.push([o, z(s) + (k - (n - 1) / 2) * 2.88]); } }
+  g.add(seat.mesh(M.stone, true), soil.mesh(C.soil), pole.mesh(C.darkMetal, true));
   // the raised beds: a granite rim one can sit on, grasses and low shrubs, three or four trees
+  const rims = [];
   { const F = CITY.flora(), q = lcg(407), rim = new Build(), bed = new Build(), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sh = [];
     for (const [s, x, hs, hx] of BEDS) {
       for (const e of [-1, 1]) { rim.box(x + e * (hx - .22), Y, Y + .46, z(s), .22, hs); rim.box(x, Y, Y + .46, z(s) + e * (hs - .22), hx - .44, .22); } bed.rect(x - hx + .4, x + hx - .4, z(s) - hs + .4, z(s) + hs - .4, Y + .4, 3);
@@ -107,12 +119,17 @@ function squarePiece() {
       put(A * (MOB ? .9 : 2), (a, b) => { const v = .7 + q() * .35; F.tuft(a, Y + .36, b, .5 + q() * .4, .3 + q() * .42, q() < .14 ? 4 + Math.floor(q() * 2) : Math.floor(q() * 4), [v * .9, v, v * .72], q() * 3.14, (q() - .5) * .2); });
       put(A * .16, (a, b) => sh.push([a, b, .3 + q() * .16, q() * 6.28]));
       const n = Math.max(2, Math.round(hs / 2.6)); for (let i = 0; i < n; i++) { const t = CITY.tree(x + (q() - .5) * (hx - 1.6), .95 + q() * .2, Math.floor(q() * 3), Math.abs(x) > 25, false); t.position.y = Y + .3; ex.push([t, z(s) + ((i + .5) / n - .5) * 2 * (hs - 1) + (q() - .5)]); }
+      for (const e of [-1, 1]) for (let v = -hs + 1.2; v < hs - 1; v += 1.9) rims.push([x + e * (hx - .16), s + v, e * Math.PI / 2]);
     }
+    for (const [x, zz, k, a] of shrub) sh.push([x, zz, k, a]);
     const im = new THREE.InstancedMesh(CITY.crown(3), C.hedge, sh.length); sh.forEach(([a, b, k, ry], i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(a, Y + .3 + k * .9, b), qt.setFromAxisAngle(up, ry), new THREE.Vector3(k, k * .75, k)))); im.computeBoundingSphere(); im.castShadow = !MOB; im.receiveShadow = true; im.customDepthMaterial = C.hedge.userData.depth; CITY.crown(3).userData.shared = 1;
     const fl = F.done(); if (fl) g.add(fl); g.add(rim.mesh(M.granite, true), bed.mesh(C.soil), im); }
+  // people sitting on the rims, looking out: the figures of the cafe street's terraces (js/promenade.js)
+  { const q = lcg(88), spot = [...rims.filter(() => q() < .3), ...sits.flatMap(([x, s, R]) => Array.from({ length: 1 + Math.floor(q() * 3) }, () => q() * 6.283).filter((a, i, l) => l.every((b, j) => j >= i || Math.abs(Math.sin((a - b) / 2)) > .3)).map(a => [x + Math.cos(a) * R, s - Math.sin(a) * R, Math.atan2(Math.cos(a), Math.sin(a))]))];
+    for (const [x, s, yaw] of spot) ex.push([sitter(x, Y + .03, yaw, q()), z(s)]); }
   // people about, and cars waiting at the crossings
   const who = [];
-  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if ((Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) && !(w.walk ? BEDS.some(b => Math.abs(w.x - b[1]) < b[3] + .6) : inBed(w.x, s))) who.push(w); }
+  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if ((Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) && !(w.walk ? BEDS.some(b => Math.abs(w.x - b[1]) < b[3] + .6) : inBed(w.x, s)) && !inRound(w.x, s, w.walk ? 1 : .5)) who.push(w); }
   for (const [s, x, q] of [[-6, -6.4, 1.3], [-8.5, -7.3, 2.6], [-13, 5.6, -1.6], [-22, -9.5, .4], [-23, -10.4, 2.2]]) who.push({ s, x, walk: false, turn: q, r: .3 });
   const cars = []; for (const q of STREETS) for (const [e, lane] of [[1, 1], [-1, -1]]) for (let i = 0; i < 3; i++) if (i < 1 || r() < .6) cars.push({ s: q.s + lane * q.w / 4, x: e * (10.4 + i * 6.6), yaw: e > 0 ? Math.PI / 2 : -Math.PI / 2 });
   return { g, d0: CO.S(s0), extra: ex, who, cars };
@@ -174,19 +191,10 @@ function ribbonPiece() {
   const g = group(150), m = b.mesh(M.brushed, true), pl = new Build(); m.position.y = Y + .57; m.rotation.y = Math.PI; m.scale.setScalar(1.12); pl.box(0, Y, Y + .5, 0, 2.1, 1.35); g.add(m, pl.mesh(M.granite, true)); g.position.x = -8.6; g.userData.ribbon = 1; return { g, d0: CO.S(-15) };
 }
 /* ---------- the river, the pond ---------- */
-function deckPiece(s0, s1, hw, ref) {   // boards with a rail each side, on posts, following the course's height
-  const top = new Build(), fr = new Build(), rail = new Build(), g = [], yAt = s => CO.py(CO.S(s)) + .004;
-  for (let s = s0; s < s1; s += 2) {
-    const ya = yAt(s), yb = yAt(s + 2), za = -(s - ref), zb = za - 2, k = hw + .35;
-    top.quad([-k, ya, za], [k, ya, za], [k, yb, zb], [-k, yb, zb], [0, 1, 0], [s / 2, 0, s / 2, k, s / 2 + 1, k, s / 2 + 1, 0]);
-    for (const e of [-1, 1]) {
-      fr.quad(...(e > 0 ? [[k, ya - .35, za], [k, yb - .35, zb], [k, yb, zb], [k, ya, za]] : [[-k, yb - .35, zb], [-k, ya - .35, za], [-k, ya, za], [-k, yb, zb]]), [e, 0, 0]);
-      fr.box(e * (k - .06), ya - .1, ya + 1.12, za, .03, .03);
-      for (const [h, t] of [[1.12, .05], [.3, .02], [.55, .02], [.8, .02]]) rail.quad(...(q => e > 0 ? q : [q[1], q[0], q[3], q[2]])([[(k - .06) * e, ya + h - t, za], [(k - .06) * e, yb + h - t, zb], [(k - .06) * e, yb + h + t, zb], [(k - .06) * e, ya + h + t, za]]), [e, 0, 0]);
-      if ((s - s0) % 6 === 0) fr.box(e * (k - .4), 0, ya - .1, za, .13, .13);
-    }
-  }
-  return [top.mesh(M.deck, true), fr.mesh(C.darkMetal, true), rail.mesh(M.railBar, true)];
+const VIEW = [{ e: 1, a: 428, b: 440, out: 5.2 }, { e: -1, a: 462, b: 472, out: 4.6 }];   // platforms to look out from, beside the deck
+function deckPiece(s0, s1, hw, ref) {   // boards across with a rail and a kerb each side, on posts, following the course's height
+  const T = { top: new Build(), wood: new Build(), wire: new Build() }, y = s => CO.py(CO.S(s)) + .004, who = []; KIT.deck(T, { s0, s1, hw, ref, y, open: VIEW.map(v => [v.e, v.a + 1, v.b - 1]) }); for (const v of VIEW) who.push(...KIT.platform(T, { ...v, hw, ref, y }));
+  return { T, who, y, meshes: () => [T.top.mesh(M.planks, true), T.wood.mesh(M.kit, true), T.wire.mesh(M.railBar)] };
 }
 function waterPiece() {
   const s0 = 326, g = group(180 + 20), z = s => -(s - s0), bank = new Build(), wt = new Build(), st = new Build();
@@ -211,19 +219,31 @@ function waterPiece() {
         F.tuft(rx, WATER - .08, rz, .7 + r() * .6, 1.05 + r() * 1.05, dry ? 6 : Math.floor(r() * 4), dry ? [v, v * .96, v * .74] : [v * .62, v * .84, v * .42], r() * 3.14, (r() - .5) * .24); } } }
   }
   for (let i = 0; i < (MOB ? 260 : 560); i++) { const s = 374 + r() * 31, x = (r() - .5) * 90; if (Math.abs(x) < 3.6) continue; const v = .75 + r() * .35; F.tuft(x, LAWN, z(s), .5 + r() * .5, .26 + r() * .4, r() < .12 ? 4 + Math.floor(r() * 2) : Math.floor(r() * 4), [v * .98, v, v * .82], r() * 3.14, (r() - .5) * .16); }
+  const poly = P.map(p => [p.x, p.y]), inside = (x, s) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [u, v] = poly[j]; if ((b > s) !== (v > s) && x < (u - a) * (s - b) / (v - b) + a) c = !c; } return c; };
+  const deck = deckPiece(326, 496, 2.7, s0), cat = [], q9 = lcg(431), onView = (x, s, m) => VIEW.some(v => x * v.e > 0 && Math.abs(x) < 3.05 + v.out + m && s > v.a - m && s < v.b + m);
+  // close to the deck on both sides: reeds and bulrushes out of the water, as high as its rail and here and there above it, with open places to
+  // look through; on the lawn between river and pond tall grass and flowers
+  for (let s = 329; s < 495; s += MOB ? .42 : .22) for (const e of [-1, 1]) {
+    const x = e * (3.42 + q9() * q9() * 3.8), wet = s < 370 || inside(x, s), n = Math.sin(s * .19 + e * 1.7) + .7 * Math.sin(s * .073 + e * 2.9), v = .62 + q9() * .4, up = deck.y(s) + 1.02; if (onView(x, s, .5)) continue;
+    if (wet && n > -.8) { const y = WATER - .1, h = (up - y) * (1.02 + q9() * .56) * (.9 + .16 * Math.min(1, n)), dry = q9() < .2; F.tuft(x, y, z(s), .75 + q9() * .5, h, dry ? 6 : Math.floor(q9() * 4), dry ? [v, v * .96, v * .74] : [v * .62, v * .86, v * .42], q9() * 3.14, (q9() - .5) * .22); if (n > .1 && q9() < (MOB ? .3 : .42)) cat.push([x + (q9() - .5) * .8, y, z(s) + (q9() - .5) * .5, (up - y) * (.95 + q9() * .32), q9() * .2]); }
+    else if (!wet && q9() < .8) F.tuft(x, LAWN - .02, z(s), .55 + q9() * .4, .4 + q9() * .7, q9() < .3 ? 4 + Math.floor(q9() * 2) : Math.floor(q9() * 4), [v * .95, v, v * .72], q9() * 3.14, (q9() - .5) * .2);
+  }
+  deck.T.wood.tint('#ffffff'); KIT.cattails(deck.T.wood, cat.filter(c => Math.abs(c[0]) > 3.35), q9); for (const [x, s, yaw, k, up] of [[9.6, 421, 2.2, 1.05, 1], [-6.4, 446, .7, 1, 0], [-10.5, 478, -1.2, 1.1, 1], [12.4, 452, -2.4, 1, 1], [7.2, 347, 1.4, 1, 0]]) KIT.heron(deck.T.wood, x, WATER - .16, z(s), yaw, k, up);
   { const f = F.done(); if (f) g.add(f); }
-  { // lily pads, in rafts off the reeds; here and there one in flower
-    const pad = new THREE.CircleGeometry(.24, 9, .25, 5.9).rotateX(-Math.PI / 2), L = [], q = lcg(77), poly = P.map(p => [p.x, p.y]), inside = (x, s) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [u, v] = poly[j]; if ((b > s) !== (v > s) && x < (u - a) * (s - b) / (v - b) + a) c = !c; } return c; };
+  { // lily pads, in rafts off the reeds and close along the deck; here and there one in flower
+    const pad = new THREE.CircleGeometry(.24, 9, .25, 5.9).rotateX(-Math.PI / 2), L = [], q = lcg(77);
     for (let k = 0; k < 26; k++) { const cx = (q() - .5) * 96, cs = 408 + q() * 80; for (let i = 0, n = (MOB ? 9 : 18) * (.5 + q()); i < n; i++) { const a = q() * 6.28, m = Math.sqrt(q()) * 3.4, x = cx + Math.cos(a) * m, s = cs + Math.sin(a) * m; if (Math.abs(x) > 3.7 && inside(x, s)) L.push([x, z(s), .7 + q() * .9, q() * 6.28, q()]); } }
+    for (let k = 0; k < 22; k++) { const cx = (k % 2 ? 1 : -1) * (5 + q() * 3.5), cs = 408 + (k + q()) / 22 * 80; for (let i = 0, n = (MOB ? 8 : 15) * (.6 + q() * .8); i < n; i++) { const a = q() * 6.28, m = Math.sqrt(q()) * 2.4, x = cx + Math.cos(a) * m, s = cs + Math.sin(a) * m * 1.5; if (Math.abs(x) > 3.4 && inside(x, s) && !onView(x, s, 0)) L.push([x, z(s), .7 + q() * .9, q() * 6.28, q()]); } }
     const im = new THREE.InstancedMesh(pad, new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide }), L.length), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     L.forEach(([x, zz, k, ry, t], i) => { im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, WATER + .015 + t * .012, zz), qt.setFromAxisAngle(up, ry), new THREE.Vector3(k, 1, k))); im.setColorAt(i, t > .95 ? c.setRGB(.72, .36, .44) : c.setRGB(.045 + t * .06, .13 + t * .08, .03 + t * .02)); }); im.computeBoundingSphere(); im.receiveShadow = true; g.add(im); }
-  g.add(bank.mesh(M.lawn), wt.mesh(M.water, false, true), st.mesh(M.rock, true)); for (const m of deckPiece(326, 496, 2.7, s0)) g.add(m);
+  g.add(bank.mesh(M.lawn), wt.mesh(M.water, false, true), st.mesh(M.rock, true)); for (const m of deck.meshes()) g.add(m);
   g.add(rampPiece(496, 506, s0, 3.6));
   { const e = new Build(); for (const q of [-1, 1]) e.quad([q > 0 ? 3.6 : -170, LAWN, z(494)], [q > 0 ? 170 : -3.6, LAWN, z(494)], [q > 0 ? 170 : -3.6, .02, z(505)], [q > 0 ? 3.6 : -170, .02, z(505)], [0, 1, 0], [0, 0, 28, 0, 28, 2, 0, 2]); g.add(e.mesh(M.lawn)); }
   const ex = [], tr = (x, s, k, y = LAWN - .1) => { const t = CITY.tree(x, k, undefined, Math.abs(x) > 34, false); t.position.y = y; ex.push([t, z(s)]); };
   for (let i = 0; i < 9; i++) for (const e of [-1, 1]) tr(e * (7 + i * 7.5 + r() * 3), 377 + r() * 24, 1 + r() * .3);
   for (let i = 0; i < 10; i++) for (const e of [-1, 1]) tr(e * (9 + i * 8 + r() * 3), 491.5 + r() * 2, 1 + r() * .3);
   const who = []; for (let i = 0; i < 9; i++) { const e = r() < .5 ? -1 : 1; who.push({ s: 376 + r() * 26, x: e * (5 + r() * 13), walk: r() < .5, dir: r() < .5 ? 1 : -1, y: LAWN, r: r() }); }
+  for (const [x, s, yaw, sits] of deck.who) sits ? ex.push([sitter(x, deck.y(s) - .03, yaw, r()), z(s)]) : who.push({ s, x, walk: false, turn: yaw, y: deck.y(s), r: r() });
   return { g, d0: CO.S(s0), extra: ex, who, cars: [] };
 }
 /* ---------- where the cars leave: a street across, just before the square and just after the park ---------- */
@@ -237,10 +257,10 @@ export function sideStreet(s, half) {
 export const PIECES = [];
 export function init({ mob, tex, uneven }) {
   MOB = mob; const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o }), cl = set => { const o = {}; for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; o[k] = t; } return o; };
-  const pave = cl(tex.plaza);
+  const pave = KIT.slabs(mob);   // small pale granite slabs, .6 x .3 m
   M = {
-    pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xe2e0dc, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x7d756c, envMapIntensity: .6 }), 1),
-    asphalt: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.asphalt), color: 0x8a8a8a }), 0), lawn: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.grass), color: 0xdce4d2 }), 2), deck: new THREE.MeshStandardMaterial({ ...cl(tex.planks), color: 0xc9b9a4 }),
+    pave: uneven(new THREE.MeshStandardMaterial({ ...pave, roughness: .82, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xa3a09a, roughness: .8, envMapIntensity: .6 }), 1),
+    asphalt: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.asphalt), color: 0x8a8a8a }), 0), lawn: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.grass), color: 0xdce4d2 }), 2), deck: new THREE.MeshStandardMaterial({ ...cl(tex.planks), color: 0xc9b9a4 }), planks: new THREE.MeshStandardMaterial({ ...KIT.planks(mob), roughness: .86, envMapIntensity: .6, vertexColors: true }), kit: std(0xffffff, { vertexColors: true, roughness: .78 }),
     stone: std(0xc2b7a4, { roughness: .7 }), rock: std(0x8d8a82, { roughness: .95 }), white: std(0xeef0f1, { roughness: .35, metalness: .1 }), tactile: std(0xe0b23a, { roughness: .75 }), paint: std(0xe9e9e4, { roughness: .7 }),
     rail: new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: .05, metalness: .1, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false }), railBar: std(0xb9bec4, { roughness: .35, metalness: .85, side: THREE.DoubleSide }),
     water: waterMat(), led: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 1.1 }),

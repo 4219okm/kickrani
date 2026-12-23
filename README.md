@@ -50,8 +50,10 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/tancheon.js` | 탄천 산책로의 실제 지도 데이터: 강이 굽는 모양, 다리와 갈림길 자리 (`tools/map/tancheon.py`가 만듦, ODbL) |
 | `js/riverside.js` · `js/tanworld.js` · `js/tanrules.js` | 탄천 구역: 강과 자갈섬, 억새, 벚꽃 둑, 다리, 물에 비친 아파트 / 산책하는 사람과 자전거, 임무 무대 / 다리 세기·고라니 사진·징검다리 규칙 |
 | `js/station.js` | 실제 지도에서 뽑은 판교역 광장·저류지·사옥 앞 건물 윤곽과 길 (`tools/map/station.py`가 만듦, ODbL) |
-| `js/plaza.js` | 출발 구간의 광장·유리 건물·1번 출구·다리·데크길 |
-| `js/promenade.js` | 백현동 카페거리: 차 없는 돌길, 가운데 개울, 섬 화단과 테라스, 3~4층 가게 집들 |
+| `js/plaza.js` · `js/squarekit.js` | 출발 구간의 광장·유리 건물·1번 출구·다리·데크길 / 그 재료: 작은 화강석 판석, 둥근 화분, 널빤지 데크와 전망 자리, 부들과 백로, 옥상 설비 |
+| `js/backplan.js` · `js/backrow.js` | 가로수 뒤의 뒷줄: 지도에 빈 곳마다 들어설 사무동·연구동·아파트·상가·주차장과 공원의 자리 숫자 / 그 건물과 마당·산책로를 재질 하나로 그림 |
+| `js/names.js` | 큰 건물 높이 붙는 글자: A동·연구동 B·2관·업무동 3 같은 번호뿐, 회사처럼 들리는 이름은 없음 |
+| `js/promenade.js` | 백현동 카페거리: 차 없는 작은 벽돌길, 자갈 위로 얕게 흐르는 개울과 억새, 나무 데크와 다리, 섬 화단과 테라스, 평지붕 3~4층 가게 집들 |
 | `js/roads.js` · `js/junctions.js` | 도로: 교차로와 옆길, 심은 중앙분리대, 연석 울타리, 파란 방향표지 / 옆길이 나는 자리 숫자 |
 | `js/facade.js` | 사옥과 아파트의 정면: 유리 사옥 일곱 가지(층 띠, 구멍 뚫린 금속, 깊은 돌틀 등)와 흰 아파트 여섯 가지. 유리에 비친 하늘과 거리, 창 안의 방, 2층 높이 로비까지 픽셀마다 계산하고 건물 하나를 두 번에 그림 |
 | `js/landmark.js` | 판교를 알아보게 하는 것들: 역 광장의 둥근 유리 고리와 길 위를 지나는 팔, 테크노밸리의 유리 다리 셋, 소나무 앞마당, 아파트 발치의 상가, 분당내곡로의 흰 아치 육교 |
@@ -94,7 +96,7 @@ python3 -m http.server 8000   # http://localhost:8000
 
 ## 에셋 출처
 - HDRI, 아스팔트(`clean_asphalt`)·보도블록·잔디·벽돌(`brick_wall_001`)·목재(`brown_planks_03`)·화강석 포장(`granite_tile_03`)·흰 벽(`white_stucco_02`) 텍스처, 콘크리트 방호벽: [Poly Haven](https://polyhaven.com) (CC0)
-- 광장 바닥(`plaza_*`)과 하늘에서 본 도시의 건물 창(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
+- 광장 바닥(`plaza_*`, 지금은 쓰지 않음)과 하늘에서 본 도시의 건물 창(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
 - 하늘 사진(`assets/sky`)과 나무 스캔(`assets/tree`): [Poly Haven](https://polyhaven.com) (CC0). `tools/sky.py`, `tools/trees/bake.mjs`로 줄여서 넣었습니다.
 - 운중천 산책로의 잔디(`Grass004`): [ambientCG](https://ambientcg.com) (CC0), 냇바닥 자갈(`ganges_river_pebbles`)과 돌(`mossy_rock`): Poly Haven (CC0)
 - 스캔 모델(Poly Haven, CC0): 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.

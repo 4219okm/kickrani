@@ -51,6 +51,7 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
 import * as BR from './backrow.js';
+import * as NM from './names.js';
 import { WAY } from './station.js';
 import * as VALLEY from './streamway.js';
 import * as STREAM from './streamside.js';
@@ -241,10 +242,10 @@ const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL
 const blocks = ROAD.blocks(MOB);   // the pavements' pale grey blocks
 const grass = { map: TL('grass_004_diff.jpg'), normalMap: TL('grass_004_nor.jpg') };   // a mown lawn
 const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
-const plaza = { map: TL('plaza_diff.jpg'), normalMap: TL('plaza_nor.jpg'), roughnessMap: TL('plaza_rough.jpg') }, front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the square's paving and its towers' windows by day and by night: the user's own pictures
+const front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the windows of the square's towers by day and by night: the user's own pictures
 const cafeTex = { grain: { map: TL('granite_tile_03_diff.jpg') }, stucco: { map: TL('white_stucco_02_diff.jpg') } };   // for the cafe street's paving and walls (js/promenade.js)
 const planks = { map: TL('brown_planks_03_diff.jpg'), normalMap: TL('brown_planks_03_nor.jpg'), roughnessMap: TL('brown_planks_03_rough.jpg') };
-for (const s of [asphalt, pavers, grass, brick, planks, plaza]) s.map.colorSpace = THREE.SRGBColorSpace;
+for (const s of [asphalt, pavers, grass, brick, planks]) s.map.colorSpace = THREE.SRGBColorSpace;
 for (const t of front) t.colorSpace = THREE.SRGBColorSpace;
 
 /* ================= static ground with scrolling textures ================= */
@@ -385,7 +386,6 @@ function clearOfSets(d, r = 45) { for (let k = -r; k <= r; k += 10) { const s = 
 function sideFree(s, z) { return !CO.blocked(s, dist - z); }
 function dispose(o) { scene.remove(o); if (o.userData.reuse) return; if (o.userData.knoll) { const i = knolls.indexOf(o); if (i >= 0) knolls.splice(i, 1); } if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
 const side = { '-1': 0, '1': 0 }; let propNext = 0, lampFlip = 0, decoNext = 0, farNext = 0, treeNext = 0;
-const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '업무동', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
 const SHOPMIX = ['cafe', 'cafe', 'cafe', 'bakery', 'bakery', 'books', 'flowers', 'store', 'ramen', 'ramen'], lastShop = { '-1': '', '1': '' };
 function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
@@ -500,7 +500,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페'); g.userData.lobby = { side: 1, d, name: '카페', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
-  PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
+  PIECES.push(...PZ.init({ mob: MOB, tex: { asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
   PIECES.push(...PR.init({ mob: MOB }));   // the cafe street
   STREET.init(MOB);
@@ -552,15 +552,16 @@ function makeReal(r, lp) {
   const back = PR.back(r); if (back === null) return;
   const g = STREET.make(r, r.near < LOTX[r.side] + 24); g.position.x = r.x;
   if (b.length === 7) {
-    const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? COMPANIES[r.i % COMPANIES.length] : null;
+    const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? NM.of(r.i) : null;
     g.rotation.y = r.rot;
     if (lbl) { const w = Math.min(Math.round(b[6] * 1.2) / 2, 9), m = CITY.labelMesh(lbl, w, w / 6, '#1d232e', '#ffffff', null, true); m.position.set(-r.side * (b[5] / 2 + .62), 5.4, 0); m.rotation.y = -r.side * Math.PI / 2; g.add(m); }   // over the way in
-    if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: lbl || COMPANIES[(r.i + 3) % COMPANIES.length], kind: 'office' };
+    if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: NM.of(r.i), kind: 'office' };
   }
+  if (r.t === 'o' && (r.near < LOTX[r.side] + 24 || r.h > 40) && hsh(r.i + 21) < .8) { const q = r.rot || 0, c = Math.cos(q), n = Math.sin(q); NM.put(g, b.length === 7 ? [-b[5] / 2, -b[6] / 2, b[5] / 2, -b[6] / 2, b[5] / 2, b[6] / 2, -b[5] / 2, b[6] / 2] : b[5], r.h, NM.of(r.i), { road: [-r.side * c, -r.side * n], rider: [-n, c], mob: MOB }); }   // its number, high on the wall (js/names.js)
   g.userData.span = r.half + r.keep; g.userData.real = r.i;
   place(g, -(r.d + lp * LOOP - dist) + back);
 }
-let realK = 0, realLoop = 0;
+NM.count(REAL.filter(r => r.t === 'o' && r.d < PG.LEN)); let realK = 0, realLoop = 0;
 // ---- verge plants: long grass, weeds in flower, shrubs, leaves on the pavement. Looks only (nothing here can be hit).
 // Every plant's place comes from where its stretch is, not from the game's dice: the same stretch always grows the
 // same plants, and gameplay randomness is untouched.
@@ -838,7 +839,7 @@ function sunShades(look) {
 const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d), greens: BR.greens,
   clear(x, d, r) {
     const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
-    if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1);
+    if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1) && !PZ.inRound(x, at, r + .1);
   } };
 function thinTick() {
   if (THINJ.length) { const g = THINJ.shift(); g.userData.far = [g, thin(g, .25, .015), thin(g, .11, .04)]; }
