@@ -1493,7 +1493,7 @@ function crashCine() {
   const h = lastHit && lastHit.o, hx0 = h && h.g ? h.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null, away = hx0 == null ? 0 : Math.sign(P.x - hx0) || 1, side = away || (P.vx > .5 ? 1 : P.vx < -.5 ? -1 : fxRnd(0, 1) < .5 ? -1 : 1);
   const w = h && h.g && h.g.userData.len ? h.g.userData.w / 2 + .9 - Math.abs(P.x - hx0) : 0;
   // into someone on foot: no somersault over them. The rider tips over to the free side and lies down beside them, the scooter stops
-  if (h && BELLED.has(h.r)) { cine = { t: 0, real: 0, rot: 0, soft: 1, side, vx: side * 2.4, vy: 2.2, vz: -.6, sv: -.8, hy: _hip.y - P.gy }; return; }
+  if (lastHit && BELLED.has(lastHit.r)) { cine = { t: 0, real: 0, rot: 0, soft: 1, side, vx: side * 2.4, vy: 2.2, vz: -.6, sv: -.8, hy: _hip.y - P.gy }; return; }
   cine = { t: 0, real: 0, rot: 0, side, vx: away ? away * Math.max(2.2, w * 2.4) : clamp(P.vx * .3, -3, 3), vy: Math.max(7.5, P.vy + 5), vz: -Math.min(13, 4 + speed * .22), sv: -Math.min(10, speed * .35), hy: _hip.y - P.gy };
 }
 // how fast the crash plays against real time: slow for the flight, back to normal for the landing
@@ -1967,7 +1967,7 @@ function stepIn(dt) {
   P.bend = sideG(dist);
   let targetVx = input * vLat * ramp, self = false;
   if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
-  if (glide) { glide.t -= dt; if (touch && touch.steerX !== undefined || input || fell || glide.t <= 0 || Math.abs(glide.x - (P.x - cx)) < .06 && Math.abs(P.vx) < .8) glide = null; else targetVx = steerFor(glide.x - (P.x - cx), vLat, P.vx); }
+  if (glide) { glide.t -= dt; if (touch && touch.steerX !== undefined || input || fell || glide.t <= 0 || Math.abs(glide.x - (P.x - cx)) < .06 && Math.abs(P.vx) < .3) glide = null; else targetVx = steerFor(glide.x - (P.x - cx), vLat, P.vx); }
   if (auto && !fell && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
   if (!self && !P.walk) targetVx *= clamp(speed / 8, .2, 1);   // hardly rolling, hardly steering
   if (!self && !P.walk && !P.air && !fell) targetVx -= clamp(P.bend * .26, -1.6, 1.6);   // a bend carries the rider outward: it has to be ridden
@@ -2056,9 +2056,10 @@ function stepIn(dt) {
       const gap = g.position.z - g.userData.len / 2 - 1.6, held = (fell || RD.prot > 0 || o.v0) && Math.abs(g.position.x - P.x) < g.userData.w / 2 + .9 && gap < 16; if (held && gap > -1.2) { const v = Math.max(speed * .9, Math.sqrt(16 * Math.max(0, gap))); if (v < o.v) { o.v0 = o.v0 || o.v; o.v = v; } else if (o.v0) o.v = Math.min(o.v0, v, o.v + 5 * dt); } else if (o.v0) { o.v += 4 * dt; if (o.v >= o.v0) { o.v = o.v0; o.v0 = 0; } } }
     if ((!run || run.ev) && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.off && !o.mf && o.lc !== 1 && g.position.z < 20) {   // a ramp between the lanes: a little further over while they pass it
       let to = o.x; const hl = g.userData.len / 2, w = g.userData.w / 2; for (const q of dyn) if (q.t === 'ramp' && q.r) { const z = q.g.position.z - g.position.z;
-        // it will come up to that ramp before the rider sees it: far out it takes the lane that passes it by, or it had to drive on the yellow line there
-        if (g.position.z < -240 && z < 0 && z > -140 && Math.abs(o.x - q.x) < 1.8) { const l = LANES.find(x => Math.abs(x - q.x) > 1.8 && !(x > 0 && curbRightAhead(dist - g.position.z)) && spotFree(x, g.position.z - 12, g.position.z + 12, 1.2, 'solid')); if (l !== undefined) { to = o.x = o.tx = g.position.x = l; break; } }
-        if (z + q.r.len > -hl - 16 && z < hl + 1) { to += giveWay(o.x, q.x); break; } }
+        // it would pass that ramp before the rider's eyes, over on the yellow line: a little faster it is by while that is still far off, a little slower the rider is there first
+        { const D = -q.g.position.z, past = -z + hl + 1, to2 = -z - q.r.len - hl - 6, gz = g.position.z; if (z < 0 && D > 40 && speed > 12 && to2 > 0 && Math.abs(o.x - q.x) < 1.8 && past / o.v > (D - 130) / speed && to2 / o.v < D / speed) {
+          if (D > 140 && past * speed / (D - 130) < 17) { if (spotFree(o.x, gz - hl - 15, gz - hl - 2.5, .8, 'solid')) o.v = Math.min(17, o.v + 6 * dt); } else if (o.v > 6 && spotFree(o.x, gz + hl + 2.5, gz + hl + 15, .8, 'solid')) o.v -= 4 * dt; } }
+        if (z + q.r.len > -hl - 1 - o.v * .6 && z < hl + 1) { to += giveWay(o.x, q.x); break; } }
       if (to === o.x) to = clamp(to, w - 4.3, 4 - w);   // a bus fills its lane and more: it keeps off the yellow lines, over to the middle a little
       if (Math.abs(g.position.x - to) < .8) g.position.x += clamp(to - g.position.x, -1.4 * dt, 1.4 * dt); }
     if (o.t === 'bike') {
