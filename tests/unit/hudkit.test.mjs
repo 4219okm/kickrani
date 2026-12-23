@@ -28,7 +28,8 @@ test('the first big ramp of the first two rides slows time to .4 for .8 s and sh
 test('the flick goes once the trick has begun, or the wheels are down', () => { for (const [air, trick] of [[true, true], [false, false]]) { const l = new Lesson(); l.begin(1); l.ramp(); l.real(.1, true); l.real(1 / 60, air, trick); assert.equal(l.slow, 1); assert.equal(l.flick, 0); } });
 
 test('a fall is named by its cause, with what it cost', () => {
-  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', false, 0), '자동차와 부딪힘'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
+  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 0), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초 · 배터리 -14');   // an event on the ride costs both
+  assert.equal(fallLine('car', false, 0), '자동차와 부딪힘'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
   for (const k in CAUSE) assert.ok(CAUSE[k].length <= 14, CAUSE[k]);
 });
 test('the result says what was reached and how far the next medal is, never "no medal, new best"', () => {

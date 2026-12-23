@@ -43,7 +43,7 @@ export const CAUSE = {
   ped: '보행자와 부딪힘', pwalk: '보행자와 부딪힘', walker: '보행자와 부딪힘', waiting: '보행자와 부딪힘', shopper: '보행자와 부딪힘', jogger: '보행자와 부딪힘', cyclist: '자전거와 부딪힘', dog: '강아지 앞에서 넘어짐', robot: '배달 로봇과 부딪힘',
   cone: '고깔에 부딪힘', fence: '펜스에 부딪힘', jersey: '방호벽에 부딪힘', tree: '나무에 부딪힘', pole: '기둥에 부딪힘', furn: '벤치에 부딪힘', kiosk: '안내기에 부딪힘', planter: '화분에 부딪힘', terrace: '테이블에 부딪힘', charger: '충전기에 부딪힘', water: '물에 빠짐'
 };
-export const fallLine = (why, mission, cost) => [CAUSE[why] || '넘어짐', mission ? '+3초' : cost ? '배터리 -' + cost : ''].filter(Boolean).join(' · ');
+export const fallLine = (why, mission, cost) => [CAUSE[why] || '넘어짐', mission ? '+3초' : '', cost ? '배터리 -' + cost : ''].filter(Boolean).join(' · ');
 
 // a mission's end: what was reached, and the next medal up with the seconds missing. first: never finished before
 const TIER = ['bronze', 'silver', 'gold', 'dev'];
