@@ -2,6 +2,7 @@
    mirror glass, bare steel, lamps that burn by day, water, a wall of moving colour, signs, and the towers round them (js/facade.js).
    Every material is made once and used by all their pieces. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as FC from '../facade.js';
 import * as CITY from '../city.js';
 import * as BEND from '../bend.js';
@@ -92,8 +93,10 @@ export function guardX(P, x0, x1, u, y, h = 1.08) { across(P, x0, x1, u, y + .06
 let seed = 60;
 export function tower(P, x0, x1, u0, u1, h, fam, o = {}) {
   FC.init(P.mob); const m = (u0 + u1) / 2, z0 = m - u1, z1 = m - u0, g = FC.office([x0, z0, x1, z0, x1, z1, x0, z1], h, o.seed ?? seed++, fam, { rich: o.rich ?? false, road: o.door ? [o.door, 0] : null, out: 1.6, ends: o.ends ?? true });
-  g.traverse(q => { if (q.isMesh) { if (P.max < 5) q.geometry = BEND.split(q.geometry, 4); q.castShadow = o.cast ?? true; q.geometry.computeBoundingSphere(); } }); return P.stand(g, 0, o.y || 0, m);
+  g.traverse(q => { if (q.isMesh) { if (P.max < 5) q.geometry = BEND.split(q.geometry, 4); q.castShadow = o.cast ?? true; q.geometry.computeBoundingSphere(); } }); g.userData.tower = 1; return P.stand(g, 0, o.y || 0, m);
 }
+// a room's pieces with the towers of each drawn together: one mesh a material instead of two a tower
+export const packed = pieces => pieces.map(([a, b, make]) => [a, b, P => { make(P); const by = new Map(), rest = P.add.filter(o => !o.userData.tower); for (const g of P.add) if (g.userData.tower) for (const m of g.children) { m.geometry.translate(g.position.x, g.position.y, g.position.z); const k = m.material.uuid + m.castShadow, q = by.get(k); q ? q.push(m) : by.set(k, [m]); } P.add.length = 0; P.add.push(...rest); for (const q of by.values()) { const g = q.length > 1 && mergeGeometries(q.map(m => m.geometry)); if (g) { for (const m of q) m.geometry.dispose(); q[0].geometry = g; g.computeBoundingSphere(); } for (const m of g ? [q[0]] : q) { m.position.set(0, 0, 0); P.add.push(m); } } }]);
 // a real tree of the street's (drawn in batches by js/city.js). bg: its crown begins low
 export function tree(P, x, u, y = 0, s = 1, type = 0, bg = true) { const t = CITY.tree(x, s, type, bg, false); t.position.y = y; Object.assign(t.userData, { room: 1, road: 1, reuse: 1, baked: 1 }); P.extra.push([t, u]); return t; }
 // a column that parts into two arms: foot (x, u) at y0, arms to (x ± a, u + du) at y1
@@ -108,7 +111,8 @@ export function bed(P, x0, x1, u0, u1, y, h, what = 'mix', o = {}) {
 // climbers and hanging green: loose leaves in an ellipsoid, no dark middle to them
 export function vine(P, x, y, z, rx, ry, rz, n, cell = 7, size = .3, tint = [1, 1.1, .8]) { const r = P.r, U = () => { const a = r() * 6.2832, b = r() * 2 - 1, c = Math.sqrt(1 - b * b); return [c * Math.cos(a), b, c * Math.sin(a)]; }; for (let i = 0; i < n; i++) { const o = U(), k = Math.cbrt(r()), C = [x + o[0] * rx * k, y + o[1] * ry * k, z + o[2] * rz * k], e = U(), f = U(), d = e[0] * f[0] + e[1] * f[1] + e[2] * f[2], g = f.map((v, j) => v - d * e[j]), l = Math.hypot(...g) || 1, s = size * (.7 + r() * .6) / 2, t = .72 + r() * .5, c = tint.map(v => v * t), m = Math.hypot(o[0], o[1] + .9, o[2]) || 1, nr = [o[0] / m, (o[1] + .9) / m, o[2] / m]; P.L.card(C, e.map(v => v * s), g.map(v => v / l * s), cell, () => c, () => nr); } }
 // people who sit: [x, height of what they sit on, u, which way they look (0: towards those who come), which of them]
-const SITS = ['casual_f', 'office_m', 'casual_m', 'office_f']; export function sitters(P, list) { const by = {}; for (const q of list) (by[q[4] % (P.mob ? 2 : 4)] ??= []).push(q); const o = new THREE.Object3D(); for (const k in by) { const p = ACT.seated(SITS[k], +k) || ACT.seated('casual_f', +k); if (!p) continue; const m = new THREE.InstancedMesh(thin(p.geo, P.mob ? .16 : .4, .04), p.mat, by[k].length); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y - .46, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.frustumCulled = false; P.stand(m, 0, 0, 0); } }
+const SITS = ['casual_f', 'office_m', 'casual_m', 'office_f']; export function sitters(P, list) { const by = {}; for (const q of list) (by[q[4] % (P.mob ? 2 : 4)] ??= []).push(q); const o = new THREE.Object3D(), near = new THREE.Group(); for (const k in by) { const p = ACT.seated(SITS[k], +k) || ACT.seated('casual_f', +k); if (!p) continue; const m = new THREE.InstancedMesh(thin(p.geo, P.mob ? .07 : .11, .12), p.mat, by[k].length); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y - .46, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.frustumCulled = false; m.position.z = P.dc; near.add(m); }
+  const l = new THREE.LOD(), g = new THREE.Group(); l.addLevel(near, 0); l.addLevel(new THREE.Group(), P.mob ? 75 : 120); g.add(l); P.stand(g, 0, 0, P.dc); }   // like the near detail of the piece: only close by
 // little flags on a string from a to b ([x, y, u])
 export function flags(P, a, b, sag, cols, n = 14) { P.cable(a, b, sag, .01, HC.black, 8); const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), P.z(a[2] + (b[2] - a[2]) * t)]; for (let i = 0; i < n; i++) { const p = at((i + .14) / n), q = at((i + .86) / n), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - .42, (p[2] + q[2]) / 2 + .05], c = cols[i % cols.length]; P.D.quad(p, m, m, q, CLOTH, c); P.D.quad(q, m, m, p, CLOTH, c); } }
 // a hedge clipped square along the way

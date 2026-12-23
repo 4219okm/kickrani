@@ -31,7 +31,7 @@ function ramp(P) {
   for (let u = 19; u < A - 2; u += 4.5) { const Y = y(u), n = 14, e = i => { const a = i / n * Math.PI; return [Math.cos(a) * 4.45, Y + .1 + Math.pow(Math.sin(a), .8) * 5.1, P.z(u)]; }; for (let i = 0; i < n; i++) H.rod(e(i), e(i + 1), .075, W.PLAIN, HC.white, 6); for (let i = 1; i < n; i++) if (r() < .92) { const q = e(i), w = .55 + r() * .5, low = i < 3 || i > n - 3; vine(P, q[0], q[1] + (low ? 0 : -.05), q[2] + (r() - .5), low ? .3 : w, low ? .6 : .34, w * 2, low ? 12 : 26, r() < .18 ? 2 : r() < .5 ? 1 : 7, .4, [1.1 + r() * .6, 1.35, .75]); } P.hard(4.45, u, .1, .1, Y, Y + 3); }
   for (const i of [3, 7, 11]) for (let u = 19; u < A - 6; u += 4.5) { const e = v => { const a = i / 14 * Math.PI; return [Math.cos(a) * 4.45, y(v) + .1 + Math.pow(Math.sin(a), .8) * 5.1, P.z(v)]; }; H.rod(e(u), e(u + 4.5), .035, W.PLAIN, HC.white, 4); }
   // what one rides at as the way turns: a mirror house, and trees before it
-  tower(P, -58, -17, 20, 50, 46, 'navy', { rich: !P.mob }); for (const [x, u] of [[-9, 8], [-12, 24], [-10.5, 38], [-11, 50]]) tree(P, x, u, 0, 1 + r() * .25, u > 30 ? 1 : 3); tower(P, 22, 60, 4, 13, 30, 'grid', {});
+  tower(P, -58, -17, 20, 50, 46, 'grid', { rich: !P.mob }); for (const [x, u] of [[-9, 8], [-12, 24], [-10.5, 38], [-11, 50]]) tree(P, x, u, 0, 1 + r() * .25, u > 30 ? 1 : 3); tower(P, 22, 60, 4, 13, 30, 'grid', {});
 }
 
 /* ---------- 2: the bridge of glass ---------- */
@@ -128,7 +128,7 @@ function street(P) {
   for (const u of [289, 311, 334]) bench(P, 9.6, u, 2.4, .13); for (const [x0, x1, u0, u1] of [[9.6, 12.4, 296, 303], [9.4, 12.4, 320, 328], [-21, -18.4, 304, 309]]) bed(P, x0, x1, u0, u1, .13, .4, 'mix', { n: 24 });
   tower(P, 14, 50, 280, 312, 46, 'teal', { rich: !P.mob, door: -1 }); tower(P, 15, 48, 318, 338, 30, 'code', { door: -1 }); tower(P, -60, -23, 282, 322, 52, 'navy', { rich: !P.mob, door: 1 }); face(P, E1 + .2, -12.4, 12.4, 0, HE); H.quad([12.4, 0, P.z(E1 + .1)], [-12.4, 0, P.z(E1 + .1)], [-12.4, HE, P.z(E1 + .1)], [12.4, HE, P.z(E1 + .1)], W.STONE, C.pale);
 }
-export const pieces = [[0, 60, ramp], [60, 100, bridge], [100, 156, garden], [156, 197, track1], [197, 252, track2], [252, 279, pad], [279, len, street]];
+export const pieces = T.packed([[0, 60, ramp], [60, 100, bridge], [100, 156, garden], [156, 197, track1], [197, 252, track2], [252, 279, pad], [279, len, street]]);
 export const mood = () => null;
 
 /* ---------- what is in the way ---------- */
