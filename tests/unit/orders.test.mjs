@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, thrift, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay, hides, atRing, meetAt } from '../../js/orders.js';
+import { Orders, PAY, drain, thrift, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay, hides, atRing, meetAt, keepOff } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -64,4 +64,11 @@ test('a car hides a ring when it is between the rider and the ring, or in it, ov
   const at = o => hides({ D: 500, gap: 280, v: 28, ...o });   // the rider at 220, there after 10 s
   assert.equal(at({ d: 400, cv: 10 }), true, 'just at the ring as the rider comes'); assert.equal(at({ d: 385, cv: 10 }), true, '15 m before it, right before the rider'); assert.equal(at({ d: 340, cv: 17 }), true);
   assert.equal(at({ d: 300, cv: 10 }), false, 'passed by the rider long before'); assert.equal(at({ d: 440, cv: 10 }), false, 'gone on past it'); assert.equal(at({ d: 497, cv: 0 }), true, 'one that stands there');
+});
+test('someone on foot who would stand in the ring as the rider gets there walks a little slower or faster, never back or at a run', () => {
+  const at = (o, v) => o.d + v * (o.D - o.from) / o.speed;
+  for (const v of [-1.25, 1.25, -3, -5]) for (let d = 150; d <= 320; d += 3) { const o = { d, v, D: 250, from: 0, speed: 32 }, w = keepOff(o); assert.ok(w / v >= .45 && w / v <= 1.65, `${v} -> ${w}`);
+    if (Math.abs(at(o, v) - 250) >= 5) assert.equal(w, v, 'left alone where they are clear'); else if (Math.abs(v) > 2) assert.ok(Math.abs(at(o, w) - 250) > 4.9, `${d} ${v}: ${at(o, w)}`); else assert.ok(Math.abs(at(o, w) - 250) > Math.abs(at(o, v) - 250) - 1e-9); }
+  assert.equal(keepOff({ d: 252, v: -1.2, D: 250, from: 240, speed: 32 }), -1.2, 'too late to change step');
+  assert.equal(keepOff({ d: 252, v: 0, D: 250, from: 0, speed: 32 }), 0, 'who stands stays');
 });

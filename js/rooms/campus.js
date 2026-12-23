@@ -173,10 +173,10 @@ export const BASIN = [[-1, 206, 232, 9.8], [1, 213, 239.5, 8.6]];   // side, fro
 // a hoop of polished steel standing across the way
 function hoop(P, x, u, R, y, t, lean) { const k = own(P, mat.chrome()), n = 44, m = 9, c = hex('#dfe5e8'); for (let i = 0; i < n; i++) { const A = i / n * 6.2832, B = (i + 1) / n * 6.2832, yy = y + Math.sin((A + B) / 2) * R; if (yy < Y - .8) continue; const at = (a, q) => { const w = t * (.72 + .28 * Math.cos(a * 2 + 1)), rr = R + Math.cos(q) * w, X = x + Math.cos(a) * rr, h = Math.sin(a) * rr; return [X, y + h, P.z(u) - Math.sin(q) * w * 1.3 - h * lean]; }; for (let j = 0; j < m; j++) { const q0 = j / m * 6.2832, q1 = (j + 1) / m * 6.2832, v = [[A, q0], [B, q0], [B, q1], [A, q1]], p = v.map(e => at(...e)), nn = v.map(([a, q]) => [Math.cos(a) * Math.cos(q), Math.sin(a) * Math.cos(q), -Math.sin(q)]), b = k.p.length / 3; p.forEach((e, z) => k.vert(...e, ...nn[z], c, 0, 0, 0)); k.i.push(b, b + 2, b + 1, b, b + 3, b + 2); } } }
 
-export const pieces = [
+export const pieces = T.packed([
   [0, IN, P => { forecourt(P); pilotis(P); tower(P, 60, 104, 14, 64, 50, 'teal', { door: -1 }); tower(P, -108, -62, 16, 60, 38, 'band', {}); tower(P, 48, 92, 78, 130, 34, 'grid', {}); }],
   [IN, 105, hall], [105, 147, corner], [147, 198, lounge], [198, len, court]
-];
+]);
 export const roof = u => u > 36 && u < IN ? 8.1 : u >= IN && u < 82 || u > 179 && u < 185 ? 4.5 : u > 82 && u < OUT + 1 ? 12.5 : undefined;
 export const mood = u => u > 40 && u < IN - 1 ? { k: .3, expo: 1.25, env: .85, hemi: 1.1, gloss: .8, fog: 0xb9c0c4, near: 60, far: 420, lamp: { gap: 10, y: 6.5, k: 26, col: 0xffdcb0, far: 24 } }
   : u >= IN - 1 && u < OUT + 1 ? { k: .62, expo: 1.5, env: .95, hemi: 1.5, tint: 0xf4efe6, gloss: 1, fog: 0xa9a59c, near: 70, far: 420, lamp: { gap: 10, y: 5.2, k: 34, col: 0xffe2b8, far: 26 } } : u > OUT ? { k: 0, expo: .85, gloss: u < 246 ? .14 : 0 } : null;

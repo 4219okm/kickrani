@@ -129,7 +129,7 @@ function light(P) {
   const { K, H } = P, r = P.r; for (const s of [-1, 1]) { P.floor(U1, len + .05, ...side(s)(3.9, 27), .02, G.WEAVE, C.walk); P.floor(U1, len + .05, ...side(s)(27, 95), 0, G.GRASS, hex('#6c7a45'), 13); guardX(P, ...side(s)(4.4, WX), U1 + .3, .02); for (const [x, u, t] of [[7.6, 240, 0], [8, 252, 3], [15, 246, 0]]) { tree(P, s * x, u + r() * 2, 0, 1 + r() * .2, t); P.floor(u - .5, u + 2.4, s * x - 1, s * x + 1, .03, G.PEB, hex('#5f574a')); } for (const u of [237, 247, 257]) { H.rod([s * 5, 0, P.z(u)], [s * 5, .9, P.z(u)], .09, W.PLAIN, hex('#2c3034'), 8); strip(P, s * 5 - .1, s * 5 + .1, .9, 1.06, u - .1, u + .1, C.lamp); } bench(P, s * 6.6, 246, 2.6, .02); }
   P.floor(U1, len + .05, -3.9, 3.9, .03, G.GRAIN, C.pale); for (let u = U1 + 2; u < len; u += 4) P.floor(u, u + .4, -3.9, 3.9, .036, G.SETT, C.band); tower(P, -64, -29, 230, 256, 34, 'band', { door: 1 }); tower(P, 29, 60, 232, 258, 46, 'grid', { door: -1 });
 }
-export const pieces = [[0, 62, steps], [62, 94, fountain], [94, B1, court], [B1, 176, stage], [176, U1, rise], [U1, len, light]];
+export const pieces = T.packed([[0, 62, steps], [62, 94, fountain], [94, B1, court], [B1, 176, stage], [176, U1, rise], [U1, len, light]]);
 export const roof = u => u > B0 && u < B1 ? 3.45 : u > 208 && u < 230 ? 4.4 : undefined;
 export const mood = u => u > 50 && u < 208 ? { k: u > B0 - 2 && u < B1 + 2 ? .34 : .06, expo: 1.25, hemi: 1.2, env: .95, tint: 0xffe2bd, gloss: .9, lamp: { gap: 11, y: 3.6, k: 30, col: 0xffc27a, far: 24 } } : u > 8 && u < 236 ? { k: 0, expo: 1.05, gloss: .8 } : null;
 

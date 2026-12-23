@@ -30,7 +30,7 @@ const EN = {
   '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
   '공사장': 'Building Site', '관 속으로': 'through a pipe', '흙더미 도약': 'off the dirt heap', '짓다 만 건물': 'a half-built house', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
   '공중 정원': 'Sky Garden', '유리 다리': 'glass bridges', '지상 9m': '9 m up', '선큰 광장': 'Sunken Plaza', '계단 아래': 'down the steps', '분수': 'fountains', '식당가': 'food court',
-  '뒷산 숲길': 'Hill Trail', '흙길': 'dirt', '뿌리': 'roots', '통나무': 'logs', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',
+  '뒷산 숲길': 'Hill Trail', '등불 흙길': 'a lantern trail', '출렁다리': 'swing bridge', '자작나무': 'birches', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',
   '화랑공원': 'Hwarang Park', '산책로 질주': 'Race the park trail', '조깅하는 시민 주의': 'Watch for joggers',
   '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
   '백현동 카페거리': 'Baekhyeon Cafe Street', '보행자 거리': 'A street for walkers', '개울을 끼고': 'Along the little stream',

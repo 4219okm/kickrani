@@ -16,13 +16,24 @@ const h2 = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; r
 export const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = sm(x - i), b = sm(y - j); return lerp(lerp(h2(i, j), h2(i + 1, j), a), lerp(h2(i, j + 1), h2(i + 1, j + 1), a), b); };
 const MATS = {}, once = (k, f) => MATS[k] || (MATS[k] = f());
 
+/* ---------- light that is laid on once: a vertex colour over 1 is light from a lamp near by, that much of the picture's own colour shines after dark ---------- */
+export const LIT = { value: 0 };
+export function baked(m, key) { const pre = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { pre && pre.call(m, s, r); s.uniforms.uLit = LIT; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit; vec3 bakeL;').replace('#include <color_fragment>', 'bakeL = diffuseColor.rgb * max( vColor.rgb - 1., vec3( 0. ) ) * uLit; diffuseColor.rgb *= min( vColor.rgb, vec3( 1. ) );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += bakeL;'); }; m.customProgramCacheKey = () => 'baked' + key; return m; }
+// lamps: [{ x, y, u, c: colour, k: how strong, r: how far }]. Gives lit(x, y, u, n: its normal or null) -> light, or null where none falls
+export function lamps(list) { const B = new Map(); for (const l of list) for (let i = Math.floor((l.u - l.r) / 6); i <= Math.floor((l.u + l.r) / 6); i++) B.has(i) ? B.get(i).push(l) : B.set(i, [l]);
+  return (x, y, u, n) => { const b = B.get(Math.floor(u / 6)); if (!b) return null; let o = null; for (const l of b) { const dx = l.x - x, dy = l.y - y, du = l.u - u, d = Math.sqrt(dx * dx + dy * dy + du * du); if (d >= l.r) continue; const f = l.k * (1 - d / l.r) ** 2 / (1 + d * d * .12) * (n ? .18 + .82 * Math.max(0, (n[0] * dx + n[1] * dy - n[2] * du) / (d + .05)) : .8); o = o || [0, 0, 0]; o[0] += l.c[0] * f; o[1] += l.c[1] * f; o[2] += l.c[2] * f; } return o; }; }
+// a tone with the lamps' light on it
+const glow = (P, t, x, y, z, n) => { const l = P.lit && P.lit(x, y, P.dc - z, n); return l && l[0] + l[1] + l[2] > .03 ? [1 + l[0] * t[0], 1 + l[1] * t[1], 1 + l[2] * t[2]] : t; };
+export const shine = glow;
+export function dusk(P) { P.tick(() => { LIT.value = Math.min(1, CITY.C.poolMat.opacity / .2); }); }
+
 /* ---------- the ground: a net of points over the land, its corners shared, so that hills are round ---------- */
 // us, xs: the lines of the net along and across the way (xs: numbers, or functions of u); o.y(x, u); o.col(x, u, y); o.lay(x, u): which layer lies in a
 // cell (null: none, a hole); o.t: metres a picture covers (own materials)
 export function land(P, K, us, xs, o) {
   const X = xs.map(x => typeof x === 'function' ? x : () => x), V = new Map(), e = .35, S = K === P.K ? K.shift : 0;
   const at = (i, j, L) => { const key = L * 1e6 + i * 1000 + j; let k = V.get(key); if (k !== undefined) return k; const u = us[j], x = X[i](u), y = o.y(x, u), nx = (o.y(x - e, u) - o.y(x + e, u)) / (2 * e), nu = (o.y(x, u - e) - o.y(x, u + e)) / (2 * e), l = Math.hypot(nx, 1, nu), t = o.t || GT[L], z = P.z(u);
-    k = K.p.length / 3; K.vert(x, y, z, nx / l, 1 / l, -nu / l, o.col(x, u, y), x / t, (z - S) / t, L); V.set(key, k); return k; };
+    k = K.p.length / 3; K.vert(x, y, z, nx / l, 1 / l, -nu / l, glow(P, o.col(x, u, y), x, y, z, [nx / l, 1 / l, -nu / l]), x / t, (z - S) / t, L); V.set(key, k); return k; };
   for (let j = 0; j < us.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const m = (us[j] + us[j + 1]) / 2, a = X[i](m), b = X[i + 1](m); if (b - a < .02) continue; const L = o.lay((a + b) / 2, m); if (L === null || L === undefined) continue; const p = at(i, j, L), q = at(i + 1, j, L), r = at(i + 1, j + 1, L), s = at(i, j + 1, L); K.i.push(p, q, r, p, r, s); }
 }
 export const steps = (a, b, d) => { const n = Math.max(1, Math.round((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
@@ -44,30 +55,31 @@ export const bark = () => once('bark', () => {
   }, { repeat: 1 });
   t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .95, metalness: 0, envMapIntensity: .5 });
 });
+const barkLit = () => once('barkLit', () => baked(bark().clone(), 'bark'));
 // a stem through the points pts ([x, y, z] in the piece's own frame), rs: how thick it is at each; col: its tone, darker at the foot
 export function trunk(P, pts, rs, kind = 'oak', n = 8, col = [1, 1, 1]) {
-  const K = P.own(bark()), k0 = K.p.length / 3, u0 = KIND[kind] / 4 + .004, du = .242; let run = 0; const T = Math.max(1.2, rs[0] * 6.28 * 2);
+  const K = P.own(P.lit ? barkLit() : bark()), k0 = K.p.length / 3, u0 = KIND[kind] / 4 + .004, du = .242; let run = 0; const T = Math.max(1.2, rs[0] * 6.28 * 2);
   pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = Math.hypot(...d), w = d.map(v => v / q), s = Math.abs(w[1]) > .8 ? [1, 0, 0] : [0, 1, 0], c = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = v => { const m = Math.hypot(...v); return v.map(x => x / m); }, U = l(c(w, s)), V = c(w, U); if (i) run += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]);
-    const tone = mul(col, i ? 1 : .55); for (let j = 0; j <= n; j++) { const t = j / n * TAU, C = Math.cos(t), S = Math.sin(t), N = [0, 1, 2].map(m => U[m] * C + V[m] * S); K.vert(p[0] + N[0] * rs[i], p[1] + N[1] * rs[i], p[2] + N[2] * rs[i], ...N, tone, u0 + du * j / n, run / T, 0); } });
+    const tone = mul(col, i ? 1 : .55); for (let j = 0; j <= n; j++) { const t = j / n * TAU, C = Math.cos(t), S = Math.sin(t), N = [0, 1, 2].map(m => U[m] * C + V[m] * S); K.vert(p[0] + N[0] * rs[i], p[1] + N[1] * rs[i], p[2] + N[2] * rs[i], ...N, glow(P, tone, p[0], p[1], p[2], N), u0 + du * j / n, run / T, 0); } });
   for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < n; j++) { const a = k0 + i * (n + 1) + j; K.i.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1); }
 }
 
 /* ---------- crowns of scanned leaves: bunches laid out by hand, one mesh a piece ---------- */
-export const leafy = (k, c, o = {}) => once('leaf' + k, () => { const L = CITY.C.leaves[0]; if (!SCAN.data) return KIT.M.leaf; const m = leafMat(L.map, L.alphaMap, L.normalMap, new THREE.Color(c), CITY.C.wind); Object.assign(m, o); return m; });
+export const leafy = (k, c, o = {}) => once('leaf' + k, () => { const L = CITY.C.leaves[0]; if (!SCAN.data) return KIT.M.leaf; const m = leafMat(L.map, L.alphaMap, L.normalMap, new THREE.Color(c), CITY.C.wind); Object.assign(m, o); return o.lit ? baked(m, 'leaf') : m; });
 // the town's own trees in another colour (blossom, red maple): the number to give a tree marker. paint: [how it is laid on, colour]...
 export const wearing = (k, paint, tint, f = 1.05) => once('wear' + k, () => { const L = CITY.C.leaves[0]; if (!SCAN.data) return { i: 2 }; const im = L.map.image, n = 512, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.drawImage(im, 0, 0, n, n); for (const [op, col] of paint) { g.globalCompositeOperation = op; g.fillStyle = col; g.fillRect(0, 0, n, n); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = L.clone(); m.map = t; m.color.set(tint).multiplyScalar(f); m.onBeforeCompile = L.onBeforeCompile; m.customProgramCacheKey = L.customProgramCacheKey; m.userData = { depth: L.userData.depth }; return { i: CITY.C.leaves.push(m) - 1 }; }).i;
 export const PINK = () => wearing('pink', [['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xffeef2), MAPLE = () => wearing('maple', [['color', '#8f3226'], ['color-dodge', '#54362c']], 0xe08468, .95), FRESH = () => wearing('fresh', [['color', '#8cb43a'], ['color-dodge', '#4a4a30']], 0xf4ffd0, 1.1);
 export class Crown {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  constructor(P) { this.P = P && P.lit ? P : null; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   // a bunch: its middle, half axes a (across) and b (up along the bunch), which picture, normal, tone
   card(c, a, b, k, n, t) { const o = this.p.length / 3, D = SCAN.data, cols = D ? D.cols : 4, rows = D ? D.rows : 2; if (!D) k = 1; const du = 1 / cols, dv = 1 / rows, u0 = (k % cols) * du, v1 = 1 - Math.floor(k / cols) * dv, e = du * .03;
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(c[0] + a[0] * i + b[0] * j, c[1] + a[1] * i + b[1] * j, c[2] + a[2] * i + b[2] * j); this.n.push(...n); const q = Array.isArray(t[0]) ? t[j < 0 ? 0 : 1] : t; this.c.push(...q); this.u.push(i < 0 ? u0 + e : u0 + du - e, j < 0 ? v1 - dv + e : v1 - e); }
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(c[0] + a[0] * i + b[0] * j, c[1] + a[1] * i + b[1] * j, c[2] + a[2] * i + b[2] * j); this.n.push(...n); const m = this.p.length, q0 = Array.isArray(t[0]) ? t[j < 0 ? 0 : 1] : t, q = this.P ? glow(this.P, q0, this.p[m - 3], this.p[m - 2], this.p[m - 1], null) : q0; this.c.push(...q); this.u.push(i < 0 ? u0 + e : u0 + du - e, j < 0 ? v1 - dv + e : v1 - e); }
     this.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   mesh(mat, cast = true) { if (!this.i.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth; return m; }
 }
-export const crownOf = P => P.crown || (P.crown = new Crown());
+export const crownOf = P => P.crown || (P.crown = new Crown(P));
 const anyCard = r => { const D = SCAN.data; return D ? D.cards.near[Math.floor(r() * D.cards.near.length)].k : 0; };
 // a round or long crown: n bunches on and in an egg about (x, y, z) with half sizes rx, ry; size: a bunch's half width; tint
 export function egg(P, x, y, z, rx, ry, n, size, tint, o = {}) {
@@ -118,6 +130,9 @@ export function jet(P, a, v, t, w, n = 7, g = 9.8) { const K = P.own(spray(), { 
 // a beam of light from a to b, w wide: soft at its sides and its lower end. k: how strong; c: its colour
 export const beam = c => once('beam' + c, () => { const t = TX.canvasTex(64, 128, (g, w, h) => { const I = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.sin(Math.PI * (x + .5) / w) ** 1.6 * sm((y + .5) / h * 3.2) * (1 - sm((y / h - .35) / .65)), o = (y * w + x) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = 255 * a; I.data[o + 3] = 255; } g.putImageData(I, 0, 0); }, { repeat: 1 }); return new THREE.MeshBasicMaterial({ map: t, color: c, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); });
 export function shaft(P, a, b, w, k = .2, c = 0xffe2b0) { const K = P.own(beam(c), { cast: false, recv: false, order: 4 }), s = [k, k, k]; for (const [x, z] of [[w / 2, 0], [0, w / 2]]) K.quad([b[0] - x, b[1], b[2] - z], [b[0] + x, b[1], b[2] + z], [a[0] + x * .7, a[1], a[2] + z * .7], [a[0] - x * .7, a[1], a[2] - z * .7], 0, s, [0, 1, 1, 1, 1, 0, 0, 0]); }
+// a low bank of mist or dust that light catches
+export const hazeM = c => once('haze' + c, () => { const t = TX.canvasTex(256, 128, (g, w, h) => { const I = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = noise(x * .03, y * .06) * .6 + noise(x * .09 + 4, y * .16) * .4, a = Math.sin(Math.PI * x / w) ** .7 * sm((y / h) * 1.15 - .1 + (n - .5) * .7) * sm((1 - y / h) * 6), o = (y * w + x) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = 255 * a; I.data[o + 3] = 255; } g.putImageData(I, 0, 0); }); return new THREE.MeshBasicMaterial({ map: t, color: c, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); });
+export const haze = (P, x, u, y, w, h, k, c = 0xffd6a0) => { const K = P.own(hazeM(c), { cast: false, recv: false, order: 4 }), z = P.z(u); K.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], 0, [k, k, k], [0, 1, 1, 1, 1, 0, 0, 0]); };
 // what floats: petals, seeds, dust, fireflies. o: n, x0, x1, y0, y1, u0, u1, col (list), size (m), fall (m/s), drift (m/s), glow, blink
 export function motes(P, o) {
   const r = P.r, n = o.n, p = [], c = [], q = []; for (let i = 0; i < n; i++) { p.push(lerp(o.x0, o.x1, r()), 0, P.z(lerp(o.u0, o.u1, r()))); c.push(...o.col[Math.floor(r() * o.col.length)]); q.push(r(), r()); }
@@ -137,7 +152,7 @@ export const painted = (k, n, draw, o = {}, kind) => once('own' + k, () => { con
 export function done(P, mat, cast = true) { if (!P.crown) return; const m = P.crown.mesh(mat, cast); if (m) P.add.push(m); P.crown = null; }
 
 // a strip that lies on the ground, its picture across the way once and along it every t metres: a worn trail, petals or needles blown to an edge. y must be the ground's own, on the same lines
-export function strip(P, m, us, xs, y, t, lift = .014, tone = [1, 1, 1]) { const K = P.own(m, { cast: false, order: 1 }), n = xs.length - 1, k0 = K.p.length / 3, left = xs[n](us[0]) < xs[0](us[0]); for (const u of us) for (let i = 0; i <= n; i++) { const x = xs[i](u), e = .3, s = (y(x, u - e) - y(x, u + e)) / (2 * e), l = Math.hypot(1, s); K.vert(x, y(x, u) + lift, P.z(u), 0, 1 / l, -s / l, tone, i / n, (u % (t * 8)) / t + (Math.floor(u / (t * 8)) % 2) * 8, 0); }
+export function strip(P, m, us, xs, y, t, lift = .014, tone = [1, 1, 1]) { const K = P.own(m, { cast: false, order: 1 }), n = xs.length - 1, k0 = K.p.length / 3, left = xs[n](us[0]) < xs[0](us[0]); for (const u of us) for (let i = 0; i <= n; i++) { const x = xs[i](u), e = .3, s = (y(x, u - e) - y(x, u + e)) / (2 * e), l = Math.hypot(1, s); K.vert(x, y(x, u) + lift, P.z(u), 0, 1 / l, -s / l, glow(P, tone, x, y(x, u), P.z(u), [0, 1 / l, -s / l]), i / n, (u % (t * 8)) / t + (Math.floor(u / (t * 8)) % 2) * 8, 0); }
   for (let j = 0; j < us.length - 1; j++) for (let i = 0; i < n; i++) { const a = k0 + j * (n + 1) + i, b = a + n + 1; left ? K.i.push(a, b + 1, a + 1, a, b, b + 1) : K.i.push(a, a + 1, b + 1, a, b + 1, b); } }
 export const decal = (k, w, h, draw, o = {}) => once('decal' + k, () => { const m = new THREE.MeshStandardMaterial({ map: TX.canvasTex(w, h, draw, { repeat: 1 }), vertexColors: true, roughness: .95, metalness: 0, envMapIntensity: .6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, ...o }); m.map.wrapT = THREE.RepeatWrapping; m.map.wrapS = THREE.ClampToEdgeWrapping; return m; });
 // beaten earth, ragged at both edges, two wheel lines, small stones. c: its colours, light and dark
