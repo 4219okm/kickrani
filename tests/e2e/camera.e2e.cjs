@@ -101,6 +101,15 @@ test('rideCameraOverRamp: riding by close beside the big ramp on the square, the
   });
   const all = JSON.stringify(r); assert.ok(r.n > 5 && !r.up, 'by it, with the camera over it ' + all); assert.ok(r.low > .7, 'over the boards ' + all); assert.ok(r.step < .12, 'and smoothly ' + all);
 }, { viewport: { width: 390, height: 844 } }));
+test('rideCameraFall: coming down with a rider who falls beside a car, the camera is eased off it, never thrown aside in one frame', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    const K = __K, P = K.P, out = []; for (const dx of [.2, .9, -.6]) { K.start(2700); K.setAuto(false); K.settle(); let o; for (let i = 0; i < 40; i++) { const n = new Set(K.dynList); K.spawnTraffic(true, -300, 0); o = K.dynList.find(q => !n.has(q)); if (o && o.t === 'car') break; if (o) o.g.position.z = 60; }
+      const clr = () => { for (const q of K.dynList) if (q !== o && q.t !== 'ramp') q.g.position.z = 60; }; o.lc = 2; o.g.position.z = -300; for (let i = 0; i < 40; i++) { clr(); K.sim(1 / 60); } for (let i = 0; i < 200; i++) K.camStep(1 / 60); P.inv = 0; o.x = o.tx = o.g.position.x = P.x + dx; o.g.position.z = -12; o.v = 11;
+      let step = 0, last = K.cam.position.x, fell = 0; for (let i = 0; i < 220; i++) { clr(); K.sim(1 / 60); K.camStep(1 / 60); if (P.fall) fell = 1; const x = K.cam.position.x; step = Math.max(step, Math.abs(x - last)); last = x; } out.push({ dx, fell, step: +step.toFixed(3) }); }
+    return out;
+  });
+  assert.ok(r.some(o => o.fell), JSON.stringify(r)); for (const o of r) assert.ok(o.step < .16, 'moved aside in one frame ' + JSON.stringify(r));
+}, { viewport: { width: 390, height: 844 } }));
 test('rideCameraTurn: where the way swings into the store door the rider stays in the picture on a phone', () => withGame(async p => {
   const r = await p.evaluate(() => {
     const K = __K, P = K.P, v = new K.THREE.Vector3(); window.__god = 1; K.seed(2); K.setAuto(true); K.start(0); K.set({ dist: K.CO.LOOP + 482 });
