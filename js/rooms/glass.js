@@ -19,9 +19,9 @@ export const mat = {
   // big slabs of polished stone, 4.8 m a tile. kind: pale, dark, warm
   floor: kind => once('floor' + kind, () => {
     const base = { pale: [196, 193, 186], dark: [74, 77, 82], warm: [176, 160, 138], wet: [104, 98, 90] }[kind], r = TX.rng(41 + kind.length * 7), nx = kind === 'wet' ? 8 : 4, ny = kind === 'wet' ? 16 : 8;
-    const map = TX.canvasTex(1024, 1024, (g, w, h) => { const j = kind === 'wet' ? 4 : 2; g.fillStyle = `rgb(${base.map(v => v * .55 | 0)})`; g.fillRect(0, 0, w, h);
+    const map = TX.canvasTex(768, 768, (g, w, h) => { const j = kind === 'wet' ? 4 : 2; g.fillStyle = `rgb(${base.map(v => v * .55 | 0)})`; g.fillRect(0, 0, w, h);
       for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const t = .9 + r() * .16, W2 = w / nx, H2 = h / ny, o = y % 2 ? W2 / 2 : 0; for (const q of x === nx - 1 && o ? [0, -nx] : [0]) { g.fillStyle = `rgb(${base.map(v => Math.min(255, v * t) | 0)})`; g.fillRect((x + q) * W2 + o + j / 2, y * H2 + j / 2, W2 - j, H2 - j); } }
-      for (let i = 0; i < 26000; i++) { const a = r(), s = 1 + r() * 2; g.fillStyle = a < .5 ? `rgba(30,28,26,${r() * .16})` : `rgba(255,252,246,${r() * .16})`; g.fillRect(r() * w, r() * h, s, s); }
+      for (let i = 0; i < 9000; i++) { const a = r(), s = 1 + r() * 2; g.fillStyle = a < .5 ? `rgba(30,28,26,${r() * .16})` : `rgba(255,252,246,${r() * .16})`; g.fillRect(r() * w, r() * h, s, s); }
       if (kind !== 'wet') for (let i = 0; i < 26; i++) { g.strokeStyle = r() < .5 ? `rgba(255,255,255,${.05 + r() * .12})` : `rgba(60,56,50,${.05 + r() * .12})`; g.lineWidth = .6 + r() * 2.4; let x = r() * w, y = r() * h, a = r() * 6.28; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += (r() - .5) * .9; x += Math.cos(a) * 34; y += Math.sin(a) * 34; g.lineTo(x, y); } g.stroke(); } }, { repeat: 1 });
     map.repeat.set(1 / 4.8, 1 / 4.8); const wet = kind === 'wet', m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: wet ? .24 : .2, metalness: 0, envMapIntensity: wet ? .85 : .6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N = noise();
     return swap(m, 'floor' + (wet ? 'w' : ''), sh => { sh.uniforms.tGNoise = N; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tGNoise;').replace('#include <dithering_fragment>', wet ? `#include <dithering_fragment>\n\t#ifdef OPAQUE\n\t{ float pd = texture2D( tGNoise, vMapUv * .37 ).r * .6 + texture2D( tGNoise, vMapUv * 1.3 ).g * .4; gl_FragColor.a = 1. + .19 * ( .5 + .5 * smoothstep( .42, .58, pd ) ); }\n\t#endif` : mirrorOut('.86')); });
@@ -110,12 +110,12 @@ export function doors(P, u, w, y, h, x = 0) {
     const m = K.mesh(KIT.M.wall, false), p = new THREE.Mesh(new THREE.PlaneGeometry(q, h), mat.pane()); p.position.set(s * q / 2, h / 2, 0); p.renderOrder = 3; g.add(m, p); return P.stand(g, x, y, u); }, L = leaf(-1), R = leaf(1);
   P.tick(d => { const k = Math.max(0, Math.min(1, (58 - (u - d)) / 26)), o = k * k * (3 - 2 * k) * (w / 2 - .12); L.position.x = x - o; R.position.x = x + o; });
 }
-// moving cars down there on a street across the way: boxes with a dark band of glass. y: its height, at u; from x0 to x1; v m/s (sign: which way)
-export function traffic(P, u, x0, x1, y, v, n, sd = 1) {
-  const K = new KIT.Kit(KIT.WT), r = TX.rng(77 + sd * 13), g = [], cols = ['#d9dadb', '#1b1e22', '#7f8890', '#e6e4df', '#2d4059', '#8c2f28', '#c9cbcc']; const one = c => { const k = new KIT.Kit(KIT.WT), d = Math.sign(v), B = (a, b, y0, y1, hz, cc, f = 'FBRLT') => k.box(Math.min(a * d, b * d), Math.max(a * d, b * d), y0, y1, -hz, hz, W.PLAIN, cc, f);
-    B(-2.25, 2.25, .28, .82, .9, c); B(-1.7, 1.0, .82, 1.36, .78, hex('#14181c')); B(-1.45, .7, 1.34, 1.42, .72, c); B(-2.2, -1.72, .82, .95, .8, c); B(1.0, 2.1, .82, .92, .84, c); for (const e of [-1.35, 1.35]) B(e - .32, e + .32, .02, .62, .93, hex('#0e0f10'), 'FBRL'); for (const s of [-1, 1]) { k.box(d > 0 ? 2.24 : -2.27, d > 0 ? 2.27 : -2.24, .56, .72, s * .62 - .18, s * .62 + .18, LAMP, hex('#fff3da'), 'FBRLT'); k.box(d > 0 ? -2.27 : 2.24, d > 0 ? -2.24 : 2.27, .58, .74, s * .62 - .18, s * .62 + .18, LAMP, hex('#d8261a'), 'FBRLT'); }
-    const m = k.mesh(KIT.M.wall, false); return P.stand(m, 0, y, u); };
-  for (let i = 0; i < n; i++) { const m = one(hex(cols[Math.floor(r() * cols.length)])); g.push([m, r() * (x1 - x0)]); } const L = x1 - x0; g.forEach((q, i) => { q[1] = (i + r() * .6) * L / n; });
-  P.tick((d, dt) => { if (Math.abs(d - u) > 170) return; for (const q of g) { q[1] = ((q[1] + v * dt) % L + L) % L; q[0].position.x = x0 + q[1]; } });
+// a lane of cars down there on a street across the way: one mesh, a train of them that repeats every L metres and so never ends. y: the street's height, v m/s (sign: which way); how: 'bus' lets one be a bus
+export function lane(P, u, y, v, L = 84, n = 5, sd = 1) {
+  const K = new KIT.Kit(KIT.WT), r = TX.rng(77 + sd * 13), cols = ['#d9dadb', '#1b1e22', '#7f8890', '#e6e4df', '#2d4059', '#8c2f28', '#c9cbcc'], d = Math.sign(v), at = []; for (let i = 0; i < n; i++) at.push([(i + r() * .55) * L / n, hex(cols[Math.floor(r() * cols.length)]), r()]);
+  for (const o of [0, L]) for (const [x, c, q] of at) { const B = (a, b, y0, y1, hz, cc, f = 'FBRLT', l = W.PLAIN) => K.box(x + o + Math.min(a * d, b * d), x + o + Math.max(a * d, b * d), y0, y1, -hz, hz, l, cc, f); if (q > .86) { B(-5.4, 5.4, .35, 3.1, 1.22, hex('#dcdad2')); B(-5.3, 5.42, 1.3, 2.5, 1.24, hex('#15191d'), 'FBRL'); B(-3.6, 3.2, 3.1, 3.35, .8, hex('#b9bab8')); }
+    else { B(-2.25, 2.25, .28, .82, .9, c); B(-1.7, 1.0, .82, 1.36, .78, hex('#14181c'), 'FBRL'); B(-1.5, .75, 1.34, 1.42, .76, c); B(1.0, 2.15, .82, .9, .84, c); for (const e of [-1.35, 1.35]) B(e - .32, e + .32, .02, .62, .93, hex('#0e0f10'), 'FB'); }
+    const e = q > .86 ? 5.43 : 2.26; for (const s of [-1, 1]) for (const [w, cc] of [[e, '#fff3da'], [-e, '#d8261a']]) K.box(x + o + w * d - .02, x + o + w * d + .02, .6, .76, s * .62 - .18, s * .62 + .18, LAMP, hex(cc), 'RL'); }
+  const m = K.mesh(KIT.M.wall, false), g = P.stand(m, 0, y, u); let s = r() * L; P.tick((q, dt) => { if (Math.abs(q - u) > 170) return; s = ((s + v * dt) % L + L) % L; g.position.x = s - 1.5 * L; }); return g;
 }
 export { G, W, HC, hex, mul, LAMP, GLOW, CLOTH, PANE, KIT };
