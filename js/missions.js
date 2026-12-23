@@ -7,7 +7,7 @@ export const MISSIONS = [
     brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 고리 한가운데를 지나면 완벽!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a perfect!' },
     d0: 2280, d1: 4080, handoffs: [2700, 3200, 3700], cargo: 'laptop',   // 동판교로: the long straight road between the cafe street and the stream trail
     tod: .12, weather: 'clear', traffic: .5, vmax: 25, clock: null,   // the first one of all: half the traffic, no faster than 90 km/h without a boost
-    medals: { dev: 40.7, gold: 43.5, silver: 52, bronze: 63 }, sky: 'oct-clear' },
+    medals: { dev: 51.5, gold: 55, silver: 58, bronze: 71 }, sky: 'oct-clear' },
   // 1-2 .. boss (zone 1). Stretches of the loop (6308 m): road 865-1780, the cafe street walk 1780-2233, 동판교로 2233-4218,
   // the stream trail 4218-4867, the Techno Valley road to the end. A ring stands at the kerb lane on a road; on the stream trail
   // at the path's outer edge (away from the road), its post just beyond it (CO.px + CO.phw). No post on a sidewalk walk: its outer
@@ -78,7 +78,7 @@ export const MISSIONS = [
     brief: { ko: '운중천 어귀의 징검다리: 물길 세 곳을 점프로 건너요. 빠지면 넘어짐 +3초.', en: 'The stepping stones at the mouth of Unjung Stream: jump the three channels. A splash is a fall, +3 s.' },
     d0: 2500, d1: 4250, handoffs: [3500, 4100], tanStones: true,
     tod: .6, weather: 'clear', traffic: 1, clock: null, sky: 'late-summer-evening',
-    medals: { dev: 45, gold: 52, silver: 54, bronze: 67.5 } },
+    medals: { dev: 47, gold: 56.5, silver: 60, bronze: 73 } },
   { id: 'T5', zone: 'tancheon', seed: 2105,
     name: { ko: '벚꽃 아침', en: 'Cherry Blossom Morning' },
     brief: { ko: '벚꽃잎이 날리는 봄 아침, 꽃잎 속 황금 컵 여섯 개. 하나마다 -1초.', en: 'A spring morning in falling cherry petals, six golden cups among them. Each one takes off 1 s.' },
