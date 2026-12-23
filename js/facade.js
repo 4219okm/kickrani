@@ -6,6 +6,7 @@
    Walls are cut every 12 m along their length, so that they follow the road when it bends (js/bend.js). */
 import * as THREE from 'three';
 import { GROUND, noiseTex } from './gfx.js';
+import * as KIT from './squarekit.js';
 
 export const hsh = i => ((Math.imul(i + 11, 2654435761)) >>> 0) / 4294967296;
 const STEP = 12;
@@ -228,6 +229,7 @@ function shell(o, y0, y1, F, wl, tr, rich, seed, road) {
     if (F.mode === 3 && L > 5) { const nb = Math.max(1, Math.floor(L / 4.2 + .5)); for (let k = 0; k <= nb; k += 2) { const [x, z] = at(L * k / nb, .14); tr.box(x, Math.max(y0, base), H, z, .4, .14, ux, uz); } }
   });
 }
+const core = o => { const b = boxOf(o); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [b.cx + i * b.w * .27, b.cz + j * b.d * .27]); };   // where the plant room stands
 function crown(o, h, tr, seed) {   // plant rooms behind louvres on the roof
   const b = boxOf(o), hw = b.w * .27, hd = b.d * .27; tr.tint('#8d9296'); for (let y = 0; y < 3.6; y += .9) tr.box(b.cx, h + y, h + y + .5, b.cz, hw, hd); tr.tint('#5b6064').box(b.cx, h, h + 3.7, b.cz, hw - .3, hd - .3);
   tr.tint('#c4c8ca').box(b.cx + b.w * (.16 - .3 * hsh(seed)), h + 3.7, h + 5.6, b.cz, Math.min(3, hw * .4), Math.min(3, hd * .4));
@@ -245,13 +247,13 @@ function entrance(a, b, F, wl, tr, out, seed) {
    direction (x, z) toward the street, for the door; o.out: how far the canopy may reach; o.split: a broad foot and the tower standing back on it */
 export function office(f, h, seed, fam, { rich = true, road = null, out = 2.4, split = null, ends = true } = {}) {
   const F = ends ? FAM[fam] : { ...FAM[fam], ends: 0 }, o = ring(f), wl = new Build(), tr = new Build(), g = group();
-  if (split) { const pod = (F.base || 7.2) + 1.4 + (F.floor || 4.1) * 3, up = shrink(o, .74, split, 0); shell(o, 0, pod, F, wl, tr, rich, seed, road); tr.tint('#a8a59d'); flat(o, pod, tr); shell(up, pod, h, F, wl, tr, rich, seed + 1, road); tr.tint('#8f8d88'); flat(up, h, tr); crown(up, h, tr, seed); }
+  if (split) { const pod = (F.base || 7.2) + 1.4 + (F.floor || 4.1) * 3, up = shrink(o, .74, split, 0); shell(o, 0, pod, F, wl, tr, rich, seed, road); tr.tint('#a8a59d'); flat(o, pod, tr); KIT.roof(tr, o, pod, seed, { hole: shrink(o, .78, split, 0) }); shell(up, pod, h, F, wl, tr, rich, seed + 1, road); tr.tint('#8f8d88'); flat(up, h, tr); if (seed % 2) { crown(up, h, tr, seed); KIT.roof(tr, up, h, seed + 7, { hole: core(up) }); } else KIT.roof(tr, up, h, seed + 7, { pad: 3.4 }); }
   else { shell(o, 0, h, F, wl, tr, rich, seed, road); tr.tint('#8f8d88'); flat(o, h, tr); crown(o, h, tr, seed); }
   if (rich && road) {
     let best = -1, bs = .45; const Ls = lens(o); o.forEach((a, i) => { const b = o[(i + 1) % o.length], L = Ls[i]; if (L < 11) return; const k = ((b[1] - a[1]) * road[0] - (b[0] - a[0]) * road[1]) / L + Math.min(L, 60) * .004; if (k > bs) { bs = k; best = i; } });
     if (best >= 0) entrance(o[best], o[(best + 1) % o.length], F, wl, tr, out, seed);
   }
-  g.add(wl.mesh(S.fam[fam], true, true), tr.mesh(S.trim, false, true)); return g;
+  g.userData.fam = fam; g.add(wl.mesh(S.fam[fam], true, true), tr.mesh(S.trim, false, true)); return g;
 }
 /* which family each office of a list wears: never the one of the last two on its side nor the last across the way. list: [{ i, d, side }] in riding order */
 export function dress(list) {

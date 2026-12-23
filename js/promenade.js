@@ -30,7 +30,7 @@ const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 /* ================= textures: layers of one picture ================= */
 // ground layers and wall layers, with the metres one repeat of each covers
-const G = { SLAB: 0, WEAVE: 1, SETT: 2, GRASS: 3, PLANK: 4, GRAIN: 5, ASPH: 6 }, GT = [2.4, 2.4, 1.6, 3.2, 1.2, 1, 4];
+const G = { SLAB: 0, WEAVE: 1, SETT: 2, GRASS: 3, PLANK: 4, GRAIN: 5, ASPH: 6, PEB: 7 }, GT = [4.8, 2.4, 1.6, 3.2, 1.2, 1, 4, 2.4];
 const W = { PLAIN: 0, BRICK: 1, OLD: 2, STUCCO: 3, STONE: 4, SEAM: 5, WOOD: 6, CONC: 7, DAY: 8, NIGHT: 9, SIGN: 10, BLADE: 11 }, WT = [1, 2.4, 1.6, 2.4, 2.4, 2, 1.2, 2.4, 1, 1, 1, 1];
 // what a face is (added to its layer): a plain face, a shop's room behind the glass, an upper window, a lamp, a sign, a lamp inside a shop, cloth the light comes through
 const ROOM = 32, PANE = 64, LAMP = 96, SIGN = 128, GLOW = 160, CLOTH = 192;
@@ -60,15 +60,20 @@ function textures(tex) {
     const q = 1024 / 3, sx = q * Math.floor(r() * 3) + 8 + r() * 60, sy = (r() < .5 ? 8 : 520) + r() * 200; g.drawImage(grain, sx, sy, Math.min(260, w * 1024 / n), Math.min(260, h * 1024 / n), x + j / 2, y + j / 2, w - j, h - j); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
   const joint = (g, n, v) => { g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(0, 0, n, n); };
   const cover = (g, n, im, f) => { g.filter = f || 'none'; g.drawImage(im, 0, 0, n, n); g.filter = 'none'; };
-  const ground = layered(MOB ? 512 : 1024, 7, [
-    (g, n, r) => { joint(g, n, 96); const j = Math.max(1.5, n * .0024), w = n / 4, h = n / 8; for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const t = .74 + r() * .14, sd = Math.floor(r() * 9999); for (const q of x === 3 && y % 2 ? [0, -4] : [0]) slab(g, n, TX.rng(sd + 1), (x + q + (y % 2) * .5) * w, y * h, w, h, j, t); } },
+  const ground = layered(MOB ? 512 : 1024, 8, [
+    (g, n, r) => {   // small pavers, .24 m, in rows across the street: cream and grey, and every couple of metres a band of red and pink ones
+      joint(g, n, 142); const T = { L: ['#cbc5b8', '#c3beb3', '#b7b3ab', '#d0cabc'], P: ['#c39d8d', '#bd9385'], R: ['#a46a59', '#9b6353', '#ac7462'], G: ['#83807a', '#8c8881'] }, c = n / 20, j = Math.max(1, n * .0016), at = i => Math.round(i * c), rows = 'LLLLLLRPRLLLLGLLLPRP';
+      for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) { const k = rows[y], t = k === 'L' && r() < .07 ? 'P' : k, X = at(x), Y = at(y), w = at(x + 1) - X - j, h = at(y + 1) - Y - j; g.fillStyle = T[t][Math.floor(r() * T[t].length)]; g.fillRect(X + j / 2, Y + j / 2, w, h); g.globalAlpha = .34; g.globalCompositeOperation = 'overlay'; g.drawImage(grain, 10 + r() * 230, 10 + r() * 90, 60, 60, X + j / 2, Y + j / 2, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } },
     (g, n, r) => { joint(g, n, 90); const j = Math.max(1.3, n * .002), c = n / 12; for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) for (let k = 0; k < 2; k++) { const t = .7 + r() * .22; (x + y) % 2 ? slab(g, n, r, x * c, y * c + k * c / 2, c, c / 2, j, t, .55) : slab(g, n, r, x * c + k * c / 2, y * c, c / 2, c, j, t, .55); } },
     (g, n, r) => { joint(g, n, 84); const j = n * .006, c = n / 16; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) slab(g, n, r, x * c, y * c, c, c, j, .66 + r() * .3, .6); },
     (g, n) => cover(g, n, tex.grass.map.image, 'brightness(.92)'),
     (g, n) => cover(g, n, tex.planks.map.image, 'contrast(.8) brightness(1.15)'),
     (g, n) => { g.drawImage(grain, 20, 20, 300, 300, 0, 0, n, n); },
-    (g, n) => cover(g, n, tex.asphalt.map.image)
-  ], [2.2, 2.2, 2.4, 2, 1.6, 1.2, 2]);
+    (g, n) => cover(g, n, tex.asphalt.map.image),
+    (g, n, r) => {   // the stream's bed: silt, gravel and round stones, brown and grey, the big ones last
+      g.fillStyle = '#6d5c44'; g.fillRect(0, 0, n, n); const m = n / 3.2; for (let i = 0; i < 1500; i++) { const f = i / 1500, e = (f < .7 ? .015 + r() * .035 : .05 + r() * .09) * m, x = r() * n, y = r() * n, a = r() * 3.14, q = .6 + r() * .35, h = 26 + r() * 16, l = 24 + r() * 34, sa = 8 + r() * 20;
+        for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) { const X = x + ox, Y = y + oy; if (X < -e * 2 || X > n + e * 2 || Y < -e * 2 || Y > n + e * 2) continue; g.fillStyle = 'rgba(24,18,10,.5)'; g.beginPath(); g.ellipse(X + e * .12, Y + e * .16, e * 1.08, e * q * 1.1, a, 0, 7); g.fill(); g.fillStyle = `hsl(${h},${sa}%,${l}%)`; g.beginPath(); g.ellipse(X, Y, e, e * q, a, 0, 7); g.fill(); if (e > 5) { g.fillStyle = `hsla(${h},${sa}%,${l + 14}%,.5)`; g.beginPath(); g.ellipse(X - e * .18, Y - e * .2, e * .55, e * q * .5, a, 0, 7); g.fill(); } } } }
+  ], [1.8, 2.2, 2.4, 2, 1.6, 1.2, 2, 1.6]);
   const bricks = (g, n, r, cols, rows, j, base, tone, a) => { joint(g, n, base); const w = n / cols, h = n / rows; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const o = y % 2 ? w / 2 : 0, t = tone + (r() - .5) * .3 * (r() < .2 ? 1.6 : 1); for (const q of x === cols - 1 && o ? [0, -cols] : [0]) { g.fillStyle = `rgb(${255 * t | 0},${252 * t | 0},${244 * t | 0})`; g.fillRect((x + q) * w + o + j / 2, y * h + j / 2, w - j, h - j); } } g.globalAlpha = a; g.globalCompositeOperation = 'overlay'; g.drawImage(tex.stucco.map.image, 0, 0, n, n); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
   const F = (n, w = 800) => `${w} ${n}px "Noto Sans KR",sans-serif`, wn = MOB ? 512 : 1024;
   const text = (g, t, x, y, w, h, big) => { g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = h * big; g.font = F(fs); while (g.measureText(t).width > w * .86) { fs -= 1; g.font = F(fs); } g.fillText(t, x + w / 2, y + h * .53); };
@@ -136,10 +141,12 @@ varying vec3 vTx; varying float vGX; uniform mediump sampler2DArray tA; uniform 
   };
   const key = 'promenade' + n + (t.nor ? 'n' : '') + (before ? 'g' : ''); m.customProgramCacheKey = () => key; return m;
 }
-// the stream: the square's water (js/plaza.js), its ripples small and running on, the bed showing through where one looks down into it
+// the stream: the square's water (js/plaza.js) made shallow: its ripples small and running on, brown and clear over the stones where one
+// looks down into it, further off the reeds and the houses in it and only a little of the sky
 function streamMat() {
   const m = PZ.waterMat(), pre = m.onBeforeCompile; m.transparent = true; m.depthWrite = false;
-  m.onBeforeCompile = sh => { pre(sh); sh.fragmentShader = sh.fragmentShader.replace('float wv( vec2 p ) {', 'float wv( vec2 p ) { p *= vec2( 2.6, 1.5 ); p.y -= uT * 1.3;').replace('totalEmissiveRadiance = mix( bed, sky * .8, F )', 'diffuseColor.a = mix( .46, .95, F ); totalEmissiveRadiance = mix( bed * .8 + vec3( .002, .008, .007 ) * uDay, sky * .7, F )'); };
+  m.onBeforeCompile = sh => { pre(sh); sh.fragmentShader = sh.fragmentShader.replace('float wv( vec2 p ) {', 'float wv( vec2 p ) { p *= vec2( 2.6, 1.5 ); p.y -= uT * 1.3;')
+    .replace(/totalEmissiveRadiance = mix\([^;]*;/, 'float FC = min( 1., F * 1.15 ); diffuseColor.a = mix( .3, .9, FC ); totalEmissiveRadiance = mix( vec3( .05, .036, .017 ) * uDay, mix( vec3( .085, .08, .05 ) * ( uDay + .06 ), sky * .6, smoothstep( .22, .7, R.y + ( w0 - .5 ) * .3 ) ), FC ) + vec3( .9, .7, .45 ) * uNight * F * .08;'); };
   m.customProgramCacheKey = () => 'promwater'; return m;
 }
 // the shopfronts' glass adds only what lies on it: the houses across the street (their walls, their windows, sky above their roofs),
@@ -159,7 +166,7 @@ function glassMat() {
 function materials(tex, uneven) {
   const { ground, walls } = textures(tex), leaf = textures.leaf;
   M = {
-    ground: layerMat(ground, [.82, .85, .85, .95, .7, .8, .92], { envMapIntensity: .6 }, m => uneven(m, 1)),
+    ground: layerMat(ground, [.84, .85, .85, .95, .7, .8, .92, .6], { envMapIntensity: .6 }, m => uneven(m, 1)),
     wall: layerMat(walls, [.62, .9, .92, .95, .6, .42, .8, .85, .1, .1, .5, .5], { envMapIntensity: .6 }),
     water: streamMat(),
     glass: glassMat(),
@@ -263,19 +270,19 @@ class Leaves {
 
 /* ================= the ground ================= */
 const COL = {
-  path: hex('#b4b2ab'), cream: hex('#c4bba9'), char: hex('#4b4b4c'), weave: hex('#b09c8c'), sett: hex('#8d8a84'), walk: hex('#bcb2a0'), kerb: hex('#b9a097'), kerbDark: hex('#7d7068'), bed: hex('#8d8370'), grass: hex('#7f8f5c'), deck: hex('#a08a70'), beam: hex('#6f5f4e'), stone: hex('#a39d92')
+  path: hex('#bdb0a5'), cream: hex('#c4bba9'), char: hex('#7b756e'), weave: hex('#a89788'), sett: hex('#99948c'), walk: hex('#b7a598'), kerb: hex('#ad8678'), kerbDark: hex('#6b584c'), bed: hex('#86745a'), rock: hex('#8a8070'), grass: hex('#7f8f5c'), deck: hex('#a08a70'), beam: hex('#6f5f4e'), stone: hex('#a39d92')
 };
 const wallX = FACE + .6;
 // the lines the paving changes at, across the street (each a function of d); what lies between two of them is told by its middle
 const LINES = [() => -wallX, () => -8.2, () => -7.9, () => -5.35, () => -5.05, () => 6, () => 6.3, () => 8.1, () => 8.4, () => wallX, () => 4.45, d => px(d) - 3.5, d => px(d) - HWAY, d => px(d) + HWAY, d => px(d) + 3.5,
   d => stream(d) - (HW + KERB) * stretch(d), d => stream(d) - HW * stretch(d), d => stream(d) + HW * stretch(d), d => stream(d) + (HW + KERB) * stretch(d)];
 function zone(x, d) {
-  const p = px(d), s = stream(d), k = stretch(d), wet = d > S0 && d < S1, q = Math.abs(x - p), e = Math.abs(x - s) / k, m = ((d % 9) + 9) % 9, band = m < 1.5 ? m < .3 || m > 1.2 ? 'cream' : 'char' : null;
+  const p = px(d), s = stream(d), k = stretch(d), wet = d > S0 && d < S1, q = Math.abs(x - p), e = Math.abs(x - s) / k;
   if (q < 3.5 && bridgeAt(d)) return 'deck'; if (wet && e < HW) return null; if (wet && e < HW + KERB) return 'kerb';
-  if (q < HWAY) return band || 'path'; if (q < 3.5) return 'char';
+  if (q < HWAY) return 'path'; if (q < 3.5) return 'char';
   const left = CO.cafeRight(d) > .5;   // the side with the lawns: over the stream
-  if (left && x < p) { if (wet && x > s) return 'sett'; return x > -5.05 ? 'sett' : x > -5.35 || x < -7.9 && x > -8.2 ? 'char' : x > -7.9 ? band || 'walk' : 'weave'; }
-  if (!left && x > p) { if (wet && x < s) return 'sett'; return x < 6 ? 'sett' : x < 6.3 || x > 8.1 && x < 8.4 ? 'char' : x < 8.1 ? band || 'walk' : 'weave'; }
+  if (left && x < p) { if (wet && x > s) return 'sett'; return x > -5.05 ? 'sett' : x > -5.35 || x < -7.9 && x > -8.2 ? 'char' : x > -7.9 ? 'walk' : 'weave'; }
+  if (!left && x > p) { if (wet && x < s) return 'sett'; return x < 6 ? 'sett' : x < 6.3 || x > 8.1 && x < 8.4 ? 'char' : x < 8.1 ? 'walk' : 'weave'; }
   return 'weave';
 }
 const LAYER = { path: G.SLAB, cream: G.SLAB, walk: G.SLAB, char: G.SETT, sett: G.SETT, weave: G.WEAVE, kerb: G.GRAIN, deck: G.PLANK };
@@ -285,7 +292,6 @@ export const groundAt = (x, d) => { const w = CO.wrap(d); return Math.max(py(w),
 function paving(T, a, b) {
   const K = T.K, z = d => T.dc - d, rows = new Set([a, b]);
   for (let d = Math.ceil(a); d < b; d++) { rows.add(d); if (TURNS.some(([p, q]) => d > p - 4 && d < q + 3)) for (const f of [.25, .5, .75]) if (d + f < b) rows.add(d + f); }
-  for (let k = Math.ceil(a / 9) - 1; k * 9 < b; k++) for (const f of [0, .3, 1.2, 1.5]) if (k * 9 + f > a && k * 9 + f < b) rows.add(k * 9 + f);
   for (const v of [S0, S1]) if (v > a && v < b) rows.add(v);
   const R = [...rows].sort((p, q) => p - q);
   for (let i = 0; i < R.length - 1; i++) {
@@ -302,7 +308,7 @@ function paving(T, a, b) {
         const inn = (e, ya, yb, ca, cb) => !out ? K.quad([e[0], ya, z(p)], [e[1], ya, z(q)], [e[1], yb, z(q)], [e[0], yb, z(p)], G.GRAIN, [ca, ca, cb, cb]) : K.quad([e[1], ya, z(q)], [e[0], ya, z(p)], [e[0], yb, z(p)], [e[1], yb, z(q)], G.GRAIN, [ca, ca, cb, cb]);
         inn(w, BED, Y - .14, mul(COL.kerbDark, .5), mul(COL.kerbDark, .8)); inn(w, Y - .14, Y + .08, mul(COL.kerb, .8), COL.kerb); g(o, y0 - .08, y0, 0, COL.kerb, mul(COL.kerb, .75)); }
     }
-    if (m > S0 && m < S1) { const e = d => [stream(d) - HW * stretch(d) - .02, stream(d) + HW * stretch(d) + .02], u = e(p), v = e(q); { const w = v => (z(v) - K.shift) / 7; K.quad([u[0], BED, z(p)], [u[1], BED, z(p)], [v[1], BED, z(q)], [v[0], BED, z(q)], G.ASPH, COL.bed, [u[0] / 7, w(p), u[1] / 7, w(p), v[1] / 7, w(q), v[0] / 7, w(q)]); } if (T.WT) T.WT.push([u[0], u[1], z(p), v[0], v[1], z(q)]); }
+    if (m > S0 && m < S1) { const e = d => [stream(d) - HW * stretch(d) - .02, stream(d) + HW * stretch(d) + .02], u = e(p), v = e(q); K.quad([u[0], BED, z(p)], [u[1], BED, z(p)], [v[1], BED, z(q)], [v[0], BED, z(q)], G.PEB, COL.bed); if (T.WT) T.WT.push([u[0], u[1], z(p), v[0], v[1], z(q)]); }
   }
   // the stream's two ends: a block of granite across it, the water coming out from under it
   for (const [v, s] of [[S0, 1], [S1, -1]]) if (v >= a && v < b) { const x = stream(v), y = Y; K.box(x - 1.25, x + 1.25, BED, y + .34, z(v) - .3, z(v) + .3, G.GRAIN, COL.kerb, 'FBRLT'); K.box(x - .5, x + .5, y - .12, y - .04, s > 0 ? z(v) - .5 : z(v) + .3, s > 0 ? z(v) - .3 : z(v) + .5, G.GRAIN, COL.kerbDark, 'FBRLT'); }
@@ -340,7 +346,7 @@ function crossStreet(T, d, sg) {
 
 /* ================= the houses ================= */
 const HC = {
-  white: hex('#cdc8bd'), cream: hex('#c9bda4'), beige: hex('#b8a084'), sand: hex('#a8916f'), grey: hex('#8b8984'), stone: hex('#a7a297'), pale: hex('#bcb7ac'), conc: hex('#9f9c95'), dark: hex('#3b3e41'), zinc: hex('#70757a'), bronze: hex('#4d4037'), wood: hex('#a87a4e'), woodDark: hex('#6e4d33'), red: hex('#8f5a48'), black: hex('#26282a'), sage: hex('#7c8a74'),
+  white: hex('#d2cfc8'), cream: hex('#c9bda4'), beige: hex('#b8a084'), sand: hex('#a8916f'), grey: hex('#8b8984'), stone: hex('#a7a297'), pale: hex('#bcb7ac'), conc: hex('#9f9c95'), dark: hex('#3b3e41'), zinc: hex('#70757a'), bronze: hex('#4d4037'), wood: hex('#a87a4e'), woodDark: hex('#6e4d33'), red: hex('#8f5a48'), black: hex('#26282a'), sage: hex('#7c8a74'),
   steel: hex('#2c2f32'), coping: hex('#8e8c87')
 };
 // the shops: floor, back wall (layer, colour), side walls, ceiling, what stands in it, its fabric
@@ -428,12 +434,13 @@ function house(T, f, o, id) {
   /* its sides, its top */
   const zt = o.set ? -o.set : 0, yt = top, y2 = o.set ? top - fh : top, dep = -9;
   for (const s of [-1, 1]) { const x = s * w2, q = (z0, z1, a, b, l, c) => s > 0 ? K.quad([x, a, z1], [x, a, z0], [x, b, z0], [x, b, z1], l, c) : K.quad([x, a, z0], [x, a, z1], [x, b, z1], [x, b, z0], l, c); q(dep, 0, H0, y2, wl, wc); if (o.set) q(dep, zt, y2, yt, ...(o.top || o.wall)); }
-  if (o.roof === 'gable') { const rise = o.W * .3, ov = .35, rc = o.roofC || HC.dark; K.quad([-w2, yt, 0], [w2, yt, 0], [0, yt + rise, 0], [0, yt + rise, 0], wl, wc); { const h = [-.55, .55, yt + .1, yt + rise * .55]; F(...h, .02, PANE, [1, 1, 1], [.26, .49, .49, .49, .49, .01, .26, .01]); bars(K, ...h, .05, 2, 1, trim); }
-    for (const s of [-1, 1]) { const x0 = s * (w2 + ov), y0 = yt - ov * .6, x1 = 0, y1 = yt + rise, a = [x0, y0, ov], b = [x1, y1, ov], c = [x1, y1, dep], e = [x0, y0, dep], len = Math.hypot(w2 + ov, y1 - y0), uv = [0, 0, 0, len / 2, 9.3 / 2, len / 2, 9.3 / 2, 0].map((v, i) => i % 2 ? v : v); s > 0 ? K.quad(a, e, c, b, W.SEAM, rc, [0, 0, 4.65, 0, 4.65, len / 2, 0, len / 2]) : K.quad(e, a, b, c, W.SEAM, rc, [4.65, 0, 0, 0, 0, len / 2, 4.65, len / 2]);
-      const t = .2, lo = v => [v[0], v[1] - t, v[2]]; s > 0 ? K.quad(lo(a), a, b, lo(b), W.PLAIN, rc) : K.quad(lo(b), b, a, lo(a), W.PLAIN, rc); s > 0 ? K.quad(lo(b), lo([x1, y1, 0]), lo([x0, y0, 0]), lo(a), W.PLAIN, mul(rc, .6)) : K.quad(lo(a), lo([x0, y0, 0]), lo([x1, y1, 0]), lo(b), W.PLAIN, mul(rc, .6)); } }
-  else { const pc = o.cope || HC.coping, ph = .42; const [tl, tc] = o.set ? o.top || o.wall : o.wall; F(-w2, w2, yt, yt + ph, zt, tl, tc); for (const s of [-1, 1]) { const x = s * w2; s > 0 ? K.quad([x, yt, zt], [x, yt, dep], [x, yt + ph, dep], [x, yt + ph, zt], tl, tc) : K.quad([x, yt, dep], [x, yt, zt], [x, yt + ph, zt], [x, yt + ph, dep], tl, tc); } K.box(-w2 - .03, w2 + .03, yt + ph, yt + ph + .07, zt - .3, zt + .06, W.PLAIN, pc, 'FTDRLB'); K.quad([-w2, yt + .1, zt], [w2, yt + .1, zt], [w2, yt + .1, dep], [-w2, yt + .1, dep], W.CONC, HC.conc);
+  { const pc = o.cope || HC.coping, ph = .42; const [tl, tc] = o.set ? o.top || o.wall : o.wall; F(-w2, w2, yt, yt + ph, zt, tl, tc); for (const s of [-1, 1]) { const x = s * w2; s > 0 ? K.quad([x, yt, zt], [x, yt, dep], [x, yt + ph, dep], [x, yt + ph, zt], tl, tc) : K.quad([x, yt, dep], [x, yt, zt], [x, yt + ph, zt], [x, yt + ph, dep], tl, tc); } K.box(-w2 - .03, w2 + .03, yt + ph, yt + ph + .07, zt - .3, zt + .06, W.PLAIN, pc, 'FTDRLB'); K.quad([-w2, yt + .1, zt], [w2, yt + .1, zt], [w2, yt + .1, dep], [-w2, yt + .1, dep], W.CONC, HC.conc);
     if (o.eave) K.box(-w2 - .1, w2 + .1, yt - .25, yt - .08, zt, zt + o.eave, W.WOOD, HC.wood, 'FTDRL');
-    if (o.head) { const a = o.head * w2 * .4; K.box(a - 1.4, a + 1.4, yt, yt + 2.3, -7.5, -4.4, W.PLAIN, HC.zinc, 'FRLT'); } }
+    if (o.head) { const a = o.head * w2 * .4; K.box(a - 1.4, a + 1.4, yt, yt + 2.3, -7.5, -4.4, W.PLAIN, HC.zinc, 'FRLT'); }
+    if (o.terr) {   // a railing round the roof, set a little back from its edge; behind it plants, and here and there a parasol
+      const y = yt + ph + .07, zz = -.2, e = w2 - .15, c = hex('#a9adae'), bar = (h, t) => { K.box(-e, e, y + h, y + h + t, zz - .02, zz + .02, W.PLAIN, c, 'FBTD'); for (const s of [-1, 1]) K.box(s * e - .02, s * e + .02, y + h, y + h + t, -6, zz, W.PLAIN, c, 'RLTD'); }; bar(.78, .045); bar(.5, .025); bar(.22, .025);
+      const m = Math.round(e * 2 / 1.6); for (let i = 0; i <= m; i++) { const x = lerp(-e, e, i / m); K.box(x - .02, x + .02, y, y + .8, zz - .02, zz + .02, W.PLAIN, c, 'FBRL'); } for (const s of [-1, 1]) for (const q of [-1.9, -3.6, -6]) K.box(s * e - .02, s * e + .02, y, y + .8, q - .02, q + .02, W.PLAIN, c, 'FBRL');
+      const p = r(), x = (p - .5) * w2; pots(-w2 * .8, -w2 * .8 + 2.4, yt + .1, -.75, 1, .75); if (p < .6) { const Y0 = yt + .1, q = 1.25, z = -2.2, P = [[-q, -q], [q, -q], [q, q], [-q, q]], cl = o.awn ? o.awn[0] : HC.cream; K.box(x - .025, x + .025, Y0, Y0 + 2.7, z - .025, z + .025, W.PLAIN, HC.zinc, 'FRL'); for (let k = 0; k < 4; k++) { const [ax, az] = P[k], [bx, bz] = P[(k + 1) % 4]; K.quad([x + bx, Y0 + 2.3, z + bz], [x + ax, Y0 + 2.3, z + az], [x, Y0 + 2.72, z], [x, Y0 + 2.72, z], W.PLAIN, cl); K.quad([x + ax, Y0 + 2.3, z + az], [x + bx, Y0 + 2.3, z + bz], [x, Y0 + 2.7, z], [x, Y0 + 2.7, z], CLOTH, mul(cl, .8)); } } } }
   // stairs outside, up along the front to the floor above
   if (o.stair) { const s = sx, x0 = s > 0 ? w2 - .15 : -w2 + .15, m = 17, run = 4.4 / m, rise = (gh + .1) / m, zi = .05, zo = 1.15, sc = o.stairC || HC.steel; for (let i = 0; i < m; i++) { const xa = x0 - s * (4.4 - i * run), xb = xa + s * run, y = (i + 1) * rise; K.box(Math.min(xa, xb), Math.max(xa, xb), y - .05, y, zi, zo, W.WOOD, HC.wood, s > 0 ? 'FTLD' : 'FTRD'); }
     const lo = [x0 - s * 4.4, 0], hi = [x0, gh + .1]; for (const z of [zi, zo]) { const q = [[lo[0], lo[1], z], [lo[0] + s * .3, lo[1], z], [hi[0], hi[1] - .28, z], [hi[0], hi[1], z]]; if (s < 0) q.reverse(); K.quad(...q, W.PLAIN, sc); const b = q.slice().reverse().map(v => [v[0], v[1], v[2] - .02]); K.quad(...b, W.PLAIN, sc); K.rod([lo[0], 1, z], [hi[0], hi[1] + 1, z], .025, W.PLAIN, sc, 5); for (let i = 0; i <= 8; i++) { const x = lerp(lo[0], hi[0], i / 8), y = lerp(lo[1], hi[1], i / 8); K.box(x - .015, x + .015, y, y + 1, z - .015, z + .015, W.PLAIN, sc, 'FRLB'); } }
@@ -449,7 +456,7 @@ function endWall(T, f, o, id, s) {
   const win = (u0, u1, y0, y1, nv, nh) => { const k = Math.floor(r() * 8), u = k % 4 / 4, v = (k >> 2) / 2, w = .07; F(u0, u1, y0, y1, .02, PANE, [1, 1, 1], [u + .006, v + .49, u + .244, v + .49, u + .244, v + .01, u + .006, v + .01]); for (const [p, q, e, g] of [[u0 - w, u1 + w, y0 - w, y0], [u0 - w, u1 + w, y1, y1 + w], [u0 - w, u0, y0, y1], [u1, u1 + w, y0, y1]]) B(p, q, e, g, 0, .1, W.PLAIN, trim, 'FRLTD'); for (let i = 1; i < nv; i++) { const x = lerp(u0, u1, i / nv); F(x - .03, x + .03, y0, y1, .05, W.PLAIN, trim); } for (let i = 1; i < nh; i++) { const y = lerp(y0, y1, i / nh); F(u0, u1, y - .03, y + .03, .05, W.PLAIN, trim); } };
   const fan = (u, y, R, a0, a1, c, z, n = 18) => { const x = s > 0 ? u : -u; for (let i = 0; i < n; i++) { const p = lerp(a0, a1, i / n), q = lerp(a0, a1, (i + 1) / n), b = [x + Math.cos(p) * R, y + Math.sin(p) * R, z], c2 = [x + Math.cos(q) * R, y + Math.sin(q) * R, z]; K.quad([x, y, z], b, c2, c2, W.PLAIN, c); } };
   F(0, 9, -Y, .55, .03, W.STONE, HC.grey); B(0, 9, .55, .6, 0, .05, W.PLAIN, HC.coping, 'FT'); win(.7, 3.7, .75, 3.05, 3, 1);
-  { const c = o.awn ? o.awn[0] : hex('#c9bda4'), c2 = HC.white, y = 3.55, m = 10; for (let i = 0; i < m; i++) { const u0 = lerp(.5, 3.9, i / m), u1 = lerp(.5, 3.9, (i + 1) / m), q = i % 2 ? c2 : c, x0 = s > 0 ? u0 : -u1, x1 = s > 0 ? u1 : -u0; K.quad([x0, y - .45, 1.15], [x1, y - .45, 1.15], [x1, y, .04], [x0, y, .04], W.PLAIN, q); K.quad([x0, y - .63, 1.15], [x1, y - .63, 1.15], [x1, y - .45, 1.15], [x0, y - .45, 1.15], W.PLAIN, mul(q, .92)); K.quad([x0, y - .02, .04], [x1, y - .02, .04], [x1, y - .47, 1.14], [x0, y - .47, 1.14], CLOTH, mul(q, .8)); } }
+  { const c = o.awn ? o.awn[0] : hex('#c9bda4'), y = 3.55, m = 10; for (let i = 0; i < m; i++) { const u0 = lerp(.5, 3.9, i / m), u1 = lerp(.5, 3.9, (i + 1) / m), q = c, x0 = s > 0 ? u0 : -u1, x1 = s > 0 ? u1 : -u0; K.quad([x0, y - .45, 1.15], [x1, y - .45, 1.15], [x1, y, .04], [x0, y, .04], W.PLAIN, q); K.quad([x0, y - .63, 1.15], [x1, y - .63, 1.15], [x1, y - .45, 1.15], [x0, y - .45, 1.15], W.PLAIN, mul(q, .92)); K.quad([x0, y - .02, .04], [x1, y - .02, .04], [x1, y - .47, 1.14], [x0, y - .47, 1.14], CLOTH, mul(q, .8)); } }
   const n = o.n - 1 - (o.set ? 1 : 0), top = gh + n * fh, mural = id % 2 === 0; for (let i = 0; i < n; i++) { const y = gh + i * fh; win(1.0, 2.3, y + .85, y + 2.55, 2, 2); win(3.0, 4.0, y + .85, y + 2.55, 1, 2); F(2.42, 2.9, y + .85, y + 2.55, .03, W.WOOD, HC.wood); }
   if (o.set) win(4.6, 7.6, top + .3, top + 2.6, 3, 1);
   if (mural) { const u0 = 4.7, u1 = 8.75, y0 = .85, y1 = top - .35, um = (u0 + u1) / 2, c = ['#d6cbb4', '#c08a45', '#6f8468', '#3a5a60', '#a9583f', '#e0d8c6'].map(v => hex(v)), hw = (u1 - u0) / 2; F(u0, u1, y0, y1, .02, W.STUCCO, c[0]);
@@ -484,7 +491,7 @@ function room(T, x0, x1, oh, t, r, bush, { deep, at = -.32 }) {
 }
 
 // one of the shop houses of js/hero.js, taken into the row: its walls, joinery, rooms and lamps in this street's own materials
-const HERO_W = { red: [W.OLD, hex('#94604c')], cream: [W.STUCCO, hex('#c6b592')], char: [W.BRICK, hex('#5b5753')], sage: [W.STUCCO, hex('#8b9780')], tile: [W.STONE, hex('#b4b2aa')], timber: [W.WOOD, hex('#8a6a4c')] };
+const HERO_W = { red: [W.OLD, hex('#94604c')], cream: [W.STUCCO, hex('#d2cfc8')], char: [W.BRICK, hex('#5b5753')], sage: [W.CONC, hex('#aaa7a0')], tile: [W.STONE, hex('#b4b2aa')], timber: [W.WOOD, hex('#8a6a4c')] };
 function heroHouse(T, f, type, sign, awn) {
   const { K, D, GL, L } = T, t = HERO.tpl(type), S = HERO.spec[type], [wl, wc] = HERO_W[S.wall] || HERO_W.cream, dy = -.16, dz = -4.5; for (const k of [K, D, GL]) k.at = f;
   const wallUV = (k, g, l, c) => { const P = g.attributes.position, N = g.attributes.normal, tl = k.T[l], b = k.p.length / 3; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i)); k.vert(x, y + dy, z + dz, N.getX(i), N.getY(i), N.getZ(i), c, (ny > nx && ny > nz ? x : nx > nz ? z : x) / tl, (ny > nx && ny > nz ? z : -y) / tl, l); } for (let i = 0; i < P.count; i++) k.i.push(b + i); };
@@ -502,17 +509,17 @@ function heroHouse(T, f, type, sign, awn) {
 /* ================= the rows ================= */
 const aw = (a, b, bays) => [hex(a), b ? hex(b) : null, bays];
 // the designs: storeys, walls, how each floor is made
-const DESIGNS = [
-  { W: 10.5, n: 3, wall: [W.STUCCO, HC.white], up: ['tall', 'punch'], panel: 1, roof: 'gable', roofC: HC.dark, trim: HC.black, awn: aw('#c9bda4') },
-  { W: 11.5, n: 4, wall: [W.BRICK, HC.beige], up: ['loggia', 'punch', 'loggia'], box: 1, trim: HC.black, head: 1, awn: aw('#2f4a3e'), base: [W.BRICK, HC.beige] },
+const DESIGNS = [   // all flat-roofed: white render, brick, bare concrete, stone, sheet metal and wood; terr: a railing round the roof, people go up there
+  { W: 10.5, n: 3, wall: [W.STUCCO, HC.white], up: ['punch', 'box'], ww: 2.1, boxC: HC.black, trim: HC.black, terr: 1, awn: aw('#c9bda4') },
+  { W: 11.5, n: 4, wall: [W.BRICK, HC.beige], up: ['loggia', 'punch', 'loggia'], trim: HC.black, head: 1, front: hex('#2c4a40'), awn: aw('#2f4a3e'), base: [W.BRICK, HC.beige] },
   { W: 12, n: 4, wall: [W.STONE, HC.stone], up: ['band'], fins: 1, set: 2.7, top: [W.SEAM, HC.dark], sail: 1, fascia: [W.STONE, HC.grey] },
-  { W: 9.5, n: 3, wall: [W.SEAM, HC.dark], up: ['box'], boxC: HC.wood, boxL: W.WOOD, cope: HC.black, front: HC.wood, blade: 1, base: [W.CONC, HC.conc] },
-  { W: 9, n: 3, wall: [W.WOOD, HC.wood], up: ['balcony', 'punch'], ww: 1.7, cope: HC.coping, base: [W.STUCCO, HC.white], fascia: [W.STUCCO, HC.white], allbal: 1, eave: .5, awn: aw('#c9bda4', '#4c6b5a') },
+  { W: 9.5, n: 3, wall: [W.SEAM, HC.dark], up: ['box'], boxC: HC.wood, boxL: W.WOOD, cope: HC.black, front: HC.wood, blade: 1, terr: 1, base: [W.CONC, HC.conc] },
+  { W: 9, n: 3, wall: [W.WOOD, HC.wood], up: ['balcony', 'punch'], ww: 1.9, cope: HC.dark, base: [W.STUCCO, HC.white], fascia: [W.STUCCO, HC.white], allbal: 1, rail: 'glass', terr: 1, awn: aw('#3b4a44') },
   { W: 13, n: 3, wall: [W.CONC, HC.conc], up: ['punch', 'band'], ww: 2.3, stagger: 1, cols: 3, stair: 1, set: 3, sail: 1, front: HC.black },
-  { W: 11, n: 4, wall: [W.BRICK, HC.grey], up: ['tall', 'tall', 'tall'], cols: 3, ww: 1.5, course: HC.pale, eave: .4, awn: aw('#7a2f2b', null, 1), blade: -1 },
-  { W: 10, n: 3, wall: [W.STUCCO, HC.cream], up: ['loggia'], flip: 1, set: 2.8, pergola: 1, awn: aw('#a9804f'), rail: 'bars', front: HC.woodDark, kick: .5 },
-  { W: 11, n: 4, wall: [W.STONE, HC.pale], up: ['screen', 'screen', 'band'], batten: HC.wood, course: HC.coping, blade: 1, trim: HC.bronze },
-  { W: 9, n: 3, wall: [W.BRICK, hex('#cbbfab')], up: ['balcony'], roof: 'gable', roofC: HC.zinc, awn: aw('#31425a'), box: 1, trim: HC.bronze },
+  { W: 11, n: 4, wall: [W.BRICK, HC.grey], up: ['band', 'punch', 'band'], ww: 2, head: 1, terr: 1, awn: aw('#7a2f2b', null, 1), blade: -1 },
+  { W: 10, n: 3, wall: [W.CONC, hex('#b4b1aa')], up: ['loggia'], flip: 1, set: 2.8, pergola: 1, awn: aw('#5c5a55'), rail: 'bars', front: HC.woodDark, kick: .5 },
+  { W: 11, n: 4, wall: [W.STONE, HC.pale], up: ['screen', 'screen', 'band'], batten: HC.wood, blade: 1, trim: HC.bronze, terr: 1 },
+  { W: 9, n: 3, wall: [W.BRICK, HC.red], up: ['balcony', 'band'], rail: 'glass', terr: 1, awn: aw('#31425a'), trim: HC.black },
   { W: 12.5, n: 3, wall: [W.STUCCO, HC.white], up: ['screen', 'punch'], flip: 1, stair: -1, set: 2.6, pergola: 1, front: HC.wood, blade: 1 },
   { W: 10, n: 4, wall: [W.SEAM, HC.zinc], up: ['punch', 'box', 'punch'], ww: 1.8, boxC: HC.black, base: [W.STONE, HC.grey], head: -1, awn: aw('#45232c') }
 ];
@@ -548,37 +555,36 @@ function green() {   // the lawn islands and the gaps between them, once
 }
 function plantIsland(T, o) {
   const { L, K } = T, r = TX.rng(o.seed), z = d => T.dc - d, y = Y + .3; island(T, o.d0, o.d1, d => strip(d)[0], d => strip(d)[1]); const len = o.d1 - o.d0, two = len > 11 && o.i % 3 !== 1, mid = d => (strip(d)[0] + strip(d)[1]) / 2;
-  const pine = (d, k) => { const x = mid(d) + (r() - .5) * .3, h = (1.65 + r() * .45) * k, rx = Math.min(1.75, 1.45 * k + r() * .2), rz = (1.5 + r() * .35) * k; for (let i = 0; i < 6; i++) { const a = i * 1.047 + r() * .5, e = .55 + r() * .25; K.rod([x + Math.cos(a) * .1, y - .1, z(d) + Math.sin(a) * .1], [x + Math.cos(a) * rx * e, y + h * .62, z(d) + Math.sin(a) * rz * e], .055, W_G, hex('#6d5442'), 4, .035); } L.dome(x, y + h * .52, z(d), rx, h * .62, rz, MOB ? 170 : 400, 0, MOB ? .6 : .54, r, { base: -.16, seg: 10, ring: 3 }); };
+  const pine = (d, k) => { const x = mid(d) + (r() - .5) * .3, h = (1.65 + r() * .45) * k, rx = Math.min(1.75, 1.45 * k + r() * .2), rz = (1.5 + r() * .35) * k; for (let i = 0; i < 6; i++) { const a = i * 1.047 + r() * .5, e = .55 + r() * .25; K.rod([x + Math.cos(a) * .1, y - .1, z(d) + Math.sin(a) * .1], [x + Math.cos(a) * rx * e, y + h * .62, z(d) + Math.sin(a) * rz * e], .055, W_G, hex('#6d5442'), 4, .035); } L.dome(x, y + h * .46, z(d), rx, h * .6, rz, MOB ? 190 : 430, 0, MOB ? .58 : .5, r, { base: -.5, seg: 10, ring: 3, tint: [.86, .93, .82] }); };
   if (two) { pine(o.d0 + len * .27, 1); pine(o.d0 + len * .73, .86 + r() * .2); } else pine(o.d0 + len * .5, 1.12);
   const spots = two ? [.05, .13, .43, .5, .58, .88, .95] : [.1, .18, .3, .72, .82, .9]; const cell = 2 + o.i % 2; for (const u of spots) { const d = lerp(o.d0, o.d1, u), x = mid(d) + (r() - .5) * 1.5, k = .36 + r() * .2; L.dome(x, y + .02, z(d), k * 1.35, k, k * 1.35, MOB ? 34 : 70, r() < .6 ? cell : 1, .3, r, { seg: 7, ring: 2 }); }
   for (let i = 0; i < (MOB ? 5 : 9); i++) { const d = lerp(o.d0 + .6, o.d1 - .6, r()), e = strip(d), x = lerp(e[0] + .4, e[1] - .35, r() < .5 ? r() * .15 : 1 - r() * .15), v = .8 + r() * .3; L.tuft(x, y - .1, z(d), .5, .5 + r() * .25, r() < .4 ? 5 : 4, [v, v, v], r, .5); }
 }
 const W_G = G.GRAIN;
-function reeds(T, a, b) {   // clumps along both banks, their feet in the water
-  const { L } = T, z = d => T.dc - d, r = TX.rng(Math.round(a * 7)), kd = MOB ? .62 : .42; for (let d = Math.max(a, S0 + 1); d < Math.min(b, S1 - 1); d += kd) {
-    if (bridgeAt(d) || bridgeAt(d + 1) || bridgeAt(d - 1)) continue; const s = stream(d), k = stretch(d), far = side(d) < 0 ? -1 : 1;
-    for (const e of [far, -far]) { const n = Math.sin(d * .31 + e * 1.3) + Math.sin(d * .117 + e * 2.1 + 1) * .8, on = e === far ? n > .25 : n > 1.15; if (!on || r() < .2) continue; const iris = Math.sin(d * .083 + e) > .45, h = iris ? .7 + r() * .25 : .82 + r() * .45, v = .85 + r() * .35; L.tuft(s + e * (HW - .1 - r() * .2) * k, FLOW - .015, z(d + r() * .3), iris ? .6 : .72, h - .14, iris ? 5 : 4, [v, v, v * .95], r); }
+const gaps = () => green().filter(o => o.gap).map(o => o.d1 + 2.5);
+function reeds(T, a, b) {   // reeds and grasses, a metre to two high, in clumps along both banks and here and there right across, thinner toward the way so that one sees the water; stones between them
+  const { L, K } = T, z = d => T.dc - d, r = TX.rng(Math.round(a * 7)), kd = MOB ? .5 : .32, G0 = gaps(), clear = (d, m) => bridgeAt(d) || bridgeAt(d + 1) || bridgeAt(d - 1) || G0.some(g => Math.abs(g - d) < m);
+  for (let d = Math.max(a, S0 + 1); d < Math.min(b, S1 - 1); d += kd) {
+    if (clear(d, 1.5)) continue; const s = stream(d), k = stretch(d);
+    for (const e of [-1, 1]) { const n = Math.sin(d * .31 + e * 1.3) + Math.sin(d * .117 + e * 2.1 + 1) * .8 + Math.sin(d * .9 + e) * .25; const open = e === -Math.sign(side(d)); if (n < (open ? .75 : -.45) || r() < .12) continue; const iris = Math.sin(d * .083 + e) > .82, h = iris ? .75 + r() * .25 : clamp(.95 + n * .42 + r() * .4, .8, 1.9), v = .78 + r() * .4, w = n > 1 && r() < .5 ? r() * .5 : HW - .06 - r() * .26;
+      L.tuft(s + e * w * k, FLOW - .06, z(d + r() * .3), iris ? .6 : .62 + h * .22, h, iris ? 5 : 4, [v, v, v * .9], r); }
   }
+  for (let d = Math.max(a, S0 + 1); d < Math.min(b, S1 - 1); d += .8 + r() * 1.3) { if (clear(d, .9)) continue; const e = .12 + r() * r() * .26, x = stream(d) + (r() - .5) * 1.2, v = .62 + r() * .6; boulder(K, x, BED - .02, z(d), e, Math.min(.3, e * (.8 + r() * .5)), mul(COL.rock, v), r); }
+}
+// a round stone: six sides, drawn in and flattened at the top
+function boulder(K, x, y, z, e, h, c, r) {
+  const n = 6, o = r() * 6, ring = (q, t) => Array.from({ length: n }, (_, i) => { const a = o + i / n * 6.2832, k = q * (.85 + ((i * 37) % 7) / 7 * .3); return [x + Math.cos(a) * e * k, y + h * t, z - Math.sin(a) * e * k * .8]; }), A = ring(1, 0), B = ring(.86, .62), C = [x, y + h, z];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; K.quad(A[i], A[j], B[j], B[i], G.GRAIN, mul(c, .6)); K.quad(B[i], B[j], C, C, G.GRAIN, c); }
 }
 // a slim lamp: a post, a lantern
 function lampPost(T, x, d, y) { const { K } = T, z = T.dc - d, c = HC.steel; K.box(x - .13, x + .13, y, y + .06, z - .13, z + .13, W_G, c, 'FBRLT'); K.rod([x, y, z], [x, y + 3.5, z], .04, W_G, c, 6, .03); T.S.box(x - .1, x + .1, y + 3.5, y + 3.86, z - .1, z + .1, LAMP, hex('#e6cda0'), 'FBRL'); K.box(x - .15, x + .15, y + 3.86, y + 3.9, z - .15, z + .15, W_G, c, 'FBRLTD'); T.pool.push([x, y, z, 2.6]); }
-function bench(T, x, d, s) { const K = T.S, z = T.dc - d; for (let i = 0; i < 4; i++) K.box(x - .22 + i * .115, x - .13 + i * .115, .42 + Y, .46 + Y, z - .9, z + .9, W.WOOD, HC.wood, 'RLTFB'); for (let i = 0; i < 3; i++) { const X = x - s * .26; K.box(X - .02, X + .02, Y + .56 + i * .13, Y + .66 + i * .13, z - .9, z + .9, W.WOOD, HC.wood, 'RLTFB'); } for (const e of [-.7, .7]) { K.box(x - .24, x + .24, Y, Y + .42, z + e - .04, z + e + .04, W.PLAIN, HC.steel, 'FBRL'); K.box(x - s * .28 - .02, x - s * .28 + .02, Y + .4, Y + .95, z + e - .03, z + e + .03, W.PLAIN, HC.steel, 'FBRLT'); } }
+function bench(T, x, d, s, Y) { const K = T.S, z = T.dc - d; for (let i = 0; i < 4; i++) K.box(x - .22 + i * .115, x - .13 + i * .115, .42 + Y, .46 + Y, z - .9, z + .9, W.WOOD, HC.wood, 'RLTFB'); for (let i = 0; i < 3; i++) { const X = x - s * .26; K.box(X - .02, X + .02, Y + .56 + i * .13, Y + .66 + i * .13, z - .9, z + .9, W.WOOD, HC.wood, 'RLTFB'); } for (const e of [-.7, .7]) { K.box(x - .24, x + .24, Y, Y + .42, z + e - .04, z + e + .04, W.PLAIN, HC.steel, 'FBRL'); K.box(x - s * .28 - .02, x - s * .28 + .02, Y + .4, Y + .95, z + e - .03, z + e + .03, W.PLAIN, HC.steel, 'FBRLT'); } }
 // lamps strung from house to house
 function strings(T, a, b, d0, d1, step) {
   for (let i = 0, d = d0; d < d1; d += step, i++) { if (d < a || d >= b) continue; const { S } = T, z0 = T.dc - d, z1 = T.dc - (d + step * (i % 2 ? .15 : .85)) , n = 14, P = u => [lerp(-FACE, FACE, u), Y + 6.1 - 1.15 * (1 - (2 * u - 1) ** 2), lerp(z0, z1, u)];
     for (let k = 0; k < n; k++) { const p = P(k / n), q = P((k + 1) / n); for (const s of [1, -1]) s > 0 ? S.quad([p[0], p[1] - .012, p[2]], [q[0], q[1] - .012, q[2]], [q[0], q[1] + .012, q[2]], [p[0], p[1] + .012, p[2]], W.PLAIN, HC.black) : S.quad([q[0], q[1] - .012, q[2]], [p[0], p[1] - .012, p[2]], [p[0], p[1] + .012, p[2]], [q[0], q[1] + .012, q[2]], W.PLAIN, HC.black); }
     for (let k = 1, m = 26; k < m; k++) { const [x, y, z] = P(k / m), e = .055, c = hex('#f3dcae'); S.quad([x - e, y - .15, z], [x, y - .15, z + e], [x, y - .03, z + e * .5], [x - e * .5, y - .03, z], LAMP, c); S.quad([x, y - .15, z + e], [x + e, y - .15, z], [x + e * .5, y - .03, z], [x, y - .03, z + e * .5], LAMP, c); S.quad([x + e, y - .15, z], [x, y - .15, z - e], [x, y - .03, z - e * .5], [x + e * .5, y - .03, z], LAMP, c); S.quad([x, y - .15, z - e], [x - e, y - .15, z], [x - e * .5, y - .03, z], [x, y - .03, z - e * .5], LAMP, c); } }
 }
-// cloth sails hung across, in washed colours
-function sails(T, a, b, d0, d1) {
-  const cs = ['#d9cfb6', '#c08a5e', '#d3c8ac', '#8fa08c', '#d9cfb6'].map(h => hex(h)); let i = 0;
-  for (let d = d0; d < d1; d += 9.5, i++) { if (d < a || d >= b) continue; const { K } = T, z = T.dc - d, x0 = i % 2 ? -8.8 : -3.2, x1 = i % 2 ? 2.6 : 8.6, y = Y + 7.5, n = 12, m = 3, e = (i % 3) * .14;
-    const f = (u, v) => [lerp(x0, x1, u), y - .85 * Math.sin(u * 3.14) - .3 * Math.sin(v * 3.14) * (.4 + .6 * Math.sin(u * 3.14)) + e, z - (v - .5) * 1.75 * (1 - .3 * Math.sin(u * 3.14))];
-    // sewn from strips: every other one a little darker, a hem along both sides
-    for (let k = 0; k < n; k++) for (let j = 0; j < m; j++) { const c = mul(cs[i % 5], (k % 2 ? 1 : .86) * (j === 1 ? 1 : .9)), p = [f(k / n, j / m), f((k + 1) / n, j / m), f((k + 1) / n, (j + 1) / m), f(k / n, (j + 1) / m)]; K.quad(...p, W.PLAIN, c); K.quad(p[1], p[0], p[3], p[2], CLOTH, c); }
-    for (const [x, q] of [[x0, -FACE], [x1, FACE]]) for (const v of [-.5, .5]) K.rod([x, y + e, z - v * 1.75], [q, y + .5, z - v * 1.6], .012, W.PLAIN, HC.black, 3); }
-}
-
 // one stretch of the street: its meshes, near and far
 function chunk(i) {
   const a = CH[i], b = CH[i + 1], dc = Math.round((a + b) / 2), g = new THREE.Group(), T = { dc, K: new Kit(GT), L: new Leaves(), WT: [], pool: [], i };
@@ -588,9 +594,13 @@ function chunk(i) {
   { const kerb = (d0, d1) => { for (const [x0, x1, y] of [[-FACE - .6, 4.45, .028], [4.45, FACE + .6, .2]]) T.K.quad([x0, y, dc - d0], [x1, y, dc - d0], [x1, y, dc - d1], [x0, y, dc - d1], G.GRAIN, COL.kerb); }; if (i === 0) kerb(NEAR + HALF, D0); if (i === CH.length - 2) kerb(D1, FAR - HALF); }
   paving(T, Math.max(a, D0), Math.min(b, D1));
   for (const o of green()) if ((o.d0 + o.d1) / 2 >= a && (o.d0 + o.d1) / 2 < b) { plantIsland(T, o); if (o.gap) gapAt(T, o); }
-  reeds(T, a, b); strings({ S: H, dc }, a, b, D0 + 12, TURNS[0][0] - 28, 11); strings({ S: H, dc }, a, b, TURNS[1][0] - 38, S1 - 6, 11); sails({ K: H, dc }, a, b, TURNS[0][1] + 10, TURNS[0][1] + 66);
+  reeds(T, a, b); strings({ S: H, dc }, a, b, D0 + 12, S1 - 6, 11);
   /* houses */
   const TH = { K: H, D, GL, L: T.L }; LIST.forEach((q, k) => { if (q.d < a || q.d >= b) return; const f = q.s > 0 ? { x: FACE, y: Y, z: dc - q.d, ux: 0, uz: 1, wx: -1, wz: 0 } : { x: -FACE, y: Y, z: dc - q.d, ux: 0, uz: -1, wx: 1, wz: 0 }; q.h.hero ? heroHouse(TH, f, q.h.hero, q.h.sign, [[HC.white, 0], [hex('#33503f'), 0], [hex('#8a3b34'), 0], [hex('#31425a'), 0]][k % 4]) : house(TH, f, q.h, k); });
+  for (const q of LIST) {   // where two houses meet, a long planter keeps their terraces apart
+    const d = q.d + q.h.W / 2; if (d < Math.max(a, D0 + 12) || d >= b || d > D1 - 12) continue; const r = TX.rng(Math.round(d * 10)), z = dc - d, x0 = q.s * 9.1, x1 = q.s * 10.7; H.box(Math.min(x0, x1), Math.max(x0, x1), Y, Y + .5, z - .23, z + .23, r() < .5 ? W.CONC : W.WOOD, r() < .5 ? HC.conc : HC.woodDark, 'FBRLT');
+    for (const u of [.2, .5, .8]) T.L.dome(lerp(x0, x1, u), Y + .6, z, .36, .3 + r() * .28, .3, MOB ? 14 : 26, r() < .22 ? 2 : 1, .36, r, { seg: 5, ring: 2, base: -.3 });
+  }
   ends(T, H, i);
   const near = new THREE.Group(), far = new THREE.Group(), add = (m, to = g, o) => { if (m) { m.geometry.computeBoundingSphere(); if (o) Object.assign(m, o); to.add(m); } return m; };
   add(T.K.mesh(M.ground, true)); add(H.mesh(M.wall, true)); add(T.L.mesh(M.leaf, true), near); add(T.L.thin().mesh(M.leaf, false), far); add(D.mesh(M.wall, false), near); add(GL.mesh(M.glass, false, false), near, { renderOrder: 2 });
@@ -602,9 +612,13 @@ function chunk(i) {
 }
 // between two islands: a lamp, a bench, a way over the stream
 function gapAt(T, o) {
-  const d = o.d1 + 2.5, s = stream(d), k = stretch(d), right = CO.cafeRight(d) > .5, K = T.K, z = T.dc - d; lampPost(T, right ? -4.6 : 5.6, d + 1.6, Y);
-  if (o.i % 2) { K.box(s - 1.25 * k, s + 1.25 * k, Y + .06, Y + .2, z - .55, z + .55, G.GRAIN, COL.stone, 'FBRLT'); } else for (const e of [-.42, .12, .62]) K.box(s + (e - .1) * 1 - .2, s + (e - .1) * 1 + .24, BED, Y - .1, z - .4 + e * .3, z + .4 + e * .3, G.GRAIN, COL.stone, 'FBRLT');
-  T.benches = 1; T.S.at = null; bench(T, right ? -4.35 : 5.3, d - .9, right ? 1 : -1);
+  const d = o.d1 + 2.5, s = stream(d), k = stretch(d), right = CO.cafeRight(d) > .5, K = T.K, z = T.dc - d, wood = o.i % 2, up = wood ? .12 : 0; lampPost(T, right ? -4.6 : 5.6, d + 1.6, Y);
+  if (wood) {   // a deck of planks between the lawns, and from it a bridge of planks over the water
+    const [x0, x1] = strip(d), far = right ? -5.05 : 6, near = right ? s - 1.2 * k : s + 1.2 * k, a = Math.min(far, near), b = Math.max(far, near), e = COL.beam; K.box(a, b, Y, Y + up, z - 2, z + 2, G.PLANK, COL.deck, 'T'); K.box(a, b, Y - .02, Y + up - .005, z - 2.02, z + 2.02, G.PLANK, e, 'FBRL');
+    K.box(s - 1.32 * k, s + 1.32 * k, Y + .08, Y + .15, z - .8, z + .8, G.PLANK, COL.deck, 'FBRLT'); for (const q of [-.8, .8]) { K.box(s - 1.32 * k, s + 1.32 * k, Y - .08, Y + .24, z + q - .06, z + q + .06, G.PLANK, e, 'FBRLT'); for (const x of [-1.25, 1.25]) K.box(s + x * k - .05, s + x * k + .05, Y, Y + .95, z + q - .05, z + q + .05, G.PLANK, e, 'FBRLT'); K.box(s - 1.3 * k, s + 1.3 * k, Y + .88, Y + .95, z + q - .035, z + q + .035, G.PLANK, e, 'FBRLTD'); }
+    for (const q of [-1.55, 1.55]) { const x = (x0 + x1) / 2 + (right ? -.6 : .6); K.box(x - .45, x + .45, Y + up, Y + up + .42, z + q - .22, z + q + .22, G.PLANK, mul(e, .9), 'FBRLT'); for (const j of [-.22, .22]) T.L.tuft(x + j, Y + up + .36, z + q, .55, .7, 4, [.9, .95, .8], TX.rng(o.seed + j * 9 + q | 0), .4); }
+  } else for (const e of [-.42, .12, .62]) K.box(s + (e - .1) * 1 - .2, s + (e - .1) * 1 + .24, BED, Y - .1, z - .4 + e * .3, z + .4 + e * .3, G.GRAIN, COL.stone, 'FBRLT');
+  T.benches = 1; T.S.at = null; bench(T, right ? -4.35 : 5.3, wood ? d : d - .9, right ? 1 : -1, Y + up);
 }
 // the two ends: posts that keep cars out, a slim gate with the street's name, trees in round beds
 function ends(T, H, i) {

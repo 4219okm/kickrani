@@ -448,7 +448,7 @@ export function busSide(route, B = {}) {
     g.fillStyle = '#16171a';
     for (const x of [.17, .78]) { g.beginPath(); g.arc(w * x, h, h * .26, Math.PI, 0); g.fill(); }
     g.fillStyle = '#fff'; g.font = '700 30px "Noto Sans KR",sans-serif'; g.textAlign = 'left';
-    g.fillText(B.name ? B.name + '버스' : '경기 광역급행', w * .32, h * .73);
+    g.fillText((B.name || '광역') + '버스', w * .32, h * .73);
     g.font = '400 48px "Black Han Sans",sans-serif'; g.fillText(route, w * .6, h * .73);
   });
   // advertisement strip on the lower body panel

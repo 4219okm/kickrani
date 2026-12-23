@@ -376,10 +376,10 @@ const WORK_PLATES = Array.from({ length: 16 }, () => `${Math.floor(rnd(10, 99))}
 // The buses. One model came in, painted red; the others are the same bus in another paint (repaint, below) and another size.
 // low, band, top: the paint up to y[0], from there to y[1], and above (sRGB); size: across, up, along; name: lettered on it
 export const BUSES = {
-  red: { routes: ['9007', '1550', '9003', '8409', '4000'] },                                                                            // the red express to Seoul
-  city: { routes: ['55', '103', '220', '380', '720'], name: '시내', low: 0x1f8a4c, band: 0xf2f3ee, top: 0x1f8a4c, letter: 0xffffff, y: [1.02, 1.3] },          // 경기도의 시내버스: green
-  seat: { routes: ['330', '333', '500', '700'], name: '좌석', low: 0x2158a8, band: 0xf2f3ee, top: 0x2158a8, letter: 0xffffff, y: [1.02, 1.3] },               // 좌석버스: blue
-  village: { routes: ['3', '7', '11', '76'], name: '마을', low: 0xf0b323, band: 0x2f8f4e, top: 0xf6f3e6, letter: 0x1f6b3a, y: [1.1, 1.24], size: [.88, .86, .68], wheel: .84 }   // 마을버스: small and yellow
+  red: { routes: ['P-12', '0815', 'P-07', '0426', 'P-31'] },                                                                            // the red express to Seoul
+  city: { routes: ['0112', '0135', '0127', '0158', '0143'], name: '시내', low: 0x1f8a4c, band: 0xf2f3ee, top: 0x1f8a4c, letter: 0xffffff, y: [1.02, 1.3] },          // 경기도의 시내버스: green
+  seat: { routes: ['0230', '0217', '0255', '0248'], name: '좌석', low: 0x2158a8, band: 0xf2f3ee, top: 0x2158a8, letter: 0xffffff, y: [1.02, 1.3] },               // 좌석버스: blue
+  village: { routes: ['V-1', 'V-2', 'V-5', 'V-8'], name: '마을', low: 0xf0b323, band: 0x2f8f4e, top: 0xf6f3e6, letter: 0x1f6b3a, y: [1.1, 1.24], size: [.88, .86, .68], wheel: .84 }   // 마을버스: small and yellow
 };
 const css = x => '#' + x.toString(16).padStart(6, '0');
 // which bus comes along, from a number 0..1

@@ -372,7 +372,7 @@ function build() {
   }
   { const S = new Geo(1), b = SHEET.bars; for (let z = -2; z < 1.9; z += 1.3334) S.poly([[-.15, 0, z], [-.15, 0, z + 1.3334], [.15, 0, z + 1.3334], [.15, 0, z]], UP, [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]); inst('guide', S.geo(), M.solid, 180); }
   { const S = new Geo(1); cabinets(S, 0, 0, 2, 1); inst('cab', S.geo(), M.solid, 16); }
-  { const s = CITY.PROPS.signal; if (s) { const g = s.geo.clone(); g.scale(1, 1, -1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeBoundingSphere(); inst('mast', g, s.mat, 12, { cast: 1 }); }
+  { const s = CITY.PROPS.signal; if (s) { const g = (O.mob ? lighter(s.geo, .4, .008) : s.geo).clone(); g.scale(1, 1, -1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeBoundingSphere(); inst('mast', g, s.mat, 12, { cast: 1 }); }
     const S = new Geo(1), c = [.4, .41, .42]; S.post(0, 0, 0, 7, .14, .1, 7, c); S.box(-.05, .05, 6.55, 6.65, 0, 6.6, c, true); S.box(-.16, .2, 6.2, 6.72, 3.4, 6.5, [.03, .032, .035], true); inst('mastF', S.geo(), M.solid, 16); }
   cars();
 }
@@ -381,7 +381,7 @@ const SHAPES = []; const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['cit
 function cars() {
   CARS = [];
   { const t = TX.canvasTex(64, 128, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.max(0, 1 - Math.pow(Math.abs(x / w - .5) * 2, 5)) * Math.max(0, 1 - Math.pow(Math.abs(y / h - .5) * 2, 9)); im.data[(y * w + x) * 4 + 3] = 225 * a; } g.putImageData(im, 0, 0); });
-    inst('under', new THREE.PlaneGeometry(2.25, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 40, { recv: false, order: 2 }); }
+    inst('under', new THREE.PlaneGeometry(2.25, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 140, { recv: false, order: 2 }); }
   LOOKS.forEach(([model, coat], k) => {
     const c = ACT.car({ model, coat }); c.updateMatrixWorld(true); const body = c.children[0]; if (!body || !body.isMesh || !body.geometry.index) return;
     const p = [], n = [], t = [], ix = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
@@ -390,9 +390,17 @@ function cars() {
     const pair = tinted(g, body.material, O.mob ? [[.24, .012], [.08, .05]] : [[.5, .006], [.13, .05]]), mat = pair ? farMat(body.material) : body.material;
     const N = pair ? pair[0] : lighter(g, O.mob ? .22 : .5, O.mob ? .012 : .006), F = pair ? pair[1] : lighter(g, O.mob ? .07 : .12, .05), won = N !== g;
     SHAPES.push({ N, F, mat, len: c.userData.len });
-    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), mat, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), mat, 24);
+    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), mat, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), mat, 60);
   });
+  { // a car far off in a parking lot: 1 m long (each is drawn as long as its model), its paint the instance's colour. Forty of these cost what one of the far cars above does
+    const S = new Geo(1), W1 = [1, 1, 1], dark = [.03, .035, .042], hull = (y0, y1, a, b, w0, w1, c0, c1, col, top) => { const A = [[-w0, y0, a], [w0, y0, a], [w0, y0, b], [-w0, y0, b]], B = [[-w1, y1, c0], [w1, y1, c0], [w1, y1, c1], [-w1, y1, c1]]; for (const [i, j, n] of [[0, 1, [0, .3, -.95]], [1, 2, [.97, .25, 0]], [2, 3, [0, .3, .95]], [3, 0, [-.97, .25, 0]]]) S.plain([A[i], A[j], B[j], B[i]], n, col); if (top) S.plain(B, UP, top); };
+    hull(.24, .8, -.5, .5, .9, .86, -.49, .49, W1, W1); hull(.8, 1.44, -.4, .27, .82, .62, -.29, .1, dark, W1);
+    for (const x of [-.905, .905]) for (const z of [-.31, .31]) S.plain([[x, .02, z - .07], [x, .02, z + .07], [x, .62, z + .05], [x, .62, z - .05]], [Math.sign(x), 0, 0], dark);
+    for (const x of [-.62, .62]) { S.plain([[x - .2, .6, -.503], [x + .2, .6, -.503], [x + .2, .74, -.5], [x - .2, .74, -.5]], [0, 0, -1], [.5, .04, .03]); }
+    const m = inst('lot', S.geo(), Object.assign(M.solid.clone(), { roughness: .42 }), 200); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600).fill(1), 3); }
 }
+const PAINT = [[.62, .63, .63], [.62, .63, .63], [.035, .036, .04], [.035, .036, .04], [.2, .21, .22], [.4, .41, .42], [.05, .08, .17], [.3, .27, .22], [.24, .03, .035]];
+function lotCar(x, d, t, len, k) { const p = P.lot; if (!p || p.n >= 200) return; const c = PAINT[Math.floor(h01(k) * PAINT.length)]; p.m.instanceColor.setXYZ(p.n, c[0], c[1], c[2]); p.m.instanceColor.needsUpdate = true; add('lot', x, .09, d, t, 1, len); }
 // a lighter copy of a mesh: the points within one small cube (and facing one way) become one, triangles that close up fall away
 function thin(p, n, t, ix, q, uq) {
   const key = new Map(), to = new Uint32Array(p.length / 3), P = [], N = [], T = [], I = [], side = (x, h) => x > h ? 1 : x < -h ? -1 : 0, h = uq ? .5 : .75;
@@ -409,6 +417,8 @@ function carsAt(j, i) {
   return out;
 }
 // what a stretch of 4 m carries, m: its middle (metres along). bits: 1 median, 2 a rail on it, 4 rail at the right kerb, 8 at the left, 16 / 32 guiding strip right / left, 64 cabinets, 128 a tree on the median
+// parked cars beside the way (js/backrow.js): [{ d, cars: [[look, x, d, turn]] }], drawn far among the cars of the side streets
+let PARKED = []; export const lots = l => { PARKED = l; };
 const nearTo = (list, d, r) => { for (const v of list) if (Math.abs(v - d) < r) return true; return false; };
 function carry(m, i, dyn, dist) {
   const w = CO.wrap(m), road = d => { const s = CO.segAt(d); return s.kind === 'road' && !s.bR && !s.bL; }; let b = 0; if (!road(m) || CO.inPlaza(m, 40)) return 0;
@@ -433,7 +443,7 @@ export function step(dist, dyn, place) {
   const st = stamp * 1e6 + Math.floor(dist / 6); if (!fresh && st === seen) return; seen = st;
   while (notes.length && notes[0][1] < dist - 90) notes.shift();
   for (const k in P) P[k].n = 0;
-  const near = O.mob ? 52 : 84;
+  const near = O.mob ? 40 : 84;
   for (const [i, b] of cells) {
     const d = i * CELL + 2, a = d - dist; if (!b) continue;
     if (b & 1) { add('med', 0, 0, d); add(a < near ? 'bushN' : 'bushF', 0, 0, d, 0, 1, 1); } const rl = a < near + 16 ? 'rail' : 'railF'; if (b & 2) add(rl, -4.6, .12, d); if (b & 4) add(rl, 4.86, TOP - .02, d); if (b & 8) add(rl, -13.86, TOP - .02, d);
@@ -444,6 +454,7 @@ export function step(dist, dyn, place) {
     for (const [x, z, t] of MASTS) add(P.mast && a < (O.mob ? 75 : 130) ? 'mast' : 'mastF', x, TOP, d - z, t);
     for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) { if (a > 150 && Math.abs(x) > 34 || x < 0 && z > 0 && OUT.has(j.d)) continue; add('under', x, .025, d - z, t, 1, CARS[c].len + .35); add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t); }
   });
+  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) for (const l of PARKED) { const a = l.d + k * lap - dist; if (a > -40 && a < (O.mob ? 150 : 210)) if (CARS.length) for (const [q, x, d, t] of l.cars) { const c = q % CARS.length; const e = d + k * lap; add('under', x, .1, e, t, 1, CARS[c].len + .35); if (Math.hypot(x, e - dist) > (O.mob ? 44 : 120)) lotCar(x, e, t, CARS[c].len, d * 3 + x); else add('carF' + c, x, .09, e, t); } }
   for (const k in P) { const p = P[k]; p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) { p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
 }
 
