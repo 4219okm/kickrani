@@ -2520,7 +2520,7 @@ const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3();
 // are seen as a rider sees them. Intro swoop, spring-lagged lateral follow with yaw into turns, boost pull-back,
 // near-miss punch-in, jump crane, crash orbit and a speed-scaled handheld drift
 const CAM_IN = 2.6;   // seconds the opening swoop takes
-const CAM_H = 1.85, CAM_B = 4;   // metres above the road and behind the rider: just over the helmet (1.7 m), so what is straight ahead shows above it
+const CAM_H = 2.05, CAM_B = 4;   // metres above the road and behind the rider: just over the helmet (1.7 m), so what is straight ahead shows above it
 // Low as it is, the camera could end up inside something tall the rider has just squeezed past (a bus, a kiosk, a shelter):
 // the nearest x beside whatever stands across (x, z) and reaches up to y. The room it keeps grows over the last 6 m before the
 // thing comes level (the camera is wedged aside, not thrown), and it stays on the side it is on
@@ -2621,7 +2621,7 @@ function updateCamera(dt, rdt) {
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
   // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
   const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
-  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3 - slideK * .3 + Math.min(0, AIRC.v[1]) * .5, camGY + CAM_H + AIRC.v[1] - (sp * .42 + bo * .1 + slideK * .42) * CALM + climb + P.y * .27), back);   // the faster, the lower: the road comes up under the lens
+  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3 - slideK * .3 + Math.min(0, AIRC.v[1]) * .5, camGY + CAM_H + AIRC.v[1] - (sp * .56 + bo * .1 + slideK * .42) * CALM + climb + P.y * .27), back);   // the faster, the lower: the road comes up under the lens
   const far = BEND.put(0, 0, -26 - sp * 4), look = camLook.set(ax + u * .85 + P.vx * .1 + far.x * .85, camGY * .3 + ay * .7 + 1.05 + P.y * .46 + far.y * .7, far.z);
   if (airK > .01 || railK > .01) {   // up there the rider stands against the sky; along a rail the camera swings out over the side the rail is not on
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
