@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay } from '../../js/orders.js';
+import { Orders, PAY, drain, thrift, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay, atRing, meetAt } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -16,6 +16,10 @@ test('perfect hand-offs in a row pay more, a sloppy one ends the row, a miss pay
 test('the battery: plain hand-offs nearly keep it level at first, perfect ones for more than a lap; at three laps nothing does', () => {
   const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) < PAY.GOOD.batt + 5); assert.ok(cost(7.8) > PAY.GOOD.batt + 8); assert.ok(cost(7.8) < PAY.PERFECT.batt); assert.ok(cost(23) > PAY.PERFECT.batt + 12);
   for (let r = 0; r < 20000; r += 500) assert.ok(drain(r + 500) > drain(r));
+});
+test('skill buys riding time: a rider in the flow gets further on the same battery, PERFECTs in a row bring more each time, up to a limit', () => {
+  assert.equal(thrift(0), 1); assert.ok(thrift(1) <= .6 && thrift(1) >= .3); assert.ok(thrift(.5) < 1 && thrift(.5) > thrift(1)); assert.equal(thrift(2), thrift(1));
+  const o = new Orders(), b = Array.from({ length: 7 }, () => o.hand('PERFECT', 0, 1).batt); assert.deepEqual(b, [28, 34, 40, 46, 52, 52, 52]); o.hand('GOOD', 0, 1); assert.equal(o.hand('PERFECT', 0, 1).batt, 28, 'a new row');
 });
 test('a battery is always in reach: the next pick-up is one while what is left still lasts to it, up to where the ride is meant to end', () => {
   for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) <= 55, r + ': ' + low(r));
@@ -46,4 +50,11 @@ test('a car is in the way of a ring when it would be right there as the rider co
 test('a fall costs 14; the first three of a player\'s first ride 7; a second one within 20 s 22', () => {
   assert.equal(fallCost({ n: 0, since: 99 }), FALL); assert.equal(fallCost({ n: 1, since: 12 }), 22); assert.equal(fallCost({ n: 1, since: 21 }), FALL); assert.equal(fallCost({ n: 2, since: 4, was: 22 }), FALL, 'the third of a row');
   assert.equal(fallCost({ first: true, n: 2, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 3, since: 3 }), 22); assert.equal(fallCost({ first: true, n: 3, since: 60 }), FALL);
+});
+test('nothing is set out from 30 m before a ring to 14 m behind it, whichever ring of a run it is', () => {
+  for (const [d, v] of [[969, false], [971, true], [1013, true], [1015, false], [1290, true]]) assert.equal(atRing(d, [1000, 1300]), v, String(d)); assert.equal(atRing(1000, []), false);
+});
+// from: the rider, d: where the thing is now, v: the rider's speed, ov: its own along the way (below 0: towards them)
+test('something that moves is met elsewhere than where it was set out', () => {
+  assert.equal(meetAt(0, 300, 30, 0), 300); assert.equal(meetAt(0, 300, 30, -10), 225); assert.equal(meetAt(100, 400, 30, 10), 550); assert.equal(meetAt(0, 300, 10, 12), Infinity, 'never caught up with');
 });

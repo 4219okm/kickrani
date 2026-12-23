@@ -46,3 +46,14 @@ export const pulledOut = ({ z, dx, vx, half }) => z > .5 && z < 15 + half && dx 
 // touching a car along its side (not running into its back or front): dx apart across, reach of the two together, oz the car's
 // middle ahead (-) or behind (+), hz half its length
 export const scrape = (dx, reach, oz, hz) => reach - dx < .42 && Math.abs(oz) < hz + .1;
+
+/* ---------- warnings: by the time that is left, which is what a rider can use, not by the metres ---------- */
+export const WARN = 1.6;
+export const warnDue = (z, v, left = WARN) => z > 0 && v > .5 && z / v <= left;
+// someone at x going across at vx: will they be between lo and hi when the rider, z metres off at v, gets there (or .3 s either side of it)?
+export const crosses = (x, vx, z, v, lo, hi) => { const t = z / Math.max(1, v), a = x + vx * (t - .3), b = x + vx * (t + .3); return Math.max(a, b) > lo && Math.min(a, b) < hi; };
+// a car changing lanes in front of the rider starts it with so many seconds to go: its blinker runs for .9 s before it moves
+export const CUT = { from: 3, to: 1.6 };
+export const cutIn = (z, half, v) => { const t = v > .5 ? (z - half) / v : Infinity; return t >= CUT.to && t <= CUT.from; };
+// a close call pays for skill: not for sliding by just after a fall (t: now, fell: when the last fall was)
+export const CALM_AFTER = 3, earned = (t, fell) => t - fell >= CALM_AFTER;

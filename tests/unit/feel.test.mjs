@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape } from '../../js/feel.js';
+import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape, cutIn, warnDue, crosses, earned } from '../../js/feel.js';
 
 test('a pass is graded by its gap: wide, near, very near', () => {
   assert.equal(nearTier(1.2), 0); assert.equal(nearTier(.9), 1); assert.equal(nearTier(.45), 1); assert.equal(nearTier(.44), 2); assert.equal(nearTier(0), 2); assert.equal(nearTier(-.5), 0);
@@ -37,3 +37,15 @@ test('led to a place by the finger it stops there, without swinging past by more
 test('a car is scraped along its side, but run into at its back', () => {
   assert.equal(scrape(1.0, 1.2, 0, 2.3), true); assert.equal(scrape(1.0, 1.2, -2.0, 2.3), true); assert.equal(scrape(1.0, 1.2, -2.7, 2.3), false, 'its back corner'); assert.equal(scrape(.2, 1.2, -2.0, 2.3), false, 'well inside');
 });
+// z: metres ahead, v: how fast it closes in
+test('a warning comes by the time left, not by the metres: 1.6 s before, at any speed', () => {
+  assert.equal(warnDue(45, 53), true); assert.equal(warnDue(80, 53), true, '190 km/h: 1.5 s'); assert.equal(warnDue(90, 53), false); assert.equal(warnDue(45, 20), false); assert.equal(warnDue(31, 20), true); assert.equal(warnDue(-3, 20), false); assert.equal(warnDue(10, 0), false);
+});
+test('who crosses is warned of only when they will be on the way as the rider gets there', () => {
+  assert.equal(crosses(7, -1.5, 45, 30, -4.3, 4.3), false, 'still on the pavement then'); assert.equal(crosses(5, -1.5, 45, 30, -4.3, 4.3), true); assert.equal(crosses(-15, 1.5, 45, 30, -4.3, 4.3), false); assert.equal(crosses(-3, -1.5, 45, 30, -4.3, 4.3), false, 'over by then');
+});
+// z: metres from the rider to its middle, half: half its length, v: how fast the rider closes in
+test('a car begins to cut in between 3 and 1.6 s before the rider is there: the blinking can be read', () => {
+  assert.equal(cutIn(30, 2.3, 40), false, '.7 s: too late'); assert.equal(cutIn(70, 2.3, 40), true); assert.equal(cutIn(120, 2.3, 40), true); assert.equal(cutIn(130, 2.3, 40), false, 'too early to matter'); assert.equal(cutIn(30, 2.3, 14), true); assert.equal(cutIn(30, 2.3, 0), false);
+});
+test('no close call is paid for the first three seconds after a fall', () => { assert.equal(earned(20, 18), false); assert.equal(earned(20.9, 18), false); assert.equal(earned(21, 18), true); assert.equal(earned(5, -99), true); });

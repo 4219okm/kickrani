@@ -167,7 +167,7 @@ const nearConf = (d, m) => { const c = conf(); return c && Math.abs(d - c[0]) < 
 // people: strollers on the footpath both ways, some on the bike path's edge; cyclists both ways in their lanes; a deer now and then
 function spawnFolk(z = X.SP) {
   const d = X.dist - z; if (nearConf(d, CONF_HALF() + 4)) return;
-  const r = sim.rand();
+  let r = sim.rand(); if (r >= .42 && [1.3, -1.3, r < .55 ? 1.3 : r < .78 ? 6.2 : -6].some(v => X.nearRing?.(d, v))) r = 0;   // nobody on the bike path just where a customer's ring is ridden through: on the footpath instead
   if (r < .42) walkerAt(z, W * -(4 + sim.rand() * 1.4), sim.rand() < .5 ? 1 : -1);
   else if (r < .55) walkerAt(z, (sim.rand() < .5 ? 1 : -1) * rnd(1.6, 2.1), sim.rand() < .5 ? 1 : -1);   // walking on the bike path, at its edge
   else if (r < .78) cyclistAt(z, rnd(.9, 1.4), rnd(5, 7.5));

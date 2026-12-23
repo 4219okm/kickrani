@@ -9,10 +9,13 @@ export function makeSave(store) {
   let data = read(KEY); if (!data || typeof data !== 'object' || !data.m) data = { v: 1, m: {} };
   return {
     get(id) { const r = data.m[id]; return { best: r?.best ?? null, medal: r?.medal ?? null }; },
-    record(id, time, medal) {
+    done(id) { const r = data.m[id]; return !!r && (r.best != null || !!r.done); },   // finished once: with a time, or with most of its customers served (pass)
+    pass(id) { (data.m[id] || (data.m[id] = { best: null, medal: null })).done = 1; write(KEY, data); },
+    splits(id) { const s = data.m[id]?.s; return Array.isArray(s) ? s : []; },   // the score at each customer of the best run
+    record(id, time, medal, splits = []) {
       const r = data.m[id] || (data.m[id] = { best: null, medal: null });
       const newBest = r.best == null || time < r.best;
-      if (newBest) r.best = time;
+      if (newBest) { r.best = time; r.s = splits.map(v => Math.round(v * 100) / 100); }
       if (medal && (RANK[medal] || 0) > (RANK[r.medal] || 0)) r.medal = medal;
       write(KEY, data); return { newBest };
     },
