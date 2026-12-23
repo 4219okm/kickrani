@@ -1221,7 +1221,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
 const boostEl = $('boostBtn'), bellEl = $('bellBtn'), photoEl = $('photoBtn'), pauseEl = $('pauseBtn'), BELLED = new Set(['pwalk', 'walker', 'waiting', 'jogger', 'shopper', 'ped', 'cyclist', 'dog']); let bellN0 = 0;
-let touch = null;
+let touch = null, glide = null;
 hud.addEventListener('pointerdown', e => { e.preventDefault(); if (diving()) return airSkip(); if (CR.busy) { CR.skip(); return; } if (mode === 'over') { overSkip(); return; }
   if (touch && touch.id !== e.pointerId && mode === 'play') { P.walk ? setWalk(false) : jump(); return; }   // a second finger down: a jump at once, the first one goes on steering
   hud.setPointerCapture(e.pointerId); touch = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
@@ -1238,13 +1238,13 @@ hud.addEventListener('pointermove', e => {
     const fl = nowT > (touch.rest || 0) && flick(q);
     if (fl) { touch.rest = nowT + 230; touch.q = []; touch.moved = touch.jumped = touch.boosted = 1; fl === 'up' ? jump() : trick({ left: 'spinL', right: 'spinR', down: 'flip' }[fl]); touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.steerX = touch.px; return; }
   } else if (touch.q) { touch.q = null; touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.jumped = touch.boosted = 1; }
-  touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
+  { const k = 10 / box.clientWidth, lim = CO.phw(dist) + .12, raw = touch.px + dx * k; touch.steerX = clamp(raw, -lim, lim); if (raw !== touch.steerX) touch.x += (raw - touch.steerX) / k; touch.mt = nowT; }
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
   if (dy < 20 && dy > -20 && !P.air && touch.jumped && nowT - touch.t > 200) touch.jumped = 0;   // back at its height: the next swipe up jumps again without lifting the finger
   if (Math.abs(dy) > 40 && !(dy > 2 * Math.abs(dx)) || nowT - touch.t > 350) touch.boosted = 1;   // only one plain quick pull down, from where the finger was set, gets the rider off: steering that sags does not
   if (dy > 110 && !touch.boosted && !P.air && !(RD.landT > 0)) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
-const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); touch = null; };
+const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); if (touch.steerX !== undefined && mode === 'play' && !P.air && !P.walk && performance.now() - (touch.mt || 0) < 90) glide = { x: touch.steerX, t: .6 }; touch = null; };
 hud.addEventListener('pointerup', e => lift(e, true));
 hud.addEventListener('pointercancel', e => lift(e, false));   // the browser took the touch over: let go of the steering, no tap action
 $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
@@ -1809,6 +1809,7 @@ function stepIn(dt) {
   const fell = !!P.fall, slid = fell ? fallTick(dt) : 0;   // thrown off: js/ride.js has the speed until they ride again
   if (!fell) speed += ((RD.kerb > 0 ? Math.min(target, speed) : target) - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
   if (RD.prot > 0 && !fell) { RD.prot = Math.max(0, RD.prot - dt); if (!P.walk && !(boost > 0)) { const c = CO.px(dist), w = CO.phw(dist); [P.x, speed] = guardStep(P.x, speed, dt, boxesNear(), c - w, c + w); } }
+  if (RD.scr > 0 && !fell && !P.air) { RD.scr -= dt; for (const b of boxesNear()) { const q = P.x - b.x, r = b.hx + .3; if (Math.abs(b.z) < b.hz + .3 && Math.abs(q) < r) { const a = q < 0 ? -1 : 1; P.x = b.x + a * r; if (P.vx * a < 0) { P.vx = 0; P.ax = 0; } } } }
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
   const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m); RS.m += dz; }
@@ -1835,9 +1836,10 @@ function stepIn(dt) {
   P.bend = sideG(dist);
   let targetVx = input * vLat * ramp, self = false;
   if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
+  if (glide) { glide.t -= dt; if (touch || input || fell || P.air || glide.t <= 0 || Math.abs(glide.x - (P.x - cx)) < .06) glide = null; else targetVx = steerFor(glide.x - (P.x - cx), vLat, P.vx); }
   if (auto && !fell && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
   if (!self && !P.walk) targetVx *= clamp(speed / 8, .2, 1);   // hardly rolling, hardly steering
-  if (!self && !P.walk && !P.air && !fell) targetVx -= clamp(P.bend * .5, -3.2, 3.2);   // a bend carries the rider outward: it has to be ridden
+  if (!self && !P.walk && !P.air && !fell) targetVx -= clamp(P.bend * .26, -1.6, 1.6);   // a bend carries the rider outward: it has to be ridden
   if (!self && !P.walk && !fell) { const u = P.x - cx, s = u < 0 ? -1 : 1; if (input !== s && !(touch && touch.steerX !== undefined && touch.steerX * s > hw)) targetVx -= s * kerbBack(hw - Math.abs(u)); }   // let go at the kerb, it lets the wheel off again
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
@@ -1850,7 +1852,7 @@ function stepIn(dt) {
   else if (P.x > hi) { if (P.vx > 1) { shake = .15; } P.vx = Math.min(P.vx, 0); P.x = Math.max(hi, P.x - 9 * dt); }
   else if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
-  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
+  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (1 - .65 * clamp(-P.sv * Math.sign(P.bend) / 1.8, 0, 1)) * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
   // tricks, carving, the chain
   for (const e of MV.step(dt, { lat: self || P.walk || P.down > 0 ? 0 : P.vx / vLat * 1.15, ground: !P.air, grind: RD.rail ? dz : 0 })) moveEvent(e);
   if (LN && !TW.active()) railStep(dt, dz);
@@ -1977,11 +1979,11 @@ function stepIn(dt) {
           RD.ey = pa - y1; P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); fill(.12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
         else if (P.inv > 0 && !((RD.prot > 0 || veh) && !P.fall && boost > 0 && launchable(o.t))) {   // the next car in the row is shoved too, not ridden through
           if (isPerson(o.t) && (P.fall || RD.prot > 0)) stepAside(o); }
-        else if (!run && veh && !P.shield && !(boost > 0) && scrape(dx, hxw + .28, oz, hz)) {   // along its side: the rider bounces off it, slower, and rides on
-          const s = Math.sign(P.x - ox) || 1; P.vx = s * 6; P.ax = 0; P.x = ox + s * (hxw + .34); speed *= .8; P.inv = .5; o.passed = 1; batt = Math.max(1, batt - 4); pulse.batt = 1; MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide('긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
+        else if (!run && veh && !P.shield && !(boost > 0) && (scrape(dx, hxw + .28, oz, hz) || hxw + .28 - dx < .26 && Math.abs(oz) < hz + .6)) {   // along its side: the rider bounces off it, slower, and rides on
+          const s = Math.sign(P.x - ox) || 1; P.vx = s * 7; P.ax = 0; P.vxWas = P.vx; speed *= .8; P.inv = .5; o.passed = 1; batt = Math.max(1, batt - 4); pulse.batt = 1; MV.hit(); RD.kick = 0; RD.scr = .5; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide('긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
         }
         else if (veh && (P.shield || boost > 0) && launchable(o.t)) {   // a car gives way: shoved aside and turned, on its wheels
-          if (!(boost > 0)) P.shield = false; P.inv = .8; o.dead = 1; o.lc = 2; o.shove = { ...shove(ox, P.x, g.userData.w, g.userData.len), x0: ox, y0: g.rotation.y }; P.vx = -o.shove.side * 2.4; P.ax = 0;
+          if (!(boost > 0)) P.shield = false; P.inv = .8; o.dead = 1; o.lc = 2; o.shove = { ...shove(ox, P.x, g.userData.w, g.userData.len), x0: ox, y0: g.rotation.y }; P.vx = -o.shove.side * 2.4; P.ax = 0; speed *= .86; camCarry.on = 0; FEEL.z.kick(-.9 * CALM);
           A.SFX.block(); shake = Math.max(shake, .4); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); hitLog.push({ t: o.t, launched: true, fell: false });
         }
         else if ((P.shield || boost > 0) && launchable(o.t)) {
@@ -1994,6 +1996,8 @@ function stepIn(dt) {
           hitLog.push({ t: o.t, launched: false, fell: true }); crash(o.why || o.t, o); return;
         }
       }
+      // about to be passed close by: its tyres and engine swell up at that side before it is beside the rider
+      if (veh && !o.heard && !o.passed && oz < 0 && speed - (o.v || 0) > 6) { const tt = (-oz - hz) / (speed - (o.v || 0)); if (tt < .55 && dx - hxw < 2.6 && !(dx < hxw)) { o.heard = 1; A.SFX.swell(Math.max(.12, tt), Math.sign(ox - P.x) || 1, clamp(1.25 - (dx - hxw) / 2.6, .25, 1), o.t === 'bus'); } }
       // passed it?
       if (prevZ < 0 && oz >= 0 && !o.passed) {
         o.passed = 1;
@@ -2002,7 +2006,7 @@ function stepIn(dt) {
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
           const side = Math.sign(ox - P.x) || 1, tier = nearTier(gap) || 1, between = threaded(FEEL.last, T, side); FEEL.last = { t: T, side };
           const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); fill(.14);
-          slow = between || tier > 1 ? .26 : .16; camPunch = 1; A.SFX.near(between ? 2 : tier, side); popSide(`${between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!'} +${pts}`, between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#fff', side); goal('near'); shake = Math.max(shake, tier > 1 ? .3 : .16); brush(side, between ? 1.9 : tier > 1 ? 1.7 : .9); if (!run) RD.kick = Math.max(RD.kick, between || tier > 1 ? 3 : 2);
+          slow = between || tier > 1 ? .5 : .24; camPunch = 1; A.SFX.near(between ? 2 : tier, side); popSide(`${between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!'} +${pts}`, between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#fff', side); goal('near'); shake = Math.max(shake, tier > 1 ? .3 : .16); brush(side, between ? 1.9 : tier > 1 ? 1.7 : .9); if (!run) RD.kick = Math.max(RD.kick, between || tier > 1 ? 3 : 2);
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') { const side = Math.sign(ox - P.x) || 1; A.SFX.pass(clamp(1.6 - dx / 4, .2, 1), side); if (gap < 2.6 && gap > 0) brush(side, (o.t === 'bus' ? .55 : .25) * (1.4 - gap * .4)); }
       }
     }
@@ -2351,7 +2355,7 @@ function nearFade() {
     if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
     const a = g.rotation.y, dx = g.position.x - c.x, dz = g.position.z - c.z, lx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - u.w / 2, lz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - u.len / 2, up = c.y - g.position.y - tall(o);
     const d = Math.hypot(Math.max(0, lx) * (o.shove ? 1 : 4), Math.max(0, lz), Math.max(0, up) * 1.6); let f = dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1);
-    if (g.position.z + u.len / 2 > .4 && dz < u.len / 2) f = Math.min(f, clamp((sightGap(o, c, P.x, 0) - .1) / .7, .16, 1));   // just passed, and now between the lens and the rider
+    if (g.position.z + u.len / 2 > .4 && dz < u.len / 2) f = Math.min(f, clamp(sightGap(o, c, P.x, 0) / .2, .3, 1));   // just passed, and now between the lens and the rider
     fadeCar(o, f); }
 }
 // the picture at the end (a mission's result, the end of a ride): the camera goes round the rider, and those who stopped behind them stand in its
@@ -2383,14 +2387,15 @@ function updateCamera(dt, rdt) {
   camIntro += rdt; camPunch = Math.max(0, camPunch - rdt * 2.2);
   const sp = clamp((speed - 17) / 27, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 5 + .3) : 0, tall = cam.aspect < 1;
   // the lens opens with the pace and shuts again slowly: at a stroll the street is near and heavy, flat out it flies apart
-  let fovT = (tall ? lerp(76, 93, sp) : lerp(60, 74, sp)) + bo * 9 + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
+  const sw = clamp((speed - 17) / 35, 0, 1);   // the lens goes on opening long after the camera has settled
+  let fovT = (tall ? lerp(76, 97, sw) : lerp(60, 78, sw)) + bo * 9 + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
   airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
-  const back = CAM_B + sp * 1.5 + bo * .5 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
+  const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
@@ -2402,6 +2407,7 @@ function updateCamera(dt, rdt) {
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
   { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
+  if (RD.big && airK > .01) look.y -= 3.6 * airK * CALM * smooth(clamp(1 - Math.abs(P.vy) / 9, 0, 1));   // at the top of a big jump the street comes into view below
   // however high the jump, the rider stays below the words over the road's end: the camera goes up with them by what is missing
   if (P.y > .5) { const th = Math.atan2(look.y - want.y, want.z - look.z), top = Math.tan(th + Math.atan((tall ? .5 : .3) * Math.tan(cam.fov * Math.PI / 360))), up = P.gy + P.y + 1.8 - want.y - top * (back + .2); if (up > 0) { want.y += up; look.y += up; } }
   // down with a rider who falls: near the road, tipped to the side they went
@@ -2745,7 +2751,7 @@ function loop(now) {
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
   if (mode === 'play') LES.real(rdt, P.air && !RD.rail, !!MV.now || MV.done.length > 0);
-  const dt = rdt * Math.min(LES.slow, stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
+  const dt = rdt * Math.min(LES.slow, mode === 'play' && RD.big && P.air && !RD.rail && P.y > 3 && CALM > .5 ? lerp(.66, 1, clamp(Math.abs(P.vy) / 3, 0, 1)) : 1, stop > 0 ? .12 : slow > 0 ? .38 + .62 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
   if (mode === 'play' && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
