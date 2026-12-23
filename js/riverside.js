@@ -46,6 +46,7 @@ export const rampAt = (K, d) => { const t = clamp((d - K.ramp[0]) / (K.ramp[1] -
 const win = d => sm(Math.min(d, L - d) / 15), wave = ([k, n, p], d) => k * Math.sin(TAU * n * d / L + p);
 const edge = (K, d) => 8.2 + win(d) * (wave(K.a, d) + wave(K.b, d) * .6), far = (K, d) => FAR + win(d) * (wave(K.b, d) * 2 + wave(K.a, d));
 const brk = K => K.mouth > 20 ? -.25 : BRK;   // (where the stepping stones lie it stands a hand below their tops)
+const riffle = (K, u) => mix(brk(K), LV + .01, sm((u - 3.4) / 5));   // its water: level across the lawn, then down into the river
 const chan = (K, d) => K.mouth ? Math.abs(d - L / 2) - K.mouth : 99;   // metres from the side of the stream that comes in
 export function height(K, u, d) {
   const e = edge(K, d), f = far(K, d), w = win(d), soft = Math.sin(u * .43 + d * .13 * w) * Math.sin(d * TAU * 3 / L + u * .21); let y;
@@ -58,7 +59,7 @@ export function height(K, u, d) {
   if (u < -6.3) for (const [a, b, c, e1, Y] of K.flat || []) { const q = Math.max(a - u, u - b, c - d, d - e1); if (q < 1.8) y = mix(Y, y, sm(q / 1.8)); }   // levelled for a floor
   if (K.ramp && u < -6.3 && u > -34 && d > K.ramp[0] - 4 && d < K.ramp[1] + 4) { const [ru, ry] = rampAt(K, d), a = Math.abs(u - ru) - 2; y = a < 3.2 ? mix(ry - .1, y, sm(a / 3.2)) : y; }
   // where the stream comes in, its bed cuts the bank
-  const c = chan(K, d); if (c < 9 && u < e + 1) y = mix(brk(K) - .45, y, sm((c + 1.4) / (2.6 + Math.max(0, y) * 1.3)));
+  const c = chan(K, d); if (c < 9 && u < e + 1) y = mix(riffle(K, u) - .45, y, sm((c + 1.4) / (2.6 + Math.max(0, y) * 1.3)));
   return y;
 }
 
@@ -141,7 +142,7 @@ function water(K, out) {
   for (let k = 0; k <= R; k++) { const d = k * step, a = edge(K, d) - .9, b = far(K, d) + .9, m = (a + b) / 2, h = (b - a) / 2, q = K.weir ? (d - K.weir) : 99, cr = K.cross ? Math.max(0, 1 - Math.abs(d - 1.5 - K.cross) / 4) * .45 : 0, fo = q > -7 && q < 1.5 ? 1 - Math.max(0, -q) / 7 : cr, ro = .1 + win(d) * (.1 + .14 * Math.sin(d / 9)) + fo * .7;
     for (const v of U) { p.push(W * (m + v * h), LV, -d - (k === R ? LAP : 0)); n.push(0, 1, 0); u.push(v * h, d); s.push(h - .5, ro, fo * .8); } if (k) for (let j = 0; j < U.length - 1; j++) { const o = (k - 1) * U.length + j; W > 0 ? I.push(o, o + 1, o + U.length + 1, o, o + U.length + 1, o + U.length) : I.push(o, o + U.length + 1, o + 1, o, o + U.length, o + U.length + 1); } }
   if (K.mouth) {   // the stream that comes in: level across the lawn, then down a riffle into the river
-    const h = K.mouth + .4, BR = brk(K), us = [-70, -40, -24, -14, -6, 0, 3, 4.6, 6, 7.4, 9, 11]; us.forEach((q, k) => { const y = mix(BR, LV + .01, sm((q - 3.4) / 5)), f = clamp(1 - Math.abs(q - 6) / 3.4, 0, 1); for (const v of U) { p.push(W * q, y, -(L / 2 + v * h)); n.push(0, 1, 0); u.push(v * h, -q); s.push(h - .6, .22 + f * .75, f * .9); } if (k) for (let j = 0; j < U.length - 1; j++) { const o = p.length / 3 - U.length * 2 + j; W > 0 ? I.push(o, o + U.length + 1, o + 1, o, o + U.length, o + U.length + 1) : I.push(o, o + 1, o + U.length + 1, o, o + U.length + 1, o + U.length); } });
+    const h = K.mouth + .4, us = [-70, -40, -24, -14, -6, 0, 3, 4.6, 6, 7.4, 9, 11]; us.forEach((q, k) => { const y = riffle(K, q), f = clamp(1 - Math.abs(q - 6) / 3.4, 0, 1); for (const v of U) { p.push(W * q, y, -(L / 2 + v * h)); n.push(0, 1, 0); u.push(v * h, -q); s.push(h - .6, .22 + f * .75, f * .9); } if (k) for (let j = 0; j < U.length - 1; j++) { const o = p.length / 3 - U.length * 2 + j; W > 0 ? I.push(o, o + U.length + 1, o + 1, o, o + U.length, o + U.length + 1) : I.push(o, o + 1, o + U.length + 1, o, o + U.length + 1, o + U.length); } });
   }
   // (the water's material looks up along its own two directions, so both waters are one draw)
   add(out, geom(p, n, u, null, I, { aS: [s, 3] }), M.water);

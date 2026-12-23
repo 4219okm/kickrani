@@ -7,7 +7,7 @@ import * as SS from './streamside.js';
 
 export const S = 1024;   // the sheet, in its own units (a finer canvas where the screen is big)
 // places to be shown the way to: [name, where along the trail (m), a turn off it (m more, and to which side)]
-const PLACES = [['백현', 280], ['수내', 1025], ['율동공원', 1401, 2100, 1], ['서현', 1450], ['이매', 2610], ['운중천', 3065, 0, -1], ['판교', 3065, 900, -1], ['야탑', 4240], ['여수천', 4818, 0, 1], ['성남', 4950]];
+const PLACES = [['백현', 280], ['수내', 1025], ['율동공원', 1401, 2700, 1], ['서현', 1450], ['이매', 2610], ['운중천', 3065, 0, -1], ['판교', 3065, 900, -1], ['야탑', 4240], ['여수천', 4818, 0, 1], ['성남', 4950]];
 export const DIRS = Array.from({ length: 16 }, (_, i) => 300 * (i + 1)), POSTS = Array.from({ length: 10 }, (_, i) => 500 * (i + 1));
 const far = m => m < 950 ? Math.round(m / 50) * 50 + ' m' : (m / 1000).toFixed(1) + ' km';
 export function ways(d) {   // what the board at d says: three lines, [arrow, name, how far]
