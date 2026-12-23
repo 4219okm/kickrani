@@ -392,6 +392,7 @@ export function tick(d, t, dt, sun, riding) {
 /* ---------- into the street ---------- */
 function build() {
   M = materials(); if (!C.leaves.includes(M.blossom)) C.leaves.push(M.blossom);
+  { const c = M.blossom.color; CITY.night.petals.push([M.blossom, c.clone(), c.clone().multiply(new THREE.Color(.34, .5, .22))]); }   // pink under a night's blue light turned a neon violet
   const g = new THREE.Group(), r = TX.rng(4218), run = f => f(g, r); g.userData.reuse = 1; g.userData.baked = 1; g.userData.span = WAY.G1 - A;
   for (const f of [groundMeshes, trails, waterMesh, built, stones, plants, bushes, skyline, life]) run(f);
   return g;

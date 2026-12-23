@@ -2125,6 +2125,7 @@ function updateLook(dt, rdt) {
   for (const m of CITY.night.glows) { m.opacity = lampOn * .5; m.visible = lampOn > .01; }
   for (const m of CITY.night.pools) { m.opacity = lampOn * .2; m.visible = lampOn > .01; }
   for (const m of CITY.night.cones) { m.uniforms.k.value = lampOn * (.07 + rainAmt * .2); m.visible = lampOn > .01; }
+  for (const [m, a, b] of CITY.night.petals) m.color.lerpColors(a, b, nightK);
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
   HERO.mats.innerMall.color.setScalar(lerp(lerp(.8, 1.1, lampOn), 1.5, indoorK));
