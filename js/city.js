@@ -272,7 +272,7 @@ function treeKind(kind, seed, bg) {
   for (const g of [near.bark, near.leaf, far.bark, far.leaf]) { g.computeBoundingBox(); box.union(b.copy(g.boundingBox)); }
   const c = box.getCenter(new THREE.Vector3()), h = box.getSize(new THREE.Vector3()).multiplyScalar(.5);
   // the scanned stem is 4 000 triangles near by and 1 100 far off, whatever its size on the screen: on a phone both are drawn lighter
-  const m = PROPS.mob; near.bark = thin(near.bark, m ? .4 : 1, .006); far.bark = thin(far.bark, m ? .22 : .45, m ? .02 : .01);
+  const m = PROPS.mob; near.bark = thin(near.bark, m ? .4 : 1, .006); far.bark = thin(far.bark, m ? (bg ? .1 : .22) : .45, m ? (bg ? .035 : .02) : .01);
   return { near, far, cy: c.y, r: h.length() + Math.hypot(c.x, c.z), d: (bg ? 45 : 65) * (m ? .75 : 1) };
 }
 // the scanned tree as each kind wears it (js/trees.js): a zelkova spreads, a ginkgo stands narrow and tall
@@ -310,14 +310,14 @@ const _tsp = new THREE.Sphere(), _vf = new THREE.Frustum(), _sf = Object.assign(
 // o: cast, recv (shadows), depth (the shadow's own material), order (renderOrder)
 function batch(k, geo, mat, o = {}) {
   let b = TB[k];
-  if (!b) { b = TB[k] = { geo, mat, o, m: null, n: 0, s: 0 }; grow(b, 32); }
+  if (!b) { b = TB[k] = { k, geo, mat, o, m: null, n: 0, s: 0 }; grow(b, 32); }
   return b;
 }
 // the phone's light shadows: a tree near by throws the shadow of its plainer far shape (the same tree with fewer, larger cards), and
 // only what reaches into the shadows' field is drawn there (those stand first in each batch: add)
 export function plainShadows(on) { for (const k in TB) { const b = TB[k]; if (!b.m) continue; if (b.o.low) b.m.geometry = on ? b.o.low : b.geo; b.m.count = on ? b.s : b.n; b.m.visible = b.m.count > 0; } }
 function grow(b, cap) {   // a bigger batch: a new mesh with room for twice as many, the old one handed back to the GPU
-  const m = new THREE.InstancedMesh(b.geo, b.mat, cap), o = b.o; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const m = new THREE.InstancedMesh(b.geo, b.mat, cap), o = b.o; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = b.k;
   m.frustumCulled = false; m.castShadow = !!o.cast; m.receiveShadow = !!o.recv; if (o.depth) m.customDepthMaterial = o.depth; if (o.order) m.renderOrder = o.order;
   if (b.m) { m.instanceMatrix.array.set(b.m.instanceMatrix.array); batchLayer.remove(b.m); b.m.dispose(); }
   b.m = m; batchLayer.add(m);
@@ -446,10 +446,10 @@ export function setProps(src, mob) {
   PROPS.mob = !!mob;
   for (const k in src) {
     const p = propOf(src[k]); if (!p) continue;
-    const { geo, mat } = p;
+    let { geo, mat } = p; const bike = mob && k === 'pubbike'; if (bike) geo = farOf(geo);   // 13 000 triangles, all of them tubes and spokes: a phone draws the lighter copy near by too
     if (k === 'bins') { mat.side = THREE.DoubleSide; mat.shadowSide = THREE.DoubleSide; }   // the slots open onto an inside the model left out
     if (k === 'hydrant') { mat.roughnessMap = null; mat.roughness = .42; }   // its paint came out as a mirror
-    PROPS[k] = { geo, far: farOf(geo), mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
+    PROPS[k] = { geo, far: bike ? thin(p.geo, .1, .035) : farOf(geo), mat, cast: !(mob && (k === 'pubbike' || k === 'kick')) };
   }
   for (const d in LAMPS) delete LAMPS[d];   // the lights take the model from now on
 }
