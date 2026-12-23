@@ -2,7 +2,7 @@
    mirror glass, bare steel, lamps that burn by day, water, a wall of moving colour, signs, and the towers round them (js/facade.js).
    Every material is made once and used by all their pieces. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as FC from '../facade.js';
 import * as CITY from '../city.js';
 import * as BEND from '../bend.js';
@@ -10,7 +10,8 @@ import * as TX from '../tex.js';
 import { GROUND, noiseTex } from '../gfx.js';
 import { KIT } from '../promenade.js';
 import * as ACT from '../actors.js';
-import { thin } from '../thin.js';
+import { thin, tinted, farMat } from '../thin.js';
+import { MeshoptSimplifier as MS } from '../vendor/meshopt_simplifier.js';
 const { G, W, HC, hex, mul, LAMP, GLOW, CLOTH, PANE } = KIT;
 
 /* ---------- materials ---------- */
@@ -111,7 +112,23 @@ export function bed(P, x0, x1, u0, u1, y, h, what = 'mix', o = {}) {
 // climbers and hanging green: loose leaves in an ellipsoid, no dark middle to them
 export function vine(P, x, y, z, rx, ry, rz, n, cell = 7, size = .3, tint = [1, 1.1, .8]) { const r = P.r, U = () => { const a = r() * 6.2832, b = r() * 2 - 1, c = Math.sqrt(1 - b * b); return [c * Math.cos(a), b, c * Math.sin(a)]; }; for (let i = 0; i < n; i++) { const o = U(), k = Math.cbrt(r()), C = [x + o[0] * rx * k, y + o[1] * ry * k, z + o[2] * rz * k], e = U(), f = U(), d = e[0] * f[0] + e[1] * f[1] + e[2] * f[2], g = f.map((v, j) => v - d * e[j]), l = Math.hypot(...g) || 1, s = size * (.7 + r() * .6) / 2, t = .72 + r() * .5, c = tint.map(v => v * t), m = Math.hypot(o[0], o[1] + .9, o[2]) || 1, nr = [o[0] / m, (o[1] + .9) / m, o[2] / m]; P.L.card(C, e.map(v => v * s), g.map(v => v / l * s), cell, () => c, () => nr); } }
 // people who sit: [x, height of what they sit on, u, which way they look (0: towards those who come), which of them]
-const SITS = ['casual_f', 'office_m', 'casual_m', 'office_f']; export function sitters(P, list) { const by = {}; for (const q of list) (by[q[4] % (P.mob ? 2 : 4)] ??= []).push(q); const o = new THREE.Object3D(), near = new THREE.Group(); for (const k in by) { const p = ACT.seated(SITS[k], +k) || ACT.seated('casual_f', +k); if (!p) continue; const m = new THREE.InstancedMesh(thin(p.geo, P.mob ? .07 : .11, .12), p.mat, by[k].length); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y - .46, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.frustumCulled = false; m.position.z = P.dc; near.add(m); }
+const SITS = ['casual_f', 'office_m', 'casual_m', 'office_f']; 
+// a guest light enough to sit there by the dozen. Thinned with the picture on it the eyes and shins go to pieces, so the picture is laid into
+// the points first; then the shells, cut open where the picture has its seams, are sewn up, or each half of a trouser leg shrinks to a stick
+const LIGHT = {};
+export function guest(k, mob) {
+  if (LIGHT[k]) return LIGHT[k]; const p = ACT.seated(SITS[k], +k) || ACT.seated('casual_f', +k); if (!p) return null;
+  const t = tinted(p.geo, p.mat, [[1, 0]]); if (!t) return LIGHT[k] = { geo: thin(p.geo, .25, .03), mat: p.mat };
+  t[0].deleteAttribute('normal'); const w = mergeVertices(t[0], 1e-3); w.computeVertexNormals(); const { position: q, normal: n, color: c, aFar: f } = w.attributes, A = new Float32Array(q.count * 6);
+  for (let i = 0; i < q.count; i++) for (let e = 0; e < 3; e++) { A[i * 6 + e] = n.getComponent(i, e); A[i * 6 + 3 + e] = Math.sqrt(c.getComponent(i, e)); }
+  const ix = Uint32Array.from(w.index.array), [out] = MS.simplifyWithAttributes(ix, q.array, 3, A, 6, [.2, .2, .2, .5, .5, .5], null, Math.floor(ix.length * (mob ? .13 : .17) / 3) * 3, .03, []), to = new Map(), I = new Uint16Array(out.length);
+  out.forEach((v, i) => { let e = to.get(v); if (e === undefined) to.set(v, e = to.size); I[i] = e; }); const g = new THREE.BufferGeometry(), from = [...to.keys()];
+  for (const [name, a] of [['position', q], ['normal', n], ['color', c], ['aFar', f]]) { const s = a.itemSize, r = new a.array.constructor(from.length * s); from.forEach((v, i) => { for (let e = 0; e < s; e++) r[i * s + e] = a.array[v * s + e]; }); g.setAttribute(name, new THREE.BufferAttribute(r, s, a.normalized)); }
+  g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.userData.shared = 1; return LIGHT[k] = { geo: g, mat: farMat(p.mat) };
+}
+// makes them in a piece that has little to do itself
+export const warm = (P, ...ks) => { for (const k of ks) if (!P.mob || k < 2) guest(k, P.mob); };
+export function sitters(P, list) { const by = {}; for (const q of list) (by[q[4] % (P.mob ? 2 : 4)] ??= []).push(q); const o = new THREE.Object3D(), near = new THREE.Group(); for (const k in by) { const p = guest(k, P.mob); if (!p) continue; const m = new THREE.InstancedMesh(p.geo, p.mat, by[k].length); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y - .46, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.frustumCulled = false; m.position.z = P.dc; near.add(m); }
   const l = new THREE.LOD(), g = new THREE.Group(); l.addLevel(near, 0); l.addLevel(new THREE.Group(), P.mob ? 75 : 120); g.add(l); P.stand(g, 0, 0, P.dc); }   // like the near detail of the piece: only close by
 // little flags on a string from a to b ([x, y, u])
 export function flags(P, a, b, sag, cols, n = 14) { P.cable(a, b, sag, .01, HC.black, 8); const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), P.z(a[2] + (b[2] - a[2]) * t)]; for (let i = 0; i < n; i++) { const p = at((i + .14) / n), q = at((i + .86) / n), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - .42, (p[2] + q[2]) / 2 + .05], c = cols[i % cols.length]; P.D.quad(p, m, m, q, CLOTH, c); P.D.quad(q, m, m, p, CLOTH, c); } }

@@ -128,7 +128,7 @@ function street(P) {
   for (const u of [289, 311, 334]) bench(P, 9.6, u, 2.4, .13); for (const [x0, x1, u0, u1] of [[9.6, 12.4, 296, 303], [9.4, 12.4, 320, 328], [-21, -18.4, 304, 309]]) bed(P, x0, x1, u0, u1, .13, .4, 'mix', { n: 24 });
   tower(P, 14, 50, 280, 312, 46, 'teal', { rich: !P.mob, door: -1 }); tower(P, 15, 48, 318, 338, 30, 'code', { door: -1 }); tower(P, -60, -23, 282, 322, 52, 'navy', { rich: !P.mob, door: 1 }); face(P, E1 + .2, -12.4, 12.4, 0, HE); H.quad([12.4, 0, P.z(E1 + .1)], [-12.4, 0, P.z(E1 + .1)], [-12.4, HE, P.z(E1 + .1)], [12.4, HE, P.z(E1 + .1)], W.STONE, C.pale);
 }
-export const pieces = T.packed([[0, 60, ramp], [60, 100, bridge], [100, 156, garden], [156, 197, track1], [197, 252, track2], [252, 279, pad], [279, len, street]]);
+export const pieces = T.packed([[0, 60, ramp], [60, 100, bridge], [100, 156, garden], [156, 197, track1], [197, 252, track2], [252, 279, P => { pad(P); T.warm(P, 0, 2); }], [279, len, P => { street(P); T.warm(P, 1, 3); }]]);   // (the guests of the next room are made ready where there is little else to do)
 export const mood = () => null;
 
 /* ---------- what is in the way ---------- */
