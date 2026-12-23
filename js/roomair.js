@@ -8,7 +8,7 @@ export const AIR = {
   estate: { echo: .06, shut: 0, hum: null, cam: [.35, .2, 0], now: ['bird', 2.4, 'ball', 4] },
   garage: { echo: .85, shut: .85, hum: ['fan', .06], cam: [-.7, -.42, 5], now: ['squeal', 3.6, 'drip', 1.7] },
   hill: { echo: .12, shut: 0, hum: null, cam: [-.2, -.36, 1], now: ['bird', 2, 'dog', 6] },
-  roofs: { echo: 0, shut: 0, hum: ['gust', .1], cam: [.75, .7, 4], now: ['flap', 2.2] },
+  roofs: { echo: 0, shut: 0, hum: ['gust', .1], cam: [.1, -.02, 4], now: ['flap', 2.2] },
   park: { echo: 0, shut: 0, hum: ['water', .03], cam: [.3, -.15, 1], now: ['bird', 1.4, 'duck', 5] },
   under: { echo: .95, shut: .8, hum: ['road', .08], cam: [-.75, -.42, 6], now: ['drip', 1.1, 'joint', 1.9] },
   site: { echo: .1, shut: 0, hum: ['engine', .05], cam: [.35, .1, 1], now: ['clank', 1.5, 'beep', 3.2] },

@@ -11,7 +11,7 @@ const EN = {
   ...UI,
   // missions: the list and the result
   '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
-  '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '아슬': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
+  '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
   '첫 완주!': 'First finish!', '최고 기록!': 'New best!', '가장 높은 메달이에요': 'The highest medal there is', '다시 도전하세요': 'Try again', '앞 임무를 마치면 열려요': 'Finish the one before',
   // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
   '묘기! -2초': 'Trick! -2 s', '황금 컵 -1초': 'Golden cup -1 s', '놓침 · 셔틀이 앞서 가요': 'Missed · the shuttle pulls ahead', '황금 컵 배지': 'Golden cup badge',
@@ -24,6 +24,13 @@ const EN = {
   '판교 백화점': 'Pangyo Department Store', '1층 아트리움 관통': 'Straight through the atrium', '쇼핑객 주의': 'Mind the shoppers',
   '판교역로 횡단': 'Pangyoyeok-ro Crossing', '횡단보도 건너 차도 합류': 'Cross and rejoin the road',
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
+  // the places of the new course (js/roomplan.js) and the line under each name
+  '먹자골목 뒷길': 'Behind the Eateries', '좁은 골목': 'a narrow lane', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
+  '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '담장 골목': 'walled lanes', '전망 길': 'a view', '계단': 'steps',
+  '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
+  '공사장': 'Building Site', '관 속으로': 'through a pipe', '흙더미 도약': 'off the dirt heap', '짓다 만 건물': 'a half-built house', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
+  '공중 정원': 'Sky Garden', '유리 다리': 'glass bridges', '지상 9m': '9 m up', '선큰 광장': 'Sunken Plaza', '계단 아래': 'down the steps', '분수': 'fountains', '식당가': 'food court',
+  '뒷산 숲길': 'Hill Trail', '흙길': 'dirt', '뿌리': 'roots', '통나무': 'logs', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',
   '화랑공원': 'Hwarang Park', '산책로 질주': 'Race the park trail', '조깅하는 시민 주의': 'Watch for joggers',
   '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
   '백현동 카페거리': 'Baekhyeon Cafe Street', '보행자 거리': 'A street for walkers', '개울을 끼고': 'Along the little stream',
@@ -66,7 +73,7 @@ const EN = {
   '라바콘 직격': 'Straight into a traffic cone', '공사 중인 판교 도로.': 'Roadworks, as always.',
   '공사 펜스 충돌': 'Hit a construction fence', '점프했어야 했는데.': 'Should have jumped.',
   '방호벽 충돌': 'Hit a concrete barrier', '콘크리트는 이길 수 없다.': 'Concrete always wins.',
-  '배터리 방전': 'Battery dead', '오늘은 걸어서 출근합니다.': 'Walking to work today.',
+  '배터리가 다 떨어졌어요': 'The battery ran out', '오늘은 걸어서 출근합니다.': 'Walking to work today.',
   '가로수 충돌': 'Hit a street tree', '인도 위 가로수는 피해서 달리세요.': 'Steer around the trees on the sidewalk.',
   '기둥 정면충돌': 'Head-on with a pole', '가로등·신호등 기둥은 움직이지 않는다.': 'Lamp posts do not move.',
   '시설물 충돌': 'Hit street furniture', '벤치·볼라드도 점프로 넘을 수 있어요.': 'Benches and bollards can be jumped.',
@@ -109,7 +116,7 @@ const EN = {
   '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
   '제때 도착! 두 배': 'In time! Double', '놓쳤어요 · 다음 정류장에서 기다려요': 'Missed · waiting at the next stop', '모두 전달하면 메달': 'serve them all for a medal', '다 모으면 메달': 'get them all for a medal', '묘기! +3,000': 'Trick! +3,000',
   '긁힘': 'Scrape', '긁힘 +1초': 'Scrape +1 s', '완벽 -0.5초': 'Perfect -0.5 s', '배터리 끝 · 이 배달까지만!': 'Battery empty · this job is the last!', '아슬아슬!': 'Close call!', '초근접!': 'By a hair!', '틈새 돌파!': 'Threaded the gap!', '새 색': 'New colour', '새 색이 열렸어요': 'New colour', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
-  '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데면 더 많이': 'more in the middle',
+  '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '무사 통과!': 'Safe and sound!', '가운데면 더 많이': 'more in the middle',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [

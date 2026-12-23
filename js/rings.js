@@ -2,8 +2,8 @@
    something solid just before or after them; and the ring that goes along beside a moving car, with a safe one at the kerb.
    main.js hands over what it owns through ctx: scene, the moving things, the scenery, the rider's distance; it judges and pays. */
 import * as HO from './handoff.js';
-import { spots, clearLine } from './orders.js';
-const STILL = new Set(['cone', 'fence', 'jersey', 'ramp', 'kiosk', 'planter']);
+import { spots, clearLine, hides, meetAt } from './orders.js';
+const STILL = new Set(['cone', 'fence', 'jersey', 'ramp', 'kiosk', 'planter']), CARS = new Set(['car', 'taxi', 'bus']), CROSS = new Set(['ped', 'gorani']);   // CROSS: they may be anywhere across the way
 export function createRings(c) {
   const { CO, scene, DIM } = c;
   // what stands still near distance D, seen from the middle of the way
@@ -13,8 +13,18 @@ export function createRings(c) {
     for (const o of c.dyn) if (STILL.has(o.t) && !o.dead) { const s = o.r ? [o.r.half, o.r.len / 2] : DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z - (o.r ? o.r.len / 2 : 0), s[0], s[1]); }   // a ramp's lip is its origin (js/ride.js)
     return out;
   }
-  // the places at D a ring can take (0 left, 1 middle, 2 right)
-  function free(D) { const s = solids(D), u = spots(CO.phw(D)); return [0, 1, 2].filter(k => clearLine(s, D, u[k])); }
+  // who will be near D, or drive before it, just as the rider gets there
+  function movers(D, but) {
+    const out = [], v = Math.max(24, c.speed), gap = D - c.dist;
+    for (const o of c.dyn) {
+      const s = DIM[o.t]; if (!s || o === but || o.dead || o.hid || STILL.has(o.t) || o.t === 'oncoming' || o.t === 'waiting') continue; const d = c.dist - o.g.position.z, u = (o.x ?? o.g.position.x) - (o.path ? CO.px(d) : CO.px(D));
+      if (CARS.has(o.t)) { if (hides({ d, D, gap, v, cv: o.v || 0 })) for (const x of o.lc === 1 ? [u, u + o.tx - o.x] : [u]) out.push({ d: D, u: x, hx: .7, hz: 0 }); }
+      else { const m = meetAt(c.dist, d, v, o.v || 0); if (Math.abs(m - D) < 40) out.push({ d: m, u, hx: CROSS.has(o.t) ? 9 : .3, hz: 5 }); }
+    }
+    return out;
+  }
+  // the places at D a ring can take (0 left, 1 middle, 2 right); all: nor where someone or a car (but not `but`) would be in it then
+  function free(D, all, but) { const s = all ? solids(D).concat(movers(D, but)) : solids(D), u = spots(CO.phw(D)); return [0, 1, 2].filter(k => clearLine(s, D, u[k])); }
   // a ring at D in place k, its customer at the edge of the way on that side (on the road always at the kerb)
   function put(D, k, kind) {
     const side = k === 0 && !CO.onRoad(D) ? -1 : 1, ring = HO.makeRing(kind === 'rush' ? 'car' : undefined), post = HO.makePost(side), cx = CO.px(D), e = CO.phw(D);
@@ -28,7 +38,7 @@ export function createRings(c) {
     for (const o of c.dyn) {
       if (o.t !== 'car' || o.dead || o.hid || o.lc === 1 || o.cups || !(o.v > 0) || !CO.onRoad(c.dist - o.g.position.z)) continue;
       const z = -o.g.position.z, v = Math.max(speed, 22); if (z < 40 || o.v > v - 6) continue;
-      const D = c.dist + z * v / (v - o.v); if (D < c.dist + from || D > c.dist + to || !ok(D) || !CO.onRoad(D - 60) || !CO.onRoad(D + 60) || !free(D).includes(2)) continue;
+      const D = c.dist + z * v / (v - o.v); if (D < c.dist + from || D > c.dist + to || !ok(D) || !CO.onRoad(D - 60) || !CO.onRoad(D + 60) || !free(D, 1, o).includes(2)) continue;
       const over = o.x > 1; if (over && !c.spotFree(0, -z - 7, -z + 7, 1.2, 'solid')) continue;
       return { o, D, over, off: (o.x < -1 ? 1 : -1) * ((o.g.userData.w || 1.9) / 2 + .95) };
     }
