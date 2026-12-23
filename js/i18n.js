@@ -84,8 +84,8 @@ const EN = {
   '전기차 충전기 충돌': 'Hit an EV charger', '건물 앞 충전기는 피해서 달리세요.': 'Steer around the chargers by the buildings.',
   '사고 발생!': 'Crash!', '최고 기록 갱신!': 'New best!',
   // buildings
-  'R&D센터': 'R&D Center', '게임 스튜디오': 'Game Studio', 'IT 캠퍼스': 'IT Campus', 'AI 연구소': 'AI Lab', '스타트업 허브': 'Startup Hub',
-  '업무동': 'Office Wing', '클라우드센터': 'Cloud Center', '모빌리티랩': 'Mobility Lab', '핀테크센터': 'Fintech Center', '반도체연구소': 'Chip Lab',
+  'A동': 'Building A', 'B동': 'Building B', 'C동': 'Building C', 'D동': 'Building D', '연구동 A': 'Research Wing A', '연구동 B': 'Research Wing B', '연구동 C': 'Research Wing C', '연구동 D': 'Research Wing D',
+  '1관': 'Hall 1', '2관': 'Hall 2', '3관': 'Hall 3', '4관': 'Hall 4', '업무동 1': 'Office Wing 1', '업무동 2': 'Office Wing 2', '업무동 3': 'Office Wing 3', '업무동 4': 'Office Wing 4', '본관': 'Main Building',
   '카페': 'Cafe', '커피': 'Coffee', '커피 · 디저트': 'Coffee & Dessert', '로스터리': 'Roastery', '브런치': 'Brunch', '빵집': 'Bakery', '베이커리': 'Bakery', '갓 구운 빵': 'Fresh Bread',
   // buttons
   '음악 켬': 'Music on', '음악 끔': 'Music off', '효과음 켬': 'Sound on', '효과음 끔': 'Sound off', '전체화면': 'Fullscreen', '일시정지': 'Pause', '부스트': 'Boost', '자동 켬': 'Auto on', '자동 끔': 'Auto off',

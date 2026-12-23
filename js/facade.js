@@ -6,6 +6,7 @@
    Walls are cut every 12 m along their length, so that they follow the road when it bends (js/bend.js). */
 import * as THREE from 'three';
 import { GROUND, noiseTex } from './gfx.js';
+import * as KIT from './squarekit.js';
 
 export const hsh = i => ((Math.imul(i + 11, 2654435761)) >>> 0) / 4294967296;
 const STEP = 12;
@@ -228,6 +229,7 @@ function shell(o, y0, y1, F, wl, tr, rich, seed, road) {
     if (F.mode === 3 && L > 5) { const nb = Math.max(1, Math.floor(L / 4.2 + .5)); for (let k = 0; k <= nb; k += 2) { const [x, z] = at(L * k / nb, .14); tr.box(x, Math.max(y0, base), H, z, .4, .14, ux, uz); } }
   });
 }
+const core = o => { const b = boxOf(o); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [b.cx + i * b.w * .27, b.cz + j * b.d * .27]); };   // where the plant room stands
 function crown(o, h, tr, seed) {   // plant rooms behind louvres on the roof
   const b = boxOf(o), hw = b.w * .27, hd = b.d * .27; tr.tint('#8d9296'); for (let y = 0; y < 3.6; y += .9) tr.box(b.cx, h + y, h + y + .5, b.cz, hw, hd); tr.tint('#5b6064').box(b.cx, h, h + 3.7, b.cz, hw - .3, hd - .3);
   tr.tint('#c4c8ca').box(b.cx + b.w * (.16 - .3 * hsh(seed)), h + 3.7, h + 5.6, b.cz, Math.min(3, hw * .4), Math.min(3, hd * .4));
@@ -236,22 +238,22 @@ function crown(o, h, tr, seed) {   // plant rooms behind louvres on the roof
 function entrance(a, b, F, wl, tr, out, seed) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = uz, nz = -ux, c = L / 2, at = (t, d) => [a[0] + ux * t + nx * d, a[1] + uz * t + nz * d], B = (t, d, y0, y1, hw, hd) => { const [x, z] = at(t, d); tr.box(x, y0, y1, z, hw, hd, ux, uz, true); }, w = Math.min(5.4, L / 2 - 1), top = (F.base || 7.2) - .5;
   tr.tint(F.stone); for (const e of [-1, 1]) B(c + e * w, .3, 0, top, .45, .45); B(c, .3, top - .9, top, w + .45, .45);
-  tr.tint('#eef0f0'); B(c, .5 + out * .5, 3.75, 3.95, w - .5, out * .5 + .1); tr.tint('#7d858b'); B(c, .5 + out * .5, 3.95, 4.05, w - .4, out * .5 + .2); for (const e of [-1, 1]) B(c + e * (w - 1.2), out * .5 + .4, 4.05, 4.4, .05, out * .5);
+  tr.tint('#eef0f0'); B(c, .5 + out * .5, 3.75, 3.95, w - .5, out * .5 + .1); { tr.tint('#9b8f7c'); const m = Math.max(2, Math.round((w - .5) / .3)); for (let i = 0; i <= m; i++) B(c - w + .55 + (w - .55) * 2 * i / m, .5 + out * .5, 3.68, 3.76, .045, out * .5 + .05); tr.tint('#fffdf4'); for (const e of [-.6, -.2, .2, .6]) B(c + e * (w - .5), .5 + out * .55, 3.655, 3.7, .16, .16); } tr.tint('#7d858b'); B(c, .5 + out * .5, 3.95, 4.05, w - .4, out * .5 + .2); for (const e of [-1, 1]) B(c + e * (w - 1.2), out * .5 + .4, 4.05, 4.4, .05, out * .5);
   tr.tint('#30353a'); const R = 1.35, n = 10, P = i => { const q = i / n * 6.28319; return at(c + Math.cos(q) * R, .55 + Math.sin(q) * R); };
   for (let i = 0; i < n; i++) { const p = P(i), q = P(i + 1); if (i % 5) wl.wall(p, q, .05, 2.5, [30, 60, hsh(seed + 5), 2], i * .84); tr.box((p[0] + q[0]) / 2, 2.5, 3, (p[1] + q[1]) / 2, .46, .06, (q[0] - p[0]) / .84, (q[1] - p[1]) / .84, true); if (i % 5 < 2) tr.box(p[0], 0, 2.5, p[1], .05, .05); }
-  { const [x, z] = at(c, .55); tr.box(x, 0, 2.5, z, 1.25, .03, .8, .6); tr.box(x, 0, 2.5, z, 1.25, .03, .6, -.8); }
+  { const [x, z] = at(c, .55); tr.tint('#8f979d'); tr.box(x, 0, 2.5, z, .05, .05); for (const [i, j] of [[.8, .6], [.6, -.8]]) { for (const [y0, y1] of [[.03, .2], [1.02, 1.07], [2.38, 2.5]]) tr.box(x, y0, y1, z, 1.25, .025, i, j); for (const e of [-1.23, 1.23]) tr.box(x + i * e, 0, 2.5, z + j * e, .03, .03, i, j); } }   // the leaves: glass, so only their frames are seen
 }
 /* an office. f: its outline; h: height; seed: a number of its own; fam: its family (FAMILIES). o.rich: near enough to need its relief; o.road: the
    direction (x, z) toward the street, for the door; o.out: how far the canopy may reach; o.split: a broad foot and the tower standing back on it */
 export function office(f, h, seed, fam, { rich = true, road = null, out = 2.4, split = null, ends = true } = {}) {
   const F = ends ? FAM[fam] : { ...FAM[fam], ends: 0 }, o = ring(f), wl = new Build(), tr = new Build(), g = group();
-  if (split) { const pod = (F.base || 7.2) + 1.4 + (F.floor || 4.1) * 3, up = shrink(o, .74, split, 0); shell(o, 0, pod, F, wl, tr, rich, seed, road); tr.tint('#a8a59d'); flat(o, pod, tr); shell(up, pod, h, F, wl, tr, rich, seed + 1, road); tr.tint('#8f8d88'); flat(up, h, tr); crown(up, h, tr, seed); }
+  if (split) { const pod = (F.base || 7.2) + 1.4 + (F.floor || 4.1) * 3, up = shrink(o, .74, split, 0); shell(o, 0, pod, F, wl, tr, rich, seed, road); tr.tint('#a8a59d'); flat(o, pod, tr); KIT.roof(tr, o, pod, seed, { hole: shrink(o, .78, split, 0) }); shell(up, pod, h, F, wl, tr, rich, seed + 1, road); tr.tint('#8f8d88'); flat(up, h, tr); if (seed % 2) { crown(up, h, tr, seed); KIT.roof(tr, up, h, seed + 7, { hole: core(up) }); } else KIT.roof(tr, up, h, seed + 7, { pad: 3.4 }); }
   else { shell(o, 0, h, F, wl, tr, rich, seed, road); tr.tint('#8f8d88'); flat(o, h, tr); crown(o, h, tr, seed); }
   if (rich && road) {
     let best = -1, bs = .45; const Ls = lens(o); o.forEach((a, i) => { const b = o[(i + 1) % o.length], L = Ls[i]; if (L < 11) return; const k = ((b[1] - a[1]) * road[0] - (b[0] - a[0]) * road[1]) / L + Math.min(L, 60) * .004; if (k > bs) { bs = k; best = i; } });
     if (best >= 0) entrance(o[best], o[(best + 1) % o.length], F, wl, tr, out, seed);
   }
-  g.add(wl.mesh(S.fam[fam], true, true), tr.mesh(S.trim, false, true)); return g;
+  g.userData.fam = fam; g.add(wl.mesh(S.fam[fam], true, true), tr.mesh(S.trim, false, true)); return g;
 }
 /* which family each office of a list wears: never the one of the last two on its side nor the last across the way. list: [{ i, d, side }] in riding order */
 export function dress(list) {

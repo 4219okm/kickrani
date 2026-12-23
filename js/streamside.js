@@ -266,7 +266,7 @@ function stones(out, r) {
   { const w = WAY.LINE.find(p => p.e >= 0); for (let u = -w.w - .3; u < w.w + .5; u += .5) for (const [q, h] of [[-.2, .02], [-.95, -.2]]) add(w.x + u + r() * .2, w.y + h - .1 + r() * .08, w.d + q + (r() - .5) * .35, .3 + r() * .2, .65 + r() * .4); }   // the weir: two rows of stones
   for (const e of [-1, 1]) for (let i = 0; i < 26; i++) { const x = WAY.EDGE + .7 + r() * 6, d = WAY.PORTAL + e * (2.7 + r() * 3.2) + (x - WAY.EDGE) * .35; add(x, WAY.ground(x, d) + .08, d, .28 + r() * .42, .7 + r() * .4); }
   const c = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), eu = new THREE.Euler();
-  for (const l of S) { const m = new THREE.InstancedMesh(g0, M.rock, l.length); l.forEach(([x, y, d, s, k], i) => { m.setMatrixAt(i, m4.compose(v.set(x, y, Z(d)), q.setFromEuler(eu.set((r() - .5) * .5, r() * 6.28, (r() - .5) * .5)), sc.set(s * (.8 + r() * .6), s * (.7 + r() * .5), s))); m.setColorAt(i, c.setRGB(k * 1.5, k * 1.45, k * 1.35)); }); m.receiveShadow = true; m.computeBoundingSphere(); out.add(m); }
+  for (const l of S) { const m = new THREE.InstancedMesh(g0, M.rock, l.length); l.forEach(([x, y, d, s, k], i) => { m.setMatrixAt(i, m4.compose(v.set(x, y, Z(d)), q.setFromEuler(eu.set((r() - .5) * .5, r() * 6.28, (r() - .5) * .5)), sc.set(s * (.8 + r() * .6), s * (.7 + r() * .5), s))); m.setColorAt(i, c.setRGB(k * 1.5, k * 1.45, k * 1.35)); }); m.receiveShadow = true; m.computeBoundingSphere(); m.userData.from = Math.min(...l.map(q => q[2])); SMALL.push(m); out.add(m); }
 }
 function plants(out, r) {
   const N = 5, L = WAY.G1 - A, bare = (x, d) => { const w = Math.abs(x - WAY.x(d)); return w < 2.75 || Math.abs(x - WAY.upper(d)) < 1.7 || WAY.STONES.some(s => Math.abs(d - s) < .9 && x < WAY.x(d)); };
@@ -369,10 +369,12 @@ function life(out, r) {
 function settle() { if (LIFE) for (const { l } of LIFE.fly) for (const b of l) b.go = 0; }   // a new lap: every bird is back on the water
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 // each frame. d: where the rider is, t: seconds, dt: since the last frame, sun: the sun's light
+const SMALL = [];   // the stones: 40 000 triangles. A phone leaves them out until they are near enough to be more than a dot
 export function tick(d, t, dt, sun, riding) {
   const on = !!(ROOT && ROOT.parent && ROOT.parent.isScene); CUT.value.set(on ? ROOT.position.z - (WAY.G1 - A) : 1, on ? ROOT.position.z : 0); if (!on) return;
   WU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
   const me = A + ROOT.position.z;   // the place on the way that lies at z = 0
+  if (MOB) for (const m of SMALL) m.visible = m.userData.from - me < 125;
   if (!LIFE || me < A - 260 || me > WAY.G1 + 40) return;
   for (const { m, f, l, s } of LIFE.fly) {
     l.forEach((b, i) => {

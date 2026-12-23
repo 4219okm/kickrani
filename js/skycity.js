@@ -32,6 +32,18 @@ const FACADE = `{
     c = kd < .5 ? mix( vec3( .36, .37, .38 ), vec3( .5, .49, .47 ), r1 ) : kd < 1.5 ? mix( vec3( .4, .41, .42 ), vec3( .62, .61, .58 ), r1 ) : r1 < .38 ? vec3( .16, .33, .22 ) : r1 < .62 ? vec3( .34, .2, .15 ) : r1 < .8 ? vec3( .2, .21, .24 ) : vec3( .52, .51, .48 );
     if ( kd > 3.5 && kd < 4.5 ) c = vec3( .7, .73, .74 );
     c *= .82 + .36 * gn;
+    if ( len < -.5 ) {   // what stands on it, painted: a walk along the parapet, joints, rows of cooling units, a field of solar panels, a helipad on the biggest
+      vec2 q = vF.xy, H = vec2( - len, top ), e = H - abs( q ); float fq = max( fw.x, fw.y ), nearK = 1. - smoothstep( .8, 2.6, fq ), big = step( 8., min( H.x, H.y ) ), office = max( step( .5, kd ) * step( kd, 1.5 ), step( .5, vC.w ) );
+      c *= 1. - .16 * nearK * max( pt( q.x / 6., .03, fw.x / 6. ), pt( q.y / 6., .03, fw.y / 6. ) );
+      float ed = min( e.x, e.y ); c = mix( c, vec3( .72, .72, .7 ), nearK * .8 * smoothstep( 1.1, .7, ed ) * step( 0., ed ) ); c *= 1. - .3 * nearK * smoothstep( .6, 1.2, ed ) * smoothstep( 2.4, 1.2, ed );
+      float pad = big * office * step( .52, r2 ) * step( 13., min( H.x, H.y ) ), rr = length( q ), k = big * nearK * step( 3., ed ) * ( 1. - pad * step( rr, 11. ) );
+      vec2 a = q / vec2( 3.6, 2.8 ), ai = floor( a ), af = fract( a ); float side = step( .5, fract( r1 * 7.3 ) ) * 2. - 1., cool = k * step( .3, h1( ai + r1 * 31. ) ) * step( 0., q.x * side ) * step( abs( q.y ), H.y * .55 ) * mix( .55, 1., office );
+      cool *= step( h1( floor( ai / 3. ) + r2 * 11. ), .62 ); float bx = step( .12, af.x ) * step( af.x, .8 ) * step( .14, af.y ) * step( af.y, .72 ), sh = step( .2, af.x ) * step( af.x, .95 ) * step( .02, af.y ) * step( af.y, .72 );
+      c = mix( c, c * .45, cool * sh ); c = mix( c, vec3( .8, .81, .8 ), cool * bx ); c = mix( c, vec3( .3, .32, .33 ), cool * smoothstep( .2, .14, length( ( af - vec2( .46, .43 ) ) * vec2( 1., .8 ) ) ) );
+      vec2 b = q / vec2( 7.4, 3.2 ), bf = fract( b ); float sol = k * step( .3, fract( r2 * 5.7 ) ) * step( q.x * side, -1.5 ) * step( .06, bf.x ) * step( bf.x, .94 ) * step( .2, bf.y ) * step( bf.y, .82 );
+      c = mix( c, vec3( .13, .19, .33 ) * ( .85 + .4 * pt( q.x / 1.2, .06, fw.x / 1.2 ) ) + .05, sol );
+      if ( pad > .5 && nearK > 0. ) { float ring = smoothstep( .35, .1, abs( rr - 7.2 ) ), hh = max( step( abs( abs( q.x ) - 1.7 ), .42 ) * step( abs( q.y ), 2.9 ), step( abs( q.y ), .42 ) * step( abs( q.x ), 1.7 ) ); c = mix( c, vec3( .32, .44, .37 ), nearK * step( rr, 8.6 ) ); c = mix( c, vec3( .88, .88, .84 ), nearK * max( ring, hh ) ); }
+    }
   } else if ( vC.w > .5 ) {   // teal, navy, white floor bands, white and clear strips, pierced metal, stone frames, pale blue
     float k = vC.w - 1.; vec3 g = k < .5 ? vec3( .31, .47, .49 ) : k < 1.5 ? vec3( .27, .34, .43 ) : k < 2.5 ? vec3( .46, .55, .59 ) : k < 3.5 ? vec3( .48, .59, .62 ) : k < 4.5 ? vec3( .54, .46, .38 ) : k < 5.5 ? vec3( .34, .41, .47 ) : vec3( .45, .56, .61 );
     float fl = v / 4.1, hz = pt( fl, .28, fw.y / 4.1 ), band = step( 1.5, k ) * step( k, 2.5 ), frame = step( 4.5, k ) * step( k, 5.5 ), strip = step( 2.5, k ) * step( k, 3.5 ), metal = step( 3.5, k ) * step( k, 4.5 ); vec2 id = floor( vec2( u / 3., fl ) );
@@ -79,7 +91,10 @@ function buildings(U, only) {
       V(bx, y1, -bn, nx, 0, nz, l, h, Math.max(l, .6), h, kd, r1, r2, cx, -cn); V(ax, y1, -an, nx, 0, nz, 0, h, Math.max(l, .6), h, kd, r1, r2, cx, -cn); idx.push(a, a + 1, a + 2, a, a + 2, a + 3);
     }
     const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(p[i * 2], p[i * 2 + 1]));
-    const o = k; for (const q of pts) V(q.x, y1, -q.y, 0, 1, 0, q.x, q.y, 0, h, kd, r1, r2, cx, -cn);
+    // a roof is measured from its middle along the building's longest wall, and told how far it reaches: what stands on it is drawn by that
+    let ex = 1, en = 0, el = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = p[j * 2] - p[i * 2], dn = p[j * 2 + 1] - p[i * 2 + 1], l = Math.hypot(dx, dn); if (l > el) { el = l; ex = dx / l; en = dn / l; } }
+    let hu = 0, hv = 0; for (const q of pts) { hu = Math.max(hu, Math.abs((q.x - cx) * ex + (q.y - cn) * en)); hv = Math.max(hv, Math.abs((q.y - cn) * ex - (q.x - cx) * en)); }
+    const o = k; for (const q of pts) V(q.x, y1, -q.y, 0, 1, 0, (q.x - cx) * ex + (q.y - cn) * en, (q.y - cn) * ex - (q.x - cx) * en, -Math.max(1, hu), hv, kd, r1, r2, cx, -cn);
     for (const t of THREE.ShapeUtils.triangulateShape(pts, [])) idx.push(o + t[0], o + t[1], o + t[2]);
     // the plant and lift rooms on the roof: a few boxes well inside the outline
     if (extra) {

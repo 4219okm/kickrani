@@ -159,6 +159,7 @@ export function makeSkyFx(scene, noise, cum) {
       CU.cover.value.set(s.low * (1 - heaps), s.high); clouds.visible = s.low + s.high + CU.veil.value > .01;
       // hills: dark woods lit by the sky; their haze is the horizon's colour, thicker in fog
       HU.haze.value.copy(s.fog); HU.thick.value = 680 / Math.max(60, s.fogFar);
+      { const v = 1 - THREE.MathUtils.smoothstep(s.fogFar, 150, 420); HU.thick.value += 90 * v * v; hg.setDrawRange(0, v > .45 ? 0 : Infinity); }   // fog that hides the flats 300 m off hides the hills behind them too (they hung in it as a grey slab)
       HU.col.value.setRGB(.07, .115, .05).multiplyScalar(THREE.MathUtils.lerp(1, .2, night)).lerp(_d.copy(s.fog).multiplyScalar(.4), .16);
       HU.sunC.value.setHex(s.sunCol).multiplyScalar(THREE.MathUtils.lerp(1.1, .05, night) * (1 - s.cl * .8)); HU.sunA.value = Math.atan2(sunDir.x, -sunDir.z) + H;
       // the moon: bright at night, a pale disc by day, behind cloud and fog
