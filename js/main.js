@@ -3017,10 +3017,19 @@ function speedFilm(look, rdt) {
   U.lift.value = lerp(.55, .35, look.nightK) * (1 + indoorK * .4) * (1 - .6 * smooth(clamp(AIR.k ? (AIR.h - 30) / 300 : 0, 0, 1)));
   if (FLOW) { const sg = CO.segAt(dist); FLOW.update({ d: dist + viewZ, x: P.cx, y: P.gy, sx, sy, t: T, pull: Math.min(1.6, v * (boost > 0 ? 1 / 34 : 1 / 48)), leaf: sg.park || sg.trail ? 1 : sg.pl ? .35 : .6, k: on && !P.indoor ? clamp((speed - 6) / 14, 0, 1) * lerp(1, .35, look.nightK) * (1 - rainAmt) : 0, light: _fl.copy(sun.color).multiplyScalar(sun.intensity * .16).add(tmpC2.copy(scene.fog.color).multiplyScalar(.45)) }); }
 }
+// rooms turn square corners, so the way may come back past itself: what stands along its far part is not shown while it would stand on or beside the near part
+let foldN = 0; const _fb = new THREE.Box3(), _fw = [];
+function unfold() {
+  const on = !!bends() && CO.roomsOn() && !!CO.roomAt(dist, 60); if (foldN++ % 6 && on) return; _fw.length = 0; if (on) for (let s = -24; s < 300; s += 9) { const p = BEND.put(0, 0, -s); _fw.push(p.x, p.z); }
+  for (const o of scenery) { const z = o.position.z, u = o.userData; if (u.room || !on || z > -100) { if (u.folded) { o.visible = true; u.folded = 0; } continue; }
+    if (!u.foot) { _fb.setFromObject(o); u.foot = _fb.isEmpty() ? [0, 0, 0, 0] : [_fb.min.x, _fb.max.x, _fb.min.z - z, _fb.max.z - z]; } const [a, b, c, d] = u.foot, n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1; let hit = 0;
+    for (let i = 0; i <= n && !hit; i++) for (let j = 0; j <= m && !hit; j++) { const w = z + c + (d - c) * j / m, p = BEND.put(a + (b - a) * i / n, 0, w), x = p.x, y = p.z; for (let k = 0; k < _fw.length && k * 4.5 - 24 < -w - 90; k += 2) if ((_fw[k] - x) ** 2 + (_fw[k + 1] - y) ** 2 < 400) { hit = 1; break; } }
+    if (hit) { o.visible = false; u.folded = 1; } else if (u.folded) { o.visible = true; u.folded = 0; } }
+}
 function drawFrame(dt, rdt) {
   const odt = mode === 'over' ? updateCrash(rdt) : rdt;   // the crash plays in slow motion: everything moving in it on that clock
   if (mode === 'over') { for (const o of dyn) { if (o.dead && !o.shove) { o.g.position.y += o.dvy * odt; o.dvy -= 22 * odt; } } }
-  BEND.set(bends(), dist + viewZ);
+  BEND.set(bends(), dist + viewZ); unfold();
   const look = updateLook(dt, rdt); shadowTick();
   updateParticles(mode === 'play' ? dt : mode === 'over' && cine ? odt * .6 : rdt * .2);
   updatePlayerVisual(mode === 'play' ? dt : rdt, look); rivalShow(mode === 'play' ? dt : 0);
