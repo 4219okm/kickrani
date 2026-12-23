@@ -8,6 +8,8 @@ import * as BEND from '../bend.js';
 import * as TX from '../tex.js';
 import { GROUND, noiseTex } from '../gfx.js';
 import { KIT } from '../promenade.js';
+import * as ACT from '../actors.js';
+import { thin } from '../thin.js';
 const { G, W, HC, hex, mul, LAMP, GLOW, CLOTH, PANE } = KIT;
 
 /* ---------- materials ---------- */
@@ -54,6 +56,10 @@ export const mat = {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSc = uv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc; uniform sampler2D tGNoise; uniform float uT, uDay; uniform vec3 uHaze;').replace('#include <opaque_fragment>', `{ float y = vSc.y + uT * 5.5, e = 1. - abs( vSc.x * 2. - 1. ), n = texture2D( tGNoise, vec2( vSc.x * .16 + vColor.g * 3., y * .19 ) ).r, m = texture2D( tGNoise, vec2( vSc.x * .7, y * .62 + vColor.g ) ).g;
 	float a = smoothstep( .1, .75, e ) * smoothstep( .3, .62, n * .55 + m * .6 ) * vColor.r; outgoingLight = ( uHaze * .8 + vec3( .5, .52, .54 ) * uDay + vec3( .3, .24, .16 ) ) * ( .7 + .6 * m ); diffuseColor.a = a * .82; }\n\t#include <opaque_fragment>`); })),
+  // a sheet of water running down a wall: fine threads of it over a wet dark stone. uv in metres
+  fall: () => once('fall', () => swap(new THREE.MeshStandardMaterial({ color: 0x2b302f, roughness: .12, metalness: .1, envMapIntensity: 1.2 }), 'fall', sh => { sh.uniforms.uT = CITY.C.wind; sh.uniforms.tGNoise = noise(); sh.uniforms.uDay = FC.uniforms.uDay; sh.uniforms.uHaze = FC.uniforms.uHaze;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSc = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc; uniform sampler2D tGNoise; uniform float uT, uDay; uniform vec3 uHaze;').replace('#include <emissivemap_fragment>', `{ float n = texture2D( tGNoise, vec2( vSc.x * .9, vSc.y * .05 - uT * .22 ) ).r, m = texture2D( tGNoise, vec2( vSc.x * 2.6, vSc.y * .11 - uT * .5 ) ).g, k = smoothstep( .42, .75, n * .6 + m * .5 ); totalEmissiveRadiance += ( uHaze * .55 + vec3( .16, .17, .17 ) * uDay + vec3( .12, .09, .05 ) ) * ( .12 + .88 * k ); }`); })),
   // the mist over it: soft and round
   mist: () => once('mist', () => { const m = new THREE.MeshBasicMaterial({ map: TX.radial('rgba(255,255,255,.5)', 'rgba(255,255,255,0)', 128), transparent: true, depthWrite: false, opacity: .3 }); return m; }),
   sign: () => once('sign', () => { const t = TX.canvasTex(1024, 1024, (g, w) => SIGNS.forEach(([ko, en, bg, fg], i) => { const x = i % 2 * w / 2, y = Math.floor(i / 2) * w / 8, W2 = w / 2, H2 = w / 8; g.fillStyle = bg; g.fillRect(x, y, W2, H2); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -101,6 +107,10 @@ export function bed(P, x0, x1, u0, u1, y, h, what = 'mix', o = {}) {
 }
 // climbers and hanging green: loose leaves in an ellipsoid, no dark middle to them
 export function vine(P, x, y, z, rx, ry, rz, n, cell = 7, size = .3, tint = [1, 1.1, .8]) { const r = P.r, U = () => { const a = r() * 6.2832, b = r() * 2 - 1, c = Math.sqrt(1 - b * b); return [c * Math.cos(a), b, c * Math.sin(a)]; }; for (let i = 0; i < n; i++) { const o = U(), k = Math.cbrt(r()), C = [x + o[0] * rx * k, y + o[1] * ry * k, z + o[2] * rz * k], e = U(), f = U(), d = e[0] * f[0] + e[1] * f[1] + e[2] * f[2], g = f.map((v, j) => v - d * e[j]), l = Math.hypot(...g) || 1, s = size * (.7 + r() * .6) / 2, t = .72 + r() * .5, c = tint.map(v => v * t), m = Math.hypot(o[0], o[1] + .9, o[2]) || 1, nr = [o[0] / m, (o[1] + .9) / m, o[2] / m]; P.L.card(C, e.map(v => v * s), g.map(v => v / l * s), cell, () => c, () => nr); } }
+// people who sit: [x, height of what they sit on, u, which way they look (0: towards those who come), which of them]
+const SITS = ['casual_f', 'office_m', 'casual_m', 'office_f']; export function sitters(P, list) { const by = {}; for (const q of list) (by[q[4] % (P.mob ? 2 : 4)] ??= []).push(q); const o = new THREE.Object3D(); for (const k in by) { const p = ACT.seated(SITS[k], +k) || ACT.seated('casual_f', +k); if (!p) continue; const m = new THREE.InstancedMesh(thin(p.geo, P.mob ? .16 : .4, .04), p.mat, by[k].length); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y - .46, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.frustumCulled = false; P.stand(m, 0, 0, 0); } }
+// little flags on a string from a to b ([x, y, u])
+export function flags(P, a, b, sag, cols, n = 14) { P.cable(a, b, sag, .01, HC.black, 8); const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), P.z(a[2] + (b[2] - a[2]) * t)]; for (let i = 0; i < n; i++) { const p = at((i + .14) / n), q = at((i + .86) / n), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - .42, (p[2] + q[2]) / 2 + .05], c = cols[i % cols.length]; P.D.quad(p, m, m, q, CLOTH, c); P.D.quad(q, m, m, p, CLOTH, c); } }
 // a hedge clipped square along the way
 export function hedge(P, x0, x1, u0, u1, y, h, tint = [.9, 1, .85]) { const { L, H } = P, r = P.r, cx = (x0 + x1) / 2, hw = (x1 - x0) / 2; for (let u = u0; u < u1 - .1; u += 1.1) { const v = Math.min(u1, u + 1.1), m = (u + v) / 2; H.box(x0 + .1, x1 - .1, y, y + h * .86, P.z(v), P.z(u), W.PLAIN, hex('#26351f'), 'FBRLT'); L.dome(cx, y + h * .35, P.z(m), hw * 1.12, h * .68, .78, 15, 1, .4, r, { seg: 5, ring: 2, base: -.7, free: 1, tint }); } }
 // a person's seat for two or three: timber on steel legs, along the way
