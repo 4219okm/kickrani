@@ -7,8 +7,9 @@
    keys: [u, x, y, hw, how] in metres from d0: where the way runs, how high it lies, half its width. Between two keys it eases over ('s', the usual)
          or runs straight ('l'); 'j': it breaks off at the first key's height and lies at the second key's from there on (a ledge: the rider flies)
    corners: [u0, u1, rad] a turn of the drawn way, right positive (js/bend.js); 90° over 26-34 m is a street corner
-   leaps: [[u0, u1], ...]: a gap: the rider leaves at u0 (a ledge, 'j', at the same place) and is carried over at any pace, down beyond u1
-   indoor: all of it has walls and a roof; deep: [u0, u1] where it lies below the street (no town is drawn under it); wall: its sides are walls
+   leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
+   across at any pace; lift: the least they leave the edge with, m/s up
+   indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
 export const ROOMS = [
@@ -31,7 +32,7 @@ export const ROOMS = [
     corners: [[70, 98, Q], [150, 176, -Q]] },
 
   { id: 'roofs', d0: 2610, d1: 2900, name: '옥상 길', sub: '건물 사이를 뛰어넘기', vmax: 32, col: '#d9b23a',
-    keys: [[0, 0, 7, 3.6], [44, 0, 12, 3.6], [290, 0, 12, 4]], leaps: [] },
+    keys: [[0, 0, 7, 3.6], [44, 0, 12, 3.6], [100, 0, 12, 3.6], [101, 0, 12, 3.6, 'j'], [160, 0, 12, 3.6], [161, 0, 10.5, 3.6, 'j'], [290, 0, 12, 4]], leaps: [[101, 117, 5], [161, 181, 6]] },
 
   { id: 'park', d0: 2900, d1: 3350, name: '화랑공원', sub: '언덕 · 벤치 · 연못 다리', vmax: 33, col: '#4f9b57',
     keys: [[0, 0, 12, 4], [6, 0, 6, 5, 'j'], [50, 0, .4, 5], [130, 0, 0, 5], [450, 0, 0, 4]],

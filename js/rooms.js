@@ -122,7 +122,7 @@ export function prepare() { const s = SETS && KIT.M && SETS.find(q => !q.o); if 
 export const shut = (o, d) => !o.userData.room && !!CO.roomAt(d, 2.5);
 export const near = (d0, d1) => { for (let d = d0; ; d = Math.min(d1, d + 6)) { if (CO.roomAt(d)) return true; if (d >= d1) return false; } };
 // is it below the street there, or about to be: then no town is drawn (its ground would lie over the way down)
-export const deep = d => { if (!CO.roomsOn()) return false; for (const r of ROOMS) if (r.deep) { const w = CO.wrap(d); if (w > r.d0 + r.deep[0] - 160 && w < r.d0 + r.deep[1]) return true; } return false; };
+export const deep = d => { if (!CO.roomsOn()) return false; for (const r of ROOMS) if (r.deep) { const w = CO.wrap(d); if (w > r.d0 + r.deep[0] - (r.deep[2] ?? 90) && w < r.d0 + r.deep[1]) return true; } return false; };
 // where cars leave the road: the street across a room's near end (ours), and at its far end (those that come toward the rider)
 export const ends = oncoming => { if (!CO.roomsOn()) return []; const o = []; for (const r of ROOMS) if (oncoming ? !ROOMS.some(q => q.d0 === r.d1) && r.street !== 0 : !ROOMS.some(q => q.d1 === r.d0) && r.street !== 0) o.push(oncoming ? r.d1 - 6 : r.d0 + 6); return o; };
 
@@ -150,6 +150,6 @@ export function rails(dist) {
 }
 // the crowd's places between two distances
 export function folk(a, b) { const r = CO.roomAt((a + b) / 2), out = []; if (r) for (const f of MAKERS[r.id].folk || []) { const lap = Math.floor(a / CO.LOOP) * CO.LOOP, d = r.d0 + f.u + lap; if (d >= a && d < b) out.push({ ...f, d, y: f.y ?? CO.py(d) }); } return out; }
-// how a leap over a gap has to be taken: the way up it needs at v m/s, for someone who leaves the ground at d (null: no gap there)
-export function leapAt(d, v, G) { const r = CO.roomAt(d); if (!r || !r.leaps) return null; const u = into(r, d); for (const [a, b] of r.leaps) if (u > a - 3 && u < a + 3) { const t = (b - u + 1.5) / Math.max(10, v), y0 = lineAt(r, a - 1.2)[1], y1 = lineAt(r, b)[1]; return Math.min(14, (y1 - y0) / t + G * t / 2); } return null; }
+// is there a gap under the rider at d: how far it still is to its other side, and the least they leave the edge with (m/s up)
+export function leap(d) { const r = CO.roomAt(d); if (!r || !r.leaps) return null; const u = into(r, d); for (const [a, b, lift = 0] of r.leaps) if (u >= a - 1 && u < b) return { id: r.id + a, left: b - u, lift }; return null; }
 export { ROOM as BY_ID, KIT };

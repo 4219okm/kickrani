@@ -39,8 +39,9 @@ export class Way {
   // d. out: [right, up, ahead, turned by] each; returns how far d is past the first point's cell. Fixed points, so what is drawn does not swim as they pass
   nodes(d, out) {
     const c = this.cell(d), a = d - c, t = c / CELL, mix = A => this.at(A, a) * (1 - t) + this.at(A, a + CELL) * t;
-    // the line's own place and bearing at d, so that nothing moves at the rider
-    const h = mix(this.H), x0 = mix(this.X), f0 = mix(this.F), y0 = mix(this.Y), g = this.grade(d), C = Math.cos(h), S = Math.sin(h);
+    // the line's own place at d, so that nothing moves at the rider; the bearing is the true one, evened out over a step, so that the view
+    // swings round a sharp corner without a jerk at every point
+    const H = this.H, h = (this.at(H, d - .75) + this.at(H, d - .25) + this.at(H, d + .25) + this.at(H, d + .75)) / 4, x0 = mix(this.X), f0 = mix(this.F), y0 = mix(this.Y), g = this.grade(d), C = Math.cos(h), S = Math.sin(h);
     for (let i = 0; i < NODES; i++) { const e = a - BACK + i * CELL, x = this.at(this.X, e) - x0, f = this.at(this.F, e) - f0, o = i * 4; out[o] = x * C - f * S; out[o + 1] = this.at(this.Y, e) - y0 - g * (e - d); out[o + 2] = x * S + f * C; out[o + 3] = this.at(this.H, e) - h; }
     return c;
   }

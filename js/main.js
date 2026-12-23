@@ -1780,8 +1780,15 @@ function boxesNear(dz = 0) {
 function roomFloor(was, dt) {
   const v = (P.gy - was) / dt, up = RD.gv || 0; RD.gv = v;
   if (P.walk || RD.rail || P.fall) return;
-  if (P.air) { P.y += was - P.gy; return; }
-  if (up - v > Math.max(1.2, 1.1 * GRAV() / Math.max(8, speed))) { const need = RM.leapAt(dist, speed, GRAV()); P.air = true; P.jumps = 0; P.vy = Math.max(Math.min(up, 9), need ?? -9); if (need !== null) { RD.leapt = 1; A.SFX.jump(); } P.y = was + P.vy * dt - P.gy; RD.air = 0; RD.big = 0; RD.lip = 0; }
+  // over a gap: everybody is carried across, at any pace, whether they rode off the edge or had jumped before it
+  const q = RM.leap(dist); if (q) {
+    if (P.air) P.y += was - P.gy; else P.y = was - P.gy;
+    const t = (q.left + 1.2) / Math.max(10, speed), need = Math.min(15, (.15 - P.y) / t + GRAV() * t / 2);
+    if (RD.gap !== q.id) { RD.gap = q.id; RD.big = 0; if (!P.air) { P.air = true; RD.air = 0; RD.lip = 0; A.SFX.jump(); } P.jumps = 0; P.vy = Math.max(P.vy, need, q.lift); }
+    else if (P.air && q.left > 1 && P.vy < need) P.vy = need; return;
+  }
+  RD.gap = 0; if (P.air) { P.y += was - P.gy; return; }
+  if (up - v > Math.max(1.2, 1.1 * GRAV() / Math.max(8, speed))) { P.air = true; P.jumps = 0; P.vy = Math.min(up, 9); P.y = was + P.vy * dt - P.gy; RD.air = 0; RD.big = 0; RD.lip = 0; }
 }
 // someone who has been bumped into steps out of the way, a stumble over about half a second: never thrown, never in one leap
 function stepAside(o) { if (o.step) return; const s = Math.sign(o.g.position.x - P.x) || 1; o.step = { t: 0, d: s * Math.max(.7, DIM[o.t][0] + .95 - Math.abs(o.g.position.x - P.x)) }; o.passed = 1; }
@@ -2470,7 +2477,7 @@ const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3();
 // are seen as a rider sees them. Intro swoop, spring-lagged lateral follow with yaw into turns, boost pull-back,
 // near-miss punch-in, jump crane, crash orbit and a speed-scaled handheld drift
 const CAM_IN = 2.6;   // seconds the opening swoop takes
-const CAM_H = 2.1, CAM_B = 3.6;   // metres above the road and behind the rider: just over the helmet (1.7 m), so what is straight ahead shows above it
+const CAM_H = 1.85, CAM_B = 4;   // metres above the road and behind the rider: just over the helmet (1.7 m), so what is straight ahead shows above it
 // Low as it is, the camera could end up inside something tall the rider has just squeezed past (a bus, a kiosk, a shelter):
 // the nearest x beside whatever stands across (x, z) and reaches up to y. The room it keeps grows over the last 6 m before the
 // thing comes level (the camera is wedged aside, not thrown), and it stays on the side it is on
@@ -2557,14 +2564,14 @@ function updateCamera(dt, rdt) {
   const sp = clamp((speed - 17) / 27, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 5 + .3) : 0, tall = cam.aspect < 1;
   // the lens opens with the pace and shuts again slowly: at a stroll the street is near and heavy, flat out it flies apart
   const sw = clamp((speed - 17) / 35, 0, 1);   // the lens goes on opening long after the camera has settled
-  const CV = window.__cv || [76, 97, 2.1, 3.6, 9]; let fovT = (tall ? lerp(CV[0], CV[1], sw) : lerp(60, 78, sw)) + bo * CV[4] + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
+  let fovT = (tall ? lerp(66, 79, sw) : lerp(56, 70, sw)) + bo * 6 + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
   airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
-  const CAM_H = CV[2], CAM_B = CV[3], back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
+  const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
@@ -2950,8 +2957,10 @@ function loop(now) {
   R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
   if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
+  if (mode !== 'play' && ++roomsMade % 3 === 0) RM.prepare();   // the rooms of the free ride, a piece at a time while nobody is riding
   between(() => drawFrame(dt, rdt));
 }
+let roomsMade = 0;
 // what the film shows of the speed: the smear of what goes by (gfx.js), the boost's split colours, the specks in the air
 const _foe = new THREE.Vector3(), _fl = new THREE.Color();
 function speedFilm(look, rdt) {
@@ -3051,6 +3060,7 @@ Promise.all(loads).then(async () => {
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
+  for (let i = 0; i < 12 && RM.prepare(); i++) if (i % 4 === 3) await shown1();   // the first rooms; the others are made while the title is up (roomsMade)
   if (!/[?&]noair\b/.test(location.search)) airOpen();
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('판교를 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
