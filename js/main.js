@@ -1764,7 +1764,7 @@ function doFall() {
   if (o) o.passed = 1;   // slid past what they ran into: no close call
   sideWord = null; pops.length = 0; RD.bankT = 0;   // and no good word left standing beside the fall
   if (o && o.t === 'cone') { o.dead = 1; o.dvy = 4.2; o.dvx = -side * 3.4; o.v = speed * .45; o.roll = 1; }   // a cone is light: it goes flying, the rider rolls on
-  camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(HK.fallLine(lastHit && lastHit.r, !!run, cost), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
+  camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); sideWord = null; pops = []; pop(HK.fallLine(lastHit && lastHit.r, !!run, cost), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
 }
 function endFall() { if (!P.fall) return; P.fall = null; P.clear = undefined; P.down = 0; A.SFX.grind(0); rider && rider.upright(); }
 // a step of the fall: the metres it goes on (or back)
