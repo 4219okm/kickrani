@@ -1453,6 +1453,7 @@ function crash(r, o, last_) {   // last_: the end of the ride, whatever the batt
   lastRide = { score: s, m, lap: RS.lap, falls: RS.falls, today: REC.today, all: REC.all, newToday: nw.today, newAll: nw.all };
   if (nw.today) setTimeout(() => A.SFX.best(), 1300);
   const RR = r === 'bus' && o && o.g && REASON['bus_' + o.g.userData.bus] || REASON[r] || REASON.car;
+  if (r === 'batt') for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len || Math.abs(g.position.z) > u.len / 2 + .9) continue; const e = u.w / 2 + .75 - Math.abs(g.position.x - P.x); if (e > 0) g.position.x += e * (g.position.x < P.x ? -1 : 1); }   // rolled out beside a car while nothing could hurt: beside it, not in it
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
   overFigures(m, s, nw, had);
   if (r !== 'batt') crashCine();
@@ -2229,11 +2230,17 @@ function fallVisual(dt, r) {
   const p = fallPose({ ...s, t }, _fhip.y), up = Math.max(0, p.y - _fhip.y); r.position.y += up; r.position.z += p.z; r.updateMatrixWorld(true); rider.tumble(p, t, up, _fhip, P.gy + P.y); groundShade(r); RD.pit = 0; RD.sq = 0;
   headLight.position.set(P.x + p.sc.x, P.gy + .4, viewZ + p.sc.z); headLight.target.position.set(P.x + Math.sin(p.sc.yaw) * -6, P.gy, viewZ - 9);
 }
+// the rider's own light while nothing can hurt them (k 0 … 1): added at the edges of the body, so that shape and colours stay
+const GLOW = { value: 0 }; let glowOn = null;
+function glowRider(r, k) {
+  if (glowOn !== r) { glowOn = r; const seen = new Set(); r.traverse(o => { for (const m of [].concat(o.isMesh && o.material || [])) if (!seen.has(m) && m.isMeshStandardMaterial) { seen.add(m); const f = m.onBeforeCompile, k0 = m.customProgramCacheKey(); m.onBeforeCompile = function (sh, R) { f.call(this, sh, R); sh.uniforms.uGlow = GLOW; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;').replace('#include <opaque_fragment>', 'outgoingLight += vec3( .75, 1., .5 ) * uGlow * ( .05 + 1.2 * pow( 1. - clamp( dot( normalize( vViewPosition ), normal ), 0., 1. ), 2.2 ) );\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => k0 + 'glow'; m.needsUpdate = true; } }); }
+  GLOW.value = k;
+}
 function updatePlayerVisual(dt, look) {
   wheelFx(dt, look);
   if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root; if (P.fall) return fallVisual(dt, r);
-  r.visible = !(RD.prot > 0 && mode === 'play' && !P.walk && (RD.prot * 7.5) % 1 > .62);   // nothing hurts yet: it blinks
+  r.visible = true; glowRider(r, RD.prot > 0 && mode === 'play' && !P.walk ? Math.min(1, RD.prot * 2) * (.55 - .45 * Math.cos(RD.prot * 15)) : 0);   // nothing hurts yet: a light breathes over the rider
   RD.ey = (RD.ey || 0) * Math.exp(-dt * 26); r.position.set(P.x, P.gy + P.y + Math.min(0, RD.ey), viewZ); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
   const pitch = Math.atan(CO.slopeY(dist)), rise = RD.ramp ? Math.atan(rampRise(RD.ramp.r, RD.ramp.r.len + RD.ramp.z)) : 0;
@@ -2354,6 +2361,17 @@ function sightGap(o, c, rx, rz) {   // how far a car stands clear of the line fr
   for (let i = 0; i < 9; i++) { const t = i * .1, dx = g.position.x - lerp(c.x, rx, t), dz = g.position.z - lerp(c.z, rz, t), up = lerp(c.y, P.gy + 1, t) - g.position.y - tall(o); d = Math.min(d, Math.hypot(Math.max(0, Math.abs(dx * C - dz * S) - u.w / 2), Math.max(0, Math.abs(dx * S + dz * C) - u.len / 2), Math.max(0, up))); }
   return d;
 }
+// from which side the end is seen: the way round on which the fewest posts, trees and walls come between the lens and the rider
+let endA = .5;
+function endSide() {
+  const rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0, L = []; let best = .5, low = 1e9;
+  for (const o of scenery) { const cs = o.userData.cols; if (cs) for (const c of cs) { const x = o.position.x + (c.x || 0) - rx, z = o.position.z + (c.z || 0) - rz; if (Math.abs(x) < 9 + c.hx && Math.abs(z) < 9 + c.hz && c.h > .9 && c.why !== 'water') L.push([x, z, c.hx, c.hz]); } }
+  for (const a0 of [.5, -.5, .85, -.85, 1.25, -1.25, 2.1, -2.1]) {
+    let n = Math.abs(a0) * .3; for (let i = 0; i < 5; i++) { const a = a0 * (1 + i * .3), r = 5 + Math.min(1, i * .5); for (const [x, z, hx, hz] of L) for (let t = .15; t <= 1; t += .17) if (Math.abs(Math.sin(a) * r * t - x) < hx + .35 && Math.abs(Math.cos(a) * r * t - z) < hz + .35) { n += 1 + t; break; } }
+    if (n < low - .01) { low = n; best = a0; }
+  }
+  return best;
+}
 function endFade() {
   const c = cam.position, rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0;
   for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len) continue; if (Math.abs(g.position.z - rz) > 16 && Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; } fadeCar(o, clamp((sightGap(o, c, rx, rz) - .3) / 1.2, 0, 1)); }
@@ -2401,7 +2419,7 @@ function updateCamera(dt, rdt) {
     if (dressing) { const b = 2.5 + Math.sin(T * .4) * .75, r = 3.1; want.set(P.x + Math.sin(b) * r, P.gy + 1.35, Math.cos(b) * r); look.set(P.x - w * 1.1 * Math.cos(b), P.gy + lerp(.05, .95, w), w * 1.1 * Math.sin(b)); fovT = 50; }   // choosing colours: close to the rider, who stands above the panel (beside it on a wide screen)
   }
   if (mode === 'over') { // slow orbit around the crash
-    if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 4.6 + Math.min(1.4, camCrashT * .7);
+    if (camCrashT < 0) { camCrashT = 0; endA = endSide(); } camCrashT += rdt; const a = endA * (1 + camCrashT * .3), r = 4.6 + Math.min(1.4, camCrashT * .7);
     // follows the rider through the air, and keeps them in the upper half of the picture: the result panel sits in the lower half
     const fx = cine ? cineG.position.x : P.x, fz = cine ? cineG.position.z : 0, fy = (cine ? Math.max(P.gy + .5, cineG.position.y) : P.gy + .8) - (cam.aspect < 1 ? 1.3 : .8);
     want.set(fx + Math.sin(a) * r, P.gy + 1.9 + Math.min(1.2, camCrashT * .5), fz + Math.cos(a) * r); look.set(fx, fy, cine ? cineG.position.z : 0); fovT = 58;
@@ -2822,7 +2840,7 @@ Promise.all(loads).then(async () => {
   if (AS.trees) CITY.setTrees(...AS.trees);
   PR.build({ tex: { grass, planks, asphalt, brick, ...cafeTex }, uneven: GFX.uneven });
   CROWD.init({ scene, mob: MOB }); SHADE.init(scene);
-  rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root);
+  rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root); glowRider(rider.root, 0);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();
   // the first lap's cast, one of each, set up now behind the loading bar so their shaders and textures are ready before the ride
