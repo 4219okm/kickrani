@@ -49,7 +49,7 @@ export function initCity(aniso) {
   C.patches = [1, 2, 3].map(sd => new THREE.MeshStandardMaterial({ map: TX.patch(sd * 13), transparent: true, roughness: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   C.grate = std(0xffffff, { map: TX.grate(), roughness: .6, metalness: .5 });
   C.bin = std(0x5d6b73, { roughness: .45, metalness: .5 }); C.binTop = std(0x2b3136, { roughness: .4, metalness: .6 });
-  C.wood = std(0x8a5a36, { roughness: .7 }); C.hydrant = std(0xc8262a, { roughness: .35, metalness: .2 });
+  C.wood = std(0x8a5a36, { roughness: .7 }); C.slat = std(0x9a6238, { roughness: .55, vertexColors: true }); C.hydrant = std(0xc8262a, { roughness: .35, metalness: .2 });
   C.signBlue = new THREE.MeshStandardMaterial({ map: TX.canvasTex(128, 128, (g, w) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#1d5fc0'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 22); g.lineTo(96, 66); g.lineTo(74, 66); g.lineTo(74, 104); g.lineTo(54, 104); g.lineTo(54, 66); g.lineTo(32, 66); g.closePath(); g.fill(); }), roughness: .4, transparent: true, alphaTest: .5 });
   C.signRed = new THREE.MeshStandardMaterial({ map: TX.canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#d02a2a'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 44, 0, 7); g.fill(); g.fillStyle = '#111'; g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.fillText('50', 64, 82); }), roughness: .4, transparent: true, alphaTest: .5 });
   C.planter = std(0x9a958c, { roughness: .85 }); C.soil = std(0x3b2c22, { roughness: 1 });
@@ -98,7 +98,10 @@ export function initCity(aniso) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uTS;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = nonPerturbedNormal = normalize( vNormal );')
       .replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 tq = vMapUv * uTS, qx = dFdx( tq ), qy = dFdy( tq );
-        diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .3; }`);
+        diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .22;
+        // a tuft is dark at its root, where its own blades shade it, and light at the tips: without it a card reads as a paper cut-out. The two flowers of the sheet (lower left) keep their petals
+        float ty = fract( vMapUv.y * 2. ), petal = step( vMapUv.y, .5 ) * step( vMapUv.x, .5 );
+        diffuseColor.rgb *= mix( .34, 1., smoothstep( .02, .62, ty ) ) * mix( .78, 1., petal ); }`);
   };
   C.tuft.customProgramCacheKey = () => 'tuft';
   C.litter = new THREE.MeshStandardMaterial({ map: TX.litter(), transparent: true, roughness: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
@@ -846,12 +849,11 @@ export function furniture(type, x, face = 1) {
   if (type === 'bollards' && PROPS.bollard) {   // five steel posts in a line along the kerb (the course's collider for the row stays)
     g.userData.prop = { k: 'bollard', items: [0, 1, 2, 3, 4].map(i => [0, y, (i - 2) * 1.5, i * 1.3]), c: [0, .5, 0], r: 3.2, far: PROPS.mob ? 60 : 85 }; return g;
   }
-  if (type === 'bench' && MODELS.bench) {
-    const b = scanned('bench'); b.scale.setScalar(1.55); b.rotation.y = -face * Math.PI / 2; b.position.y = y; g.add(b);
-  } else if (type === 'bench') {
-    g.add(mesh(G('bseat', () => new THREE.BoxGeometry(.5, .06, 1.8)), C.wood, 0, y + .45, 0));
-    g.add(mesh(G('bback', () => new THREE.BoxGeometry(.06, .4, 1.8)), C.wood, face * .24, y + .7, 0));
-    for (const z of [-.75, .75]) g.add(mesh(G('bleg', () => new THREE.BoxGeometry(.5, .45, .06)), C.darkMetal, 0, y + .22, z));
+  if (type === 'bench') {   // the bench of any Korean street: hardwood slats on two black steel frames, a low back, arm rests
+    const m = [mesh(G('bslat', () => { const P = []; for (const [x, h, w, t, tilt, v] of [[-.2, .44, .1, .035, .03, 1], [-.085, .437, .1, .035, .02, .86], [.03, .437, .1, .035, -.02, 1.08], [.145, .444, .1, .035, -.06, .94], [.262, .62, .035, .1, -.2, 1], [.288, .74, .035, .1, -.2, .9]]) {
+      const q = new THREE.BoxGeometry(w, t, 1.76).rotateZ(tilt).translate(x, h, 0), c = new Float32Array(q.attributes.position.count * 3).fill(v); q.setAttribute('color', new THREE.BufferAttribute(c, 3)); P.push(q); } return mergeGeometries(P); }), C.slat, 0, y, 0),
+      mesh(G('bframe', () => { const P = []; for (const z of [-.66, .66]) for (const [x, h, w, t, tilt] of [[-.2, .21, .035, .42, 0], [.18, .21, .035, .42, 0], [-.01, .41, .46, .035, 0], [.27, .61, .035, .42, -.2], [-.01, .03, .46, .03, 0], [-.03, .64, .4, .03, 0], [-.2, .53, .03, .22, 0]]) P.push(new THREE.BoxGeometry(w, t, .05).rotateZ(tilt).translate(x, h, z)); return mergeGeometries(P); }), C.darkMetal, 0, y, 0)];
+    for (const o of m) { o.rotation.y = face > 0 ? 0 : Math.PI; g.add(o); }
   } else if (type === 'bin') {
     g.add(mesh(G('binb', () => new THREE.CylinderGeometry(.3, .27, .9, 16)), C.bin, 0, y + .45, 0));
     g.add(mesh(G('bint', () => new THREE.CylinderGeometry(.32, .32, .1, 16)), C.binTop, 0, y + .94, 0));

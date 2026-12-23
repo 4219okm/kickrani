@@ -229,7 +229,7 @@ const loads = [
   Promise.all([fetch('assets/tree/zelkova.json.txt').then(r => r.json()), ...['leaf.jpg', 'alpha.png', 'nor.jpg', 'bark.jpg', 'twig.jpg'].map(n => texL.loadAsync('assets/tree/zelkova_' + n))]).then(a => { AS.trees = a; }, e => console.warn('trees', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
-  ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
+  ...['planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
     const d = hdrL.parse(b), t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
     t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = true; t.needsUpdate = true; AS.hdr = t;
@@ -448,7 +448,7 @@ function knollAt(s, z, inner = 27) {
   const on = (lx, lz) => CITY.knollH(kn, lx, lz);
   for (let i = 0, n = MOB ? 110 : 160; i < n; i++) {
     const ang = r() * 6.283, q = .25 + r() * .7, lx = Math.cos(ang) * rx * q, lz = Math.sin(ang) * rz * q, y = on(lx, lz), v = .78 + r() * .36, t = r(), cell = r() < .1 ? 6 : r() < .16 ? 4 + Math.floor(r() * 2) : Math.floor(r() * 4), big = cell === 6 ? 1.7 : 1;
-    if (y > .12) F.tuft(X + lx, y, lz, (.6 + r() * .6) * big * .8, (.34 + r() * .44) * big, cell, [v * (.94 + t * .14), v, v * (.8 + r() * .2)], r() * 3.14, (r() - .5) * .2);
+    if (y > .12) F.tuft(X + lx, y, lz, (.6 + r() * .6) * big * .8, (.34 + r() * .44) * big, cell, verdure(cell, v, t, r()), r() * 3.14, (r() - .5) * .2);
   }
   for (let i = 0, n = 2 + Math.floor(r() * 4); i < n; i++) { const ang = r() * 6.283, q = .2 + r() * .6, lx = Math.cos(ang) * rx * q, lz = Math.sin(ang) * rz * q, sc = .22 + r() * .24; F.shrub(X + lx, lz, sc, i % 3, on(lx, lz) - .1); }
   const g = F.done(); if (g) { g.userData.span = rz; place(g, z); }
@@ -567,6 +567,8 @@ const RB = { '1': new Map(), '-1': new Map() };   // real buildings by 16 m stre
 for (const r of REAL) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }
 for (const r of LM.lots()) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
+// the scanned blades are olive, nearly straw in full sun: grass of a watered lawn in June is green, what goes to seed is paler. Flowers and broad leaves keep their own colours
+const verdure = (cell, v, t, b) => cell < 4 ? [v * (.4 + t * .12), v * .9, v * (.28 + b * .1)] : cell === 6 ? [v * (.62 + t * .12), v * .98, v * (.42 + b * .1)] : [v * (.92 + t * .16), v, v * (.8 + b * .2)];
 function floraAt(q) {
   const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);
   for (const s of [-1, 1]) {
@@ -580,15 +582,15 @@ function floraAt(q) {
       return !(k === 'park' && s > 0 && Math.abs(ax - CO.px(d0 + dz)) < 4.2);
     };
     const gy = (ax, dz) => knolls.length ? groundY(s * ax, dist - d0 - dz) : 0;   // on a knoll, plants stand on it
-    const put = (ax, dz, w, h, cell, y = .02) => { const v = .72 + r() * .4, t = r(), b = r(), rot = r() * 3.14, lean = (r() - .5) * .16; if (open(ax, dz)) F.tuft(s * ax, y + gy(ax, dz), -dz, w, h, cell, [v * (.92 + t * .16), v, v * (.8 + b * .2)], rot, lean); };
+    const put = (ax, dz, w, h, cell, y = .02) => { const v = .72 + r() * .4, t = r(), b = r(), rot = r() * 3.14, lean = (r() - .5) * .16; if (open(ax, dz)) F.tuft(s * ax, y + gy(ax, dz), -dz, w, h, cell, verdure(cell, v, t, b), rot, lean); };
     // (a computer grows the verge thicker: its cards cost little, and the grass on them is real blades, fine but thin)
     for (let i = 0, n = MOB ? 13 : 18; i < n; i++) put(edge + .08 + r() * r() * .9, r() * FQ, .34 + r() * .3, .2 + r() * .3, r() < .25 ? 7 : Math.floor(r() * 4));   // weeds along the edge of the pavement
-    for (let i = 0, n = MOB ? 44 : 72; i < n; i++) put(edge + .3 + Math.pow(r(), 1.7) * reach, r() * FQ, .5 + r() * .5, .26 + r() * .4, Math.floor(r() * 4));       // grass gone long, thinning away from the street
+    for (let i = 0, n = MOB ? 44 : 72; i < n; i++) put(edge + .3 + Math.pow(r(), 1.7) * reach, r() * FQ, .4 + r() * .42, .15 + r() * .27, Math.floor(r() * 4));       // grass gone long, thinning away from the street
     for (let p = 0; p < 2; p++) {   // patches in flower
       const cx = edge + .8 + r() * Math.min(reach, 9), cz = r() * FQ, cell = r() < .6 ? 4 : 5, n = 5 + Math.floor(r() * 6), on = r() < .7;
       for (let i = 0; i < n; i++) { const ax = cx + (r() - .5) * 2.4, dz = cz + (r() - .5) * 2.4, w = .5 + r() * .3, h = .42 + r() * .3; if (on) put(ax, dz, w, h, cell); }
     }
-    if (r() < .4) { const cx = edge + 1.5 + r() * Math.min(reach, 8), cz = r() * FQ, n = 6 + Math.floor(r() * 7); for (let i = 0; i < n; i++) put(cx + (r() - .5) * 1.8, cz + (r() - .5) * 1.8, .6 + r() * .4, .9 + r() * .6, 6); }   // a stand of tall dry grass
+    if (r() < .4) { const cx = edge + 1.5 + r() * Math.min(reach, 8), cz = r() * FQ, n = 6 + Math.floor(r() * 7); for (let i = 0; i < n; i++) put(cx + (r() - .5) * 1.8, cz + (r() - .5) * 1.8, .6 + r() * .4, .7 + r() * .5, 6); }   // a stand of tall grass going to seed
     if (reach > 4 && r() < .4) {   // shrubs
       const n = 1 + Math.floor(r() * 3), cx = edge + 2 + r() * 9, cz = r() * FQ;
       for (let i = 0; i < n; i++) { const ax = cx + (r() - .5) * 2.6, dz = cz + (r() - .5) * 2.6, sc = .2 + r() * .2; if (open(ax - 1, dz) && open(ax + 1, dz)) F.shrub(s * ax, -dz, sc, i % 3, gy(ax, dz)); }
@@ -597,8 +599,8 @@ function floraAt(q) {
       if (b.b.length !== 7 || b.rot !== 0 || b.near < edge + 1.2 || b.near > edge + 17) continue;
       for (let dz = .6 + r(); dz < FQ; dz += 1.3 + r() * 1.2) { const off = Math.abs(dw + dz - b.d), sc = .2 + r() * .13, kk = Math.floor(r() * 3), skip = r() < .3; if (off < b.half - .6 && off > 3.2 && !skip) F.shrub(s * (b.near - .75), -dz, sc, kk); }
     }
-    if (r() < .35) for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) F.tuft(s > 0 ? 4.47 : -13.47, .01, -r() * FQ, .26 + r() * .16, .14 + r() * .16, r() < .4 ? 7 : Math.floor(r() * 4), [.8, .8, .7], r() * 3.14, 0);   // in the gutter
-    if (r() < .3) for (let i = 0, n = 1 + Math.floor(r() * 2); i < n; i++) F.tuft(s * (edge - .12 - r() * .3), .16, -r() * FQ, .26 + r() * .16, .14 + r() * .18, Math.floor(r() * 4), [.8, .82, .7], r() * 3.14, 0);   // in the cracks at the back of the pavement
+    if (r() < .35) for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) F.tuft(s > 0 ? 4.47 : -13.47, .01, -r() * FQ, .26 + r() * .16, .14 + r() * .16, r() < .4 ? 7 : Math.floor(r() * 4), [.52, .78, .4], r() * 3.14, 0);   // in the gutter
+    if (r() < .3) for (let i = 0, n = 1 + Math.floor(r() * 2); i < n; i++) F.tuft(s * (edge - .12 - r() * .3), .16, -r() * FQ, .26 + r() * .16, .14 + r() * .18, Math.floor(r() * 4), [.46, .8, .36], r() * 3.14, 0);   // in the cracks at the back of the pavement
     if (r() < .3) F.litter(s > 0 ? 7 + r() * 3.4 : -14.2 - r() * 5.2, .172, -r() * FQ, 2.2 + r() * 1.6, r() * 3.14);   // leaves blown into a drift
     const g = F.done(); if (g) place(g, dist - d0);
   }
@@ -2813,7 +2815,7 @@ Promise.all(loads).then(async () => {
   Promise.all(LOBBY_N.map(n => gltfBin(VEH(n) + '.glb', true).then(g => [n, { scene: g.scene, tex: LOBBY_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }], e => console.warn(n, e))))
     .then(r => LB.setModels(Object.fromEntries(r.filter(Boolean))));
   ACT.initPeople();
-  CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
+  CITY.setModels({ planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
   // the shared scooters parked along the walk are the rider's own model (its one mesh), drawn many at once with the furniture
   CITY.setProps({ ...AS.props, ...AS.scooter && { kick: { scene: AS.scooter.gltf.scene, tex: { map: AS.scooter.map, normalMap: AS.scooter.normalMap, roughnessMap: AS.scooter.roughnessMap } } } }, MOB);
   if (AS.tufts) CITY.setTufts(...AS.tufts);
