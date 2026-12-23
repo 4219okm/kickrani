@@ -1513,7 +1513,7 @@ function updateCrash(rdt) {
   if (low < P.gy) { g.position.y += P.gy - low; if (c.vy < 0) c.vy = 0; }
   const r = rider.root; r.position.z += c.sv * dt; c.sv *= 1 - Math.min(1, 2.2 * dt);
   r.position.y += (P.gy - r.position.y) * Math.min(1, dt * 8); r.rotation.x *= 1 - Math.min(1, dt * 6);
-  r.rotation.z += (c.side * 1.45 - r.rotation.z) * Math.min(1, dt * 5);
+  r.rotation.z += ((c.soft ? -c.side : c.side) * 1.45 - r.rotation.z) * Math.min(1, dt * 5);   // (beside someone on foot: away from their legs too)
   return dt;
 }
 function crash(r, o, last_) {   // last_: the end of the ride, whatever the battery holds

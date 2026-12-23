@@ -21,6 +21,15 @@ test('crashSomersault: the rider flies forward and turns over once', () => withG
   assert.ok(top > r.gy + 2, 'into the air: ' + top);
   assert.ok(last.y < r.gy + .6, 'ends on the ground: ' + last.y);
 }));
+test('crashIntoPerson: no somersault over someone on foot: the rider tips over to the free side, never head down, and ends beside them', () => withGame(async p => {
+  const r = await p.evaluate(() => [.2, -.35].map(dx => {
+    const K = __K, P = K.P, v = new K.THREE.Vector3(); K.start(); K.clearAhead(); K.sim(.5, 1 / 60); const g = new K.THREE.Object3D(); g.position.set(P.x + dx, P.gy, -.6); K.crash('shopper', { g, t: 'pwalk', why: 'shopper' });
+    let low = 9, near = 9; const at = n => K.rider.b[n].getWorldPosition(v).clone();
+    for (let i = 0; i < 150; i++) { K.crashStep(1 / 60); K.rider.model.updateMatrixWorld(true); const h = at('Head'), f = at('LeftFoot'); low = Math.min(low, h.y - f.y); near = Math.min(near, Math.hypot(h.x - g.position.x, h.z - g.position.z)); }
+    return { low: +low.toFixed(2), near: +near.toFixed(2), side: Math.sign(at('Head').x - g.position.x) === -Math.sign(dx) };
+  }));
+  for (const o of r) { assert.ok(o.low > -.4, 'head down ' + JSON.stringify(r)); assert.ok(o.near > .3, 'its head by them ' + JSON.stringify(r)); assert.ok(o.side, JSON.stringify(r)); }
+}));
 test('crashSlowMotion: the first part of the flight runs slower than real time', () => withGame(async p => {
   const r = await crashAndFly(p);
   const early = r.out[29];   // half a second as the player sees it
