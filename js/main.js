@@ -2057,6 +2057,10 @@ const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 
 const _up = new THREE.Vector3(0, 1, 0);
 // daylight against shade: how strong the sun, what the sky gives, the exposure. A street in the sun is lit by the sun: with the ambient
 // light this high before, no shadow showed on the ground and everything looked printed on card
+// three.js lights every material with the scene's environment at one strength and passes over the material's own envMapIntensity. Here glass
+// that asks for more of it gets it (and what asks for none, none); the duller ones were painted without and stay as they are
+const ENVB = { v: 1 };
+THREE.MeshStandardMaterial.prototype.onBeforeRender = function (r, sc) { if (sc === scene) { const k = this.envMapIntensity; sc.environmentIntensity = ENVB.v * (k > 1 || k === 0 ? k : 1); } };
 const LK = { sun: 1.8, hemi: 1.3, env: 1.3, expo: .93, lift: .82 };
 function updateLook(dt, rdt) {
   const ds = dayState(dist), sp = ds.sky;
@@ -2098,7 +2102,7 @@ function updateLook(dt, rdt) {
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
-  scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6));
+  scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
@@ -2783,7 +2787,7 @@ function drawFrame(dt, rdt) {
 
 /* ================= boot ================= */
 CITY.initCity(R.capabilities.getMaxAnisotropy());
-CITY.C.tuft.onBeforeRender = r => POST.holdDepth(r);   // the occlusion is drawn from the depth before the grass cards (gfx.js)
+CITY.C.tuft.onBeforeRender = function (r, sc) { POST.holdDepth(r); THREE.MeshStandardMaterial.prototype.onBeforeRender.call(this, r, sc); };   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
 const n0G = scene.children.length; buildGround(); ROAD.init({ scene, from: n0G, mob: MOB, asphalt, blocks, uneven: GFX.uneven, road: roadMat, walk: walkMat }); const pgGround = scene.children.slice(n0G);   // the 판교 street's ground: hidden on the trail
