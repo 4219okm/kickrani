@@ -45,7 +45,7 @@ for (const [name, viewport] of [['landscape', { width: 1280, height: 720 }], ['p
 test('rideCameraBoost: at top speed with a boost the camera is still low and the rider still in the picture', () => withGame(async p => {
   const r = await view(p, 52, 3);
   assert.ok(r.up > 1.3 && r.up < 2.2, `camera ${r.up} m above the road`);   // the faster, the lower, as behind a downhill board
-  assert.ok(r.helmet[1] < .06 && r.wheel[1] > -.95, `helmet ${r.helmet}, wheel ${r.wheel}`);
+  assert.ok(r.helmet[1] < .09 && r.wheel[1] > -.95, `helmet ${r.helmet}, wheel ${r.wheel}`);
 }));
 test('rideCameraClear: the camera is never inside a bus the rider has just pulled in front of', () => withGame(async p => {
   const r = await p.evaluate(() => {

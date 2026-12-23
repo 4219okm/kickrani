@@ -2039,7 +2039,7 @@ function stepIn(dt) {
   if (!self && !P.walk) targetVx *= clamp(speed / 8, .2, 1);   // hardly rolling, hardly steering
   // a bend carries the rider outward: it has to be ridden; a square corner is slid round, held into it (js/slide.js)
   { const kb = bends() && CO.roomsOn() ? bends().curve(dist) : 0, e = SL.step(dt, { k: kb, want: targetVx, v: speed, ground: !P.air && !P.walk && !fell && !RD.rail, self });
-    if (!self && !P.walk && !P.air && !fell) targetVx -= outward(P.bend, !!cornerOf(kb)); speed -= SL.drag * dt; if (e) slidOut(e); slideFx(dt); }
+    if (!self && !P.walk && !P.air && !fell) targetVx -= outward(P.bend, !!cornerOf(kb)) * (first ? .3 : 1); speed -= SL.drag * dt; if (e) slidOut(e); slideFx(dt); }
   if (!self && !P.walk && !fell) { const u = P.x - cx, s = u < 0 ? -1 : 1; if (input !== s && !(touch && touch.steerX !== undefined && touch.steerX * s > hw)) targetVx -= s * kerbBack(hw - Math.abs(u)); }   // let go at the kerb, it lets the wheel off again
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
@@ -2621,7 +2621,7 @@ function updateCamera(dt, rdt) {
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
   // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
   const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
-  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3 - slideK * .3 + Math.min(0, AIRC.v[1]) * .5, camGY + CAM_H + AIRC.v[1] - (sp * .56 + bo * .1 + slideK * .42) * CALM + climb + P.y * .27), back);   // the faster, the lower: the road comes up under the lens
+  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3 - slideK * .3 + Math.min(0, AIRC.v[1]) * .5, camGY + CAM_H + AIRC.v[1] - (sp * .5 + bo * .1 + slideK * .42) * CALM + climb + P.y * .27), back);   // the faster, the lower: the road comes up under the lens
   const far = BEND.put(0, 0, -26 - sp * 4), look = camLook.set(ax + u * .85 + P.vx * .1 + far.x * .85, camGY * .3 + ay * .7 + 1.05 + P.y * .46 + far.y * .7, far.z);
   if (airK > .01 || railK > .01) {   // up there the rider stands against the sky; along a rail the camera swings out over the side the rail is not on
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
@@ -2672,7 +2672,7 @@ function updateCamera(dt, rdt) {
   if (camCarry.on && P.fall) { camCarry.v = clamp((camCarry.on - speed) * .75, 0, 17); camCarry.on = 0; } camCarry.x += camCarry.v * dt; camCarry.v *= Math.exp(-dt * 8); camCarry.x *= Math.exp(-dt * 1.6); if (play) cam.position.z -= Math.min(2.1, camCarry.x);
   if (play) { cam.position.x += clamp(FEEL.x.x, -.35, .35); cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
   let hold = 0;   // however far the way swings aside, the rider never nears the edge of the picture: the camera turns after them
-  if (play && camIntro >= CAM_IN) { const to = Math.atan2(look.x - cam.position.x, cam.position.z - viewZ - look.z) - camYaw, r = Math.atan2(P.x - cam.position.x, cam.position.z - viewZ), m = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * .6); hold = Math.max(0, r - to - m) + Math.min(0, r - to + m); }
+  if (play && camIntro >= CAM_IN) { const to = Math.atan2(look.x - cam.position.x, cam.position.z - viewZ - look.z) - camYaw, r = Math.atan2(P.x - cam.position.x, cam.position.z - viewZ), m = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (cam.aspect < 1 ? .5 : .6)); hold = Math.max(0, r - to - m) + Math.min(0, r - to + m); }
   cam.rotateY(camYaw - hold); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0) + fallK * fallSide * .157 * CALM); if (play) nearFade(); else if (mode === 'over') endFade();
   shake = Math.max(0, shake - rdt * 1.6);
 }
