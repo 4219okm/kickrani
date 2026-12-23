@@ -2637,7 +2637,7 @@ function endFade() {
   const c = cam.position, rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0;
   for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len) continue; if (Math.abs(g.position.z - rz) > 16 && Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; } fadeCar(o, clamp((sightGap(o, c, rx, rz) - .3) / 1.2, 0, 1)); }
 }
-let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0, camOff = 0, camHold = 0, camHoldV = 0;
+let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0, camOff = 0, camHold = 0, camHoldV = 0, camLead = 0, holdWas = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
@@ -2711,7 +2711,8 @@ function updateCamera(dt, rdt) {
   if (play) { cam.position.x += clamp(FEEL.x.x, -.35, .35); cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
   let hold = 0;   // however far the way swings aside, the rider never nears the edge of the picture: the camera turns after them
   if (play && camIntro >= CAM_IN) { const to = Math.atan2(look.x - cam.position.x, cam.position.z - viewZ - look.z) - camYaw, r = Math.atan2(P.x - cam.position.x, cam.position.z - viewZ), m = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (cam.aspect < 1 ? .5 : .6)); hold = Math.max(0, r - to - m) + Math.min(0, r - to + m); }
-  { const w = 22, t = Math.min(rdt, .03); if (play) { camHoldV += clamp(w * w * (hold - camHold) - 2 * w * camHoldV, -40, 40) * t; camHold += camHoldV * t; } else camHold = camHoldV = 0; }   // it sets in and lets go like a hand on the camera: its turning gathers and dies away, it does not stop dead
+  { const w = 22, t = Math.min(rdt, .03); if (rdt > 0) { camLead += ((hold - holdWas) / rdt - camLead) * k(18); holdWas = hold; }
+    if (play) { camHoldV += clamp(w * w * (hold + clamp(camLead * .08, -.2, .2) - camHold) - 2 * w * camHoldV, -40, 40) * t; camHold += camHoldV * t; } else camHold = camHoldV = camLead = holdWas = 0; }   // it sets in and lets go like a hand on the camera: its turning gathers and dies away, it does not stop dead
   cam.rotateY(camYaw - camHold); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0) + fallK * fallSide * .157 * CALM); if (play) nearFade(); else if (mode === 'over') endFade();
   shake = Math.max(0, shake - rdt * 1.6);
 }
