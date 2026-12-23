@@ -67,3 +67,38 @@ test('rideTouch: the scooter goes to where the finger points and settles there',
   });
   assert.ok(Math.abs(r.end - 2) < .05, `2 m to the right: ended ${r.end}`); assert.ok(r.top < 2.12, `overshoot ${r.top}`); assert.ok(r.at < 45, `there after ${r.at} frames`);
 }));
+// a finger on the picture: ev(type, x, y, id); step(n, each) rides n frames on an empty street
+const hands = p => p.evaluate(() => {
+  const K = __K, h = document.getElementById('hud'); h.setPointerCapture = () => {}; window.__god = 1;
+  window.fresh = () => { K.start(1000); K.setAuto(false); K.clearAhead(); K.sim(1); K.clearAhead(); K.P.inv = 99; window.b = document.getElementById('box').clientWidth; return K.P.x - K.P.cx; };
+  window.ev = (t, x, y = 400, id = 1) => h.dispatchEvent(new PointerEvent('pointer' + t, { pointerId: id, clientX: x, clientY: y, bubbles: true }));
+  window.step = (n, each) => { for (let i = 0; i < n; i++) { K.P.inv = 99; K.clearAhead(); K.sim(1 / 60); if (each) each(i); } return K.P.x - K.P.cx; };
+});
+const sleep = ms => `new Promise(r => setTimeout(r, ${ms}))`;
+test('rideSwipeKept: a lifted swipe is ridden to its end, whether the finger lay still first or another one is set down', () => withGame(async p => {
+  await hands(p);
+  const r = await p.evaluate(async sleep => {
+    const swipe = () => { ev('down', b / 2); for (let i = 1; i <= 5; i++) { ev('move', b / 2 + b * .2 * i / 5); step(1); } };
+    let x0 = fresh(); swipe(); await eval(sleep); ev('up', b * .7); const rest = step(60) - x0;
+    x0 = fresh(); swipe(); ev('up', b * .7); step(3); ev('down', b * .8, 400, 2); step(6); ev('up', b * .8, 400, 2); const second = step(60) - x0;
+    return { rest, second };
+  }, sleep(130));
+  assert.ok(Math.abs(r.rest - 2) < .12, 'the finger lay still before it was lifted: ' + r.rest); assert.ok(Math.abs(r.second - 2) < .12, 'a second finger: ' + r.second);
+}));
+test('rideAirFlick: a trick flicked sideways in the air leaves the steering where it was', () => withGame(async p => {
+  await hands(p);
+  const r = await p.evaluate(async sleep => {
+    const K = __K, P = K.P, x0 = fresh(); ev('down', b / 2); for (let i = 1; i <= 5; i++) ev('move', b / 2 + b * .15 * i / 5);
+    P.vy = 13; P.y = .01; P.air = true; P.jumps = 1; K.RD.air = 0; K.RD.big = 1; step(6); await eval(sleep);
+    for (let i = 1; i <= 5; i++) ev('move', b * .65 - b * .3 * i / 5); const trick = K.MV.now; step(120); const x = P.x - P.cx - x0; ev('up', b * .35); return { trick, x };
+  }, sleep(180));
+  assert.ok(r.trick, 'the flick is a trick'); assert.ok(Math.abs(r.x - 1.5) < .15, 'where the finger had steered it before, 1.5 m: ' + r.x);
+}));
+test('rideJumpSoon: a jump pressed just before the wheels are down is jumped as they touch', () => withGame(async p => {
+  await hands(p);
+  const r = await p.evaluate(() => {
+    const K = __K, P = K.P, go = at => { fresh(); K.jump(); step(4); K.jump(); let n = 0; while (P.air && !(P.vy < 0 && P.y < -P.vy * at) && n++ < 200) step(1); K.jump(); let up = 0; step(20, () => { up = Math.max(up, P.vy); }); return up; };
+    return { soon: go(.07), early: go(.3) };
+  });
+  assert.ok(r.soon > 3, '70 ms before: ' + r.soon);
+}));

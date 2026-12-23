@@ -92,6 +92,15 @@ test('rideCameraSmooth: squeezing past a bus the camera eases aside, it does not
   assert.ok(r.step < .2, `the camera moved ${r.step} m sideways in one frame`);
   assert.ok(r.min > 1.5, `and stayed ${r.min} m from the middle of the bus`);
 }));
+test('rideCameraOverRamp: riding by close beside the big ramp on the square, the camera goes over its boards with room, not a hand above them', () => withGame(async p => {
+  const r = await p.evaluate(() => {
+    const K = __K, P = K.P, D = K.CO.S(74); window.__god = 1; K.tut.rides = 5; K.setAuto(false); K.start(D - 45); K.settle(); for (let i = 0; i < 200; i++) K.camStep(1 / 60); let low = 9, step = 0, last = null, n = 0, up = 0;
+    for (let i = 0; i < 60 * 3; i++) { P.x = K.CO.px(K.st.dist) + 1.4; P.vx = 0; K.sim(1 / 60); K.camStep(1 / 60); const o = K.dynList.find(q => q.r && Math.abs(q.g.position.z) < 30); if (!o) continue; if (P.air || K.RD.ramp) up = 1;
+      const c = K.cam.position, u = c.z - o.g.position.z; if (last !== null) step = Math.max(step, Math.abs(c.y - last)); last = c.y; if (u < 0 || u > o.r.len || Math.abs(c.x - o.x) > o.r.half + .4) continue; n++; low = Math.min(low, c.y - P.gy - o.r.h * (1 - u / o.r.len)); }
+    return { low, step, n, up };
+  });
+  const all = JSON.stringify(r); assert.ok(r.n > 5 && !r.up, 'by it, with the camera over it ' + all); assert.ok(r.low > .7, 'over the boards ' + all); assert.ok(r.step < .12, 'and smoothly ' + all);
+}, { viewport: { width: 390, height: 844 } }));
 test('rideCameraTurn: where the way swings into the store door the rider stays in the picture on a phone', () => withGame(async p => {
   const r = await p.evaluate(() => {
     const K = __K, P = K.P, v = new K.THREE.Vector3(); window.__god = 1; K.seed(2); K.setAuto(true); K.start(0); K.set({ dist: K.CO.LOOP + 482 });

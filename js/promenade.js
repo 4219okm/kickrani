@@ -278,7 +278,7 @@ const LINES = [() => -wallX, () => -8.2, () => -7.9, () => -5.35, () => -5.05, (
   d => stream(d) - (HW + KERB) * stretch(d), d => stream(d) - HW * stretch(d), d => stream(d) + HW * stretch(d), d => stream(d) + (HW + KERB) * stretch(d)];
 function zone(x, d) {
   const p = px(d), s = stream(d), k = stretch(d), wet = d > S0 && d < S1, q = Math.abs(x - p), e = Math.abs(x - s) / k;
-  if (q < 3.5 && bridgeAt(d)) return 'deck'; if (wet && e < HW) return null; if (wet && e < HW + KERB) return 'kerb';
+  if (q < HWAY && bridgeAt(d)) return 'deck'; if (wet && e < HW) return null; if (wet && e < HW + KERB) return 'kerb';
   if (q < HWAY) return 'path'; if (q < 3.5) return 'char';
   const left = CO.cafeRight(d) > .5;   // the side with the lawns: over the stream
   if (left && x < p) { if (wet && x > s) return 'sett'; return x > -5.05 ? 'sett' : x > -5.35 || x < -7.9 && x > -8.2 ? 'char' : x > -7.9 ? 'walk' : 'weave'; }
@@ -323,9 +323,9 @@ function paving(T, a, b) {
   // the stream's two ends: a block of granite across it, the water coming out from under it
   for (const [v, s] of [[S0, 1], [S1, -1]]) if (v >= a && v < b) { const x = stream(v), y = Y; K.box(x - 1.25, x + 1.25, BED, y + .34, z(v) - .3, z(v) + .3, G.GRAIN, COL.kerb, 'FBRLT'); K.box(x - .5, x + .5, y - .12, y - .04, s > 0 ? z(v) - .5 : z(v) + .3, s > 0 ? z(v) - .3 : z(v) + .5, G.GRAIN, COL.kerbDark, 'FBRLT'); }
   // the bridges' low edge beams
-  for (const [p, q] of TURNS) { const d0 = p - 1.2, d1 = q + 1.2; if (d0 > b || d1 < a) continue; for (const s of [-1, 1]) for (let d = Math.max(a, d0); d < Math.min(b, d1) - .01; d += 1) { const e = Math.min(d + 1, d1, b), xa = px(d) + s * 3.56, xb = px(e) + s * 3.56, w = .15, y = Y + .2;
+  for (const [p, q] of TURNS) { const d0 = p - 1.2, d1 = q + 1.2; if (d0 > b || d1 < a) continue; for (const s of [-1, 1]) for (let d = Math.max(a, d0); d < Math.min(b, d1) - .01; d += 1) { const e = Math.min(d + 1, d1, b), xa = px(d) + s * 3.35, xb = px(e) + s * 3.35, w = .15, y = Y + .2;
       K.quad([xa - w, y, z(d)], [xa + w, y, z(d)], [xb + w, y, z(e)], [xb - w, y, z(e)], G.PLANK, COL.beam); K.quad([xa + w, y - .5, z(d)], [xb + w, y - .5, z(e)], [xb + w, y, z(e)], [xa + w, y, z(d)], G.PLANK, mul(COL.beam, .8)); K.quad([xb - w, y - .5, z(e)], [xa - w, y - .5, z(d)], [xa - w, y, z(d)], [xb - w, y, z(e)], G.PLANK, mul(COL.beam, .8));
-      if (d === Math.max(a, d0) || e === d1) { const dd = d === Math.max(a, d0) ? d : e, xx = px(dd) + s * 3.56; K.quad([xx - w, y - .3, z(dd)], [xx + w, y - .3, z(dd)], [xx + w, y, z(dd)], [xx - w, y, z(dd)], G.PLANK, COL.beam); K.quad([xx + w, y - .3, z(dd)], [xx - w, y - .3, z(dd)], [xx - w, y, z(dd)], [xx + w, y, z(dd)], G.PLANK, COL.beam); } } }
+      if (d === Math.max(a, d0) || e === d1) { const dd = d === Math.max(a, d0) ? d : e, xx = px(dd) + s * 3.35; K.quad([xx - w, y - .3, z(dd)], [xx + w, y - .3, z(dd)], [xx + w, y, z(dd)], [xx - w, y, z(dd)], G.PLANK, COL.beam); K.quad([xx + w, y - .3, z(dd)], [xx - w, y - .3, z(dd)], [xx - w, y, z(dd)], [xx + w, y, z(dd)], G.PLANK, COL.beam); } } }
 }
 // a lawn island with its granite kerb, between two edges that follow the stream; humped a little
 function island(T, d0, d1, xa, xb) {
