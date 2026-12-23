@@ -12,6 +12,9 @@ let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {}, FOL
 /* People modelled outside the game the way the rider is (tools/character): file name -> [the kind of person they stand in for,
    how tall they are meant to stand, m]. Where a kind has some, most people of that kind are drawn from them; the rest are still
    drawn up in code, which keeps the street varied */
+// the pictures of the people are painted louder than cloth is: what is very colourful is brought nearer to grey (skin and hair stay)
+export const CALM = `{ vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( c, vec3( y ) * vec3( 1., 1., 1.04 ), .5 * smoothstep( .55, .95, sat ) * step( c.r * 1.05, c.b ) ); }`;
+const calm = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + CALM); }; m.customProgramCacheKey = () => 'folk'; };
 export const FOLK_SET = { office_m: ['office', 1.76], office_f: ['office', 1.63], casual_m: ['casual', 1.75], casual_f: ['casual', 1.62], elder_f: ['park', 1.55], jog_m: ['jog', 1.76], jog_f: ['jog', 1.65], elder_m: ['park', 1.68], office_m2: ['office', 1.78], office_f2: ['office', 1.65], casual_m2: ['casual', 1.76], casual_f2: ['casual', 1.64], delivery_m: ['delivery', 1.80], staff_f: ['staff', 1.63], staff_m: ['staff', 1.75], delivery_m2: ['delivery', 1.78] };
 // how many of a kind are modelled people: more of them the more models the kind has to choose from (one .7, two .85, three or more .92)
 const FOLK_SHARE = n => Math.min(.92, .55 + .15 * n), FR = TX.rng(5150);   // its own dice: the course's (Math.random) stay as they were
@@ -25,7 +28,7 @@ const bump = (v, c, w) => Math.max(0, 1 - ((v - c) / w) ** 2);
 
 export function initPeople(rig, hero, folk = {}) {
   SRC = rig; HERO = modelled(hero); if (HERO) dressable(HERO);
-  for (const n in FOLK_SET) { const f = modelled(folk[n]); if (!f) continue; const [kind, h] = FOLK_SET[n]; f.tall = h / f.dim.height; f.name = n; (FOLK[kind] = FOLK[kind] || []).push(f); }
+  for (const n in FOLK_SET) { const f = modelled(folk[n]); if (!f) continue; const [kind, h] = FOLK_SET[n]; calm(f.mat); f.tall = h / f.dim.height; f.name = n; (FOLK[kind] = FOLK[kind] || []).push(f); }
   const r = cloneRig(); r.root.updateMatrixWorld(true);
   for (const n of KEEP) { J[n] = r.b[n].getWorldPosition(new THREE.Vector3()); INV.push(r.b[n].matrixWorld.clone().invert()); }
   MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0, envMapIntensity: .5 });
