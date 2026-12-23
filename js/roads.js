@@ -468,7 +468,8 @@ const fput = (p, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { if (p.n >= p.m.instan
 // how far along its stretch a place is, and the stretch's length (null between stretches)
 function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of STRETCH) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
 export function flow(dist, dt, busy, shade) {
-  if (!O || !on() || !built || !SHAPES.length) return; if (!FP) flowBuild(); ft += dt; const list = [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]; for (const p of list) p.n = 0;
+  if (!O || !on()) { if (FP) for (const p of [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]) { p.n = p.m.count = 0; p.m.visible = false; } return; }   // off the loop (the river zone): the last picture's cars must not ride along on the lawn
+  if (!built || !SHAPES.length) return; if (!FP) flowBuild(); ft += dt; const list = [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]; for (const p of list) p.n = 0;
   const far = O.mob ? 190 : 300, near = O.mob ? 42 : 80;
   if (!busy) for (let q = 0; q < 3; q++) { const V = FV[q]; for (let k = Math.floor((dist - 24 + V * ft) / FS); ; k++) {
     let d = k * FS + jit(q, k) - V * ft; if (d > dist + far) break; if (h01(k * 7 + q * 57 + 3) > .66 || TAKEN.has(q + ':' + k)) continue; const e = stretchAt(d); if (!e) continue;
