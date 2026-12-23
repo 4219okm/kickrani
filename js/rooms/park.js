@@ -12,7 +12,7 @@ import { birdGeo } from '../streamside.js';
 import * as GR from './greens.js';
 const { G, W, HC, hex, mul, LAMP, SIGN } = KIT, { lerp, sm, clamp, noise, blend, steps, TAU } = GR, R = ROOMS.find(r => r.id === 'park'), LEN = 450;
 const L0 = [], X = u => lineAt(R, clamp(u, 0, LEN), L0)[0], Y = u => lineAt(R, clamp(u, 0, LEN), L0)[1], HWAY = u => lineAt(R, clamp(u, 0, LEN), L0)[2];
-const C = { lawn: hex('#7f9c46'), lawn2: hex('#5f8238'), dry: hex('#a39a5c'), dirt: hex('#a88c68'), dirt2: hex('#8b7152'), track: hex('#a5513c'), track2: hex('#94452f'), line: hex('#e4dfd2'), kerb: hex('#a9a69c'), sand: hex('#c2ab84'), bed: hex('#54513a'), plank: hex('#9a7a58'), plank2: hex('#7d6248'), beam: hex('#5f4a37'), rope: hex('#cdbd98'), lacquer: hex('#9b3527'), green: hex('#2f6e5c'), tile: hex('#4d555b'), granite: hex('#aeaaa0'), asph: hex('#6a6a6c'), slab: hex('#a59a8b'), iron: hex('#2e3336') };
+const C = { lawn: hex('#7f9c46'), lawn2: hex('#5f8238'), dry: hex('#a39a5c'), dirt: hex('#a88c68'), dirt2: hex('#8b7152'), track: hex('#8d5a49'), side: hex('#a8987c'), line: hex('#e4dfd2'), kerb: hex('#a9a69c'), sand: hex('#c2ab84'), bed: hex('#54513a'), plank: hex('#9a7a58'), plank2: hex('#7d6248'), beam: hex('#5f4a37'), rope: hex('#cdbd98'), lacquer: hex('#9b3527'), green: hex('#2f6e5c'), tile: hex('#4d555b'), granite: hex('#aeaaa0'), asph: hex('#6a6a6c'), slab: hex('#b09c82'), iron: hex('#2e3336') };
 const WY = -.1;   // the pond's water
 
 /* ---------- the land ---------- */
@@ -33,9 +33,10 @@ const NET = [-78, -58, -44, -35, -28, -22.5, -18, -14.5, -12, -10, -8.4, -7];
 function lawns(P, a, b) {
   const K = P.K, xs = [...NET, u => X(u) - HWAY(u) - .4, u => X(u) - HWAY(u) * .5, u => X(u), u => X(u) + HWAY(u) * .5, u => X(u) + HWAY(u) + .4, ...NET.map(v => -v).reverse()];
   const col = (x, u, y) => { const n = noise(x * .13, u * .13), m = noise(x * .045 + 9, u * .045), a = Math.abs(x - X(u)), w = wetness(x, u); let c = blend(C.lawn, C.lawn2, clamp(n * .8 + m * .5 - .15, 0, 1)); if (m > .62) c = blend(c, C.dry, (m - .62) * 1.6);
-    if (u < 116) c = blend(blend(C.dirt, C.dirt2, n), c, sm((a - 1.1 - n * .9) / 1.9)); if (w > -1) c = blend(c, C.bed, sm((w + 1) / 1.1)); return mul(c, .86 + .28 * noise(x * .5, u * .5)); };
+    if (u < 118) c = blend(mul(C.dry, .9), c, sm((a - 1.8) / 1.6)); if (w > -1) c = blend(c, C.bed, sm((w + 1) / 1.1)); return mul(c, .86 + .28 * noise(x * .5, u * .5)); };
   // the land; the track, the deck and the paths lie on it
-  GR.land(P, K, steps(a, b, 2.5), xs, { y: ground, col, lay: (x, u) => { const q = Math.abs(x - X(u)), w = wetness(x, u); if (w > 1.5) return null; if (over(u) && q < HWAY(u) + .4) return null; if (q < HWAY(u) + .4) { if (u > 116 && u < 204 || u > 280) return null; return q < HWAY(u) * .5 ? G.GRAIN : G.GRASS; } return G.GRASS; } });
+  GR.land(P, K, steps(a, b, 2.5), xs, { y: ground, col, lay: (x, u) => { const q = Math.abs(x - X(u)), w = wetness(x, u); if (w > 1.5) return null; if (over(u) && q < HWAY(u) + .4) return null; if (q < HWAY(u) + .4) { if (u > 116 && u < 204 || u > 280) return null; } return G.GRASS; } });
+  if (a < 116) { const us = steps(a, b, 2.5).filter(u => u > 5 && u <= 116.1), L = [u => X(u) - HWAY(u) - .4, u => X(u) - HWAY(u) * .5, u => X(u), u => X(u) + HWAY(u) * .5, u => X(u) + HWAY(u) + .4]; GR.strip(P, GR.trail('park', '#b39670', '#6f573c'), us, L, ground, 7); }
   if (b > 108 && a < 326) GR.pond(P, steps(Math.max(a, 108), Math.min(b, 326), 3), [-52, -44, -36, -28, -22, -17, -13, -10, -7.6, -5.6, -3.4, 0, 3.4, 5.6, 8, 11, 15, 20, 26, 33], WY, (x, u) => wetness(x, u) > -2.6);
 }
 /* ---------- small things of a park ---------- */
@@ -62,8 +63,8 @@ const tulip = ['#c4342c', '#e0a52a', '#d8602e', '#c65a86', '#e6dccb'].map(v => h
 function tulips(P, x0, x1, u0, u1, yf, n) { const { D } = P, r = P.r; for (let i = 0; i < n; i++) { const x = lerp(x0, x1, r()), u = lerp(u0, u1, r()), y = yf(x, u), h = .3 + r() * .14, z = P.z(u), c = tulip[Math.floor(noise(x * .6 + 3, u * .25) * 4.99)]; D.rod([x, y, z], [x, y + h, z], .008, W.PLAIN, hex('#5d8a3a'), 3); D.rod([x, y + h - .02, z], [x, y + h + .07, z], .03, W.PLAIN, mul(c, .8 + r() * .4), 5, .042); D.quad([x - .07, y, z + .02], [x + .02, y, z + .02], [x + .05, y + h * .7, z + .02], [x + .03, y + h * .7, z + .02], W.PLAIN, hex('#4f7f38')); } }
 const weeds = (F, P, a, b, n, o = {}) => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, r()), s = r() < .5 ? -1 : 1, q = HWAY(u) + (o.in ?? .5) + r() * r() * (o.w || 7), x = X(u) + s * q; if (wetness(x, u) > -.9 || over(u) && q < HWAY(u) + 1) continue; const t = .7 + r() * .4, fl = r() < (o.fl ?? .16); F.tuft(x, ground(x, u) - .02, P.z(u), .4 + r() * .5, (o.h || .3) * (.7 + r() * .8), fl ? 4 + Math.floor(r() * 2) : Math.floor(r() * 4), fl ? [t, t, t] : [t * .82, t, t * .46], r() * 3.14, (r() - .5) * .16); } };
 // reeds out of the water beside the deck
-const reeds = (F, P, a, b, n, x0, w, h) => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, r()), s = r() < .5 ? -1 : 1, x = X(u) + s * (x0(u) + r() * r() * w), q = wetness(x, u); if (q < -.4) continue; const t = .62 + r() * .4, dry = r() < .22; F.tuft(x, WY - .1, P.z(u), .7 + r() * .6, h * (.72 + r() * .6), dry ? 6 : Math.floor(r() * 4), dry ? [t, t * .95, t * .74] : [t * .66, t * .9, t * .4], r() * 3.14, (r() - .5) * .25); } };
-const shoreReeds = (F, P, a, b, n) => { const r = P.r; for (let i = 0; i < n * 3; i++) { const u = lerp(a, b, r()), x = -46 + r() * 78, q = wetness(x, u); if (q < -.8 || q > 1.8 || Math.abs(x - X(u)) < HWAY(u) + 1.2 || noise(x * .2, u * .2 + 4) < .42) continue; const t = .6 + r() * .4; F.tuft(x, WY - .1, P.z(u), .8 + r() * .7, 1 + r() * .9, r() < .2 ? 6 : Math.floor(r() * 4), [t * .68, t * .9, t * .42], r() * 3.14, (r() - .5) * .25); } };
+const reeds = (F, P, a, b, n, x0, w, h) => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, r()), s = r() < .5 ? -1 : 1, x = X(u) + s * (x0(u) + r() * r() * w), q = wetness(x, u); if (q < -.4) continue; const t = .62 + r() * .4, dry = r() < .22; const H = h * (.5 + r() * .62); F.tuft(x, WY - .1, P.z(u), H * (.75 + r() * .4), H, dry ? 6 : Math.floor(r() * 4), dry ? [t, t * .95, t * .74] : [t * .66, t * .9, t * .4], r() * 3.14, (r() - .5) * .25); } };
+const shoreReeds = (F, P, a, b, n) => { const r = P.r; for (let i = 0; i < n * 3; i++) { const u = lerp(a, b, r()), x = -46 + r() * 78, q = wetness(x, u); if (q < -.9 || q > 1.5 || Math.abs(x - X(u)) < HWAY(u) + 1.2 || noise(x * .16, u * .16 + 4) < .55) continue; const t = .6 + r() * .4, H = .7 + r() * 1; F.tuft(x, WY - .1, P.z(u), H * (.8 + r() * .5), H, r() < .2 ? 6 : Math.floor(r() * 4), [t * .68, t * .9, t * .42], r() * 3.14, (r() - .5) * .25); } };
 // lily pads in rafts, here and there one in flower
 function lilies(P, a, b, n) {
   const r = P.r, L = []; for (let k = 0; k < n; k++) { const cu = lerp(a, b, r()), cx = (r() < .5 ? -1 : 1) * (HWAY(cu) + 1.6 + r() * 9); for (let i = 0, m = 6 + r() * 9; i < m; i++) { const t = r() * TAU, q = Math.sqrt(r()) * 1.9, x = cx + Math.cos(t) * q, u = cu + Math.sin(t) * q * 1.3; if (wetness(x, u) > .3 && Math.abs(x - X(u)) > HWAY(u) + .7) L.push([x, u, .55 + r() * .7, r() * 6.28, r()]); } }
@@ -104,7 +105,7 @@ function leapOff(P) {
   // the hill's top: a great old tree on the right, a swing seat under it; tents in the grass, somebody's kite
   GR.tree(P, 10.4, 47, ground(10.4, 47), { bg: 0, type: 0, s: 1.3 }).userData.tree.sy = 1.35; tent(P, -10.5, 50, ground(-10.5, 50), hex('#2f8f96'), 1.1); tent(P, 13.6, 56, ground(13.6, 56), hex('#d8822e'), -1.3); mat(P, -8.4, 53.4, ground(-8.4, 53.4) + .06, 1.8, 1.5, hex('#b8453a')); mat(P, 11.4, 53, ground(11.4, 53) + .08, 1.8, 1.6, hex('#3a6c96'));
   ropes(P, 43, 61.5, 1); ropes(P, 43, 61.5, -1);
-  GR.herbs(P, F => { weeds(F, P, 30, 62, 520, { h: .34, w: 8, fl: .24 }); });
+  GR.herbs(P, F => { weeds(F, P, 30, 62, 420, { h: .34, w: 8, fl: .24 }); weeds(F, P, 40, 62, 420, { h: .62, w: 2.6, in: .3, fl: .3 }); });
   GR.motes(P, { n: 160, x0: -16, x1: 16, y0: 3.6, y1: 13.5, u0: 7, u1: 62, col: [hex('#f3cdd6'), hex('#f8e4e6'), hex('#e9b0c0')], size: .1, fall: .7, drift: .8 });
 }
 function crests(P) {
@@ -115,20 +116,25 @@ function crests(P) {
   for (let i = 0; i < 16; i++) { const u = 64 + i * 3.1 + r() * 1.6, s = noise(u * .1, 5) > .5 ? 1 : -1, x = X(u) + s * (HWAY(u) + 2.6 + r() * 2.2); bush(P, x, u, .8 + r() * .5, 1, { tint: [3.6, 2.3, .25], h: .8 }); }
   for (const [x, u, c, t] of [[-12, 84, '#c8503a', .9], [-16, 78, '#e0b33a', 1.4], [15, 86, '#3f78a8', -1.2], [18, 99, '#5b9a58', -1.5]]) { tent(P, x, u, ground(x, u), hex(c), t); mat(P, x + (x < 0 ? 2.3 : -2.3), u + .6, ground(x + (x < 0 ? 2.3 : -2.3), u + .6) + .07, 1.9, 1.7, hex(['#a84a3e', '#3f6f92', '#6d8f4c'][Math.floor(r() * 3)])); }
   tulips(P, X(104) - HWAY(104) - 3.4, X(104) - HWAY(104) - .9, 100, 114, ground, 90); tulips(P, X(106) + HWAY(106) + .9, X(106) + HWAY(106) + 3.6, 100, 114, ground, 100);
-  GR.herbs(P, F => { weeds(F, P, 62, 116, 760, { h: .36, w: 8, fl: .26 }); });
+  GR.herbs(P, F => { weeds(F, P, 62, 116, 560, { h: .36, w: 8, fl: .26 }); weeds(F, P, 62, 114, 760, { h: .62, w: 2.6, in: .3, fl: .3 }); });
   kite(P, -26, 96, 24); frisbee(P, -13.5, 104, -19.5, 109);
 }
 function kite(P, x, u, h) { const g = new THREE.Group(), K = new KIT.Kit(KIT.WT), c = [hex('#d8432f'), hex('#f0c23a'), hex('#2f7fb8')]; K.quad([-.9, 0, 0], [0, -1.3, 0], [.9, 0, 0], [0, .8, 0], KIT.CLOTH, [c[0], c[1], c[0], c[2]]); K.quad([0, .8, -.01], [.9, 0, -.01], [0, -1.3, -.01], [-.9, 0, -.01], KIT.CLOTH, [c[2], c[0], c[1], c[0]]); for (let i = 0; i < 9; i++) { const q = c[i % 3], y = -1.4 - i * .42, a = Math.sin(i * .9) * .25, b = Math.sin((i + 1) * .9) * .25; K.quad([a - .09, y, 0], [a + .09, y, 0], [b + .09, y - .4, 0], [b - .09, y - .4, 0], KIT.CLOTH, q); K.quad([a + .09, y, -.01], [a - .09, y, -.01], [b - .09, y - .4, -.01], [b + .09, y - .4, -.01], KIT.CLOTH, q); }
   g.add(K.mesh(KIT.M.wall, false, false)); g.scale.setScalar(1.5); P.stand(g, x, h, u); let t = 0; P.tick((_, dt) => { t += dt; g.position.x = x + Math.sin(t * .5) * 2.4; g.position.y = h + Math.sin(t * .8) * 1.1; g.rotation.z = Math.sin(t * .9) * .35; g.rotation.y = Math.sin(t * .37) * .5; }); }
 function frisbee(P, x0, u0, x1, u1) { const K = new KIT.Kit(KIT.WT); K.disc(0, .03, 0, .24, W.PLAIN, hex('#e8e24a'), 12); K.rod([0, 0, 0], [0, .03, 0], .24, W.PLAIN, hex('#c9c23a'), 12); const m = K.mesh(KIT.M.wall, false, false); m.scale.setScalar(1.7); P.add.push(m); let t = 0; P.tick((_, dt) => { t += dt; const q = (t / 2.2) % 2, k = q < 1 ? q : 2 - q; m.position.set(lerp(x0, x1, k), ground(lerp(x0, x1, k), lerp(u0, u1, k)) + 1.3 + Math.sin(k * Math.PI) * 1.4, P.z(lerp(u0, u1, k))); m.rotation.z = .2; }); }
-function track(P, a, b) {   // the red rubber track round the pond, its white lines, a flat kerb on each side
-  const y = u => Y(u) + .012; P.floor(a, b, u => X(u) - HWAY(u) - .4, u => X(u) + HWAY(u) + .4, y, G.ASPH, C.track, 2.5);
-  for (const s of [-1, 1]) { P.floor(a, b, u => X(u) + s * (HWAY(u) + .3) - .1, u => X(u) + s * (HWAY(u) + .3) + .1, u => y(u) + .045, G.GRAIN, C.kerb, 2.5); P.wall(a, b, u => X(u) + s * (HWAY(u) + .2), u => y(u), u => y(u) + .045, s, W.PLAIN, C.kerb, P.H, 2.5); P.floor(a, b, u => X(u) + s * (HWAY(u) - .25) - .04, u => X(u) + s * (HWAY(u) - .25) + .04, u => y(u) + .006, G.GRAIN, C.line, 2.5); }
-  for (let u = a + 1; u < b - 2; u += 5) P.floor(u, u + 2.5, v => X(v) - .04, v => X(v) + .04, v => y(v) + .006, G.GRAIN, C.line, 2.5);
+const PETAL = () => GR.litter('petal', ['#f0c9d2', '#f6dfe3', '#e6aebd', '#fbf0f0'], 1500, 3.4, 2.1), NEEDLE = () => GR.litter('needle', ['#a8784a', '#8a5f38', '#c09a5c', '#6f4c30'], 2600, 6, .9);
+function track(P, a, b) {   // the path round the pond: brown rubber to run on, on the water's side a strip of paving; white lines, kerbs, petals blown together at the edge
+  const y = u => Y(u) + .012, l = u => X(u) - HWAY(u) - .4, m = u => X(u) - HWAY(u) + 1.5, q = u => X(u) + HWAY(u) + .4; P.floor(a, b, l, m, y, G.WEAVE, C.side, 2.5); P.floor(a, b, m, q, y, G.ASPH, C.track, 2.5);
+  for (const s of [-1, 1]) { P.floor(a, b, u => X(u) + s * (HWAY(u) + .3) - .1, u => X(u) + s * (HWAY(u) + .3) + .1, u => y(u) + .045, G.GRAIN, C.kerb, 2.5); P.wall(a, b, u => X(u) + s * (HWAY(u) + .2), u => y(u), u => y(u) + .045, s, W.PLAIN, C.kerb, P.H, 2.5); }
+  for (const o of [u => m(u) + .1, u => X(u) + HWAY(u) - .25]) P.floor(a, b, u => o(u) - .04, u => o(u) + .04, u => y(u) + .006, G.GRAIN, C.line, 2.5); P.floor(a, b, u => m(u) - .07, u => m(u) + .03, u => y(u) + .01, G.GRAIN, C.kerb, 2.5);
+  for (let u = a + 1; u < b - 2; u += 5) P.floor(u, u + 2.5, v => X(v) + 1.3, v => X(v) + 1.38, v => y(v) + .006, G.GRAIN, C.line, 2.5);
+  const us = steps(a, b, 2.5), yy = (x, u) => y(u) + .004; GR.strip(P, PETAL(), us, [u => X(u) + HWAY(u) + .2, u => X(u) + HWAY(u) - 3.4], yy, 3.4, .008); GR.strip(P, PETAL(), us, [u => X(u) - HWAY(u) - .2, u => X(u) - HWAY(u) + 1.7], yy, 2.6, .008);
 }
+// a tree in blossom that holds a bough over the way
+const over_ = (P, x, u, sy = 1.05, s = 1.15) => pinkTree(P, x, u, sy, s, 1);
 function bend(P) {
   const { D } = P, r = P.r; lawns(P, 116, 162); track(P, 116, 162); benches(P, 116, 162);
-  belt(P, 116, 162, 24, 70, 22, { pink: .22, fresh: .3, maple: .12 }); for (const [x, u] of [[9.4, 121], [10.8, 139], [9.2, 156]]) pinkTree(P, x, u, 1.05, 1.05);
+  belt(P, 116, 162, 24, 70, 22, { pink: .22, fresh: .3, maple: .12 }); for (const [x, u, y] of [[7.3, 122.5, 1.05], [7.6, 131, 1.15], [9.8, 137, 1], [7.4, 145, 1.1], [7.2, 154.5, 1]]) over_(P, x, u, y);
   for (const u of [126, 148]) lampPost(P, X(u) + HWAY(u) + .95, u, ground(HWAY(u) + .95, u));
   for (let i = 0; i < 15; i++) { const u = 118 + i * 3 + r(), x = HWAY(u) + 2.1 + r() * 1.3; bush(P, x, u, .62 + r() * .4, AZ[Math.floor(noise(u * .12, 9) * 2)]); }
   tulips(P, 6.1, 7, 117, 160, ground, 170);
@@ -140,12 +146,11 @@ const ROWS = [[127, 33], [168, 28]];   // the rows of benches along the shore: f
 function benches(P, a, b) { for (const [u0, l] of ROWS) for (let u = u0 + .95; u < u0 + l; u += 2.06) if (u >= a && u < b) { const x = X(u) - HWAY(u) - .5; bench(P, x, u, ground(x, u) + .01, -1); P.hard(x - .2, u, .26, .92, Y(u) - .1, Y(u) + .82); } }
 function shore(P) {
   const r = P.r; lawns(P, 162, 206); track(P, 162, 204); benches(P, 162, 206);
-  belt(P, 162, 206, 26, 70, 18, { pink: .2, fresh: .35, maple: .1 }); pinkTree(P, 10.6, 171, 1.1, 1.1); lampPost(P, X(174) + HWAY(174) + .95, 174, ground(HWAY(174) + .95, 174));
+  belt(P, 162, 206, 26, 70, 18, { pink: .2, fresh: .35, maple: .1 }); over_(P, 7.4, 164, 1.1); over_(P, 7.3, 173, 1); over_(P, 7.6, 182.5, 1.1); lampPost(P, X(178) + HWAY(178) + .95, 178, ground(HWAY(178) + .95, 178)); GR.flock(P, 9, [-70, 17, 330], [60, 24, 215], 21);
   GR.willow(P, -8.6, ground(-8.6, 165), 165, 8.4, 3.8, [1.35, 1.5, .55], { lean: -.8, low: (x) => x > -6.4 ? 3 : .4 }); GR.willow(P, 9.6, ground(9.6, 194), 194, 9, 4.4, [1.3, 1.45, .5], { lean: -.6, low: x => x < 6 ? 3.1 : 1 });
   for (let i = 0; i < 11; i++) { const u = 163 + i * 3.4 + r(), x = HWAY(u) + 2 + r() * 1.4; bush(P, x, u, .6 + r() * .45, AZ[Math.floor(noise(u * .12, 9) * 2)]); }
   // a board with the park's plan where the deck begins
   { const { D, H } = P, x = 5.4, u = 201, z = P.z(u), y = ground(x, u); for (const e of [-.7, .7]) H.box(x + e - .05, x + e + .05, y - .1, y + 2.1, z - .05, z + .05, W.WOOD, C.beam, 'FBRL'); H.box(x - .85, x + .85, y + .95, y + 1.95, z - .04, z + .04, W.PLAIN, hex('#e6e2d4'), 'FBRLT'); H.box(x - .95, x + .95, y + 2.05, y + 2.13, z - .22, z + .22, W.WOOD, C.plank2, 'FBRLTD'); D.box(x - .75, x + .75, y + 1.05, y + 1.85, z + .04, z + .05, W.PLAIN, hex('#7fa06a'), 'F'); D.box(x - .3, x + .35, y + 1.2, y + 1.65, z + .05, z + .056, W.PLAIN, hex('#4f8fae'), 'F'); P.hard(x, u, .85, .1, y, y + 2.1); }
-  GR.done(P, GR.leafy('willow', 0xffffff));
   GR.herbs(P, F => { weeds(F, P, 162, 203, 330, { h: .24, w: 6, in: .55, fl: .14 }); shoreReeds(F, P, 162, 206, 140); });
   ducks(P, [[-13, 184, 2], [-14, 185.5, 2.4], [-21, 176, 0]]); lilies(P, 170, 206, 6);
 }
@@ -183,11 +188,15 @@ function bridge(P) {
   GR.flowing(P); const fx = -13.5, fu = 267, fz = P.z(fu); H.rod([fx, -.5, fz], [fx, .12, fz], 1.5, W.STONE, C.granite, 14); H.disc(fx, .12, fz, 1.5, W.CONC, C.granite, 14); for (let i = 0; i < 4; i++) { const t = i * 1.57 + .4; GR.jet(P, [fx, .1, fz], [Math.cos(t) * 1.1, 13.2, Math.sin(t) * 1.1], 2.55, .85, 9); } for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; GR.jet(P, [fx + Math.cos(t) * 1.3, .1, fz + Math.sin(t) * 1.3], [Math.cos(t) * 2.5, 6.4, Math.sin(t) * 2.5], 1.32, .28, 6); }
   // over there: the paving from the bridge to the pavilion
   P.floor(280, 308, u => X(u) - HWAY(u) - .5, u => X(u) + HWAY(u) + .5, u => Y(u) + .015, G.WEAVE, C.slab, 2.5);
+  for (let u = 284; u < 306; u += 5.4) P.floor(u, u + .5, -HWAY(u) - .5, HWAY(u) + .5, Y(u) + .022, G.SETT, hex('#6f675d')); for (const s of [-1, 1]) for (const u of [286.7, 297.5]) lantern(P, s * (HWAY(u) + 1.15), u);
+  GR.strip(P, PETAL(), steps(281, 308, 3), [u => HWAY(u) + .5, u => HWAY(u) - 2], (x, u) => Y(u) + .02, 2.6, .012);
   for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const u = 287 + i * 2.7 + r(), x = s * (HWAY(u) + 1.5 + r() * .8); bush(P, x, u, .55 + r() * .4, s > 0 ? 3 : 2); }
   for (const [x, u, h, l] of [[7.4, 291, 9.5, -1.6], [-8.2, 299, 9, 1.4]]) GR.pine(P, x, ground(x, u), u, h, { lean: l, pads: 6, bend: 2, wide: 1.25 }); for (const [x, u] of [[11, 300], [-13.5, 304], [15, 291]]) GR.tree(P, x, u, ground(x, u), { lm: GR.MAPLE(), type: 1, s: .95 }).userData.tree.sy = .75;
   belt(P, 252, 308, 34, 72, 18, { pink: .15, fresh: .35, maple: .1 }); belt(P, 252, 308, -76, -53, 9, { fresh: .4, pink: .2 });
   GR.herbs(P, F => { weeds(F, P, 284, 308, 200, { h: .26, w: 6, in: .7, fl: .16 }); shoreReeds(F, P, 252, 308, 220); reeds(F, P, 252, 262, 50, u => HWAY(u) + 1.2, 5, 1.5); }); lilies(P, 253, 288, 10); ducks(P, [[-7, 259, 0], [-8, 260.4, .4], [7.4, 277, 2.4]]); ducks(P, [[9.6, 268, 2.6, 1.1]], true);
 }
+// a lantern of stone (석등)
+function lantern(P, x, u) { const { H, D } = P, y = ground(x, u), z = P.z(u), c = C.granite, d = mul(C.granite, .8); H.rod([x, y - .1, z], [x, y + .22, z], .42, W.CONC, d, 8, .34); H.rod([x, y + .22, z], [x, y + 1.15, z], .14, W.CONC, c, 8, .12); H.rod([x, y + 1.15, z], [x, y + 1.34, z], .16, W.CONC, d, 8, .36); H.disc(x, y + 1.34, z, .36, W.CONC, c, 8); H.rod([x, y + 1.34, z], [x, y + 1.72, z], .19, LAMP, hex('#f0dcae'), 6); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU; D.rod([x + Math.cos(t) * .2, y + 1.34, z + Math.sin(t) * .2], [x + Math.cos(t) * .2, y + 1.72, z + Math.sin(t) * .2], .04, W.CONC, c, 4); } H.rod([x, y + 1.72, z], [x, y + 1.98, z], .48, W.CONC, d, 8, .1); H.rod([x, y + 1.98, z], [x, y + 2.2, z], .09, W.CONC, c, 6, .02); P.hard(x, u, .3, .3, y, y + 2, 'pole'); }
 /* ---------- the pavilion (정자) ---------- */
 function pavilion(P) {
   const { K, H, D } = P, r = P.r, u0 = 311, u1 = 327, um = 319, ex = 6.4, eu = 10, yE = 3.9, yR = 7, y0 = Y(um);
@@ -214,7 +223,7 @@ function willows(P) {
   const r = P.r; lawns(P, 308, 362); pavilion(P);
   belt(P, 308, 362, 20, 70, 24, { pink: .2, fresh: .35, maple: .1 }); belt(P, 308, 362, -72, -22, 22, { pink: .15, fresh: .4, maple: .08 });
   const low = x => { const a = Math.abs(x); return Y(345) + (a < 1.7 ? 3 : a < 2.9 ? 2.45 : a < 3.9 ? 1.7 : .6); }; for (const [x, u, k] of [[-6.6, 336, 1], [6.9, 343.5, 1.06], [-6.9, 353, 1.08]]) { GR.willow(P, x, ground(x, u), u, 8.6 * k, 6 * k, [1.4, 1.55, .5], { lean: x < 0 ? 1.4 : -1.4, low, boughs: 13, strands: 13 }); P.hard(x, u, .4, .4, 0, 4, 'tree'); }
-  GR.done(P, GR.leafy('willow', 0xffffff)); for (const [x, u, t] of [[-15, 331, 1.2], [14, 340, -1.4]]) tent(P, x, u, ground(x, u), hex(x < 0 ? '#d8a03a' : '#3f86a0'), t);
+  for (const [x, u, t] of [[-15, 331, 1.2], [14, 340, -1.4]]) tent(P, x, u, ground(x, u), hex(x < 0 ? '#d8a03a' : '#3f86a0'), t);
   GR.herbs(P, F => weeds(F, P, 328, 362, 380, { h: .3, w: 7, in: .45, fl: .2 }));
 }
 function lawnDeer(P) { try { const g = ACT.gorani(); g.traverse(m => { if (m.isMesh && m.geometry.index) { m.geometry = thin(m.geometry, .16, .03); m.geometry.userData.shared = 1; m.castShadow = false; } }); g.rotation.y = -2.2; P.stand(g, -11.5, ground(-11.5, 378), 378); let t = 0; P.tick((u, dt) => { t += dt; if (Math.abs(u - 370) < 90) g.userData.idle && g.userData.idle(t); }); } catch (e) { console.warn('deer', e); } }
@@ -223,8 +232,8 @@ function avenue(P) {
   const { K, H, D } = P, r = P.r; lawns(P, 362, 436); lawnDeer(P);
   P.floor(362, 436, u => X(u) - HWAY(u) - .4, u => X(u) + HWAY(u) + .4, u => Y(u) + .015, G.GRAIN, C.sand, 6);
   { const low = x => Y(366) + (Math.abs(x) < 1.7 ? 3 : Math.abs(x) < 2.9 ? 2.45 : 1.6); GR.willow(P, 6.8, ground(6.8, 364), 364, 9, 6, [1.4, 1.55, .5], { lean: -1.4, low, boughs: 12, strands: 12 }); P.hard(6.8, 364, .4, .4, 0, 4, 'tree'); }
+  for (const s of [-1, 1]) GR.strip(P, NEEDLE(), steps(362, 436, 6), [u => s * (HWAY(u) + .4), u => s * (HWAY(u) - 1.7)], (x, u) => Y(u) + .02, 2.4, .01);
   for (const s of [-1, 1]) { let k = 0; for (let u = s > 0 ? 375 : 372; u < 434; u += 6 + r() * 1.3, k++) { const x = s * (HWAY(u) + 1.15 + r() * .3); GR.spire(P, x, ground(x, u), u, 17 + r() * 5, 2.7 + r() * .5, 84, blend([1.25, 1.45, .55], [1.5, 1.4, .5], r()), { low: 3.4 }); P.hard(x, u, .34, .34, 0, 4, 'tree'); const x2 = s * (12.5 + r() * 2); if (k % 2) GR.spire(P, x2, ground(x2, u + 2), u + 2, 15 + r() * 6, 2.8, 48, [1.15, 1.3, .5], { low: 2.4, sides: 5 }); } }
-  GR.done(P, GR.leafy('willow', 0xffffff));
   for (const s of [-1, 1]) for (let u = 368; u < 433; u += 1.9 + r() * 1.4) { const x = s * (HWAY(u) + 2.4 + r() * .7); bush(P, x, u, .6 + r() * .35, noise(u * .09, s * 3) > .5 ? 3 : 2, { n: 11 }); }
   belt(P, 366, 432, 20, 70, 22, { pink: .15, fresh: .35, maple: .12 }); belt(P, 366, 432, -72, -19, 24, { pink: .15, fresh: .35, maple: .1 });
   for (const [s, u] of [[1, 384], [-1, 404], [1, 422]]) lampPost(P, s * (HWAY(u) + .6), u, ground(s * 5, u));
@@ -243,7 +252,7 @@ function gate(P) {
 }
 const board = () => GR.painted('parksign', 256, (g, n) => { g.clearRect(0, 0, n, n); g.fillStyle = '#4a4c48'; g.fillRect(0, 0, n, n); g.fillStyle = '#e8e2d0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 58px "Noto Sans KR",sans-serif'; g.save(); g.scale(1, .48); [...'화랑공원'].forEach((c, i) => { g.font = '800 104px "Noto Sans KR",sans-serif'; g.fillText(c, n / 2, 76 + i * 128); }); g.restore(); }, { roughness: .8 });
 
-export const pieces = [[0, 62, leapOff], [62, 116, crests], [116, 162, bend], [162, 206, shore], [206, 252, reedDeck], [252, 308, bridge], [308, 362, willows], [362, 436, avenue], [436, LEN, gate]];
+export const pieces = [[0, 62, leapOff], [62, 116, crests], [116, 162, bend], [162, 206, shore], [206, 252, reedDeck], [252, 308, bridge], [308, 362, willows], [362, 436, avenue], [436, LEN, gate]].map(([a, b, f]) => [a, b, P => { f(P); GR.done(P, GR.leafy('green', 0xffffff)); }]);
 export const roof = u => u > 311 && u < 327 ? 3.45 : undefined;
 export const rails = [{ u: ROWS[0][0], len: ROWS[0][1], x: -5.32, h: .9, name: '벤치 등받이', kind: 'log' }, { u: ROWS[1][0], len: ROWS[1][1], x: -5.3, h: .9, name: '벤치 등받이', kind: 'log' }, { u: 253, len: 26, x: 3.42, h: 1.08, name: '다리 난간' }, { u: 253, len: 26, x: -3.42, h: 1.08, name: '다리 난간' }];
 export const folk = [
