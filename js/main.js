@@ -50,6 +50,7 @@ import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
+import * as BR from './backrow.js';
 import { WAY } from './station.js';
 import * as VALLEY from './streamway.js';
 import * as STREAM from './streamside.js';
@@ -391,7 +392,7 @@ function sceneryAt(s, z) {
   if (!CO.lotFree(s, d, d + 24)) return 12;
   if (k === 'station' || k === 'tech') { // the real buildings come from the map (spawnReal); street trees and hedges fill the open lots
     if (realBusy(s, d, d + 16)) return 8;
-    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2); if (!LM.free(x, dist - tz)) continue; const t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
+    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2); if (!LM.free(x, dist - tz) || !BR.free(x, dist - tz)) continue; const t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
     if (sim.rand() < .3 && sideFree(s, z - 8) && LM.free(s > 0 ? 11.6 : -19.6, d + 8) && LM.free(s > 0 ? 12.6 : -21.6, d + 4) && LM.free(s > 0 ? 12.6 : -21.6, d + 12)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
     return 16;
   }
@@ -539,6 +540,7 @@ const REAL = [...PG.BUILDINGS, ...PG.BUILDINGS.filter(b => b[0] < 430).map(b => 
   if (k === 'park' && r.near < LOTX[r.side] + 30) return false;
   return true;
 }).sort((a, b) => (a.d - a.half) - (b.d - b.half));
+PIECES.push(...BR.init({ mob: MOB, real: REAL.filter(r => !ROAD.hits(r)) })); PIECES.sort((a, b) => a.d - b.d); ROAD.lots(BR.cars());   // the back row, where the map knows no building near the road
 // which 20 m stretches of each side already have a real building near the street (trees fill the rest)
 const BUSY = { '1': new Set(), '-1': new Set() };
 for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r.d - r.half) / 20); q <= Math.floor((r.d + r.half) / 20); q++) BUSY[r.side].add(q);
@@ -565,7 +567,7 @@ let realK = 0, realLoop = 0;
 const FSP = -170, FQ = 16; let floraQ = 0;
 const RB = { '1': new Map(), '-1': new Map() };   // real buildings by 16 m stretch of their side
 for (const r of REAL) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }
-for (const r of LM.lots()) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
+for (const r of [...LM.lots(), ...BR.hard()]) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
 function floraAt(q) {
   const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);

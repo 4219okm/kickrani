@@ -381,7 +381,7 @@ const SHAPES = []; const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['cit
 function cars() {
   CARS = [];
   { const t = TX.canvasTex(64, 128, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.max(0, 1 - Math.pow(Math.abs(x / w - .5) * 2, 5)) * Math.max(0, 1 - Math.pow(Math.abs(y / h - .5) * 2, 9)); im.data[(y * w + x) * 4 + 3] = 225 * a; } g.putImageData(im, 0, 0); });
-    inst('under', new THREE.PlaneGeometry(2.25, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 40, { recv: false, order: 2 }); }
+    inst('under', new THREE.PlaneGeometry(2.25, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), 140, { recv: false, order: 2 }); }
   LOOKS.forEach(([model, coat], k) => {
     const c = ACT.car({ model, coat }); c.updateMatrixWorld(true); const body = c.children[0]; if (!body || !body.isMesh || !body.geometry.index) return;
     const p = [], n = [], t = [], ix = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
@@ -389,7 +389,7 @@ function cars() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix);
     const N = lighter(g, O.mob ? .22 : .5, O.mob ? .012 : .006), F = lighter(g, O.mob ? .07 : .12, .05), won = N !== g;
     SHAPES.push({ N, F, mat: body.material, len: c.userData.len });
-    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), body.material, 24);
+    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), body.material, 60);
   });
 }
 // a lighter copy of a mesh: the points within one small cube (and facing one way) become one, triangles that close up fall away
@@ -408,6 +408,8 @@ function carsAt(j, i) {
   return out;
 }
 // what a stretch of 4 m carries, m: its middle (metres along). bits: 1 median, 2 a rail on it, 4 rail at the right kerb, 8 at the left, 16 / 32 guiding strip right / left, 64 cabinets, 128 a tree on the median
+// parked cars beside the way (js/backrow.js): [{ d, cars: [[look, x, d, turn]] }], drawn far among the cars of the side streets
+let PARKED = []; export const lots = l => { PARKED = l; };
 const nearTo = (list, d, r) => { for (const v of list) if (Math.abs(v - d) < r) return true; return false; };
 function carry(m, i, dyn, dist) {
   const w = CO.wrap(m), road = d => { const s = CO.segAt(d); return s.kind === 'road' && !s.bR && !s.bL; }; let b = 0; if (!road(m) || CO.inPlaza(m, 40)) return 0;
@@ -443,6 +445,7 @@ export function step(dist, dyn, place) {
     for (const [x, z, t] of MASTS) add(P.mast && a < (O.mob ? 75 : 130) ? 'mast' : 'mastF', x, TOP, d - z, t);
     for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) { if (a > 150 && Math.abs(x) > 34 || x < 0 && z > 0 && OUT.has(j.d)) continue; add('under', x, .025, d - z, t, 1, CARS[c].len + .35); add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t); }
   });
+  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) for (const l of PARKED) { const a = l.d + k * lap - dist; if (a > -40 && a < (O.mob ? 150 : 210)) if (CARS.length) for (const [q, x, d, t] of l.cars) { const c = q % CARS.length; add('under', x, .1, d + k * lap, t, 1, CARS[c].len + .35); add('carF' + c, x, .09, d + k * lap, t); } }
   for (const k in P) { const p = P[k]; p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) { p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
 }
 
