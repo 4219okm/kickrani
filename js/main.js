@@ -2577,7 +2577,7 @@ function drawHud(look) {
     const m = Math.round(hand.D - dist), sx = hand.x - P.x, on = Math.abs(sx) < 1, t = (tip === 'ring' ? L('초록 고리로!') + ' ' : '') + `${m}m`, h = 38; low1 = my + h; hx.font = '900 18px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 88, x = mid - w / 2;
     hx.fillStyle = on ? '#c8f25a' : 'rgba(8,12,24,.8)'; rr(x, my, w, h, h / 2); hx.fill(); icon('coffee', x + 9, my + 5, 27); txt(t, x + 40, my + 25.5, 18, on ? '#16210a' : '#fff');
     const ax = x + w - 24, ay = my + h / 2; hx.fillStyle = on ? '#16210a' : '#c8f25a'; hx.beginPath(); if (on) { hx.moveTo(ax, ay - 8); hx.lineTo(ax + 8, ay + 6); hx.lineTo(ax - 8, ay + 6); } else { const s = Math.sign(sx) * (1 + .15 * Math.sin(T * 9)); hx.moveTo(ax + 9 * s, ay); hx.lineTo(ax - 6 * s, ay - 8); hx.lineTo(ax - 6 * s, ay + 8); } hx.closePath(); hx.fill();
-  } else if (hint && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
+  } else if (hint && hint.m >= 10 && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
   if (low1) hudLog?.push({ k: 'plate', y0: my, y1: low1, y: my + 18 }); plateB += (low1 - plateB) * (low1 > plateB ? .5 : .08);
   wordB = null; chainHud(sm);
   // the prompt's finger (or keys) beside the rider; under them when they are up in the air
