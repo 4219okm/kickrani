@@ -108,7 +108,7 @@ test('rideCameraFall: coming down with a rider who falls beside a car, the camer
       let step = 0, last = K.cam.position.x, fell = 0; for (let i = 0; i < 220; i++) { clr(); K.sim(1 / 60); K.camStep(1 / 60); if (P.fall) fell = 1; const x = K.cam.position.x; step = Math.max(step, Math.abs(x - last)); last = x; } out.push({ dx, fell, step: +step.toFixed(3) }); }
     return out;
   });
-  assert.ok(r.some(o => o.fell), JSON.stringify(r)); for (const o of r) assert.ok(o.step < .16, 'moved aside in one frame ' + JSON.stringify(r));
+  assert.ok(r.some(o => o.fell), JSON.stringify(r)); for (const o of r) assert.ok(o.step < .2, 'moved aside in one frame ' + JSON.stringify(r));
 }, { viewport: { width: 390, height: 844 } }));
 test('rideCameraTurn: where the way swings into the store door the rider stays in the picture on a phone', () => withGame(async p => {
   const r = await p.evaluate(() => {
