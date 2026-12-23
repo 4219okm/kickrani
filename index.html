@@ -137,17 +137,17 @@ body.paused #hud{opacity:0}body.paused #count,body.paused #pauseBtn,body.paused 
 #pauseBtn{position:absolute;left:10px;top:12px;z-index:4;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:rgba(var(--night),.62);display:grid;place-items:center}
 #pauseBtn::before{content:"";width:14px;height:16px;border:solid #fff;border-width:0 5px}
 /* the boost button is its own gauge: --g is how full the cup is. It stands in the corner below the rider's wheels, the bell on the other side above the speed: rings stand at the way's right edge, and nothing may lie on the rider there */
-#boostBtn{position:absolute;right:6px;bottom:6px;z-index:4;width:80px;height:80px;min-height:0;border-radius:50%;padding:0;color:#fff;font:400 16px/1 var(--disp);background:radial-gradient(closest-side,rgba(8,12,24,.9) 0 79%,transparent 80%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.22) 0);display:grid;place-content:center;justify-items:center;gap:2px;transition:transform .12s;touch-action:manipulation}
+#boostBtn{position:absolute;right:6px;bottom:6px;z-index:4;width:80px;height:80px;min-height:0;border-radius:50%;padding:0;color:#fff;font:400 16px/1 var(--disp);background:radial-gradient(closest-side,rgba(8,12,24,.46) 0 87%,transparent 88%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.3) 0);display:grid;place-content:center;justify-items:center;gap:2px;transition:transform .12s;touch-action:manipulation}
 #boostBtn::before{content:"";width:24px;height:26px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round' stroke-linecap='round' stroke-width='1.8'%3E%3Cpath d='M7 9.5 8.6 21h6.8L17 9.5z' fill='%23875334' stroke='%23fff'/%3E%3Cpath d='M5.5 9.5h13M7 9.5q5-6 10 0' stroke='%23fff'/%3E%3Cpath d='M12.5 12.5 15.8 1.8' stroke='%23ffd23f'/%3E%3C/svg%3E")}
 #boostBtn small{font:700 11px/1 "Noto Sans KR",sans-serif;opacity:.7}@media(pointer:coarse){#boostBtn small{display:none}}@media(pointer:fine){#boostBtn{width:92px;height:92px;right:16px;bottom:18px}}
 #boostBtn:active,#bellBtn:active,#photoBtn:active,#pauseBtn:active{transform:scale(.9)}
-#boostBtn.full{color:#16171b;background:radial-gradient(closest-side,#ffd23f 0 79%,transparent 80%),conic-gradient(#fff 100%,#fff 0);animation:full .8s ease-in-out infinite alternate}
+#boostBtn.full{color:#16171b;background:radial-gradient(closest-side,#ffd23f 0 87%,transparent 88%),conic-gradient(#fff 100%,#fff 0);animation:full .8s ease-in-out infinite alternate}
 #boostBtn.on{color:#ffd23f}
 #boostBtn.no{animation:no .3s}
 @keyframes full{from{box-shadow:0 0 0 0 rgba(255,210,63,.75)}to{box-shadow:0 0 0 9px rgba(255,210,63,0)}}
 @keyframes no{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 @media(prefers-reduced-motion:reduce){#boostBtn.full,#boostBtn.no{animation:none}}
-#bellBtn,#photoBtn{position:absolute;left:12px;bottom:74px;z-index:4;width:58px;height:58px;min-height:0;border-radius:50%;padding:0;font:400 16px var(--disp);background:rgba(8,12,24,.8);color:#fff;box-shadow:inset 0 0 0 2px var(--lite);touch-action:manipulation}
+#bellBtn,#photoBtn{position:absolute;left:12px;bottom:74px;z-index:4;width:58px;height:58px;min-height:0;border-radius:50%;padding:0;font:400 16px var(--disp);background:rgba(8,12,24,.46);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);touch-action:manipulation}
 #photoBtn{bottom:140px}#bellBtn{display:grid;place-items:center}#bellBtn svg{width:34px;height:34px;pointer-events:none}
 #lobbyBtn{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;min-height:44px;padding:0 18px;border-radius:22px;font:900 15px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:var(--lite)}

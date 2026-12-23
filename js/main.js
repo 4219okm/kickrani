@@ -1431,7 +1431,7 @@ function ringBell() {
   A.tone(2093, .5, 'sine', .05, 0, 0, undefined, .3); A.tone(2637, .42, 'sine', .035, 0, .04, undefined, .3); A.tone(2093, .35, 'sine', .03, 0, .16, undefined, .3);
   pop(r.n ? `따르릉 · ${r.n}명 비켜섬` : '따르릉', '#e6f3ff', .9);
 }
-function bellChain() { bellN++; if (run) { run.chain++; run.bestChain = Math.max(run.bestChain, run.chain); } pop('잘 비켜 갔어요!', '#c8f25a', 1.05); }
+function bellChain() { bellN++; if (run) { run.chain++; run.bestChain = Math.max(run.bestChain, run.chain); } }
 function useBoost() { if (P.fall || CT.held) return; if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.classList.add('no'); A.SFX.low(); pop('커피를 더 모아요', '#fff', .9); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RS.dry = 0; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
 // a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
 function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2, t0: T }); if (pops.length > 2) pops.shift(); }
@@ -2704,7 +2704,7 @@ function txt(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR
 let HW = 800, HH = 450;
 const OUTL = 'rgba(8,12,24,.8)', BHS = '"Black Han Sans",sans-serif';
 // words over the moving street: an outline in dark navy keeps them readable on sky, road and headlights alike (a blurred shadow does not, and costs more)
-function otx(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif', mw) { s = L(s); hudText?.push(s); hx.font = `${wt} ${size}px ${font}`; hx.textAlign = align; hx.lineJoin = 'round'; hx.lineWidth = Math.max(3, size * .18); hx.strokeStyle = OUTL; hx.strokeText(s, x, y, mw); hx.fillStyle = col; hx.fillText(s, x, y, mw); }
+function otx(s, x, y, size, col, align = 'left', wt = 900, font = '"Noto Sans KR",sans-serif', mw) { s = L(s); hudText?.push(s); hx.font = `${wt} ${size}px ${font}`; hx.textAlign = align; hx.lineJoin = 'round'; hx.lineWidth = Math.max(4, size * .2); hx.strokeStyle = 'rgba(8,12,24,.2)'; hx.strokeText(s, x, y, mw); hx.lineWidth = Math.max(2, size * .085); hx.strokeStyle = 'rgba(8,12,24,.55)'; hx.strokeText(s, x, y, mw); hx.fillStyle = col; hx.fillText(s, x, y, mw); }
 /* ---------- minimap: the whole course as a route diagram in the top-right corner ----------
    The real shape of the loop through Pangyo, from the map data. Colour = what you ride on (grey road, yellow sidewalk, green park, violet mall),
    white dots = the zones, ring = the next zone, bar = the start, lime = this lap so far. */
@@ -2773,11 +2773,11 @@ function chainHud(sm) {
   if (mode !== 'play') return; const [x, y] = wordsAt();
   if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;
   hx.save();
-  if (MV.n > 1 || MV.pot > 0) {   // the multiplier and, beside it, the points it will multiply; under them the time left to go on. Carried on from a delivery: no points yet
+  if (MV.n > 1) {   // the multiplier and, beside it, the points it will multiply; under them the time left to go on. Carried on from a delivery: no points yet
     const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 5 ? '#ffd23f' : MV.n >= 3 ? '#c8f25a' : '#fff', s0 = sm ? 34 : 46, s = s0 * (1 + chP * .25), pts = MV.pot > 0 && !(run && !run.ev) ? Math.round(chS).toLocaleString() : '', gap = pts ? 9 : 0;
     hx.font = `900 ${sm ? 17 : 21}px "Noto Sans KR",sans-serif`; const wp = hx.measureText(pts).width; hx.font = `400 ${s0}px ${BHS}`; const wn = hx.measureText(`×${MV.n}`).width, w = Math.max(sm ? 104 : 150, wn + gap + wp), x0 = x - (wn + gap + wp) / 2;
     otx(`×${MV.n}`, x0 + wn / 2, y, s, hot, 'center', 400, BHS); if (pts) otx(pts, x0 + wn + 9, y, sm ? 17 : 21, '#fff');
-    hx.fillStyle = OUTL; rr(x - w / 2 - 1.5, y + 8.5, w + 3, 8, 4); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + 10, Math.max(5, w * (P.air ? 1 : u)), 5, 2.5); hx.fill();
+    hx.fillStyle = 'rgba(8,12,24,.38)'; rr(x - w / 2, y + 10, w, 3, 1.5); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + 10, Math.max(3, w * (P.air ? 1 : u)), 3, 1.5); hx.fill();
     wordB = [x - w / 2, x + w / 2, y + 16]; hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + gap + wp, y0: y - s * .78, y1: y + 16, y });
   } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(run && !run.ev ? RD.bank.sec > .04 ? `-${RD.bank.sec.toFixed(1)}초` : '' : `+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 12, sm ? 30 : 40, '#c8f25a', 'center', 400, BHS); hx.globalAlpha = 1; }
   if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = x, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); otx(q >= 1 ? '지금 옆으로!' : '뒤따라 달리기', rx, ry + 36, 14, q >= 1 ? '#9affd0' : '#fff', 'center'); }   // it fills while tucked in behind a car; full, pull out
@@ -2818,9 +2818,9 @@ function drawHud(look) {
   // top right: the battery (a mission has none), a helmet beside it while one is worn
   const bw = 62, bx = HW - bw - 14, by = 14, low = batt < 20;
   if (!run || run.ev) {   // an event is part of the ride: its battery runs on
-    const k = low && Math.sin(T * 10) > 0; hx.fillStyle = OUTL; rr(bx - 3, by - 3, bw + 6, 32, 9); hx.fill(); rr(bx + bw + 1, by + 7, 6, 12, 3); hx.fill();
-    hx.fillStyle = k ? '#ff5a6e' : 'rgba(255,255,255,.16)'; rr(bx, by, bw, 26, 6); hx.fill(); hx.fillStyle = low ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#9fd01e'; rr(bx, by, Math.max(8, bw * batt / 100), 26, 6); hx.fill();
-    otx(Math.ceil(batt) + '%', bx + bw / 2, by + 19, 15, '#fff', 'center');
+    const k = low && Math.sin(T * 10) > 0; hx.fillStyle = 'rgba(8,12,24,.42)'; rr(bx - 2, by + 17, bw + 4, 9, 4.5); hx.fill();
+    hx.fillStyle = k ? '#fff' : low ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#c8f25a'; rr(bx, by + 19, Math.max(5, bw * batt / 100), 5, 2.5); hx.fill();
+    otx(Math.ceil(batt) + '%', bx + bw, by + 12, 15, low ? '#ff8a6a' : '#fff', 'right');
   }
   hudT.batt = [bx + bw / 2, by + 13]; hudT.helmet = [bx - 20, by + 13]; if (P.shield) icon('helmet', bx - 36, by - 3, 30);
   const mapR = MAP.box(); const evOn = !$('evBanner').hidden, wide = sm && (evOn || say && !(warnT > 0));   // a line right across a phone's top: the little map makes room for it
