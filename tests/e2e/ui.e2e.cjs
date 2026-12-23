@@ -75,6 +75,7 @@ for (const lang of ['ko', 'en']) test(`pagesWhole ${lang}: on every page nothing
   await p.click('#looksBtn'); await each('looks'); await go(p, () => document.querySelectorAll('.sw')[1].lastChild.click()); await each('looks'); await p.click('#lookBack');
   await go(p, () => { const K = __K; K.start(1000); K.settle(); K.sim(1); K.RD.bank = { n: 12, pts: 12340 }; for (let i = 0; i < 12; i++) K.goal('near'); K.sim(.1); K.crash('bus'); }); await p.waitForFunction(() => !document.getElementById('over').hidden); await each('over'); await p.click('#overHome');
   await go(p, () => { __K.start(); __K.settle(); __K.sim(1); document.getElementById('pauseBtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }); await p.waitForTimeout(100); await each('pauseOv'); await p.click('#quit');
+  for (const id of ['1-4', 'T3']) { await go(p, id => __K.openMission(id), id); await each('card'); await p.click('#cBack'); }
   await go(p, () => { __K.setAuto(true); __K.startMission('1-4'); __K.sim(150); __K.setAuto(false); }); await p.waitForSelector('#result', { state: 'visible', timeout: 30000 }); await each('result');
   assert.deepEqual(all, []);
 }, phone));
