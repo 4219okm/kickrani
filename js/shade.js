@@ -23,11 +23,14 @@ float bx( vec2 p, vec2 h, float r ){ vec2 q = abs( p ) - h + r; return length( m
 	vec2 dir = - normalize( uL.xz + vec2( 1e-5, 0. ) );
 	// the patch is laid out in world directions: across the light (x) and along it (z, from the foot outward)
 	vec2 w = vec2( dir.y, - dir.x ) * vP.x + dir * ( vP.y + s * ( lo + hi ) * .5 );
-	for ( int i = 0; i < 8; i ++ ) { float f = float( i ) / 7., h = mix( lo, hi, f ); vec2 q = w - dir * s * h; q = vec2( q.x * vB.y - q.y * vB.x, q.x * vB.x + q.y * vB.y );
+	if ( vB.w > 1.5 ) {   // someone upright, on what they stand on: one unbroken shape however low the sun: legs, body, head
+		float h = clamp( dot( w, dir ) / max( s, .05 ), lo, hi ), f = ( h - lo ) / max( hi - lo, .01 ), soft = .035 + h * s * .05 + lo * .05, s1 = .04 + lo * .05; vec2 q = w - dir * s * lo; q = vec2( q.x * vB.y - q.y * vB.x, q.x * vB.x + q.y * vB.y );
+		k = 1. - smoothstep( - soft, soft, length( w - dir * s * h ) - vA.x * mix( mix( .6, 1., smoothstep( .1, .5, f ) ), .6, smoothstep( .78, .87, f ) ) );
+		k = max( k, 1. - smoothstep( - s1, s1, bx( q, vec2( .07, vA.y ), .05 ) ) );
+	} else for ( int i = 0; i < 8; i ++ ) { float f = float( i ) / 7., h = mix( lo, hi, f ); vec2 q = w - dir * s * h; q = vec2( q.x * vB.y - q.y * vB.x, q.x * vB.x + q.y * vB.y );
 		float soft = .035 + h * s * .06 + lo * .05, d;
 		if ( vB.w < .5 ) d = f < .56 ? bx( q, vA.xy, .22 ) : bx( q - vec2( 0., vA.y * .06 ), vec2( vA.x * .82, vA.y * mix( .66, .46, ( f - .56 ) / .44 ) ), .2 );   // a car: the body, then the cabin
-		else if ( vB.w < 1.5 ) d = bx( q, vA.xy, .12 );   // a bus, a truck: one box
-		else { float r = f < .12 ? 0. : 1.; d = r < .5 ? bx( q, vec2( .07, vA.y ), .05 ) : length( q ) - vA.x * ( f > .84 ? .62 : 1. - .25 * abs( f - .6 ) ); }   // someone upright, on what they stand on
+		else d = bx( q, vA.xy, .12 );   // a bus, a truck: one box
 		k = max( k, 1. - smoothstep( - soft, soft, d - s * ( hi - lo ) / 34. ) ); }
 	gl_FragColor = vec4( color, vB.z * k * getShadowMask() );`); };
   mat.customProgramCacheKey = () => 'sunshade';

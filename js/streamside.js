@@ -87,8 +87,8 @@ function materials() {
   };
   const willow = C.leaves[1].clone(); willow.onBeforeCompile = C.leaves[1].onBeforeCompile; willow.customProgramCacheKey = C.leaves[1].customProgramCacheKey; willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
   return {
-    cherry: () => leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xfff4f6, 1.02),   // made when it is asked for
-    ground, trail, willow, blossom: leaf([['color', '#e2587f'], ['color-dodge', '#a8989c'], ['screen', '#4a2a36']], 0xffd6de, 1), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
+    cherry: () => leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7470']], 0xfff0e8, 1.02),   // made when it is asked for
+    ground, trail, willow, blossom: leaf([['color', '#cc7f95'], ['color-dodge', '#9c9698'], ['screen', '#3c2c33']], 0xffe2e6, .96), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: .85 }), water: waterMat(T.pebble), peb: T.pebble, bird: birdMat(), sign: signMat(), mist: mistMat()
   };
 }
@@ -110,20 +110,23 @@ float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) *
       .replace('#include <map_fragment>', `float wd = length( vWP - cameraPosition ), rf = vS.y, w0 = wv( vRU, rf ), wk = ( .4 + 1.1 * rf ) / ( 1. + wd * ${river ? '.06' : '.03'} )${river ? ' * .62' : ''};
 	vec3 wN = normalize( vec3( ( w0 - wv( vRU + vec2( .1, 0. ), rf ) ) * 1.5 * wk, 1., ( wv( vRU + vec2( 0., .1 ), rf ) - w0 ) * 1.5 * wk ) ), wV = normalize( vWP - cameraPosition );
 	float edge = clamp( 1. - abs( vRU.x ) / vS.x, 0., 1. ), deep = 1. - exp( -edge * vS.x * .55 );
-	vec3 bed = texture2D( tPeb, vRU / 2.3 + wN.xz * .35 + wV.xz * .12 ).rgb; bed = mix( bed * vec3( .62, .6, .42 ), bed * vec3( .16, .2, .1 ) + vec3( .008, .016, .008 ), deep );
+	vec3 bed = texture2D( tPeb, vRU / 2.3 + wN.xz * .35 + wV.xz * .12 ).rgb; bed = mix( bed * vec3( .62, .6, .42 ), ${river ? 'bed * vec3( .11, .15, .08 ) + vec3( .014, .026, .013 )' : 'bed * vec3( .16, .2, .1 ) + vec3( .008, .016, .008 )'}, deep );
 	float fo = clamp( vS.z * 1.5 * smoothstep( .42, .74, wn( vRU * vec2( 3.1, .8 ) + vec2( 0., 2.4 ) * uT ) * .55 + wn( vRU * vec2( 8., 3.4 ) + vec2( .6, 4.1 ) * uT ) * .45 ), 0., .92 );
-	float wF = .02 + .66 * pow( 1. - clamp( - dot( wV, wN ), 0., 1. ), 3.6 ); wF *= 1. - fo;
+	float wF = .02 + ${river ? '.62' : '.7'} * pow( 1. - clamp( - dot( wV, wN ), 0., 1. ), 3.6 );${river ? `
+	float calm = smoothstep( .36, .62, wn( vRU * vec2( .11, .045 ) + vec2( .02, .05 ) * uT ) * .62 + wn( vRU * vec2( .42, .13 ) + vec2( -.03, .16 ) * uT ) * .38 ); wF *= mix( .5, 1., calm );   // where the breeze ruffles it one looks into the water, where it lies calm the sky stands in it` : ''} wF *= 1. - fo;
 	diffuseColor.rgb = mix( bed * ( 1. - wF ), vec3( .66, .7, .7 ), fo );`)
       .replace('#include <normal_fragment_maps>', '\tnormal = normalize( ( viewMatrix * vec4( wN, 0. ) ).xyz );')
       .replace('#include <emissivemap_fragment>', `{ vec3 R = reflect( wV, wN ); R.y = abs( R.y ); float hz = length( R.xz ), el = R.y / max( hz, .02 );
-	vec3 sky = mix( uHaze, uZen * 1.1, .34 + .66 * smoothstep( .02, .5, R.y ) ) * ( .86 - .56 * uNight ); float sd = max( dot( R, uSun ), 0. ); sky += uSunC * ( pow( sd, 12. ) * .035 + pow( sd, 160. ) * .2 );
+	vec3 sky = mix( uHaze${river ? ' * vec3( .6, .66, .72 )' : ''}, uZen * 1.1, ${river ? '.42 + .58' : '.34 + .66'} * smoothstep( .02, .5, R.y${river ? ' + .3 * smoothstep( 6., 45., wd )' : ''} ) ) * ( ${river ? '1.05 - .72' : '1. - .68'} * uNight ); float sd = max( dot( R, uSun ), 0. ); sky += uSunC * ( pow( sd, 12. ) * .035 + pow( sd, 160. ) * .2 );
 	float run = ( R.x > 0. ? vS.x - vRU.x : vS.x + vRU.x ) * hz / max( abs( R.x ), .035 ), top = ( 1.6 + 3.4 * wn( vec2( vRU.y * .22, R.x > 0. ? 3. : 9. ) ) ) / ( run + 1.6 );
 	vec3 bank = mix( vec3( .045, .07, .016 ), vec3( .1, .135, .035 ), wn( vRU * vec2( .3, 1.4 ) ) ) * ( uDay * 1.6 + .03 ) + uHaze * .04;
 	sky = mix( bank, sky, smoothstep( top * .62, top * 1.05, el + ( w0 - .5 ) * .05 ) );
 ${river ? river.sky : ''}	vec2 gq = vRU * vec2( 13., 8. ) + uT * vec2( .6, 3.4 ), gc = floor( gq ), gu = fract( gq ) - .5; vec2 gt = vec2( wh( gc ), wh( gc + 17.3 ) ) - .5;
 	float gd = max( dot( reflect( wV, normalize( vec3( gt.x * .34, 1., gt.y * .34 ) ) ), uSun ), 0. ), gl = mix( smoothstep( .996, .9995, gd ) * smoothstep( .3, .02, dot( gu, gu ) * 1.6 ) * smoothstep( 1.5, 9., wd ), .09 * pow( gd, 60. ), smoothstep( 30., 80., wd ) );
 	totalEmissiveRadiance = sky * wF + uSunC * gl * 4. * uDay * ( 1. - fo ) + vec3( .9, .7, .45 ) * uNight * wF * .012; }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .9, fo );');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .9, fo );')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectSpecular *= 0.;')   // the street's reflections (scene.environment, which envMapIntensity does not reach) laid sunlit walls over the water: it looked like sand
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n\tgl_FragColor.rgb = min( gl_FragColor.rgb, vec3( 10. ) );');   // a single glint ran over, and the glow made a white square of it
   };
   m.customProgramCacheKey = () => river ? 'riverwater' : 'streamwater'; return m;
 }
@@ -245,7 +248,7 @@ function built(out, r) {
       for (const e of [-1, 1]) { const f = z + e * (W + .02); tall.quad([a, ya - T, f], [b, yb - T, f], [b, yb + .07, f], [a, ya + .07, f], [0, 0, e], WHITE);
         tall.box(a, ya, ya + 1.12, z + e * W, .022, .022, WHITE); tall.bar([a, ya + 1.12, z + e * W], [b, yb + 1.12, z + e * W], .035, .03, WHITE); for (const h of MOB ? [.6] : [.3, .57, .84]) tall.bar([a, ya + h, z + e * W], [b, yb + h, z + e * W], .009, .009, WHITE); } }
     const a0 = 2, a1 = n - 2, m = MOB ? 20 : 32, R = 6.2, arch = (t, e) => { const x = mix(xs(a0), xs(a1), t), k = 4 * t * (1 - t); return [x, s.y(x) - .1 + R * k, z + e * mix(W + .22, .95, k)]; };
-    for (const e of [-1, 1]) { const p = []; for (let i = 0; i <= m; i++) p.push(arch(i / m, e)); tall.tube(p, .17, WHITE, MOB ? 6 : 9); for (let i = a0 + 1; i < a1; i++) { const t = (i - a0) / (a1 - a0), q = arch(t, e); tall.tube([[xs(i), s.y(xs(i)), z + e * W], q], .022, WHITE, 4); } }
+    for (const e of [-1, 1]) { const p = []; for (let i = 0; i <= m; i++) p.push(arch(i / m, e)); tall.tube(p, .17, WHITE, MOB ? 6 : 9); for (let i = a0 + 1; i < a1; i++) { const t = (i - a0) / (a1 - a0), q = arch(t, e); tall.tube([[xs(i), s.y(xs(i)), z + e * W], q], .034, WHITE, 4); } }
     for (const t of [.3, .42, .5, .58, .7]) tall.tube([arch(t, -1), arch(t, 1)], .07, WHITE, 6);
     tall.box(s.x0 + .5, -2.6, .1, z, .9, 2, CONC); tall.box(s.x1 - .4, s.y(s.x1) - 2.4, s.y(s.x1) - .06, z, 1, 2, CONC);
   }
@@ -279,8 +282,8 @@ function plants(out, r) {
     // flowers in drifts, stands of silver grass on the shoulder
     for (let p = 0; p < 7; p++) { const d = d0 + r() * len, X = WAY.x(d), e = r(), x = e < .45 ? X + 3.2 + r() * 6 : e < .7 ? X - 3.2 - r() * 3 : WAY.EDGE + 2 + r() * 5, cell = r() < .6 ? 4 : 5; for (let i = 0, n = 14 + r() * 16; i < n; i++) { const a = x + (r() + r() - 1) * 2.4, b = d + (r() + r() - 1) * 5; if (WAY.water(a, b).a > .8) put(a, b, .24 + r() * .1, .15 + r() * .13, cell, 1, 1); } }
     // stands of silver grass, taller than a child, up the slope beyond the trail
-    for (let p = 0; p < (MOB ? 5 : 8); p++) { const d = d0 + r() * len, X = WAY.x(d), x = X + 5.5 + r() * 9, L = 5 + r() * 9; for (let i = 0, n = L * (MOB ? 3 : 6); i < n; i++) { const b = d + (r() - .5) * L * 2, a = x + (r() + r() - 1) * 1.8 + WAY.x(b) - X; if (Math.abs(a - WAY.x(b)) < 4.2) continue; put(a, b, .7 + r() * .6, 1.05 + r() * .85, r() < .4 ? 6 : Math.floor(r() * 4), .72 + r() * .3, r() < .4 ? .8 : .16); } }
-    for (let p = 0; p < 4; p++) { const d = d0 + r() * len, x = WAY.rim(d) - 3 + r() * 5; for (let i = 0; i < 8; i++) put(x + (r() - .5) * 2.4, d + (r() - .5) * 3, .8 + r() * .5, .9 + r() * .7, 6, .95, 1); }
+    for (let p = 0; p < (MOB ? 5 : 8); p++) { const d = d0 + r() * len, X = WAY.x(d), x = X + 5.5 + r() * 9, L = 5 + r() * 9; for (let i = 0, n = L * (MOB ? 3 : 6); i < n; i++) { const b = d + (r() - .5) * L * 2, a = x + (r() + r() - 1) * 1.8 + WAY.x(b) - X; if (Math.abs(a - WAY.x(b)) < 4.2) continue; put(a, b, .7 + r() * .6, 1.05 + r() * .85, r() < .4 ? 6 : Math.floor(r() * 4), .62 + r() * .3, r() < .3 ? .42 : .14); } }
+    for (let p = 0; p < 4; p++) { const d = d0 + r() * len, x = WAY.rim(d) - 3 + r() * 5; for (let i = 0; i < 8; i++) put(x + (r() - .5) * 2.4, d + (r() - .5) * 3, .7 + r() * .5, .8 + r() * .6, r() < .5 ? 6 : Math.floor(r() * 4), .74, .5); }   // still green in summer: bleached ones read as straw dolls from afar
     const g = F.done(); if (g) for (const c of [...g.children]) out.add(c);
   }
 }

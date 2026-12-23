@@ -27,8 +27,8 @@ export function makeWheelFx(scene, { dot, rear, front, r }) {
   // dust and sparks: points with a life each
   const cloud = (n, mat, attr) => { const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3).fill(-99); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const c = new Float32Array(n * 4); g.setAttribute('color', new THREE.BufferAttribute(c, 4)); const m = add(new THREE.Points(g, mat)); return { m, p, c, v: new Float32Array(n * 3), l: new Float32Array(n), L: new Float32Array(n), n, i: 0, live: 0 }; };
   // dust drifts back toward the lens: it thins out before it gets there, or a single puff would lie over the road as a pale blot
-  const dm = new THREE.PointsMaterial({ map: dot, size: .55, vertexColors: true, transparent: true, depthWrite: false }); dm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\tvColor.a *= smoothstep( 2.2, 4.6, - mvPosition.z );'); };
-  const dust = cloud(DUST, dm), sparks = cloud(SPK, new THREE.PointsMaterial({ map: dot, size: .07, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const dm = new THREE.PointsMaterial({ map: dot, size: .4, vertexColors: true, transparent: true, depthWrite: false }); dm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\tvColor.a *= smoothstep( 2.2, 4.6, - mvPosition.z );'); };
+  const dust = cloud(DUST, dm), sparks = cloud(SPK, new THREE.PointsMaterial({ map: dot, size: .03, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   const puff = (C, x, y, z, vx, vy, vz, life, col, a) => { const i = C.i++ % C.n, k = i * 3; C.p[k] = x; C.p[k + 1] = y; C.p[k + 2] = z; C.v[k] = vx; C.v[k + 1] = vy; C.v[k + 2] = vz; C.l[i] = C.L[i] = life; C.c.set([col[0], col[1], col[2], a], i * 4); C.a = a; };
   const fly = (C, dt, dz, g, drag, a0) => { C.live = 0; for (let i = 0; i < C.n; i++) { if (C.l[i] <= 0) continue; const k = i * 3; C.l[i] -= dt; if (C.l[i] <= 0) { C.p[k + 1] = -99; C.c[i * 4 + 3] = 0; continue; } C.live++; const q = 1 - Math.min(1, drag * dt); C.v[k] *= q; C.v[k + 1] = C.v[k + 1] * q - g * dt; C.v[k + 2] *= q; C.p[k] += C.v[k] * dt; C.p[k + 1] += C.v[k + 1] * dt; C.p[k + 2] += C.v[k + 2] * dt + dz; const t = C.l[i] / C.L[i]; C.c[i * 4 + 3] = a0 * Math.min(1, t * 1.4) * (C.c[i * 4 + 3] > 0 ? 1 : 1); } C.m.visible = C.live > 0; if (C.live) { C.m.geometry.attributes.position.needsUpdate = true; C.m.geometry.attributes.color.needsUpdate = true; } };
   let hue = null; const LIME = [.62, 1, .08], _hc = new THREE.Color(), GOLD = [1, .62, .12]; let mix = 0, show = 0, debt = 0, sdebt = 0, wasAir = false, info = { trail: 0, dust: 0, sparks: 0, mark: 0 };
@@ -44,21 +44,21 @@ export function makeWheelFx(scene, { dot, rear, front, r }) {
       since += dz; if (hue !== null) { hue = (hue + dt * .22) % 1; _hc.setHSL(hue, 1, .52); [LIME[0], LIME[1], LIME[2]] = [_hc.r, _hc.g, _hc.b]; }
       if (s.on && (n === 0 || since >= STEP)) { const p = past.pop(); p.x = x; p.y = y; p.z = z; p.s = s.air ? 0 : s.hard; p.cut = s.air ? 1 : 0; past.unshift(p); n = Math.min(N, n + 1); since = 0; }
       if (!s.on) n = 0;
-      show += ((s.on && !s.air ? clamp((s.hard - .35) * 2.2, 0, 1) : 0) - show) * Math.min(1, dt * 5);   // the light is for a hard turn and the boost: riding along, the wheel only leaves a hint of it
-      const glow = (.03 + .05 * s.night + .3 * show) * clamp(s.speed / 20, 0, 1) + mix * .75, len = N * (.45 + .55 * mix), col = [0, 1, 2].map(k => LIME[k] + (GOLD[k] - LIME[k]) * mix);
+      show += ((s.on && !s.air ? clamp((s.hard - .7) * 3.3, 0, 1) : 0) - show) * Math.min(1, dt * 5);   // the light is for a hard turn and the boost: riding along, the wheel only leaves a hint of it
+      const glow = (.01 + .03 * s.night + .1 * show) * clamp(s.speed / 20, 0, 1) + mix * .4, len = N * (.45 + .55 * mix), col = [0, 1, 2].map(k => LIME[k] + (GOLD[k] - LIME[k]) * mix);
       const lay = (S, C, al, up) => { for (let i = 0; i < N; i++) { const q = i < n ? past[i] : past[Math.max(0, n - 1)], o = past[Math.min(Math.max(0, n - 1), i + 1)], hx = i === 0 && n ? x : q.x, hz = i === 0 && n ? z : q.z, tx = hx - o.x, tz = hz - o.z, L = Math.hypot(tx, tz) || 1, nx = L > .001 ? -tz / L : 1, nz = L > .001 ? tx / L : 0, k = i * 6, a = i < n && !q.cut ? al(i, q) : 0; S.p[k] = hx + nx * S.hw; S.p[k + 1] = S.p[k + 4] = q.y + up; S.p[k + 2] = hz + nz * S.hw; S.p[k + 3] = hx - nx * S.hw; S.p[k + 5] = hz - nz * S.hw; S.c.set([C[0], C[1], C[2], a, C[0], C[1], C[2], a], i * 8); } S.m.visible = n > 1; S.m.geometry.attributes.position.needsUpdate = true; S.m.geometry.attributes.color.needsUpdate = true; };
       const fade = i => Math.pow(clamp(1 - i / len, 0, 1), 1.6);
       lay(core, col, i => Math.min(.7, glow) * fade(i), .032); lay(halo, col, i => glow * .11 * fade(i), .03); lay(mark, [.02, .02, .025], (i, q) => q.s * .6 * clamp((N - i) / 8, 0, 1), .026);
       ringMat.color.setRGB(col[0], col[1], col[2]).multiplyScalar(.35 + glow * .9); for (const m of rings) m.rotation.x -= (s.on ? s.speed : 0) * dt / r * .37;   // slowed, or it would seem to stand still
-      under.material.color.setRGB(col[0], col[1], col[2]).multiplyScalar(mix * .35); under.visible = !s.air && mix > .02;
+      under.material.color.setRGB(col[0], col[1], col[2]).multiplyScalar(mix * .12); under.visible = !s.air && mix > .02;
       // dust: a little all the time where the ground is loose, more in a turn, a burst on landing
       const dry = 1 - clamp(s.wet * 1.6, 0, 1), roll = s.on && !s.air, land = wasAir && roll; wasAir = s.air;
       debt += roll ? dt * dry * clamp(s.speed / 24, 0, 1.4) * (10 * s.loose + 46 * s.hard + 14 * mix) : 0; if (land) debt += 12 * dry;
       for (; debt >= 1; debt--) puff(dust, x + f(-.08, .08), y + .1, z + f(0, .25), f(-.5, .5) + s.side * -1.2 * s.hard + (land ? f(-1.6, 1.6) : 0), f(.25, .95), -s.speed * f(.3, .55), f(.45, .85), s.ground, .3);
-      fly(dust, dt, dz, -.25, 1.6, .26);
+      fly(dust, dt, dz, -.25, 1.6, .1);
       // sparks: when the tyre scrubs hard at speed, and streaming off it on a boost
       sdebt += roll ? dt * (s.hard > .55 && s.speed > 22 ? 60 * s.hard : 0) + dt * mix * 34 : 0;
-      for (; sdebt >= 1; sdebt--) puff(sparks, x + f(-.03, .03), y + .05, z + .05, f(-1.1, 1.1) - s.side * 1.6 * s.hard, f(.8, 2.6), -s.speed * f(.45, .8), f(.2, .5), Math.random() < .4 ? [1, .95, .7] : GOLD, 1);
+      for (; sdebt >= 1; sdebt--) puff(sparks, x + f(-.03, .03), y + .05, z + .05, f(-1.1, 1.1) - s.side * 1.6 * s.hard, f(.8, 2.6), -s.speed * f(.45, .8), f(.08, .2), [6, 2.6, .5], 1);
       fly(sparks, dt, dz, 9, .6, 1);
       info.trail = n > 1 ? glow : 0; info.dust = dust.live; info.sparks = sparks.live; info.mark = n ? past.slice(0, n).reduce((a, q) => Math.max(a, q.s), 0) : 0;
     }

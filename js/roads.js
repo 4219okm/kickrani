@@ -8,7 +8,7 @@
      group that moves with the street, set out 300 m ahead (step). Nothing here can be hit and nothing here throws the game's dice. */
 import * as THREE from 'three';
 import * as TX from './tex.js';
-import { thin as lighter } from './thin.js';
+import { thin as lighter, tinted, farMat } from './thin.js';
 import * as CITY from './city.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
@@ -284,7 +284,7 @@ function junction(j) {
   for (const q of [1, -1]) for (let x = -13.05; x < 4.2; x += .9) line(x, x + .45, q * 12.2, q * 15.6);
   line(-4.1, 4.2, 17.6, 18.05); line(-13.2, -5.05, -18.05, -17.6);
   // the signals' lamps: four masts (their poles are instances, see step). Green along the main road, red across it
-  for (const [x, z, a, go] of MASTS) { const c = Math.cos(a), n = Math.sin(a), at = (lx, y, lz) => [x + lx * c + lz * n, y, z - lx * n + lz * c]; REACH.forEach((l, i) => { const lit = go ? i === 0 : i === 4, col = lit ? go ? [.14, 1, .6] : [1, .165, .227] : [.008, .009, .011]; for (let k = 0; k < 10; k += 1) { const p = b => at(.232, 6.463 + Math.sin(b) * .215, l + Math.cos(b) * .215), b0 = k / 10 * 6.2832, b1 = (k + 1) / 10 * 6.2832; Q.poly([p(b0), p(b1), at(.232, 6.463, l)], [c, 0, -n], [[0, 0], [1, 0], [0, 1]], col); } }); }
+  for (const [x, z, a, go] of MASTS) { const c = Math.cos(a), n = Math.sin(a), at = (lx, y, lz) => [x + lx * c + lz * n, y, z - lx * n + lz * c]; REACH.forEach((l, i) => { const lit = go ? i === 0 : i === 4, col = lit ? go ? [.14, 1, .6] : [1, .165, .227] : [.008, .009, .011]; for (let k = 0; k < 10; k += 1) { const p = b => at(.232, 6.463 + Math.sin(b) * .165, l + Math.cos(b) * .165), b0 = k / 10 * 6.2832, b1 = (k + 1) / 10 * 6.2832; Q.poly([p(b0), p(b1), at(.232, 6.463, l)], [c, 0, -n], [[0, 0], [1, 0], [0, 1]], col); } }); }
   for (const [G, m, sh] of [[A, M.side], [B, M.pave], [K, M.kerb], [L, CITY.C.mound], [S, M.solid], [Q, M.lamp]]) { const e = G.mesh(m, false, m !== M.lamp); g.add(e); }
   { const m = T.mesh(M.paint); m.renderOrder = 1; g.add(m); }
   Object.assign(g.userData, { own: 1, baked: 1, reuse: 1, road: 1, span: 24 }); return g;
@@ -387,9 +387,10 @@ function cars() {
     const p = [], n = [], t = [], ix = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
     c.traverse(m => { if (!m.isMesh || m.material !== body.material) return; const a = m.geometry.attributes, b = p.length / 3; nm.getNormalMatrix(m.matrixWorld); for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrixWorld); p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); n.push(v.x, v.y, v.z); t.push(a.uv.getX(i), a.uv.getY(i)); } for (let i = 0; i < m.geometry.index.count; i++) ix.push(m.geometry.index.getX(i) + b); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix);
-    const N = lighter(g, O.mob ? .22 : .5, O.mob ? .012 : .006), F = lighter(g, O.mob ? .07 : .12, .05), won = N !== g;
-    SHAPES.push({ N, F, mat: body.material, len: c.userData.len });
-    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), body.material, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), body.material, 24);
+    const pair = tinted(g, body.material, O.mob ? [[.24, .012], [.08, .05]] : [[.5, .006], [.13, .05]]), mat = pair ? farMat(body.material) : body.material;
+    const N = pair ? pair[0] : lighter(g, O.mob ? .22 : .5, O.mob ? .012 : .006), F = pair ? pair[1] : lighter(g, O.mob ? .07 : .12, .05), won = N !== g;
+    SHAPES.push({ N, F, mat, len: c.userData.len });
+    CARS.push({ len: c.userData.len }); inst('carN' + k, won ? N : thin(p, n, t, ix, O.mob ? .09 : .035, O.mob ? 7 : 20), mat, 12, { cast: 1 }); inst('carF' + k, won ? F : thin(p, n, t, ix, .26, 0), mat, 24);
   });
 }
 // a lighter copy of a mesh: the points within one small cube (and facing one way) become one, triangles that close up fall away

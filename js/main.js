@@ -41,7 +41,7 @@ import { createRings } from './rings.js';
 import { lapAt, lapInfo, LAP_PTS, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
-import { thin } from './thin.js';
+import { thin, tinted, tintable, farMat } from './thin.js';
 import * as CROWD from './crowd.js';
 import * as SHADE from './shade.js';
 import * as ROAD from './roads.js';
@@ -247,7 +247,7 @@ for (const s of [asphalt, pavers, grass, brick, planks, plaza]) s.map.colorSpace
 for (const t of front) t.colorSpace = THREE.SRGBColorSpace;
 
 /* ================= static ground with scrolling textures ================= */
-const PLANE_N = 112, PLANE_L = 896, PLANE_Z = -PLANE_L / 2 + 40;
+const PLANE_N = 224, PLANE_L = 896, PLANE_Z = -PLANE_L / 2 + 40;
 const scrollers = []; // {tex, perMeter}
 function groundPlane(x0, x1, y, set, tileM, extra = {}) {
   const w = x1 - x0, mats = {};
@@ -259,7 +259,7 @@ function groundPlane(x0, x1, y, set, tileM, extra = {}) {
 let roadMat, marksMat, bikeMat, walkMat;
 function buildGround() {
   const road = groundPlane(TX.ROAD_L, TX.ROAD_L + TX.ROAD_W, 0, asphalt, 6, { color: 0x9a9a9a, normalScale: new THREE.Vector2(.8, .8) });
-  roadMat = road.material; roadMat.color.setScalar(1.35);
+  roadMat = road.material; roadMat.color.setScalar(1.5);
   const grime = TX.roadGrime(); grime.repeat.set(1, PLANE_L / 24); scrollers.push({ t: grime, per: 1 / 24 });
   roadMat.aoMap = grime; roadMat.aoMapIntensity = 1;
   const mk = TX.roadMarkings(); mk.repeat.set(1, PLANE_L / TX.MARK_TILE); scrollers.push({ t: mk, per: 1 / TX.MARK_TILE });
@@ -279,7 +279,7 @@ function buildGround() {
   const bl = TX.canvasTex(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(222,172,42,.9)'; g.fillRect(w / 2 - 3, 0, 6, h * .5); }, { repeat: 1 });
   bl.repeat.set(1, PLANE_L / 6); scrollers.push({ t: bl, per: 1 / 6 });
   const bp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, PLANE_L, 1, PLANE_N).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: bl, transparent: true, depthWrite: false, roughness: .6 }));
-  bp.position.set(5.7, .172, PLANE_Z); scene.add(bp);
+  bp.position.set(5.7, .172, PLANE_Z); bp.receiveShadow = true; scene.add(bp);
 }
 
 /* ================= world streaming ================= */
@@ -820,9 +820,10 @@ const folk = d => ({ station: 'any', tech: 'office', park: 'park', stream: 'park
 const dropDyn = o => { o.gone = 1; scene.remove(o.g); o.g.userData.free?.(); o.g.traverse(c => { if (c.geometry && c.geometry.userData.own) c.geometry.dispose(); }); };
 /* what moves wears a lighter copy of its larger meshes in the distance (js/thin.js), a quarter of the triangles and further off an eighth.
    The copies are made one mesh a frame, from the title on; how near counts as near goes by size */
-const THINJ = [], thinned = new Set(), NEARK = MOB ? 13 : 32;
+const THINJ = [], THINNED = new WeakMap(), NEARK = MOB ? 13 : 32;   // a mesh's shape -> { by its picture: [the shapes near, far, farthest] }
 function thinDyn(o) {
-  const l = []; o.g.traverse(m => { const g = m.geometry; if (!m.isMesh || !g.index || g.index.count < 1500 || g.userData.own) return; l.push([m, g]); if (!thinned.has(g)) { thinned.add(g); THINJ.push(g); } });
+  const l = [], car = o.g.userData.len > 2.4; o.g.traverse(m => { const g = m.geometry, mat = m.material; if (!m.isMesh || !g.index || g.index.count < 1500 || g.userData.own) return;
+    const t = car && tintable(mat), k = t ? mat.map.uuid : '', of = THINNED.get(g) || THINNED.set(g, {}).get(g); if (!of[k]) { of[k] = { f: null, t }; THINJ.push([g, mat, of[k]]); } l.push([m, g, mat, of[k], t ? farMat(mat) : mat]); });
   if (l.length) { o.thin = l; o.lod = 0; o.near = NEARK * (o.g.userData.len ? 2.6 : o.t === 'item' ? .8 : 1.15); }
 }
 // the sun's shadow of whoever moves, laid on the ground where the shadow map leaves them out (js/shade.js): on a phone everybody, else the far traffic and the crowd
@@ -839,9 +840,9 @@ const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), f
     if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1);
   } };
 function thinTick() {
-  if (THINJ.length) { const g = THINJ.shift(); g.userData.far = [g, thin(g, .25, .015), thin(g, .11, .04)]; }
-  for (const o of dyn) { if (!o.thin) continue; const p = o.g.position, d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) / o.near, k = d > (o.lod === 2 ? 2.4 : 2.6) ? 2 : d > (o.lod ? .92 : 1) ? 1 : 0; if (k === o.lod) continue;
-    let all = true; for (const [m, g] of o.thin) { const f = g.userData.far; if (!f) { all = false; continue; } m.geometry = f[k]; } if (all) o.lod = k; }
+  if (THINJ.length) { const [g, mat, r] = THINJ.shift(), b = r.t && tinted(g, mat, [[.25, .012], [.11, .04]]); r.t = !!b; r.f = b ? [g, ...b] : [g, thin(g, .25, .015), thin(g, .11, .04)]; }
+  for (const o of dyn) { if (!o.thin || o.faded) continue; const p = o.g.position, d = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) / o.near, k = d > (o.lod === 2 ? 2.4 : 2.6) ? 2 : d > (o.lod ? .92 : 1) ? 1 : 0; if (k === o.lod) continue;
+    let all = true; for (const [m, , mat, r, fm] of o.thin) { if (!r.f) { all = false; continue; } m.geometry = r.f[k]; m.material = k && r.t ? fm : mat; } if (all) o.lod = k; }
 }
 function addDyn(o) { if (o.g.userData.len || o.g.userData.kind === 'bike') bakeVehicle(o.g); PR.adopt(o, dist - o.g.position.z); scene.add(o.g); dyn.push(o); thinDyn(o); warm(o.g); if (spawnLog) spawnLog.push([o.t, Math.round((o.lx ?? o.g.position.x) * 10), Math.round(dist)]); return o; }
 const LANES = [-3, 0, 3];
@@ -1650,7 +1651,7 @@ function doFall() {
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
   if (touch) { touch.fell = 1; touch.steerX = undefined; }
-  P.fall = fallNew(speed, P.x, side, P.lean); P.clear = undefined; boost = 0; combo = 0; if (RD.rail) { RD.rail = null; A.SFX.grind(0); } RD.lip = RD.kerb = 0;
+  RD.wet = h && h.col && h.col.why === 'water' ? h.col : null; P.fall = fallNew(speed, P.x, side, P.lean); P.clear = undefined; boost = 0; combo = 0; if (RD.rail) { RD.rail = null; A.SFX.grind(0); } RD.lip = RD.kerb = 0;
   Object.assign(P, { vx: 0, vy: Math.min(P.vy, 0), ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, hold: 0, air: false, jumps: 0, inv: FALL_LEN + FALLT.guard, down: FALL_LEN }); RD.prot = FALLT.guard; RD.falls = (RD.falls || 0) + 1;
   if (o && o.t === 'cone') { o.dead = 1; o.dvy = 4.2; o.dvx = -side * 3.4; o.v = speed * .45; o.roll = 1; }   // a cone is light: it goes flying, the rider rolls on
   camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(HK.fallLine(lastHit && lastHit.r, !!run, cost), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
@@ -1665,7 +1666,7 @@ function fallTick(dt) {
     const u = smooth(clamp(w / (FALLT.lie + FALLT.up * .8), 0, 1)); P.x += (u - P.clear.u) * P.clear.d; P.clear.u = u;
     let go = FALLT.go * smooth(clamp((w - FALLT.lie - FALLT.up * .5) / (FALLT.up * .5), 0, 1)); if (go > 0) { [P.x, go] = guardStep(P.x, go, dt, B, lo, hi); dz += go * dt; } speed = go;
   } else speed = Math.max(0, s.v);
-  if (s.t < FALLT.roll && Math.abs(s.v) > 1) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 12, 1.8, 0xffc060, Math.max(0, s.v) * .7); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
+  if (s.t < FALLT.roll && Math.abs(s.v) > 1) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 12, 1.8, RD.wet ? 0xd8ecf5 : 0xffc060, Math.max(0, s.v) * .7); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
   P.down = Math.max(0, FALL_LEN - s.t); if (fallOver(s)) endFall(); return dz;
 }
 function finishMission() {
@@ -1872,10 +1873,12 @@ function stepIn(dt) {
     for (const o of dyn) if (!o.dead && WSOLID[o.t] && Math.abs(o.g.position.z) < 9) solid(o.g.position.x, o.g.position.z, DIM[o.t][0], DIM[o.t][1]);
   }
   // static colliders: trees, lamp posts, signal poles, benches, bollards
-  if (P.inv <= 0 && Math.abs(P.gy - .16) < .5 || P.inv <= 0 && P.gy < .1) {
+  // (still blinking after a fall, the next stretch of open water is water all the same)
+  const dry = P.inv <= 0; if ((dry || RD.prot > 0 && !P.fall && !P.walk) && (Math.abs(P.gy - .16) < .5 || P.gy < .1)) {
     for (const o of scenery) {
       const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -9 || o.position.z > 9) continue;
       for (const c of cs) {
+        if (!dry && (c.why !== 'water' || c === RD.wet)) continue;
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
         if ((P.shield || boost > 0) && c.why !== 'water') { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
         if (P.walk) { speed = Math.min(speed, .3); P.inv = .3; break; }
@@ -2056,7 +2059,11 @@ const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 
 const _up = new THREE.Vector3(0, 1, 0);
 // daylight against shade: how strong the sun, what the sky gives, the exposure. A street in the sun is lit by the sun: with the ambient
 // light this high before, no shadow showed on the ground and everything looked printed on card
-const LK = { sun: 1.8, hemi: .8, env: .8, expo: .95, lift: .62 };
+// three.js lights every material with the scene's environment at one strength and passes over the material's own envMapIntensity. Here glass
+// that asks for more of it gets it (and what asks for none, none); the duller ones were painted without and stay as they are
+const ENVB = { v: 1 };
+THREE.MeshStandardMaterial.prototype.onBeforeRender = function (r, sc) { if (sc === scene) { const k = this.envMapIntensity; sc.environmentIntensity = ENVB.v * (k > 1 || k === 0 ? k : 1); } };
+const LK = { sun: 1.8, hemi: 1.3, env: 1.3, expo: .93, lift: .82 };
 function updateLook(dt, rdt) {
   const ds = dayState(dist), sp = ds.sky;
   // weather blend
@@ -2097,7 +2104,7 @@ function updateLook(dt, rdt) {
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
-  scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6));
+  scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
@@ -2115,7 +2122,7 @@ function updateLook(dt, rdt) {
     probeT = .35;
     // what the sky gives a wall or the ground: half the horizon's colour, half a blue of the same brightness (the horizon is only this warm toward the sun)
     const fl = fogCol.r * .2126 + fogCol.g * .7152 + fogCol.b * .0722, ak = AMBK * .5;
-    const amb = tmpC2.setRGB((fogCol.r + fl * .7) * ak, (fogCol.g + fl * .88) * ak, (fogCol.b + fl * 1.22) * ak), sc = _c3.copy(sun.color).multiplyScalar(nightK > .6 ? 0 : sun.intensity);
+    const amb = tmpC2.setRGB((fogCol.r + fl * .8) * ak, (fogCol.g + fl * .92) * ak, (fogCol.b + fl * 1.1) * ak), sc = _c3.copy(sun.color).multiplyScalar(nightK > .6 ? 0 : sun.intensity);
     PROBE.set(sunDir, sc, amb, fogCol, wet, lampOn); scene.environment = PROBE.update();
   }
   for (const m of CITY.night.mats) {
@@ -2334,15 +2341,20 @@ function nearFade() {
       fadeCar(o, 1 - fallK * (1 - Math.min(clamp((d - .7) / 1.5, 0, 1), clamp((off - .3) / .6, .12, 1)))); continue; }
     if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
     const a = g.rotation.y, dx = g.position.x - c.x, dz = g.position.z - c.z, lx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - u.w / 2, lz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - u.len / 2, up = c.y - g.position.y - tall(o);
-    const d = Math.hypot(Math.max(0, lx) * (o.shove ? 1 : 4), Math.max(0, lz), Math.max(0, up) * 1.6); fadeCar(o, dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1)); }
+    const d = Math.hypot(Math.max(0, lx) * (o.shove ? 1 : 4), Math.max(0, lz), Math.max(0, up) * 1.6); let f = dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1);
+    if (g.position.z + u.len / 2 > .4 && dz < u.len / 2) f = Math.min(f, clamp((sightGap(o, c, P.x, 0) - .1) / .7, .16, 1));   // just passed, and now between the lens and the rider
+    fadeCar(o, f); }
 }
 // the picture at the end (a mission's result, the end of a ride): the camera goes round the rider, and those who stopped behind them stand in its
 // way. A car at the lens or between it and the rider thins out
+function sightGap(o, c, rx, rz) {   // how far a car stands clear of the line from the lens to the rider
+  const g = o.g, u = g.userData, C = Math.cos(g.rotation.y), S = Math.sin(g.rotation.y); let d = 9;
+  for (let i = 0; i < 9; i++) { const t = i * .1, dx = g.position.x - lerp(c.x, rx, t), dz = g.position.z - lerp(c.z, rz, t), up = lerp(c.y, P.gy + 1, t) - g.position.y - tall(o); d = Math.min(d, Math.hypot(Math.max(0, Math.abs(dx * C - dz * S) - u.w / 2), Math.max(0, Math.abs(dx * S + dz * C) - u.len / 2), Math.max(0, up))); }
+  return d;
+}
 function endFade() {
   const c = cam.position, rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0;
-  for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len) continue; if (Math.abs(g.position.z - rz) > 16 && Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; } const C = Math.cos(g.rotation.y), S = Math.sin(g.rotation.y); let d = 9;
-    for (let i = 0; i < 9; i++) { const t = i * .1, dx = g.position.x - lerp(c.x, rx, t), dz = g.position.z - lerp(c.z, rz, t), up = lerp(c.y, P.gy + 1, t) - g.position.y - tall(o); d = Math.min(d, Math.hypot(Math.max(0, Math.abs(dx * C - dz * S) - u.w / 2), Math.max(0, Math.abs(dx * S + dz * C) - u.len / 2), Math.max(0, up))); }
-    fadeCar(o, clamp((d - .3) / 1.2, 0, 1)); }
+  for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len) continue; if (Math.abs(g.position.z - rz) > 16 && Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; } fadeCar(o, clamp((sightGap(o, c, rx, rz) - .3) / 1.2, 0, 1)); }
 }
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0;
 function updateCamera(dt, rdt) {
@@ -2612,6 +2624,7 @@ function drawHud(look) {
     if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: `+${PICK}%`, x: tx2 - 42, y: ty2 + 5, b: 1, l: 1, c: '#c8f25a' }); }
   }
   if (fly.length) fly = fly.filter(f => !f.done);
+  if (run && !run.ev) pulse.batt = 0;   // no gauge on a mission: no ring round where it would be
   for (const k in pulse) if (pulse[k] > 0) {
     const [x, y] = hudT[k], q = pulse[k]; hx.globalAlpha = q; hx.strokeStyle = k === 'batt' ? '#c8f25a' : '#ffd23f'; hx.lineWidth = 3;
     { const d = (1 - q) * 9; if (k === 'batt') rr(x - 34 - d, y - 16 - d, 68 + 2 * d, 32 + 2 * d, 9 + d); else { hx.beginPath(); hx.arc(x, y, (k === 'coffee' ? 38 : 14) + d, 0, 7); } }   // round the gauge, never over its figure
@@ -2763,7 +2776,7 @@ function drawFrame(dt, rdt) {
     // light shafts: strongest with a low sun in view; none under cloud, indoors or after dark
     const off = Math.max(Math.abs(sv.x), Math.abs(sv.y)), vis = sv.z < 1 ? clamp(1.9 - off, 0, 1) : 0;
     POST.U.raysCol.value.copy(sun.color).multiplyScalar(vis * clamp(sunDir.y * 8 + .2, 0, 1) * (1 - weatherK.cloud * .95) * (1 - indoorK) * lerp(1.5, .6, clamp(sunDir.y / .6, 0, 1)) * RAYK); }
-  { const ds = dayState(dist); FX.uniforms.warm.value = clamp(1 - Math.abs(ds.el - 6) / 16, 0, 1); FX.uniforms.night.value = look.nightK; }
+  { const ds = dayState(dist); FX.uniforms.warm.value = clamp(1 - Math.abs(ds.el - 6) / 16, 0, 1) * (1 - .9 * clamp(weatherK.cloud * 1.2, 0, 1)); FX.uniforms.night.value = look.nightK; }   // no gold in the air under cloud or in mist: it turned them into yellow dust
   if (rider) rider.scooter.userData.screen.material.map && 0;
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
@@ -2776,7 +2789,7 @@ function drawFrame(dt, rdt) {
 
 /* ================= boot ================= */
 CITY.initCity(R.capabilities.getMaxAnisotropy());
-CITY.C.tuft.onBeforeRender = r => POST.holdDepth(r);   // the occlusion is drawn from the depth before the grass cards (gfx.js)
+CITY.C.tuft.onBeforeRender = function (r, sc) { POST.holdDepth(r); THREE.MeshStandardMaterial.prototype.onBeforeRender.call(this, r, sc); };   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();
 ACT.initActors(AS);
 const n0G = scene.children.length; buildGround(); ROAD.init({ scene, from: n0G, mob: MOB, asphalt, blocks, uneven: GFX.uneven, road: roadMat, walk: walkMat }); const pgGround = scene.children.slice(n0G);   // the 판교 street's ground: hidden on the trail
@@ -2812,9 +2825,10 @@ Promise.all(loads).then(async () => {
   seedWorld();
   // the first lap's cast, one of each, set up now behind the loading bar so their shaders and textures are ready before the ride
   const cast = new THREE.Group(); cast.position.set(0, -200, -2000);
+  const FARG = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aFar', 4]]) FARG.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n));
   const each = [() => ACT.car({ taxi: true }), ...Object.keys(ACT.BUSES).map(k => () => ACT.bus(null, k)), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
     () => ACT.coffeeCup(), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
-  for (const f of each) { try { const g = f(); cast.add(g); thinDyn({ g }); } catch (e) { } }
+  for (const f of each) { try { const g = f(), o = { g }; cast.add(g); thinDyn(o); for (const q of o.thin || []) if (q[3].t) cast.add(new THREE.Mesh(FARG, q[4])); } catch (e) { } }   // what they wear far off is made ready too
   MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g, STREAM.warm());
   scene.add(cast);
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
