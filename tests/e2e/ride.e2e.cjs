@@ -64,6 +64,14 @@ test('hallIsASlalom: the department store is ridden at about 95 km/h between row
     out.rows = clear.size; out.v = out.v.reduce((a, b) => a + b, 0) / out.v.length; return out; });
   assert.equal(r.rows, 6, JSON.stringify(r)); assert.equal(r.block, 0, 'the line of the cups is clear ' + JSON.stringify(r)); assert.ok(r.near >= 6, JSON.stringify(r)); assert.ok(r.v > 90 && r.v < 125, JSON.stringify(r));
 }, old));
+test('ringRoomInTime: a car makes room before a ring while it is far off, never in the last second and a half before the rider', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K, out = []; window.__god = 1; for (const t of [1.1, 4]) for (const seed of [1, 2, 3]) { K.seed(seed); K.start(2400); K.airDone(); K.RIDE.off(); K.setAuto(false);
+      const clr = o => { for (const q of K.dynList) if (q !== o) q.g.position.z = 60; K.P.inv = 99; }; let n = 0; const H = () => K.hand && !K.hand.judged && K.hand.D - K.st.dist; while (!(H() > 50 && H() < 120) && n++ < 4000) { clr(); K.sim(1 / 60); }
+      const h = K.hand, o = K.spawnTraffic(true, -200, 0); if (!h || !o) continue; o.t = 'car'; o.lc = 2; o.v = 12; o.x = o.tx = o.g.position.x = [-3, 0, 3].reduce((a, l) => Math.abs(l - h.x) < Math.abs(a - h.x) ? l : a);
+      const ahead = () => (-o.g.position.z - o.g.userData.len / 2) / (K.st.speed - o.v); o.g.position.z = -o.g.userData.len / 2 - t * (K.st.speed - o.v); let at = 0; for (let i = 0; i < 30 && !at; i++) { clr(o); K.sim(1 / 60); if (o.lc === 1) at = +ahead().toFixed(2); } out.push({ t, seed, at, m: Math.round(h.D - K.st.dist) }); }
+    window.__god = 0; return out; });
+  const all = JSON.stringify(r), near = r.filter(o => o.t < 2), far = r.filter(o => o.t > 2); assert.ok(near.length >= 2 && far.length >= 2, all); for (const o of near) assert.equal(o.at, 0, 'moved over right before the rider ' + all); assert.ok(far.some(o => o.at > 3), 'and it still makes room in time ' + all);
+}, old));
 test('ringsClear: on three days\' whole rides nobody is in a customer\'s ring as the rider gets there, and no car drives before it over the last 45 m', () => withGame(async (p, errs) => {
   const r = await p.evaluate(() => { const K = __K, out = { rings: 0, men: [], cars: [] }; window.__god = 1; K.tut.rides = 5; K.tut.served = true;
     for (const day of [11, 13, 17]) { K.seed(day * 7919 + 13); K.start(); K.settle(); K.setAuto(true); let last = null, t = 0;
