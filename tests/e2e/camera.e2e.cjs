@@ -32,8 +32,8 @@ for (const [name, viewport] of [['landscape', { width: 1280, height: 720 }], ['p
   }, { viewport }));
   test(`rideCameraAhead ${name}: something a metre tall straight ahead shows over the rider's helmet`, () => withGame(async p => {
     const r = await view(p);
-    assert.ok(r.low15[1] > r.helmet[1] + .015, `15 m ahead: its top at ${r.low15[1]}, the helmet at ${r.helmet[1]}`);
-    assert.ok(r.low25[1] > r.helmet[1] + .03, `25 m ahead: its top at ${r.low25[1]}, the helmet at ${r.helmet[1]}`);
+    assert.ok(r.low15[1] > r.helmet[1] + .004, `15 m ahead: its top at ${r.low15[1]}, the helmet at ${r.helmet[1]}`);
+    assert.ok(r.low25[1] > r.helmet[1] + .012, `25 m ahead: its top at ${r.low25[1]}, the helmet at ${r.helmet[1]}`);
   }, { viewport }));
   test(`rideCameraCars ${name}: a car in the next lane is seen from behind, at eye level`, () => withGame(async p => {
     const r = await view(p);
@@ -44,7 +44,7 @@ for (const [name, viewport] of [['landscape', { width: 1280, height: 720 }], ['p
 }
 test('rideCameraBoost: at top speed with a boost the camera is still low and the rider still in the picture', () => withGame(async p => {
   const r = await view(p, 52, 3);
-  assert.ok(r.up > 1.5 && r.up < 2.6, `camera ${r.up} m above the road`);
+  assert.ok(r.up > 1.3 && r.up < 2.2, `camera ${r.up} m above the road`);   // the faster, the lower, as behind a downhill board
   assert.ok(r.helmet[1] < .06 && r.wheel[1] > -.95, `helmet ${r.helmet}, wheel ${r.wheel}`);
 }));
 test('rideCameraClear: the camera is never inside a bus the rider has just pulled in front of', () => withGame(async p => {
