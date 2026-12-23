@@ -2277,9 +2277,10 @@ function updateLook(dt, rdt) {
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  scene.userData.day = 1 - nightK;   // for the rooms below ground (js/rooms/deep.js)
   if (dimK > .004 || eyeK > .004) {
-    const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity *= lerp(1, m.hemi ?? .3, dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
-    hemi.color.lerp(tmpC2.set(m.tint ?? 0xdfe6ea), dimK * .7); R.toneMappingExposure *= lerp(1, m.expo ?? 2, eyeK);
+    const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity = lerp(hemi.intensity, m.abs ? m.hemi : hemi.intensity * (m.hemi ?? .3), dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
+    hemi.color.lerp(tmpC2.set(m.tint ?? 0xdfe6ea), dimK * .7); R.toneMappingExposure = lerp(R.toneMappingExposure, m.abs ? m.expo : R.toneMappingExposure * (m.expo ?? 2), eyeK);   // abs: it has lamps of its own and looks the same at every hour
     // what is outside is seen as a glare at the way out (m.out: metres to it); where that is out of sight the far end lies in the dark
     if (m.out !== undefined) { scene.fog.color.lerp(tmpC2.set(m.glare ?? 0xfff4de).multiplyScalar(lerp(.12, 1.1, day)), dimK); scene.fog.near = lerp(scene.fog.near, Math.max(3, m.out), dimK); scene.fog.far = lerp(scene.fog.far, Math.max(3, m.out) + (m.reach ?? 60), dimK); }
     else { scene.fog.color.lerp(tmpC2.set(m.fog ?? 0x14171a), dimK); scene.fog.near = lerp(scene.fog.near, m.near ?? 30, dimK); scene.fog.far = lerp(scene.fog.far, m.far ?? 170, dimK); }

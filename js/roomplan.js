@@ -23,8 +23,9 @@ export const ROOMS = [
     corners: [[140, 170, -Q]] },
 
   { id: 'garage', d0: 1480, d1: 1768, name: '지하주차장', sub: '전조등을 켜고 · 천장 조심', vmax: 31, wall: 1, deep: [6, 284], col: '#7c8fa3',
-    keys: [[0, 0, 0, 3.6], [10, 0, 0, 3.4], [48, 0, -4.2, 3.4, 'l'], [60, 0, -4.2, 3.6], [84, 0, -4.2, 3.6], [228, 0, -4.2, 3.6], [282, 0, 0, 3.6, 'l'], [288, 0, 0, 4]],
-    corners: [[84, 112, -Q], [150, 178, Q], [196, 222, -Q]] },
+    // down the ramp to B1, right at the lifts, over a hump, down half a turn of spiral to B2 (left), and up the long ramp into the day
+    keys: [[0, 0, 0, 3.6], [8, 0, 0, 3.4], [40, 0, -4.2, 3.4, 'l'], [127, 0, -4.2, 3.5], [129, 0, -4.04, 3.5], [131, 0, -4.2, 3.5], [146, 0, -4.2, 3.5], [196, 0, -7, 3.3], [226, 0, -7, 3.5], [284, 0, 0, 3.5, 'l'], [288, 0, 0, 4]],
+    corners: [[82, 108, Q], [146, 171, -Q], [171, 196, -Q]] },
 
   /* ---- 동판교로: up a hill of houses, over their roofs, down into the park; an underpass, a building site ---- */
   { id: 'hill', d0: 2390, d1: 2610, name: '언덕 주택가', sub: '담장 골목 · 오르막 · 계단', vmax: 30, wall: 1, col: '#c98f5a',
