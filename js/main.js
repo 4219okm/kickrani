@@ -1623,8 +1623,7 @@ function setHand(D) {
   const d = run.def, f = d.bay || d.shuttle ? [2] : RG.free(D).filter(k => k !== 1); hand = RG.put(D, f.length ? OR.place(f, run.rand) : 2);
   if (d.bay || d.shuttle) { hand.x = CO.px(D) + CO.phw(D) - .8; hand.ring.position.x = hand.x; }
 }
-// what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way. Open water is
-// no wall: who falls into it comes out on its far side
+// what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way. Water is no wall: one falls into it and comes out beyond
 const _bx = [];
 function boxesNear(dz = 0) {
   _bx.length = 0; const add = (x, z, hx, hz, v) => { if (z > -26 && z < 14) _bx.push({ x, z, hx, hz, v }); };
