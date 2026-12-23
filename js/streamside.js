@@ -88,7 +88,7 @@ function materials() {
   const willow = C.leaves[1].clone(); willow.onBeforeCompile = C.leaves[1].onBeforeCompile; willow.customProgramCacheKey = C.leaves[1].customProgramCacheKey; willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
   return {
     cherry: () => leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xfff4f6, 1.02),   // made when it is asked for
-    ground, trail, willow, blossom: leaf([['color', '#e2587f'], ['color-dodge', '#a8989c'], ['screen', '#4a2a36']], 0xffd6de, 1), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
+    ground, trail, willow, blossom: leaf([['color', '#cc7f95'], ['color-dodge', '#9c9698'], ['screen', '#3c2c33']], 0xffe2e6, .96), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: .85 }), water: waterMat(T.pebble), peb: T.pebble, bird: birdMat(), sign: signMat(), mist: mistMat()
   };
 }
@@ -110,13 +110,14 @@ float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) *
       .replace('#include <map_fragment>', `float wd = length( vWP - cameraPosition ), rf = vS.y, w0 = wv( vRU, rf ), wk = ( .4 + 1.1 * rf ) / ( 1. + wd * ${river ? '.06' : '.03'} )${river ? ' * .62' : ''};
 	vec3 wN = normalize( vec3( ( w0 - wv( vRU + vec2( .1, 0. ), rf ) ) * 1.5 * wk, 1., ( wv( vRU + vec2( 0., .1 ), rf ) - w0 ) * 1.5 * wk ) ), wV = normalize( vWP - cameraPosition );
 	float edge = clamp( 1. - abs( vRU.x ) / vS.x, 0., 1. ), deep = 1. - exp( -edge * vS.x * .55 );
-	vec3 bed = texture2D( tPeb, vRU / 2.3 + wN.xz * .35 + wV.xz * .12 ).rgb; bed = mix( bed * vec3( .62, .6, .42 ), bed * vec3( .16, .2, .1 ) + vec3( .008, .016, .008 ), deep );
+	vec3 bed = texture2D( tPeb, vRU / 2.3 + wN.xz * .35 + wV.xz * .12 ).rgb; bed = mix( bed * vec3( .62, .6, .42 ), ${river ? 'bed * vec3( .11, .15, .08 ) + vec3( .014, .026, .013 )' : 'bed * vec3( .16, .2, .1 ) + vec3( .008, .016, .008 )'}, deep );
 	float fo = clamp( vS.z * 1.5 * smoothstep( .42, .74, wn( vRU * vec2( 3.1, .8 ) + vec2( 0., 2.4 ) * uT ) * .55 + wn( vRU * vec2( 8., 3.4 ) + vec2( .6, 4.1 ) * uT ) * .45 ), 0., .92 );
-	float wF = .02 + .66 * pow( 1. - clamp( - dot( wV, wN ), 0., 1. ), 3.6 ); wF *= 1. - fo;
+	float wF = .02 + ${river ? '.56' : '.66'} * pow( 1. - clamp( - dot( wV, wN ), 0., 1. ), 3.6 );${river ? `
+	float calm = smoothstep( .36, .62, wn( vRU * vec2( .11, .045 ) + vec2( .02, .05 ) * uT ) * .62 + wn( vRU * vec2( .42, .13 ) + vec2( -.03, .16 ) * uT ) * .38 ); wF *= mix( .5, 1., calm );   // where the breeze ruffles it one looks into the water, where it lies calm the sky stands in it` : ''} wF *= 1. - fo;
 	diffuseColor.rgb = mix( bed * ( 1. - wF ), vec3( .66, .7, .7 ), fo );`)
       .replace('#include <normal_fragment_maps>', '\tnormal = normalize( ( viewMatrix * vec4( wN, 0. ) ).xyz );')
       .replace('#include <emissivemap_fragment>', `{ vec3 R = reflect( wV, wN ); R.y = abs( R.y ); float hz = length( R.xz ), el = R.y / max( hz, .02 );
-	vec3 sky = mix( uHaze, uZen * 1.1, .34 + .66 * smoothstep( .02, .5, R.y ) ) * ( .86 - .56 * uNight ); float sd = max( dot( R, uSun ), 0. ); sky += uSunC * ( pow( sd, 12. ) * .035 + pow( sd, 160. ) * .2 );
+	vec3 sky = mix( uHaze${river ? ' * vec3( .6, .66, .72 )' : ''}, uZen * 1.1, ${river ? '.42 + .58' : '.34 + .66'} * smoothstep( .02, .5, R.y ) ) * ( .86 - .56 * uNight ); float sd = max( dot( R, uSun ), 0. ); sky += uSunC * ( pow( sd, 12. ) * .035 + pow( sd, 160. ) * .2 );
 	float run = ( R.x > 0. ? vS.x - vRU.x : vS.x + vRU.x ) * hz / max( abs( R.x ), .035 ), top = ( 1.6 + 3.4 * wn( vec2( vRU.y * .22, R.x > 0. ? 3. : 9. ) ) ) / ( run + 1.6 );
 	vec3 bank = mix( vec3( .045, .07, .016 ), vec3( .1, .135, .035 ), wn( vRU * vec2( .3, 1.4 ) ) ) * ( uDay * 1.6 + .03 ) + uHaze * .04;
 	sky = mix( bank, sky, smoothstep( top * .62, top * 1.05, el + ( w0 - .5 ) * .05 ) );
