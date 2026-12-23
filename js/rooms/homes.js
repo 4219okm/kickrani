@@ -44,6 +44,8 @@ function warp(P, u0, near, A, v0, idx, i0) {
   }
   const nor = A[1].a; for (let v = v0; v < pos.length / 3; v++) { const i = v - v0, a = -T[i], c = Math.cos(a), s = Math.sin(a), nx = nor[v * 3], nz = nor[v * 3 + 2]; pos[v * 3] = X[i]; pos[v * 3 + 2] = dc - U[i]; nor[v * 3] = nx * c - nz * s; nor[v * 3 + 2] = nx * s + nz * c; }
 }
+// a tree of the city's models is bent with the way: far out beside a corner it would be drawn out of shape, so it is left away there. For the end of a piece
+export const tidy = f => P => { f(P); P.extra = P.extra.filter(([o, u]) => !o.userData.tree || !(P.room.corners || []).some(([a, b]) => u > a - 7 && u < b + 7 && Math.abs(o.position.x) > .8 * (b - a) / 1.571)); };
 // everything the piece P is given inside fn stands straight in the leg at u0; near: about where along the bent way it is
 export function rigid(P, u0, near, fn) {
   const kits = () => [P.K, P.H, P.D, P.GL, ...P.mine.map(q => q.K)], was = new Map(kits().map(k => [k, [k.p.length / 3, k.i.length]])), l0 = P.L.p.length / 3, s0 = P.solid.length, e0 = P.extra.length; fn();
