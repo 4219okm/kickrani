@@ -1992,7 +1992,7 @@ function missionStep(dt) {
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
   if (hand && !hand.free) {
-    if (!run.def.bay && !run.def.shuttle) clearLane(hand, dt);
+    if (!run.def.bay && !run.def.shuttle) { clearLane(hand, dt); if (run.ev) clearFoot(hand); }
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {
