@@ -58,3 +58,7 @@ for (const lang of ['ko', 'en']) test(`skyNames ${lang}: seen from the sky every
     const r = await go(p, () => { const K = __K, out = [], v = new K.THREE.Vector3(); let n = 0; K.scene.traverse(o => { if (!o.isSprite || o.renderOrder !== 9 || !o.visible || !o.parent.visible) return; n++; const x = o.getWorldPosition(v).project(K.cam).x, w = o.scale.x * K.cam.projectionMatrix.elements[0], l = x - w * o.center.x, r = l + w; if (o.material.opacity > .05 && (l < -1 || r > 1)) out.push([l, r]); }); return { n, out }; });
     assert.ok(r.n > 0, `no names at ${w}x${h}`); assert.deepEqual(r.out, [], `cut at ${w}x${h}`); }
 }, phone));
+test('blameAlone: with a fall every word of praise still on the screen goes', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K; K.start(1000); K.airDone(); K.settle(); K.LES.end(); K.clearAhead(); K.sim(.5); K.pop('틈새 돌파! +340', '#fff'); K.popSide('초근접! +120', '#fff', 1); K.hitBy('bus'); return new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => { K.hud.length = 0; requestAnimationFrame(() => ok({ pops: K.pops.map(p => p.t), hud: K.hudText.join('|') })); }))); });
+  assert.equal(r.pops.length, 1); assert.match(r.pops[0], /버스/); assert.doesNotMatch(r.hud, /초근접|틈새/);
+}, phone));

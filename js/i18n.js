@@ -107,7 +107,7 @@ const EN = {
   '자동차와 부딪힘': 'Hit a car', '택시와 부딪힘': 'Hit a taxi', '버스와 부딪힘': 'Hit a bus', '오토바이와 부딪힘': 'Hit a motorbike', '맞은편 차와 부딪힘': 'Hit an oncoming car', '고라니와 부딪힘': 'Hit a water deer', '보행자와 부딪힘': 'Hit a pedestrian', '자전거와 부딪힘': 'Hit a cyclist', '강아지 앞에서 넘어짐': 'Fell for a dog', '배달 로봇과 부딪힘': 'Hit a robot',
   '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '벤치에 부딪힘': 'Hit a bench', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
   '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
-  '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colours', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
+  '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colour', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
   '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데면 더 많이': 'more in the middle',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
