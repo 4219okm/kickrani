@@ -206,7 +206,8 @@ export class Rider {
   pose(dt, st) {
     // st: {lean, jumpY, airborne, boost, crouch}
     const b = this.b; this.t += dt; this.reset();
-    const crouchT = st.crouch + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0);
+    const sl = this.sl = (this.sl || 0) + ((st.slide || 0) - (this.sl || 0)) * Math.min(1, dt * 14);   // -1..1: sliding round a corner to the left or the right: low, the foot on that side out over the ground
+    const crouchT = st.crouch + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0);
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
     const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
     const gr = st.grab || 0, tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // gr: held out flat behind the bars; tk: drawn up small for a turn
@@ -220,8 +221,8 @@ export class Rider {
     const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95;
     rotWorld(b.Hips, V().set(0, 1, 0), -.28);
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3);
-    rotWorld(b.Spine1, fwd, -st.lean * .42); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22);   // the hips turn into the bend, the shoulders stay up
-    rotWorld(b.Neck, right, lean * .55);
+    rotWorld(b.Spine1, fwd, -st.lean * .42); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
+    rotWorld(b.Neck, right, lean * .55); if (sl) { rotWorld(b.Spine2, V().set(0, 1, 0), sl * .16); rotWorld(b.Neck, V().set(0, 1, 0), sl * .2); }   // sliding, the scooter points into the corner: they look where they are going
     rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
     // legs: front foot forward on the deck, rear foot back
     const bob = Math.sin(this.t * 14) * .004, fy = sc.foot + ank + bob;
@@ -229,12 +230,13 @@ export class Rider {
       twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(-.035 - gr * .16, fy + gr * .95, zf + gr * 1.35)), W(V(-.3, .5, .2 + gr)));
       twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(.05 + gr * .2, fy + gr * 1.05, zr + gr * 1.05)), W(V(.4, .5, .2 + gr)));
     } else {
-    twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(-.035, fy, zf)), W(V(-.1, .9, -1.2)));
-    twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(.05, fy, zr)), W(V(.2, .9, -1.0)));
+    const ol = Math.max(0, -sl), or = Math.max(0, sl), up = Math.tan(Math.min(.8, Math.abs(st.lean))), L = [-.035 - ol * .46, fy + ol * .46 * up, zf - ol * .1], A = [.05 + or * .48, fy + or * .48 * up, zr - or * .42];   // just over the ground, which is that much higher beside a leaning scooter
+    twoBone(b.LeftUpLeg, b.LeftLeg, b.LeftFoot, W(V(...L)), W(V(-.1 - ol * 1.1, .9, -1.2)));
+    twoBone(b.RightUpLeg, b.RightLeg, b.RightFoot, W(V(...A)), W(V(.2 + or * 1.1, .9, -1.0)));
     // soles flat on the deck: the toe joint goes where it sits from the ankle at rest, along the way the foot points
-    const flat = (foot, toe, ax, az, hx, hz) => { const l = Math.hypot(hx, hz); aim(foot, toe, W(V(ax + hx / l * this.toeF, fy - this.toeD, az + hz / l * this.toeF))); };
-    flat(b.LeftFoot, b.LeftToeBase, -.035, zf, -.005, -.22);
-    flat(b.RightFoot, b.RightToeBase, .05, zr, .08, -.18);
+    const flat = (foot, toe, [ax, y, az], hx, hz) => { const l = Math.hypot(hx, hz); aim(foot, toe, W(V(ax + hx / l * this.toeF, y - this.toeD, az + hz / l * this.toeF))); };
+    flat(b.LeftFoot, b.LeftToeBase, L, -.005 - ol * .1, -.22);
+    flat(b.RightFoot, b.RightToeBase, A, .08 + or * .1, -.18);
     }
     // hands on grips
     if (this.dim.grip) { const out = .4 + this.crouch * .12, dn = .5; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42)); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42)); return; }

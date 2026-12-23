@@ -6,7 +6,7 @@
    On a ride's first lap the cafe street (KEEP) is left to the coffee run: no event starts in it or runs through it.
    An event is a present on the way: every ride meets a short one on its first road, after about a minute (OPENERS), each gives some
    battery as it begins (HELP), and its medals pay well (PRIZE). */
-export const KEEP = [1700, 2300], NOTICE = 150, GAP = 150, STRIP = 4, MAX_TRIM = 100, HELP = 20, REST = { ride: 400, pangyo: 1100 };   // REST: metres to the next one's banner, after the opener and after any other
+export const KEEP = [1700, 2300], NOTICE = 150, GAP = 150, STRIP = 4, MAX_TRIM = 100, HELP = 20, REST = { ride: 400, pangyo: 1100, rooms: 120 };   // REST: metres to the next one's banner, after the opener and after any other
 const TIER = { bronze: 1, silver: 2, gold: 3, dev: 4 };
 
 // the retry flag: true while an event runs again from the strip's R (no banner, no intro, no cutscene). Other modules read it
@@ -90,7 +90,7 @@ export function stripText(m, res, lang) {
 // the end panel's line of a ride that ended inside an event
 export const endLine = (m, lang) => `${m.name[lang] || m.name.ko} · ${lang === 'en' ? 'ended on the way' : '배달 중에 끝났어요'}`;
 
-/* The ride's events. ctx: list, opener() -> the first one of this ride (or nothing), help(v): battery as an event begins, rec(id) -> {best, medal}, loop, dist (getter), road(d) -> the road's name there, lang,
+/* The ride's events. ctx: plan(dist) -> the next one from there on, where the course has runs of its own (js/roomruns.js), else nothing; list, opener() -> the first one of this ride (or nothing), help(v): battery as an event begins, rec(id) -> {best, medal}, loop, dist (getter), road(d) -> the road's name there, lang,
    prepare(def): the banner is up (clear the road ahead, the event's own traffic), begin(def, retry): the clock starts
    (retry: the rider is put back at the start first), resume(): the event is over, the ride's own traffic again, pay({pts, batt}): a medal's pay,
    el: { banner, strip, text, again } (the page's elements). def is the mission moved to where it is ridden (shift). */
@@ -106,10 +106,10 @@ export function createRide(ctx) {
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0 && phase !== 'notice') show(ctx.el.banner, false); }
     if (phase === 'idle') {
       if (next && d > next.d0 + 30) next = null;   // gone by already (never while riding: only when put elsewhere)
-      if (!next) next = plan(ctx.list, ctx.rec, Math.max(d, rest), ctx.loop, seen, first);
+      if (!next) next = ctx.plan?.(Math.max(d, rest)) || plan(ctx.list, ctx.rec, Math.max(d, rest), ctx.loop, seen, first);
       if (next && d >= next.at) {
         cur = shift(next.def, next.off, next.trim); seen.add(cur.id); phase = 'notice'; setRetry(false);
-        ctx.el.banner.textContent = notice(next.def, ctx.road(cur.d0), ctx.lang); show(ctx.el.banner, true); bannerT = 3.5;
+        ctx.el.banner.textContent = notice(next.def, ctx.road(cur.rooms ? places(cur)[0] : cur.d0), ctx.lang); show(ctx.el.banner, true); bannerT = 3.5;
         ctx.prepare(cur);
       }
     }
@@ -117,7 +117,7 @@ export function createRide(ctx) {
   }
   function done(res) {
     if (!on || !cur) return;
-    last = cur; rest = ctx.dist + (REST[cur.zone] || 0); cur = null; next = null; phase = 'idle'; bannerT = 0; show(ctx.el.banner, false);
+    last = cur; rest = ctx.dist + (cur.rooms ? REST.rooms : REST[cur.zone] || 0); cur = null; next = null; phase = 'idle'; bannerT = 0; show(ctx.el.banner, false);
     const p = prize(res.medal, paid[last.id]); if (p.pts || p.batt) { paid[last.id] = res.medal; res.pay = p.pts; ctx.pay(p); }
     ctx.el.text.textContent = stripText(last, res, ctx.lang); ctx.el.strip.classList.toggle('fail', !!res.failed);
     show(ctx.el.strip, true); stripT = STRIP; ctx.resume();
