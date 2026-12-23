@@ -37,7 +37,7 @@ import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './ro
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt } from './orders.js';
+import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -1563,7 +1563,7 @@ function crashCine() {
   const h = lastHit && lastHit.o, hx0 = h && h.g ? h.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null, away = hx0 == null ? 0 : Math.sign(P.x - hx0) || 1, side = away || (P.vx > .5 ? 1 : P.vx < -.5 ? -1 : fxRnd(0, 1) < .5 ? -1 : 1);
   const w = h && h.g && h.g.userData.len ? h.g.userData.w / 2 + .9 - Math.abs(P.x - hx0) : 0;
   // into someone on foot: no somersault over them. The rider tips over to the free side and lies down beside them, the scooter stops
-  if (h && BELLED.has(h.r)) { cine = { t: 0, real: 0, rot: 0, soft: 1, side, vx: side * 2.4, vy: 2.2, vz: -.6, sv: -.8, hy: _hip.y - P.gy }; return; }
+  if (lastHit && BELLED.has(lastHit.r)) { cine = { t: 0, real: 0, rot: 0, soft: 1, side, vx: side * 2.4, vy: 2.2, vz: -.6, sv: -.8, hy: _hip.y - P.gy }; return; }
   cine = { t: 0, real: 0, rot: 0, side, vx: away ? away * Math.max(2.2, w * 2.4) : clamp(P.vx * .3, -3, 3), vy: Math.max(7.5, P.vy + 5), vz: -Math.min(13, 4 + speed * .22), sv: -Math.min(10, speed * .35), hy: _hip.y - P.gy };
 }
 // how fast the crash plays against real time: slow for the flight, back to normal for the landing
@@ -1583,7 +1583,7 @@ function updateCrash(rdt) {
   if (low < P.gy) { g.position.y += P.gy - low; if (c.vy < 0) c.vy = 0; }
   const r = rider.root; r.position.z += c.sv * dt; c.sv *= 1 - Math.min(1, 2.2 * dt);
   r.position.y += (P.gy - r.position.y) * Math.min(1, dt * 8); r.rotation.x *= 1 - Math.min(1, dt * 6);
-  r.rotation.z += (c.side * 1.45 - r.rotation.z) * Math.min(1, dt * 5);
+  r.rotation.z += ((c.soft ? -c.side : c.side) * 1.45 - r.rotation.z) * Math.min(1, dt * 5);   // (beside someone on foot: away from their legs too)
   return dt;
 }
 function crash(r, o, last_) {   // last_: the end of the ride, whatever the battery holds
@@ -1793,6 +1793,12 @@ function clearLane(h, dt) {
   for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups && !own || o.gate || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz, hid = own && seeRing(o);
     if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12 || hid && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } else if (o.v > 0 && inWay({ d: oD, D: h.D, gap: h.D - dist, v: speed, cv: o.v })) o.v = Math.min(17, o.v + 4 * dt); else if (hid && o.v > 6 && spotFree(o.x, oz + 7, oz + 20, .8, 'solid')) o.v -= 3 * dt; } }
 }
+// people, robots and riders on the way itself change their pace a little so as not to stand in the ring just then (their own pace: vw), and nothing steps out into it
+const FOOT = new Set(['pwalk', 'robot', 'bike']), shutAt = z => !!hand && !hand.judged && ownRide() && Math.abs(dist - z - hand.D) < 6;
+function clearFoot(h) {
+  const own = ownRide() && !h.judged; for (const o of dyn) { if (!o.path || o.dead || !FOOT.has(o.t) || !o.v) continue; const d = dist - o.g.position.z; if (o.vw === undefined) { if (!own || Math.abs(d - h.D) > 60) continue; o.vw = o.v; }
+    o.v = own && Math.abs(o.g.position.x - h.x) < 1.8 ? keepOff({ d, v: o.vw, D: h.D, from: dist, speed: Math.max(20, speed) }) : o.vw; }
+}
 // handed over: the battery, the chain banked, a push (kind: 'safe' or 'car' where there were two rings)
 function deliver(gr, x, D, kind) {
   const e = OR.hand(gr, D, OR.gap(), kind), good = gr !== 'MISS'; if (!good) return;
@@ -1809,7 +1815,7 @@ function orderStep(dt) {
   if (hand && !hand.free) return;   // a mission's own rings: missionStep
   if (!hand) { if (run && !(run.ev && !run.hs.length) || RIDE.phase === 'notice') return; hand = nextHand(); if (!hand) return; hand.free = true; if (hurry && !hand.car) { hand.rush = (hand.D - dist) / (cruise(dist, speed) + 4 + 2 * hurry); hurry = 0; tell(LANG === 'en' ? ACTS.rush.en : ACTS.rush.ko, 2); A.SFX.zone(); } }   // an event with no customers has the ride's
   const z = dist - hand.D, c = hand.car; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
-  clearLane(hand, dt); let miss = false; if (hand.rush > 0) hand.rush -= dt;
+  clearLane(hand, dt); clearFoot(hand); let miss = false; if (hand.rush > 0) hand.rush -= dt;
   if (c && !c.judged) { RG.follow(c); c.ring.userData.pulse(T); if (c.gone || z > 200) { c.judged = true; miss = hand.judged; } else if (c.z >= 0) { c.judged = true; const gr = handGrade(P.x - c.x, 'car'); if (gr !== 'MISS') { hand.judged = true; deliver(gr, c.x, Math.max(dist, hand.D), 'car'); } else miss = hand.judged; } }
   if (!hand.judged && z >= 0) { hand.judged = true; const gr = handGrade(P.x - hand.x, hand.kind); if (gr !== 'MISS') { if (c) c.judged = true; if (hand.rush > 0) pop('제때 도착! 두 배', '#ffc83a', 1.15); deliver(gr, hand.x, hand.D, hand.rush > 0 ? 'car' : hand.kind); } else miss = !c || c.judged; }
   if (miss) { deliver('MISS', 0, Math.max(dist - 60, hand.D)); if (!LES.early) { A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); } }
@@ -1986,7 +1992,7 @@ function missionStep(dt) {
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
   if (hand && !hand.free) {
-    if (!run.def.bay && !run.def.shuttle) clearLane(hand, dt);
+    if (!run.def.bay && !run.def.shuttle) { clearLane(hand, dt); if (run.ev) clearFoot(hand); }
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {
@@ -2055,7 +2061,7 @@ function stepIn(dt) {
   P.bend = sideG(dist);
   let targetVx = input * vLat * ramp, self = false;
   if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
-  if (glide) { glide.t -= dt; if (touch && touch.steerX !== undefined || input || fell || glide.t <= 0 || Math.abs(glide.x - (P.x - cx)) < .06 && Math.abs(P.vx) < .8) glide = null; else targetVx = steerFor(glide.x - (P.x - cx), vLat, P.vx); }
+  if (glide) { glide.t -= dt; if (touch && touch.steerX !== undefined || input || fell || glide.t <= 0 || Math.abs(glide.x - (P.x - cx)) < .06 && Math.abs(P.vx) < .3) glide = null; else targetVx = steerFor(glide.x - (P.x - cx), vLat, P.vx); }
   if (auto && !fell && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
   if (!self && !P.walk) targetVx *= clamp(speed / 8, .2, 1);   // hardly rolling, hardly steering
   // a bend carries the rider outward: it has to be ridden; a square corner is slid round, held into it (js/slide.js)
@@ -2148,9 +2154,10 @@ function stepIn(dt) {
       const gap = g.position.z - g.userData.len / 2 - 1.6, held = (fell || RD.prot > 0 || o.v0) && Math.abs(g.position.x - P.x) < g.userData.w / 2 + .9 && gap < 16; if (held && gap > -1.2) { const v = Math.max(speed * .9, Math.sqrt(16 * Math.max(0, gap))); if (v < o.v) { o.v0 = o.v0 || o.v; o.v = v; } else if (o.v0) o.v = Math.min(o.v0, v, o.v + 5 * dt); } else if (o.v0) { o.v += 4 * dt; if (o.v >= o.v0) { o.v = o.v0; o.v0 = 0; } } }
     if ((!run || run.ev) && (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.off && !o.mf && o.lc !== 1 && g.position.z < 20) {   // a ramp between the lanes: a little further over while they pass it
       let to = o.x; const hl = g.userData.len / 2, w = g.userData.w / 2; for (const q of dyn) if (q.t === 'ramp' && q.r) { const z = q.g.position.z - g.position.z;
-        // it will come up to that ramp before the rider sees it: far out it takes the lane that passes it by, or it had to drive on the yellow line there
-        if (g.position.z < -240 && z < 0 && z > -140 && Math.abs(o.x - q.x) < 1.8) { const l = LANES.find(x => Math.abs(x - q.x) > 1.8 && !(x > 0 && curbRightAhead(dist - g.position.z)) && spotFree(x, g.position.z - 12, g.position.z + 12, 1.2, 'solid')); if (l !== undefined) { to = o.x = o.tx = g.position.x = l; break; } }
-        if (z + q.r.len > -hl - 16 && z < hl + 1) { to += giveWay(o.x, q.x); break; } }
+        // it would pass that ramp before the rider's eyes, over on the yellow line: a little faster it is by while that is still far off, a little slower the rider is there first
+        { const D = -q.g.position.z, past = -z + hl + 1, to2 = -z - q.r.len - hl - 6, gz = g.position.z; if (z < 0 && D > 40 && speed > 12 && to2 > 0 && Math.abs(o.x - q.x) < 1.8 && past / o.v > (D - 130) / speed && to2 / o.v < D / speed) {
+          if (D > 140 && past * speed / (D - 130) < 17) { if (spotFree(o.x, gz - hl - 15, gz - hl - 2.5, .8, 'solid')) o.v = Math.min(17, o.v + 6 * dt); } else if (o.v > 6 && spotFree(o.x, gz + hl + 2.5, gz + hl + 15, .8, 'solid')) o.v -= 4 * dt; } }
+        if (z + q.r.len > -hl - 1 - o.v * .6 && z < hl + 1) { to += giveWay(o.x, q.x); break; } }
       if (to === o.x) to = clamp(to, w - 4.3, 4 - w);   // a bus fills its lane and more: it keeps off the yellow lines, over to the middle a little
       if (Math.abs(g.position.x - to) < .8) g.position.x += clamp(to - g.position.x, -1.4 * dt, 1.4 * dt); }
     if (o.t === 'bike') {
@@ -2159,14 +2166,14 @@ function stepIn(dt) {
     }
     if (o.t === 'gorani') {
       const legs = g.userData.legs; if (o.by !== undefined) g.position.y = o.by = deerFoot(g.position.x, g.position.z, o.by);
-      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warn('고라니 출몰!', -o.dir); }
+      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25) && !shutAt(g.position.z)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warn('고라니 출몰!', -o.dir); }
       if (o.go) { o.a += dt * 11; g.position.x += o.dir * 7.5 * dt; g.position.y = (o.by || 0) + Math.abs(Math.sin(o.a * .9)) * .45;
         if (g.userData.run) g.userData.run(o.a); else { legs.forEach((l, k) => l.rotation.z = Math.sin(o.a * 1.8 + k * 1.3) * .7); g.userData.head.rotation.z = Math.sin(o.a) * .1; } }
       else if (g.userData.idle) g.userData.idle(o.idle = (o.idle || 0) + dt);
       o.x = g.position.x;
     }
     if (o.t === 'ped') {
-      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x) / 1.6 * .55 + .2) - 6) o.go = 1;
+      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x) / 1.6 * .55 + .2) - 6 && !shutAt(g.position.z)) o.go = 1;
       if (o.go) g.position.x += o.dir * o.walk * dt; g.userData.play?.(o.go ? 'walk' : 'idle');
       o.x = g.position.x;
       if (o.go && !o.honk && !o.hid && !o.dead && warnDue(-g.position.z, speed) && crosses(o.x, o.dir * o.walk, -g.position.z, speed, P.cx - CO.phw(dist), P.cx + CO.phw(dist))) { o.honk = 1; A.SFX.warn(); warn('무단횡단 주의!', -o.dir, 1.4); }
@@ -2566,7 +2573,7 @@ function camAside(x, y, z) {
 }
 // how high the camera must be at (x, z) to go over the ramps there and not through their boards: up from beside and before them, in one slope
 function camOver(x, z) {
-  let y = -9; for (const q of rampsNear(0)) { const dx = Math.abs(x - q.x - q.sl * q.z) - q.r.half, u = z - q.z; if (dx > 1.5 || u < -1.5 || u > q.r.len + 5) continue; y = Math.max(y, P.gy + (q.r.h * clamp(1.4 - u / q.r.len, 0, 1) + .75) * clamp((1.5 - dx) / 1.1, 0, 1)); }
+  let y = -9; for (const q of rampsNear(0)) { const dx = Math.abs(x - q.x - q.sl * q.z) - q.r.half, u = z - q.z; if (dx > 1.5 || u < -8 || u > q.r.len + 5) continue; y = Math.max(y, P.gy + (q.r.h * clamp(1.5 - u / q.r.len, 0, 1) + .82 + Math.min(0, u) * .1) * clamp((1.5 - dx) / 1.1, 0, 1)); }   // past the lip it comes down gently
   return y;
 }
 // what throws the camera about (js/feel.js): springs for a sway aside, a dip, a push back, a roll; dan: how near the worst thing ahead is to
@@ -2637,7 +2644,7 @@ function endFade() {
   const c = cam.position, rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0;
   for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len) continue; if (Math.abs(g.position.z - rz) > 16 && Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; } fadeCar(o, clamp((sightGap(o, c, rx, rz) - .3) / 1.2, 0, 1)); }
 }
-let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0, camOff = 0, camHold = 0, camHoldV = 0;
+let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0, camOff = 0, camHold = 0, camHoldV = 0, camLead = 0, holdWas = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
@@ -2711,7 +2718,8 @@ function updateCamera(dt, rdt) {
   if (play) { cam.position.x += clamp(FEEL.x.x, -.35, .35); cam.position.y = Math.max(cam.position.y + FEEL.y.x, P.gy + .8); cam.position.z += FEEL.z.x; }
   let hold = 0;   // however far the way swings aside, the rider never nears the edge of the picture: the camera turns after them
   if (play && camIntro >= CAM_IN) { const to = Math.atan2(look.x - cam.position.x, cam.position.z - viewZ - look.z) - camYaw, r = Math.atan2(P.x - cam.position.x, cam.position.z - viewZ), m = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (cam.aspect < 1 ? .5 : .6)); hold = Math.max(0, r - to - m) + Math.min(0, r - to + m); }
-  { const w = 22, t = Math.min(rdt, .03); if (play) { camHoldV += clamp(w * w * (hold - camHold) - 2 * w * camHoldV, -40, 40) * t; camHold += camHoldV * t; } else camHold = camHoldV = 0; }   // it sets in and lets go like a hand on the camera: its turning gathers and dies away, it does not stop dead
+  { const w = 22, t = Math.min(rdt, .03); if (rdt > 0) { camLead += ((hold - holdWas) / rdt - camLead) * k(18); holdWas = hold; }
+    if (play) { camHoldV += clamp(w * w * (hold + clamp(camLead * .08, -.2, .2) - camHold) - 2 * w * camHoldV, -40, 40) * t; camHold += camHoldV * t; } else camHold = camHoldV = camLead = holdWas = 0; }   // it sets in and lets go like a hand on the camera: its turning gathers and dies away, it does not stop dead
   cam.rotateY(camYaw - camHold); cam.rotateZ(camRoll + (play ? FEEL.r.x : 0) + fallK * fallSide * .157 * CALM); if (play) nearFade(); else if (mode === 'over') endFade();
   shake = Math.max(0, shake - rdt * 1.6);
 }

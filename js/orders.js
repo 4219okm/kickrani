@@ -35,6 +35,13 @@ export const hides = ({ d, D, gap, v, cv }) => [45, 25, 5].some(m => { const g =
 export const RING = { before: 30, after: 14 }, atRing = (d, Ds) => Ds.some(D => d > D - RING.before && d < D + RING.after);
 // where a rider at `from` going v comes up with something now at d that goes ov along the way itself (below 0: towards them)
 export const meetAt = (from, d, v, ov) => v - ov < 1 ? Infinity : from + (d - from) * v / (v - ov);
+// the pace of someone on foot at d who goes at v: so that they are RINGROOM metres off the ring at D when the rider, now at `from`, gets there. Their own pace
+// where they are clear anyway, where it is too late to change step, or where neither side can be reached without running or turning back: then the best of it
+const RINGROOM = 5;
+export function keepOff({ d, v, D, from, speed }) {
+  const t = (D - from) / Math.max(8, speed); if (!v || t < .8) return v; const at = d + v * t; if (Math.abs(at - D) >= RINGROOM) return v;
+  const fit = to => { const k = (to - d) / t / v; return Math.max(.5, Math.min(1.6, k)); }, off = k => Math.abs(d + v * k * t - D), a = fit(D + RINGROOM), b = fit(D - RINGROOM); return v * (off(a) + 1e-6 >= off(b) ? a : b);
+}
 export class Orders {
   constructor() { this.reset(0); }
   reset(d0, seed = 1) { this.next = d0 + FIRST; this.done = 0; this.run = 0; this.best = 0; this.perfect = 0; this.missed = 0; this.last = -1; this.rand = makeRng(seed); this.pair = false; }

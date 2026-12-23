@@ -24,3 +24,8 @@ test('roofJump: coming down on a car throws the rider up again instead of ending
   const r = await go(p, () => { const K = __K; K.P.inv = 0; const P = K.P; const o = K.spawnTraffic(true, -14, 0); o.v = K.st.speed; P.x = P.cx = 0; P.y = 2.4; P.vy = -1; P.air = true; o.g.position.z = 0; const n0 = K.MV.n; let up = 0; for (let i = 0; i < 40; i++) { K.sim(1 / 60); up = Math.max(up, P.vy); } return { mode: K.st.mode, up, dn: K.MV.n - n0 }; });
   assert.equal(r.mode, 'play'); assert.ok(r.up > 6, JSON.stringify(r)); assert.ok(r.dn >= 1);
 }));
+test('railCaughtSmoothly: hopped onto from the side, the wheels settle on the rail, they do not snap to it', () => withGame(async p => {
+  await go(p, () => { __K.start(1000); __K.setAuto(false); });
+  const r = await go(p, () => { const K = __K, R = K.LN.L.find(f => f.kind === 'guard' && f.d > 1050), P = K.P, out = []; for (const y0 of [.25, .45, .65]) { K.start(R.d - 60); K.setAuto(false); let on = 0, step = 0, was = null; for (let i = 0; i < 60 * 6 && on < 30; i++) { P.inv = 99; K.clearAhead(); const u = K.st.dist - R.d; if (!on && u < 12) { P.x = K.P.cx + R.off * .5; P.vx = 0; } if (!on && u >= 12) { P.x = K.CO.px(K.st.dist) + R.off; P.vx = 0; if (!P.air) { P.y = R.h + y0; P.vy = -2; P.air = true; P.jumps = 1; K.RD.air = .5; } } const y1 = P.y, v1 = P.vy; K.sim(1 / 60); if (K.RD.rail) { if (!on) step = Math.abs(P.y - y1 - v1 / 60); else step = Math.max(step, Math.abs(P.y - was)); on++; was = P.y; } } out.push({ y0, on, step }); } return out; });
+  for (const o of r) { assert.ok(o.on > 10, JSON.stringify(r)); assert.ok(o.step < .16, 'the height jumped ' + JSON.stringify(r)); }
+}));
