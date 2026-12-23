@@ -37,7 +37,7 @@ test('sameStreetToday: two rides on one day have the same traffic, and the end p
 // what crosses the road, comes at the rider or changes lanes is told by the time that is left, with the side it comes from
 test('warnedInTime: a jaywalker and a wrong-way bike are warned of about 1.6 s before, with their side; a car cuts in 1.6 to 3 s ahead', () => withGame(async p => {
   const r = await go(p, () => { const K = __K, out = {}, fresh = s => { K.seed(s || 1); K.start(2400); K.airDone(); K.RIDE.off(); K.setAuto(false); K.sim(3); K.clearAhead(); for (const o of K.dynList) o.g.position.z = 60; K.set({ warn: '' }); };
-    const watch = (o, f) => { for (let i = 0; i < 60 * 12; i++) { K.P.inv = 99; for (const q of K.dynList) if (q !== o) q.g.position.z = 60; K.sim(1 / 60); const v = f(o); if (v) return v; } };
+    const watch = (o, f) => { for (let i = 0; i < 60 * 12; i++) { K.P.inv = 99; for (const q of K.dynList) if (q !== o) q.g.position.z = 60; K.P.x = K.P.cx; K.P.vx = 0; if (K.hand) K.hand.judged = true; K.sim(1 / 60); const v = f(o); if (v) return v; } };
     fresh(); { const g = K.ACT.person('office', 'idle'); g.position.set(7, .16, -170); K.scene.add(g); const o = { g, t: 'ped', v: 0, x: 7, dir: -1, walk: 1.5, go: 0, jay: 1 }; K.dynList.push(o); out.ped = watch(o, o => K.warning && /무단횡단/.test(K.warning.t) && { t: -o.g.position.z / K.st.speed, s: K.warning.s }); }
     fresh(); { const o = K.bikeAt(-330, -3); out.bike = watch(o, o => K.warning && /역주행/.test(K.warning.t) && { t: -o.g.position.z / (K.st.speed - o.v), s: K.warning.s }); }
     const cut = []; for (let k = 0; k < 10; k++) { fresh(k + 1); const o = K.spawnTraffic(true, -200, 0); o.t = 'taxi'; const t = watch(o, o => o.lc === 1 ? (-o.g.position.z - o.g.userData.len / 2) / (K.st.speed - o.v) : o.g.position.z > 0 ? -1 : 0); cut.push(t); } out.cut = cut; return out; });
@@ -62,6 +62,14 @@ test('hallIsASlalom: the department store is ridden at about 95 km/h between row
       K.sim(1 / 60); if (d > 570 && d < 740) { out.v.push(K.st.speed * 3.6); for (const o of K.dynList) if (['kiosk', 'planter', 'pwalk'].includes(o.t) && Math.abs(o.g.position.z) < 1 && !seen.has(o)) { seen.add(o); const g = Math.abs(o.g.position.x - K.P.x) - (o.t === 'pwalk' ? .3 : .75) - .28; if (g < 0) out.block++; if (g < 2.4) out.near++; } } }
     out.rows = clear.size; out.v = out.v.reduce((a, b) => a + b, 0) / out.v.length; return out; });
   assert.equal(r.rows, 6, JSON.stringify(r)); assert.equal(r.block, 0, 'the line of the cups is clear ' + JSON.stringify(r)); assert.ok(r.near >= 6, JSON.stringify(r)); assert.ok(r.v > 90 && r.v < 125, JSON.stringify(r));
+}, old));
+test('ringRoomInTime: a car makes room before a ring while it is far off, never in the last second and a half before the rider', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K, out = []; window.__god = 1; for (const t of [1.1, 4]) for (const seed of [1, 2, 3]) { K.seed(seed); K.start(2400); K.airDone(); K.RIDE.off(); K.setAuto(false);
+      const clr = o => { for (const q of K.dynList) if (q !== o) q.g.position.z = 60; K.P.inv = 99; }; let n = 0; const H = () => K.hand && !K.hand.judged && K.hand.D - K.st.dist; while (!(H() > 50 && H() < 120) && n++ < 4000) { clr(); K.sim(1 / 60); }
+      const h = K.hand, o = K.spawnTraffic(true, -200, 0); if (!h || !o) continue; o.t = 'car'; o.lc = 2; o.v = 12; o.x = o.tx = o.g.position.x = [-3, 0, 3].reduce((a, l) => Math.abs(l - h.x) < Math.abs(a - h.x) ? l : a);
+      const ahead = () => (-o.g.position.z - o.g.userData.len / 2) / (K.st.speed - o.v); o.g.position.z = -o.g.userData.len / 2 - t * (K.st.speed - o.v); let at = 0; for (let i = 0; i < 30 && !at; i++) { clr(o); K.sim(1 / 60); if (o.lc === 1) at = +ahead().toFixed(2); } out.push({ t, seed, at, m: Math.round(h.D - K.st.dist) }); }
+    window.__god = 0; return out; });
+  const all = JSON.stringify(r), near = r.filter(o => o.t < 2), far = r.filter(o => o.t > 2); assert.ok(near.length >= 2 && far.length >= 2, all); for (const o of near) assert.equal(o.at, 0, 'moved over right before the rider ' + all); assert.ok(far.some(o => o.at > 3), 'and it still makes room in time ' + all);
 }, old));
 test('ringsClear: on three days\' whole rides nobody is in a customer\'s ring as the rider gets there, and no car drives before it over the last 45 m', () => withGame(async (p, errs) => {
   const r = await p.evaluate(() => { const K = __K, out = { rings: 0, men: [], cars: [] }; window.__god = 1; K.tut.rides = 5; K.tut.served = true;
