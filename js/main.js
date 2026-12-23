@@ -1005,7 +1005,7 @@ function roomThing(d, k, off, o) {
   if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ g, t: 'cone', v: 0, x }); return; }
   if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
   if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(x, y, z); addDyn({ v: 0, x, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
-  if (k === 'car') { const g = ACT.car({}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
+  if (k === 'car') { const g = ACT.car(o.model ? { model: o.model } : {}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
   const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ g, t: k, v: 0, x });
 }
 const h01 = d => { const q = Math.sin(d * 12.9898) * 43758.5453; return q - Math.floor(q); };
