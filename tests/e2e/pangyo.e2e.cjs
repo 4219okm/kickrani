@@ -63,19 +63,25 @@ test('pangyoMissions', t => withGame(async (p, errors) => {
     assert.equal(await p.evaluate(() => [...document.querySelectorAll('#mList .mrow')].filter(b => b.querySelector('.badge')).map(b => b.querySelector('.id').textContent).join()), '1-4');
     await p.click('#mBack');
   });
-  await t.test('rushFails 1-5: idle until the clock hits 0: a failure with no medal, the result says so, and retry rides again', async () => {
+  await t.test('rushFails 1-5: idle, four customers missed in a row end the run before its clock does; with the clock at 0 it is a failure with no medal, the result says so, and retry rides again', async () => {
+    const idle = await p.evaluate(() => {
+      __K.setAuto(false); __K.startMission('1-5');
+      for (let i = 0; i < 60 * 40 && __K.run.state === 'run'; i++) { __K.P.x = -3.5; __K.P.inv = 999; __K.sim(1 / 60); }
+      return { res: __K.run.res, clock: __K.run.clock };
+    });
+    assert.equal(idle.res.failed, 'served'); assert.equal(idle.res.medal, null); assert.equal(idle.res.grades.MISS, 4); assert.ok(idle.clock > 0, 'clock ' + idle.clock);
     const r = await p.evaluate(() => {
       __K.setAuto(false); __K.startMission('1-5'); __K.P.inv = 999;
-      for (let i = 0; i < 60 * 40 && __K.run.state === 'run'; i++) { __K.P.x = -3.5; __K.P.inv = 999; __K.sim(1 / 60); }
+      for (let i = 0; i < 60 * 40 && __K.run.state === 'run'; i++) { __K.run.missed = 0; __K.P.x = -3.5; __K.P.inv = 999; __K.sim(1 / 60); }   // the customers here wait for ever: only the clock can end it
       return { res: __K.run.res, t: __K.run.t, clock: __K.run.clock };
     });
     assert.equal(r.res.failed, 'clock'); assert.equal(r.res.medal, null); assert.equal(r.clock, 0);
-    assert.ok(r.t > 29 && r.t < 31.5, 't ' + r.t);   // 30 s, and no hand-off earned more
+    assert.ok(r.t > 35 && r.t < 37.5, 't ' + r.t);   // 36 s, and no hand-off earned more
     await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
     assert.match(await p.textContent('#rTitle'), /시간 초과/);
     assert.equal(await p.evaluate(() => document.getElementById('result').classList.contains('fail')), true);
     const s0 = await p.evaluate(() => __K.starts); await p.click('#rAgain');
-    assert.deepEqual(await p.evaluate(() => [__K.st.mode, __K.run.state, __K.run.def.id, Math.round(__K.run.clock)]), ['play', 'run', '1-5', 30]);
+    assert.deepEqual(await p.evaluate(() => [__K.st.mode, __K.run.state, __K.run.def.id, Math.round(__K.run.clock)]), ['play', 'run', '1-5', 36]);
     assert.equal(await p.evaluate(() => __K.starts) - s0, 1);
     assert.equal(await p.evaluate(() => document.getElementById('mClock').hidden), false);
   });

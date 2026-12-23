@@ -78,7 +78,7 @@ export const MISSIONS = [
     brief: { ko: '운중천 어귀의 징검다리: 물길 세 곳을 점프로 건너요. 빠지면 넘어짐 +3초.', en: 'The stepping stones at the mouth of Unjung Stream: jump the three channels. A splash is a fall, +3 s.' },
     d0: 2500, d1: 4250, handoffs: [3500, 4100], tanStones: true,
     tod: .6, weather: 'clear', traffic: 1, clock: null, sky: 'late-summer-evening',
-    medals: { dev: 45, gold: 52, silver: 54, bronze: 67.5 } },
+    medals: { dev: 47, gold: 56.5, silver: 60, bronze: 73 } },
   { id: 'T5', zone: 'tancheon', seed: 2105,
     name: { ko: '벚꽃 아침', en: 'Cherry Blossom Morning' },
     brief: { ko: '벚꽃잎이 날리는 봄 아침, 꽃잎 속 황금 컵 여섯 개. 하나마다 -1초.', en: 'A spring morning in falling cherry petals, six golden cups among them. Each one takes off 1 s.' },
