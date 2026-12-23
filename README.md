@@ -49,6 +49,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/streamway.js` · `js/streamside.js` | 운중천 산책로: 길·물길·땅 높이 숫자 / 잔디 둑, 냇물, 아치 보행교, 버드나무·벚나무, 새와 사람 |
 | `js/tancheon.js` | 탄천 산책로의 실제 지도 데이터: 강이 굽는 모양, 다리와 갈림길 자리 (`tools/map/tancheon.py`가 만듦, ODbL) |
 | `js/riverside.js` · `js/tanworld.js` · `js/tanrules.js` | 탄천 구역: 강과 자갈섬, 억새, 벚꽃 둑, 다리, 물에 비친 아파트 / 산책하는 사람과 자전거, 임무 무대 / 다리 세기·고라니 사진·징검다리 규칙 |
+| `js/tanbridges.js` · `js/tanplaces.js` · `js/tansigns.js` · `js/tanmarks.js` · `js/tanfolk.js` | 탄천 구역의 살림: 아홉 가지 찻길 다리와 다리 밑 쉼터 / 물놀이장, 파크골프장, 황톳길, 농구장, 스케이트 마당, 강을 건너는 징검다리 / 안내판 글자 / 거리 표지·구명환·가로등 자리 / 붉은 보행로와 벤치, 운동 기구의 사람들 |
 | `js/station.js` | 실제 지도에서 뽑은 판교역 광장·저류지·사옥 앞 건물 윤곽과 길 (`tools/map/station.py`가 만듦, ODbL) |
 | `js/plaza.js` | 출발 구간의 광장·유리 건물·1번 출구·다리·데크길 |
 | `js/promenade.js` | 백현동 카페거리: 차 없는 돌길, 가운데 개울, 섬 화단과 테라스, 3~4층 가게 집들 |

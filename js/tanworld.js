@@ -9,6 +9,9 @@ import * as TC from './tancheon.js';
 import * as TR from './tanrules.js';
 import * as TX from './tex.js';
 import * as RV from './riverside.js';
+import * as FOLK from './tanfolk.js';
+import * as MARKS from './tanmarks.js';
+import { stones, spraying } from './tanplaces.js';
 import * as A from './audio.js';
 import { sim } from './rng.js';
 
@@ -22,7 +25,6 @@ const CUR = { tile: 0, home: 0, tree: 0, bridge: 0, walk: 0 };
 const M = {};
 function mats() {
   if (M.stone) return;
-  M.stone = new THREE.MeshStandardMaterial({ color: 0xa8a294, roughness: .9, flatShading: true });
   M.gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, roughness: .25, metalness: .9, emissive: 0x5a3a00, emissiveIntensity: .6 });
   M.glow = new THREE.SpriteMaterial({ map: TX.glow('255,255,255', 128, 2.6), color: 0xffd23f, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   M.ringM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -32,39 +34,44 @@ const geo = (k, f) => GEO[k] || (GEO[k] = (() => { const g = f(); g.userData.sha
 const mesh = (g, m, x = 0, y = 0, z = 0, cast = false, recv = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = recv; return o; };
 const conf = () => TC.CONF.find(c => c[1] === '운중천');
 const stonesOn = () => !!(def && def.tanStones);
+const EARLY = { T2: .75, T3: .5, T5: .5 };   // how many are out beside the red walk in the mornings (1: a fine evening)
 const HOMES = 420;   // flats are seen from further than the trail
-const CONF_HALF = () => stonesOn() ? 34 : 8;   // how much of the trail the 운중천's mouth takes (wider on the stepping-stone mission)
+const DICE_HALF = () => stonesOn() ? 34 : 8;   // where nobody sets out from: as wide as it always was, or every ride of T4 would throw other dice and meet other people
+const CONF_HALF = () => stonesOn() ? TR.STONES.half : 8;   // how much of the trail the 운중천's mouth takes (wider on the stepping-stone mission)
 
 /* ---------------- pieces along the trail ---------------- */
 // the stepping stones over the 운중천's mouth (T4) with three gaps of open water between them, to be jumped; else a plank bridge
 function confPiece(cd) {
   const g = new THREE.Group(), h = CONF_HALF(), cols = []; g.userData.span = h + 4; g.userData.tan = 1;
-  if (!stonesOn()) g.add(RV.planks(h));
-  else {
-    const gaps = [-22, 0, 22], L = 3;
-    for (let z = -h + .5; z < h - .5; z += 1.1) {
-      if (gaps.some(q => Math.abs(z - q) < L / 2 + .3)) continue;
-      const st = mesh(geo('stone', () => new THREE.CylinderGeometry(.62, .7, .5, 7)), M.stone, CO.px(cd - z) + (((z * 7.3) % 1) - .5) * .4, -.12, z, true);
-      st.scale.set(3.1, 1, 1); st.rotation.y = z * 1.7; g.add(st);
-      const st2 = mesh(GEO.stone, M.stone, CO.px(cd - z) + 1.9 * ((z * 3.1 % 2) > 1 ? 1 : -1), -.15, z + .4, true); st2.scale.set(1.2, .9, 1); g.add(st2);
-    }
+  if (!stonesOn()) g.add(RV.planks(h), RV.planks(h, -4.7, 1.32));
+  else {   // blocks of granite 1.1 m wide a step apart, their tops where the wheels run; beside the row two more like it, a half step on, since the rider may leave the middle
+    const { gaps, L, line } = TR.STONES, l = [], yellow = z => gaps.some(q => Math.abs(z - q - L / 2 - line) < 1.05);   // (ahead is -z: a line lies on the near side, +z)
+    for (const [u, z0] of [[0, 0], [-1.62, .55], [1.62, .55]]) for (let z = -h + .5 + z0; z < h - .3; z += 1.1) if (gaps.every(q => Math.abs(z - q) >= L / 2 + .3)) l.push([CO.px(cd - z) + u, 0, z, 0, u ? .97 : 1.03, yellow(z)]);
+    g.add(stones(l, X.mob, !X.mob));
     for (const q of gaps) cols.push({ x: CO.px(cd - q), z: q, hx: 3.1, hz: L / 2, h: .28, why: 'water' });
   }
   return { g, cols };
 }
 // a tree on the bank: in blossom in the cherry mission, green on the others
 function bankTree(d, u, r, size = 1) {
+  if (u < -15) u -= RV.backAt(d);   // where the embankment stands back, so do its trees
   const t = CITY.tree(U(d, u), (.95 + r() * .3) * size, 0, true, false); t.position.y = RV.groundAt(u, d) - .15;
   if (def && def.tanCherry) t.userData.tree.lm = RV.blossom();
   return t;
 }
 
 /* ---------------- people on the trail ---------------- */
+function refuge(off) { return stonesOn() && nearConf(X.dist - this.g.position.z, CONF_HALF() + 1) ? Math.max(-1.62, Math.min(1.62, off)) : TR.refuge(off, W); }   // asked aside by the bell: to the red walk; on the stepping stones to one of the outer rows
+// the red walk ends at the stepping stones' water: whoever comes to it there turns round
+function turnAtWater(o) {
+  const c = conf()[0], z = o.g.position.z, side = X.dist - z < c ? -1 : 1, in_ = CONF_HALF() + 1.2 - Math.abs(X.dist - z - c); if (in_ <= 0) return;
+  if (o.v * side < 0) { o.v = -o.v; o.face += Math.PI; } if (in_ > .5) o.g.position.z = X.dist - c - side * (CONF_HALF() + 1.2);
+}
 // on the footpath they stroll, on the bike path the cyclists ride their lane (right lane with the rider, left lane toward)
 function walkerAt(z, off, dir) {
   const d = X.dist - z, g = ACT.person(pick(['park', 'casual', 'any', 'jog']), 'walk'); g.position.set(CO.px(d) + off, CO.py(d), z);
   const face = dir > 0 ? 0 : Math.PI; g.rotation.y = face;
-  return X.addDyn({ g, t: 'pwalk', why: 'pwalk', v: -dir * rnd(1.1, 1.5), x: g.position.x, off, face, path: 1 });
+  return X.addDyn({ g, t: 'pwalk', why: 'pwalk', v: -dir * rnd(1.1, 1.5), x: g.position.x, off, face, path: 1, refuge });
 }
 function cyclistAt(z, off, v) {
   const d = X.dist - z, g = ACT.cyclist(pick(['casual', 'jog', 'office', 'any']), CITY.PROPS.pubbike);
@@ -117,7 +124,7 @@ export function enter(zone, mission) {
   if (want) mats();
   if (want !== on) { on = want; CO.setCourse(want ? 'tancheon' : 'pangyo'); X.pangyoGround(!want); }
   def = want ? mission : null;
-  if (want) { RV.setMouth(CONF_HALF()); RV.warm(CONF_HALF()); if (!birds) { RV.birds(X.scene); birds = true; } RV.reset(); } RV.show(want);
+  if (want) { RV.setMouth(CONF_HALF()); RV.warm(CONF_HALF(), mission ? mission.d0 : 0, mission ? mission.d1 : TC.LEN); if (!birds) { RV.birds(X.scene); birds = true; } RV.reset(); FOLK.init({ scene: X.scene, mob: X.mob }); const early = mission && EARLY[mission.id]; spraying(!early || early > .6); FOLK.reset({ n: early || 1, salt: mission ? +mission.id.slice(1) : 0, kids: !early || early > .6, gap: d => stonesOn() && nearConf(d, CONF_HALF() + 3) }); } else FOLK.hide(); RV.show(want);
   st = want && mission ? { bridges: TR.bridgeRun(TC.BRIDGES, mission.d0, mission.d1), photos: 0, shots: 0, cups: 0, cupN: (mission.tanCups || []).length, slip: 0, flash: 0 } : null;
   petalsOn(!!(want && mission && mission.tanCherry));
 }
@@ -133,13 +140,13 @@ export function seed() {
 // everything that comes into range ahead (SP m), as the rider rides on
 function pieces() {
   const dist = X.dist, ahead = dist - X.SP;
-  for (; RV.OFF + CUR.tile * RV.L < ahead; CUR.tile++) { const d0 = RV.OFF + CUR.tile * RV.L; if (d0 + RV.L > dist - 60) X.place(RV.valley(CUR.tile, d0, CUR.tile === RV.mouthK ? CONF_HALF() : 0), dist - d0); }
+  for (; RV.OFF + CUR.tile * RV.L < ahead; CUR.tile++) { const d0 = RV.OFF + CUR.tile * RV.L; if (d0 + RV.L > dist - 60) { X.place(RV.valley(CUR.tile, d0, CUR.tile === RV.mouthK ? CONF_HALF() : 0), dist - d0); const m = MARKS.at(CUR.tile, d0, X.mob); if (m && !m.parent) X.place(m, dist - d0); } }
   for (; RV.OFF + CUR.home * RV.L < ahead + HOMES; CUR.home++) { const d0 = RV.OFF + CUR.home * RV.L; if (d0 + RV.L > dist - 60) X.place(RV.houses(CUR.home, d0), dist - d0); }
   while (CUR.tree < ahead) {   // trees: a row beyond the walk on the embankment, some on its slope, a row across the river, and groves by the footpath that shade the trail
     const d = CUR.tree, r = lcg(Math.floor(d) * 13 + 5);
     if (!nearBridge(d, 6) && !nearConf(d, CONF_HALF() + 6)) {
-      if (r() < .8) X.place(bankTree(d, -29.8 - r() * 1.5, r, 1.1), dist - d); if (r() < .34) X.place(bankTree(d + 4.5, -19.5 - r() * 2.5, r), dist - d - 4.5);
-      if (Math.sin(d / 61) > -.1 && !(def && def.tanDeer || []).some(q => Math.abs(q[0] - d) < 16)) X.place(bankTree(d + 2, -8.1 - r() * 1.1, r, .92), dist - d - 2);
+      if (r() < .8) X.place(bankTree(d, -29.8 - r() * 1.5, r, 1.1), dist - d); if (r() < .34) { const u = -19.5 - r() * 2.5; if (RV.freeAt(u, d + 4.5, 1)) X.place(bankTree(d + 4.5, u, r), dist - d - 4.5); }
+      if (Math.sin(d / 61) > -.1 && !(def && def.tanDeer || []).some(q => Math.abs(q[0] - d) < 16)) { const u = -8.1 - r() * 1.1; if (RV.freeAt(u, d + 2, 1.2)) X.place(bankTree(d + 2, u, r, .92), dist - d - 2); }
       if (r() < .8) X.place(bankTree(d + 6, 62 + r() * 5, r, 1.15), dist - d - 6);   // and along the far bank
     }
     CUR.tree += 9 + r() * 3;
@@ -166,7 +173,7 @@ const nearBridge = (d, m) => TC.BRIDGES.some(([a, b]) => d > a - m && d < b + m)
 const nearConf = (d, m) => { const c = conf(); return c && Math.abs(d - c[0]) < m; };
 // people: strollers on the footpath both ways, some on the bike path's edge; cyclists both ways in their lanes; a deer now and then
 function spawnFolk(z = X.SP) {
-  const d = X.dist - z; if (nearConf(d, CONF_HALF() + 4)) return;
+  const d = X.dist - z; if (nearConf(d, DICE_HALF() + 4)) return;
   const r = sim.rand();
   if (r < .42) walkerAt(z, W * -(4 + sim.rand() * 1.4), sim.rand() < .5 ? 1 : -1);
   else if (r < .55) walkerAt(z, (sim.rand() < .5 ? 1 : -1) * rnd(1.6, 2.1), sim.rand() < .5 ? 1 : -1);   // walking on the bike path, at its edge
@@ -182,7 +189,7 @@ export function fill(dz) {
   CUR.walk -= dz; if (CUR.walk <= 0) { spawnFolk(); CUR.walk = rnd(26, 46) * (def && def.tanFolk || 1); }
 }
 export function spawnItems() {   // a trail of coffee down one lane now and then
-  const dd = X.dist - X.SP; if (nearConf(dd, CONF_HALF() + 10) || nearBridge(dd, 3)) return false;
+  const dd = X.dist - X.SP; if (nearConf(dd, DICE_HALF() + 10) || nearBridge(dd, 3)) return false;
   const o = pick([-1.2, 0, 1.2]);
   for (let i = 0; i < 6; i++) { const d = dd + i * 3; X.addItem('coffee', CO.px(d) + o, CO.py(d) + .9, X.SP - i * 3); }
   return false;
@@ -192,6 +199,7 @@ export function step(dt, dz) {
   const dist = X.dist, P = X.P;
   for (const o of X.dyn) {
     if (o.t === 'cyclist' && !o.dead && Math.abs(o.g.position.z) < 160) o.g.userData.pedal?.(dt);
+    if (o.t === 'pwalk' && !o.dead && W * o.off < -2.6 && stonesOn()) turnAtWater(o);
     if (o.t === 'deer') { o.g.userData.idle?.(o.idle = (o.idle || 0) + dt); }
     if (o.t === 'item' && o.kind === 'gold' && o.got && !o.counted) { o.counted = 1; if (st) { st.cups++; X.bonus(1); } A.SFX.best?.(); X.pop('황금 컵 -1초', '#ffd23f', 1.2); X.gotItem('coffee', o.g, '#ffd23f'); }
   }
@@ -209,6 +217,9 @@ export function step(dt, dz) {
   petalStep(dt, dz);
 }
 export function frame(dt, t, sun) { if (on) RV.tick(X.viewDist, t, dt, sun); }   // the birds and the water, by the picture
+// those who are only there to be seen (js/tanfolk.js), by the picture; between the first and the last of the shades laid on the ground
+export function folk(t, dt) { if (on) FOLK.tick(X.viewDist, t, dt, X.dyn); }
+export const folkList = () => FOLK.list(X.dist);
 // T3's photo button: the deer counts when it is in the picture and some way off (tanrules photoOk). One photo per deer
 const _v = new THREE.Vector3();
 export function photo() {

@@ -17,10 +17,30 @@ test('tancheonMissionsFinish: the auto-drive rides T1-T5 to their ends without a
 }));
 // the three channels of T4 are as wide as the trail: whoever does not jump falls in, comes out on the far side and rides on (the mission can always be ended)
 test('splashIsCrossed: a rider who never jumps falls into each channel once and still gets to the end of T4', () => withGame(async p => {
-  const r = await p.evaluate(() => { const K = __K; K.setAuto(false); K.startMission('T4'); K.airDone(); let last = K.st.dist, stuck = 0, most = 0, wet = 0, f = 0; const hits = K.hitLog.length;
-    for (let i = 0; i < 1500 && K.run && !K.run.res; i++) { K.sim(.1); const d = K.st.dist; stuck = d - last < .05 ? stuck + .1 : 0; most = Math.max(most, stuck); last = d; if (K.run.falls > f) { f = K.run.falls; if (Math.abs(d - 3085) < 40) wet++; } }
-    return { state: K.run.state, falls: K.run.falls, wet, most: +most.toFixed(1), at: Math.round(last) }; });
-  assert.equal(r.state, 'done', JSON.stringify(r)); assert.ok(r.wet >= 1 && r.wet <= 3, JSON.stringify(r)); assert.ok(r.most < 2.5, JSON.stringify(r));
+  const r = await p.evaluate(() => { const K = __K; K.setAuto(false); K.startMission('T4'); K.airDone(); let last = K.st.dist, stuck = 0, most = 0, wet = 0, f = 0; const at = [];
+    for (let i = 0; i < 1500 && K.run && !K.run.res; i++) { K.sim(.1); const d = K.st.dist; stuck = d - last < .05 ? stuck + .1 : 0; most = Math.max(most, stuck); last = d; if (K.run.falls > f) { f = K.run.falls; if (Math.abs(d - 3065) < 48) { wet++; at.push(Math.round(d)); } } }
+    return { state: K.run.state, falls: K.run.falls, wet, where: at, most: +most.toFixed(1), at: Math.round(last) }; });
+  assert.equal(r.state, 'done', JSON.stringify(r)); assert.equal(r.wet, 3, 'once in each of the three ' + JSON.stringify(r)); assert.ok(r.where.every((d, i) => Math.abs(d - (3065 + [-38, 0, 38][i])) < 9), JSON.stringify(r)); assert.ok(r.most < 2.5, JSON.stringify(r));
+}));
+// a hop flies about 25 m: whoever jumps at the yellow line, or later, or at the very edge, comes down on the stones before the next channel
+test('stonesForLateJumpers: one hop before each channel is enough, from the yellow line 8 m before it down to the last step', () => withGame(async p => {
+  for (const before of [8, 4, 2]) {
+    const r = await p.evaluate(async before => { const K = __K, { STONES: S } = await import('./js/tanrules.js'); K.setAuto(false); K.startMission('T4'); K.airDone(); const falls = [], hops = [], edge = S.gaps.map(g => 3065 + g - S.L / 2 - .45); let n = 0, was = 0;
+      for (let i = 0; i < 60 * 60 && K.st.dist < 3065 + S.half + 20; i++) { for (const o of K.dynList) o.g.position.z = 60; K.P.x += Math.max(-.05, Math.min(.05, K.CO.px(K.st.dist) - K.P.x)); if (n < 3 && !K.P.air && K.st.dist >= edge[n] - before) { hops.push(+(edge[n] - K.st.dist).toFixed(1)); K.jump(); n++; } K.sim(1 / 60); const f = K.P.fall ? 1 : 0; if (f && !was) falls.push(+K.st.dist.toFixed(1)); was = f; }
+      return { before, hops, falls, d: Math.round(K.st.dist), v: Math.round(K.st.speed) }; }, before);
+    const all = JSON.stringify(r); assert.ok(r.d >= 3125, 'across ' + all); assert.deepEqual(r.falls, [], all); assert.equal(r.hops.length, 3, all); assert.ok(r.hops.every(h => h > 0), 'no hop had to wait for the last landing ' + all);
+  }
+}));
+// the red walk stops at the water on both sides: who strolls there turns round, and who is asked aside on the stones goes to the outer row, not into the water
+test('nobodyWalksOnWater: on T4 the walkers of the red walk turn at the water, those on the stones step aside onto stones', () => withGame(async p => {
+  const r = await p.evaluate(async () => { const K = __K, { STONES: S } = await import('./js/tanrules.js'); K.setAuto(true); K.startMission('T4'); K.airDone(); const wet = [], stones = []; let turned = 0; const v = new Map();
+    for (let i = 0; i < 60 * 70 && K.st.dist < 3120; i++) { K.sim(1 / 60); for (const o of K.dynList) if (o.t === 'pwalk' && !o.dead) { const d = K.st.dist - o.g.position.z, m = Math.abs(d - 3065); if (v.has(o) && v.get(o) * o.v < 0) turned++; v.set(o, o.v); if (m < S.half && o.off < -2.6) wet.push([Math.round(d), +o.off.toFixed(1)]); if (m < S.half && o.offT != null) stones.push(o.offT); } }
+    // one put on the walk just before the water, one on the stones and asked aside
+    const o = [...K.dynList, ...v.keys()].find(q => q.t === 'pwalk'); K.startMission('T4'); K.setAuto(false); for (const q of K.dynList) q.g.position.z = 60; K.dynList.push(o); Object.assign(o, { dead: 0, off: -4.8, offT: null, v: 1.3 }); let far = 0, on;
+    o.g.position.z = K.st.dist - (3065 - S.half - 4); for (let i = 0; i < 60 * 6; i++) { K.set({ speed: 0 }); K.sim(1 / 60); far = Math.max(far, K.st.dist - o.g.position.z); }
+    o.off = -1; o.g.position.z = K.st.dist - 3060; on = o.refuge(-2.6);
+    return { wet: wet.slice(0, 5), stones: stones.filter(q => Math.abs(q) > 1.7), turned, far: +far.toFixed(1), v: o.v, on }; });
+  const all = JSON.stringify(r); assert.deepEqual(r.wet, [], all); assert.deepEqual(r.stones, [], all); assert.ok(r.far <= 3065 - 42 && r.v < 0, all); assert.equal(r.on, -1.62, all);
 }));
 // T2 and T5 have no customers to miss: their bronze has to be quicker than holding the middle of the trail and doing nothing else
 test('noMedalForTheMiddle: holding the middle of the trail to the end earns no medal', () => withGame(async p => {
@@ -98,7 +118,7 @@ test('confluenceDeckIsTrailSized: the crossing keeps its own scale and its deck 
 // the valley is made of a few lengths laid end to end (js/riverside.js): any two must fit, the trail must be level ground, and what stands on the bank must stand on it
 test('valleyFitsTogether: every length of the valley meets the next without a step, the trail is level, and the deer stand on the ground', () => withGame(async (p, errors) => {
   const r = await p.evaluate(async () => {
-    const RV = await import('./js/riverside.js'), kinds = [0, 1, 2, 3, 4, 5, 6, 7].map(RV.kindAt).concat([RV.mouthKind(8), RV.mouthKind(34)]), end = (K, d) => { const o = []; for (let u = -40; u <= 110; u += .5) o.push(RV.height(K, u, d)); return o; }, a = end(kinds[0], 0);
+    const RV = await import('./js/riverside.js'), kinds = [0, 1, 2, 3, 4, 5, 6, 7].map(RV.kindAt).concat([RV.mouthKind(8), RV.mouthKind(42)]), end = (K, d) => { const o = []; for (let u = -40; u <= 110; u += .5) o.push(RV.height(K, u, d)); return o; }, a = end(kinds[0], 0);
     let step = 0, level = 0, twice = 0; for (const K of kinds) for (const d of [0, RV.L]) end(K, d).forEach((y, i) => { step = Math.max(step, Math.abs(y - a[i])); });
     for (const K of kinds.slice(0, 8)) for (let d = 0; d <= RV.L; d += 4) for (let u = -5.9; u <= 2.5; u += .7) level = Math.max(level, Math.abs(RV.height(K, u, d)));
     for (let k = -3; k < 60; k++) if (RV.kindAt(k) === RV.kindAt(k + 1)) twice++;
