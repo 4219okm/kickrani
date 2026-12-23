@@ -1082,9 +1082,9 @@ sparks.frustumCulled = false; scene.add(sparks); let spkI = 0;
 const dustRing = new THREE.Mesh(new THREE.RingGeometry(.35, 1, 40, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfc6b6, transparent: true, opacity: 0, depthWrite: false, vertexColors: true, side: THREE.DoubleSide })); dustRing.visible = false; dustRing.renderOrder = 3; scene.add(dustRing);
 { const q = dustRing.geometry.attributes.position, c = new Float32Array(q.count * 4); for (let i = 0; i < q.count; i++) c.set([1, 1, 1, Math.abs(Math.hypot(q.getX(i), q.getZ(i)) - .675) < .05 ? 1 : 0], i * 4); dustRing.geometry.setAttribute('color', new THREE.BufferAttribute(c, 4)); }
 const _sc = new THREE.Color();
-function burst(x, y, z, n, spread, col) {
+function burst(x, y, z, n, spread, col, run = 0) {   // run: m/s they fly on along the way, or at speed they are gone behind the camera before they are seen
   _sc.set(col || 0xffc070);
-  for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkCol[k * 3] = _sc.r; spkCol[k * 3 + 1] = _sc.g; spkCol[k * 3 + 2] = _sc.b; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread; spkLife[k] = fxRnd(.3, .7); }
+  for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkCol[k * 3] = _sc.r; spkCol[k * 3 + 1] = _sc.g; spkCol[k * 3 + 2] = _sc.b; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread - run * fxRnd(.6, 1); spkLife[k] = fxRnd(.3, .7); }
 }
 const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .05, transparent: true, opacity: .3, depthWrite: false }));
 const SPR = 300, sprPos = new Float32Array(SPR * 3), sprVel = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR); let sprI = 0;
@@ -1496,9 +1496,9 @@ function kerbStep(dt, cx, hw, want, sg, wall) {
   if (room < 0) P.x -= s * Math.min(-room, 9 * dt);
   if (!(room < KERB.touch && want * s > 1) || P.air || P.down > 0) { if (RD.kerbOn) { RD.kerbOn = 0; A.SFX.grind(0); } return; }
   const hard = wall || s > 0 && !sg.park && !sg.trail, col = hard ? 0xffc060 : 0xcfc4b0, y = P.gy + (wall ? .55 : .1);
-  if (RD.kv > KERB.hard) { RD.wob = Math.max(RD.wob, .45); shake = Math.max(shake, .25); FEEL.r.kick(-s * .1 * CALM); wall ? A.SFX.block() : A.SFX.land(.4); burst(P.x + s * .3, y, 0, 16, 1.7, col); try { navigator.vibrate?.(12); } catch (x) { } }
+  if (RD.kv > KERB.hard) { RD.wob = Math.max(RD.wob, .45); shake = Math.max(shake, .25); FEEL.r.kick(-s * .1 * CALM); wall ? A.SFX.block() : A.SFX.land(.4); burst(P.x + s * .3, y, 0, 24, 1.7, col, speed * .85); try { navigator.vibrate?.(12); } catch (x) { } }
   RD.kv = 0; RD.kerb = .05; speed = Math.max(Math.min(speed, 8), kerbDrag(speed, dt)); RD.kerbOn = 1; A.SFX.grind(hard ? 3 : 4, speed);
-  RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .035; burst(P.x + s * .28, y, .35, hard ? 3 : 2, hard ? 1.5 : 1, col); }
+  RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .03; burst(P.x + s * .28, y, .35, hard ? 12 : 5, hard ? 1.3 : .9, col, speed * .85); }
 }
 // TEMP(dev) the auto-drive picks its way a cell at a time and has to be exact, so its steering answers at once, in small steps that
 // showed as jerks. It rides like that, but is drawn following itself in one line, off by a hand's breadth or so (P.ex) in a quick swerve
@@ -1664,7 +1664,7 @@ function fallTick(dt) {
     const u = smooth(clamp(w / (FALLT.lie + FALLT.up * .8), 0, 1)); P.x += (u - P.clear.u) * P.clear.d; P.clear.u = u;
     let go = FALLT.go * smooth(clamp((w - FALLT.lie - FALLT.up * .5) / (FALLT.up * .5), 0, 1)); if (go > 0) { [P.x, go] = guardStep(P.x, go, dt, B, lo, hi); dz += go * dt; } speed = go;
   } else speed = Math.max(0, s.v);
-  if (s.t < FALLT.roll && Math.abs(s.v) > 2) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 5, 2.2, 0xffc060); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
+  if (s.t < FALLT.roll && Math.abs(s.v) > 1) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 12, 1.8, 0xffc060, Math.max(0, s.v) * .7); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
   P.down = Math.max(0, FALL_LEN - s.t); if (fallOver(s)) endFall(); return dz;
 }
 function finishMission() {
