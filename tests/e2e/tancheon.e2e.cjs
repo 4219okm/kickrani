@@ -108,3 +108,9 @@ test('valleyFitsTogether: every length of the valley meets the next without a st
   assert.ok(r.step < 1e-6, 'a step of ' + r.step); assert.ok(r.level < .05, 'the trail lies ' + r.level); assert.equal(r.twice, 0);
   assert.ok(r.deer.length && r.deer.every(y => y === 0), r.deer.join()); assert.ok(r.lens >= 5, r.lens + ' lengths laid out'); assert.deepEqual(errors, []);
 }));
+test('trailIsBusy: the trail is ridden at 110 km/h or more, and something is within a metre and a half of the line every few seconds', () => withGame(async p => {
+  for (const id of ['T2', 'T4']) {
+    const r = await p.evaluate(id => { const K = __K; K.setAuto(false); K.startMission(id); K.airDone(); const d0 = K.st.dist, seen = new Set(), at = []; let t = 0, last = 0, gap = 0; for (let i = 0; i < 60 * 60 && K.run && !K.run.res; i++) { K.P.inv = 99; K.P.down = 0; K.P.x = K.P.cx; K.sim(1 / 60); t = i / 60; for (const o of K.dynList) if (['pwalk', 'cyclist'].includes(o.t) && !seen.has(o) && Math.abs(o.g.position.z) < 1) { seen.add(o); if (Math.abs(o.g.position.x - K.P.cx) < 1.5) { gap = Math.max(gap, t - last); last = t; at.push(t); } } } return { n: at.length, t, gap, v: (K.st.dist - d0) / t * 3.6 }; }, id);
+    assert.ok(r.v > 106, id + ' ' + JSON.stringify(r)); assert.ok(r.n / r.t > .4, id + ' ' + JSON.stringify(r));
+  }
+}));

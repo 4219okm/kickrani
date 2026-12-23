@@ -16,11 +16,11 @@ export function setRetry(v) { isRetry = !!v; }
 // the first event of a ride, on 백현동 판교역로 before the cafe street: some 20 seconds each, another one each ride (n: the player's how-manieth ride)
 export const OPENERS = [
   { id: 'E1', zone: 'ride', seed: 3101, name: { ko: '점심 배달', en: 'Lunch Run' }, d0: 900, d1: 1560, handoffs: [1040, 1250, 1450], stop: 160, bay: 1, traffic: .9, clock: null,
-    medals: { dev: 16.5, gold: 19, silver: 22.5, bronze: 28 } },
+    medals: { dev: 13, gold: 16, silver: 22.5, bronze: 28 } },
   { id: 'E2', zone: 'ride', seed: 3102, name: { ko: '컵 줍기', en: 'Cup Hunt' }, d0: 900, d1: 1560, handoffs: [], cups: { at: [[1020, -3], [1110, 0], [1230, 3], [1350, 0], [1470, -3]] }, traffic: .9, clock: null,
-    medals: { dev: 14.5, gold: 17, silver: 20.5, bronze: 26 } },
+    medals: { dev: 12.4, gold: 15.5, silver: 20, bronze: 26.5 } },
   { id: 'E3', zone: 'ride', seed: 3103, name: { ko: '버스 넘기', en: 'Over the Bus' }, d0: 900, d1: 1520, handoffs: [], ramps: [1060, 1300], traffic: .7, clock: null,
-    medals: { dev: 17, gold: 19.5, silver: 23, bronze: 28 } }
+    medals: { dev: 12.4, gold: 14.6, silver: 18.7, bronze: 23 } }
 ];
 export const opener = n => OPENERS[(Math.max(1, n) - 1) % OPENERS.length];
 // where an event has its own pieces: its customers, buses, ramps (and the bus behind each), cups

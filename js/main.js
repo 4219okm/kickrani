@@ -58,7 +58,7 @@ import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
 import * as HK from './hudkit.js';
-import { ACTS, createActs } from './acts.js';
+import { ACTS, HALL, hallRow, createActs } from './acts.js';
 import { drawGesture } from './gesture.js';
 import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch, shove, shoveAt, SHOVE, FALL as FALLT, FALL_LEN, fallNew, fallStep, fallOver, fallPose, clearOf, guardStep } from './ride.js';
 BEND.install(THREE);
@@ -930,22 +930,34 @@ function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
   if (ringNear(dd)) return;
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
+  if (s.indoor) return;   // the department store has its rows (hallRows)
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   if (s.pl && CO.wrap(dd) < CO.S(run ? 100 : 40) && CO.wrap(dd) > CO.S(-20)) return;   // the first stretch out of the exit is clear
-  const pool = s.pl ? s.deck ? ['pwalk', 'jogger', 'pwalk'] : ['pwalk', 'pwalk', 'jogger', 'pbike'] : s.indoor ? ['shopper', 'shopper', 'kiosk', 'planter', 'shopper', 'kiosk'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
+  const pool = s.pl ? s.deck ? ['pwalk', 'jogger', 'pwalk'] : ['pwalk', 'pwalk', 'jogger', 'pbike'] : s.cafe ? ['pwalk', 'robot', 'pbike', 'pwalk', 'cone', 'robot', 'jogger'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
   const t = pick(pool);
-  if ((t === 'pwalk' || t === 'shopper' || t === 'jogger') && AS.rig) {
+  if ((t === 'pwalk' || t === 'jogger') && AS.rig) {
     const jog = t === 'jogger', o = off(), toward = sim.rand() < .6;
-    const g = ACT.person(jog ? 'jog' : s.indoor ? 'casual' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, sz);
+    const g = ACT.person(jog ? 'jog' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, sz);
     const face = toward ? 0 : Math.PI; g.rotation.y = face;
-    addDyn({ g, t: 'pwalk', why: s.indoor ? 'shopper' : jog && !s.pl ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
+    addDyn({ g, t: 'pwalk', why: jog && !s.pl ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
     return;
   }
   if (t === 'pbike') { const o = off(); const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(cx + o, y, sz); addDyn({ g, t: 'bike', why: 'pbike', v: -rnd(4, 6), x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
-  if ((t === 'kiosk' || t === 'planter' || t === 'cone') && !spotFree(cx, sz - 10, sz + 6, hw)) return;
-  if (t === 'kiosk' || t === 'planter') { const o = off(); const g = t === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(cx + o, y, sz); g.rotation.y = rnd(-.3, .3); addDyn({ g, t, v: 0, x: cx + o }); return; }
+  if (t === 'robot') { const g = CITY.robot(); if (!g) return; const o = off(), dir = sim.rand() < .5 ? 1 : -1, face = dir > 0 ? 0 : Math.PI; g.position.set(cx + o, y, sz); g.rotation.y = face; addDyn({ g, t: 'robot', v: -dir * rnd(.9, 1.2), x: cx + o, off: o, face, path: 1 }); return; }   // a delivery robot in the middle of the car-free street
+  if (t === 'cone' && !spotFree(cx, sz - 10, sz + 6, hw)) return;
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.wasX(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), sz - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
   if (t === 'gorani') { const g = ACT.gorani(); const sd = sim.rand() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, sz); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); g.position.y = deerFoot(g.position.x, sz, y); }
+}
+// the hall of the department store: rows of stands and people between them, a slalom with the clear line marked by its cups
+let hallLast = 1;
+function hallRows(dz) {
+  const b = dist - SP; for (const h of HALL) {
+    const D = h + Math.floor(b / LOOP) * LOOP; if (D > b || D <= b - dz || TW.active() || ringNear(D)) continue; const r = hallRow(hallLast, sim.rand), z = SP + b - D, X = l => CO.px(D) + (l - 1) * 2.9, y = CO.py(D); hallLast = r.clear;
+    for (const [l, k] of r.put) { const x = X(l) + rnd(-.25, .25);
+      if (k === 'shopper') { if (!AS.rig) continue; const g = ACT.person('casual', 'idle'); g.position.set(x, y, z); g.rotation.y = rnd(-3.1, 3.1); addDyn({ g, t: 'pwalk', why: 'shopper', v: 0, x }); }
+      else { const g = k === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(x, y, z); g.rotation.y = rnd(-.3, .3); addDyn({ g, t: k, v: 0, x }); } }
+    for (let i = -1; i < 2; i++) addItem('coffee', X(r.clear), y + .9, z + i * 3);
+  }
 }
 function spawnWaiting(z) {
   if (!AS.rig) return;
@@ -1025,7 +1037,7 @@ function spawnItems() {
   const need = batt < (run && !run.ev ? 40 : lowAt(RS.m)) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
     const s = CO.segAt(dd), hw = CO.wasHw(dd); let o = pick([-hw * .5, 0, hw * .5]);
-    if (s.kind === 'curb' || s.kind === 'door') return need;
+    if (s.kind === 'curb' || s.kind === 'door' || s.indoor) return need;   // (the hall's cups: hallRows)
     if (s.onR) o = pick([6.3, 8.4]) - CO.wasX(dd); if (s.onL) o = pick([-17.2, -15.4]) - CO.px(dd);
     if (!spotFree(CO.wasX(dd) + o, sz - 18, sz + 3, .8, 'static')) return need;
     if (need) { addItem('batt', CO.wasX(dd) + o, CO.py(dd) + 1, sz); return; }
@@ -1525,8 +1537,8 @@ function autoTo(vx, dt) {
 // how hard the way ahead turns under the rider, m/s² (right positive): the drawn bends of the roads and the course's own swings
 const sideG = d => { const k = CO.segAt(d).kind; return speed * speed * ((bends() ? bends().curve(d) : 0) + (k === 'road' || k === 'park' || k === 'trail' || k === 'walk' ? clamp((CO.slopeX(d + 5) - CO.slopeX(d - 5)) / 10, -.012, .012) : 0)); };
 function cruise(d, v) {
-  const base = clamp(24 + d * .003, 24, 42), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
-  return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
+  const base = Math.max(clamp(24 + d * .003, 24, 42), TW.active() ? 30.5 : 0), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));   // the trail is wide and has no cars: never below 110 km/h
+  return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (CO.segAt(d).mall || CO.segAt(d + 60).mall ? .3 : cap < 21 ? .45 : .7));
 }
 /* ---------- missions: a ride with a start, an end and customers to hand laptops to (js/missions.js) ----------
    run is the mission being ridden (null on the classic ride). A crash is a fall, not the end: 60 m back, +3 s. No battery, no walking, no lobbies */
@@ -1920,7 +1932,7 @@ function stepIn(dt) {
     }
   }
   // spawning
-  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic); }
+  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic) * (CO.inCafe(dist - SP) ? .55 : 1); } hallRows(dz);   // the cafe street has no cars: more on foot and on wheels there
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(2.4, 5); }   // the rest of the stream is drawn (ROAD.flow)
   // dynamic actors
@@ -2496,6 +2508,9 @@ function icon(k, x, y, s) {
     hx.beginPath(); hx.moveTo(7, 9.5); hx.lineTo(8.6, 21); hx.lineTo(15.4, 21); hx.lineTo(17, 9.5); hx.closePath(); hx.fillStyle = 'rgba(120,72,40,.9)'; hx.fill(); hx.stroke();
     hx.beginPath(); hx.moveTo(5.5, 9.5); hx.lineTo(18.5, 9.5); hx.moveTo(7, 9.5); hx.quadraticCurveTo(12, 3.5, 17, 9.5); hx.stroke();
     hx.strokeStyle = '#ffd23f'; hx.beginPath(); hx.moveTo(12.5, 12.5); hx.lineTo(15.8, 1.8); hx.stroke();
+  } else if (k === 'laptop') {
+    hx.lineWidth = 2.4; rr(4.5, 4.5, 15, 11, 1.8); hx.fillStyle = '#2b3a55'; hx.fill(); hx.stroke(); hx.beginPath(); hx.moveTo(2, 19); hx.lineTo(22, 19); hx.stroke();
+    hx.strokeStyle = '#7ff0ff'; hx.lineWidth = 1.7; hx.beginPath(); hx.moveTo(8, 8.5); hx.lineTo(13, 8.5); hx.moveTo(8, 11.5); hx.lineTo(16, 11.5); hx.stroke();
   } else {
     hx.beginPath(); hx.moveTo(3.5, 15.5); hx.bezierCurveTo(3.5, 2.5, 20.5, 2.5, 20.5, 15.5); hx.closePath(); hx.fillStyle = '#b7e23a'; hx.fill(); hx.stroke();
     hx.beginPath(); hx.moveTo(2.5, 15.5); hx.lineTo(22.5, 15.5); hx.moveTo(7.5, 15.5); hx.lineTo(9.5, 20.5); hx.lineTo(14, 20.5); hx.stroke();
@@ -2655,7 +2670,7 @@ function drawHud(look) {
     hx.globalAlpha = al; shape(0); hx.fillStyle = '#17357e'; hx.fill(); shape(3); hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.5; hx.stroke(); txt(z.name, x + 18, y + h / 2 + fs * .36, fs, '#fff', 'left', 400, BHS, w - 38); hx.globalAlpha = 1;
   } else if (order && dist < order.D) {
     const m = Math.round(order.D - dist), sx = order.x - P.x, on = Math.abs(sx) < 1, rush = order.rush > 0, t = (tip === 'ring' && m < 140 ? L('초록 고리로!') + ' ' : '') + `${m}m` + (rush ? ` · ${secs(order.rush)}` : ''), h = 38; low1 = my + h; hx.font = '900 18px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 88, x = mid - w / 2;
-    hx.fillStyle = on ? order.gold || rush ? '#ffd23f' : '#c8f25a' : 'rgba(8,12,24,.8)'; rr(x, my, w, h, h / 2); hx.fill(); hudText?.push(t); icon('coffee', x + 9, my + 5, 27); txt(t, x + 40, my + 25.5, 18, on ? '#16210a' : '#fff');
+    hx.fillStyle = on ? order.gold || rush ? '#ffd23f' : '#c8f25a' : 'rgba(8,12,24,.8)'; rr(x, my, w, h, h / 2); hx.fill(); hudText?.push(t); icon(run && !hand?.free && run.def.cargo || 'coffee', x + 9, my + 5, 27); txt(t, x + 40, my + 25.5, 18, on ? '#16210a' : '#fff');
     const ax = x + w - 24, ay = my + h / 2; hx.fillStyle = on ? '#16210a' : '#c8f25a'; hx.beginPath(); if (on) { hx.moveTo(ax, ay - 8); hx.lineTo(ax + 8, ay + 6); hx.lineTo(ax - 8, ay + 6); } else { const s = Math.sign(sx) * (1 + .15 * Math.sin(T * 9)); hx.moveTo(ax + 9 * s, ay); hx.lineTo(ax - 6 * s, ay - 8); hx.lineTo(ax - 6 * s, ay + 8); } hx.closePath(); hx.fill();
   } else if (hint && hint.m >= 10 && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
   if (low1) hudLog?.push({ k: 'plate', y0: my, y1: low1, y: my + 18 }); plateB += (low1 - plateB) * (low1 > plateB ? .5 : .08);
@@ -2910,7 +2925,7 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
-  goal, WR, openLooks, LES, AC, get actLog() { return AC.log; }, get sideWord() { return sideWord; }, get warning() { return warnT > 0 ? { t: warnTxt, s: warnS } : null; }, spawnTraffic, bikeAt, deerAt,
+  goal, WR, openLooks, LES, AC, HALL, get actLog() { return AC.log; }, get sideWord() { return sideWord; }, get warning() { return warnT > 0 ? { t: warnTxt, s: warnS } : null; }, spawnTraffic, bikeAt, deerAt,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around

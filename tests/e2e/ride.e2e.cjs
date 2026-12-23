@@ -54,3 +54,11 @@ test('surprises: after a minute and a half something of its own comes up between
   const s = await go(p, () => { const K = __K; K.seed(7); K.start(); K.airDone(); K.setAuto(true); window.__god = 1; const at = []; for (let i = 0; i < 60 * 330 && K.RS.lap < 2; i++) { const n = K.actLog.length; K.setBatt(90); K.sim(1 / 60); if (K.actLog.length > n) at.push([K.actLog[n].k, i / 60 | 0, !!K.run]); } window.__god = 0; return at; });
   assert.ok(s.length >= 2, JSON.stringify(s)); assert.ok(s[0][1] > 70, 'none in the first minute ' + JSON.stringify(s)); assert.ok(s.every(e => !e[2]), 'none inside an event');
 }, old));
+test('hallIsASlalom: the department store is ridden at about 95 km/h between rows of stands and shoppers, with the clear line open from door to door; the car-free street has more to steer round', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K, out = { v: [], block: 0, near: 0, rows: 0 }; K.seed(5); K.start(200); K.airDone(); K.RIDE.off(); K.setAuto(false); const seen = new Set(), clear = new Map();
+    for (let i = 0; i < 60 * 40 && K.st.dist < 745; i++) { K.P.inv = 99; K.setBatt(90); const d = K.st.dist;
+      const row = K.HALL.find(h => h > d), cup = row && K.dynList.find(o => o.t === 'item' && o.kind === 'coffee' && Math.abs(d - o.g.position.z - row) < 1); if (cup) { clear.set(row, cup.g.position.x); K.P.x += Math.max(-.075, Math.min(.075, cup.g.position.x - K.P.x)); } else K.P.x = K.P.cx;
+      K.sim(1 / 60); if (d > 570 && d < 740) { out.v.push(K.st.speed * 3.6); for (const o of K.dynList) if (['kiosk', 'planter', 'pwalk'].includes(o.t) && Math.abs(o.g.position.z) < 1 && !seen.has(o)) { seen.add(o); const g = Math.abs(o.g.position.x - K.P.x) - (o.t === 'pwalk' ? .3 : .75) - .28; if (g < 0) out.block++; if (g < 2.4) out.near++; } } }
+    out.rows = clear.size; out.v = out.v.reduce((a, b) => a + b, 0) / out.v.length; return out; });
+  assert.equal(r.rows, 6, JSON.stringify(r)); assert.equal(r.block, 0, 'the line of the cups is clear ' + JSON.stringify(r)); assert.ok(r.near >= 6, JSON.stringify(r)); assert.ok(r.v > 90 && r.v < 125, JSON.stringify(r));
+}, old));

@@ -5,21 +5,21 @@
 import { makeRng } from './rng.js';
 import { judge } from './mission.js';
 export const PAY = {
-  PERFECT: { n: 2, pts: 300, batt: 28, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 12, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 8, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
+  PERFECT: { n: 2, pts: 300, batt: 30, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 7, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 4, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
-export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 28;   // PICK: what a battery on the road gives (%)
+export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 18;   // PICK: what a battery on the road gives (%)
 export const EASY = 7, AGAIN = 22, SOON = 20;
 // what a fall costs. first: the player's first ride, whose first three are cheap; n: falls so far this ride; since: seconds since the last, was:
 // what that one cost: the second of a row is the dear one, a third is not made worse
 export const fallCost = ({ first, n, since, was }) => first && n < 3 ? EASY : n && since < SOON && was !== AGAIN ? AGAIN : FALL;
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
-export const drain = ridden => (.042 + .004 * Math.max(0, ridden) / 1000);
+export const drain = ridden => (.058 + .003 * Math.max(0, ridden) / 1000);
 // a rider in the flow (0..1) gets further on it: skill buys riding time
-export const THRIFT = .4, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
+export const THRIFT = .5, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
 // each further PERFECT in a row brings more battery: so much a time, at the most so much
-export const ROW = { add: 6, max: 24 };
+export const ROW = { add: 7, max: 28 };
 // the battery level below which the next pick-up is a battery: enough to get to it (a pick-up comes up 340 m ahead)
-export const low = ridden => Math.min(55, 18 + 400 * drain(ridden));
+export const low = ridden => Math.min(55, 14 + 400 * drain(ridden));
 // the three places of a ring across a way of half width hw, from its middle
 export const spots = hw => { const e = Math.max(.85, Math.min(hw - .8, 3.2)); return [-e, 0, e]; };
 // the safe one of two rings is a GOOD at most

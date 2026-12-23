@@ -13,13 +13,15 @@ test('perfect hand-offs in a row pay more, a sloppy one ends the row, a miss pay
 });
 // the battery goes by the metre, more the further the ride has come: standing still costs nothing, and no ride goes on for ever
 // a ring comes about every 330 m
-test('the battery: plain hand-offs nearly keep it level at first, perfect ones for more than a lap; at three laps nothing does', () => {
-  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) < PAY.GOOD.batt + 5); assert.ok(cost(7.8) > PAY.GOOD.batt + 8); assert.ok(cost(7.8) < PAY.PERFECT.batt); assert.ok(cost(23) > PAY.PERFECT.batt + 12);
+// (plain hand-offs once nearly kept it level: then every rider lasted as long, and a good one was full most of the time)
+test('the battery: plain hand-offs only slow its going, perfect ones keep it level for more than a lap; at three laps nothing does', () => {
+  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) > PAY.GOOD.batt + 8 && cost(.3) < PAY.GOOD.batt + 16); assert.ok(cost(7.8) < PAY.PERFECT.batt); assert.ok(cost(23) > PAY.PERFECT.batt + 10);
+  assert.ok(PAY.PERFECT.batt >= 3 * PAY.GOOD.batt, 'it is the middle of the ring that pays'); assert.ok(drain(23000) * thrift(1) * 330 > PAY.GOOD.batt * 2, 'not even in the flow for ever');
   for (let r = 0; r < 20000; r += 500) assert.ok(drain(r + 500) > drain(r));
 });
 test('skill buys riding time: a rider in the flow gets further on the same battery, PERFECTs in a row bring more each time, up to a limit', () => {
   assert.equal(thrift(0), 1); assert.ok(thrift(1) <= .6 && thrift(1) >= .3); assert.ok(thrift(.5) < 1 && thrift(.5) > thrift(1)); assert.equal(thrift(2), thrift(1));
-  const o = new Orders(), b = Array.from({ length: 7 }, () => o.hand('PERFECT', 0, 1).batt); assert.deepEqual(b, [28, 34, 40, 46, 52, 52, 52]); o.hand('GOOD', 0, 1); assert.equal(o.hand('PERFECT', 0, 1).batt, 28, 'a new row');
+  const o = new Orders(), b = Array.from({ length: 7 }, () => o.hand('PERFECT', 0, 1).batt); assert.deepEqual(b, [30, 37, 44, 51, 58, 58, 58]); o.hand('GOOD', 0, 1); assert.equal(o.hand('PERFECT', 0, 1).batt, 30, 'a new row');
 });
 test('a battery is always in reach: the next pick-up is one while what is left still lasts to it, up to where the ride is meant to end', () => {
   for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) <= 55, r + ': ' + low(r));

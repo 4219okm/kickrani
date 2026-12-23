@@ -12,6 +12,13 @@ export const ACTS = {
   cars: { good: 0, road: 1, len: 360, ko: '차들이 끼어들어요!', en: 'Cars are cutting in!' },
   deer: { good: 0, road: 1, len: 170, ko: '고라니 가족이 건너요!', en: 'Water deer crossing!' }
 };
+// the ground floor of the department store (js/course.js: the hall lies at 565-745 m): where the rows of things stand, and what is in one. Three lines
+// lie side by side (0 1 2), one is clear, and it is always the next one over from the last: a slalom, never a wall
+export const HALL = [582, 609, 636, 663, 690, 717];
+export function hallRow(last, rand) {
+  const clear = last === 1 ? rand() < .5 ? 0 : 2 : 1, [a, b] = [0, 1, 2].filter(l => l !== clear), f = rand() < .5, stand = () => rand() < .5 ? 'kiosk' : 'planter';
+  return { clear, put: [[f ? a : b, stand()], [f ? b : a, rand() < .7 ? 'shopper' : stand()]] };
+}
 export const FIRST = 2500, GAP = [420, 740];   // metres ridden before the first one; between the end of one and the next
 export class Acts {
   constructor() { this.reset(1); }
