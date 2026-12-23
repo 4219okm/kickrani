@@ -19,7 +19,7 @@ export function createRings(c) {
   function put(D, k, kind) {
     const side = k === 0 && !CO.onRoad(D) ? -1 : 1, ring = HO.makeRing(kind === 'rush' ? 'car' : undefined), post = HO.makePost(side), cx = CO.px(D), e = CO.phw(D);
     const h = { D, k, ring, post, x: cx + spots(e)[k], judged: false, kind };
-    ring.position.set(h.x, CO.py(D), c.dist - D); post.position.set(cx + side * (e + .35), CO.py(D) + (CO.segAt(D).way ? 0 : .16), c.dist - D);
+    ring.position.set(h.x, CO.py(D), c.dist - D); post.position.set(cx + side * (e + .35), CO.py(D) + (CO.segAt(D).way || CO.segAt(D).room ? 0 : .16), c.dist - D);
     scene.add(ring, post); c.warm(ring); c.warm(post); return h;
   }
   // a car ahead going the rider's way that they come up with somewhere between `from` and `to` metres on: {o, D, off}, off: the ring beside it.
