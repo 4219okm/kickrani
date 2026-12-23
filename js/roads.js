@@ -382,7 +382,8 @@ function build() {
   cars();
 }
 // the cars that wait in the side streets and stand along them: each model with one paint is one mesh (body and wheels), its near and its far form
-const SHAPES = []; const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['citycar', 'silver'], ['bigsuv', 'black'], ['truck', 'white']];
+const SHAPES = []; export const shapes = () => SHAPES;   // (js/rooms/homes.js parks them)
+const LOOKS = [['evsedan', 'white'], ['evsuv', 'grey'], ['citycar', 'silver'], ['bigsuv', 'black'], ['truck', 'white']];
 function cars() {
   CARS = [];
   { const t = TX.canvasTex(64, 128, (g, w, h) => { const im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.max(0, 1 - Math.pow(Math.abs(x / w - .5) * 2, 5)) * Math.max(0, 1 - Math.pow(Math.abs(y / h - .5) * 2, 9)); im.data[(y * w + x) * 4 + 3] = 225 * a; } g.putImageData(im, 0, 0); });
