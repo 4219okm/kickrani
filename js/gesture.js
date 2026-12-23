@@ -1,8 +1,9 @@
 /* 킥라니 — a prompt shown instead of explained: the finger that drags, taps or flicks (the keys, where there are keys), drawn on the HUD.
-   kind: 'steer', 'jump', 'flick'; t: seconds it has been shown; (x, y): its middle; touch: a finger, else keys. */
+   kind: 'steer', 'jump', 'flick', or 'boost': an arrow that points down at the button, (x, y) its upper edge; t: seconds it has been shown; (x, y): its middle; touch: a finger, else keys. */
 const TAU = Math.PI * 2, ease = u => u * u * (3 - 2 * u);
 export function drawGesture(c, kind, t, x, y, touch) {
   c.save(); c.globalAlpha = Math.min(1, t * 6); c.lineJoin = c.lineCap = 'round';
+  if (kind === 'boost') { const d = 12 + Math.abs(Math.sin(t * 5)) * 12; for (const [w, s] of [[13, 'rgba(8,12,24,.75)'], [8, '#c8f25a']]) { c.lineWidth = w; c.strokeStyle = s; c.beginPath(); c.moveTo(x, y - d - 38); c.lineTo(x, y - d); c.moveTo(x - 15, y - d - 15); c.lineTo(x, y - d); c.lineTo(x + 15, y - d - 15); c.stroke(); } c.restore(); return; }
   if (touch) {
     if (kind === 'jump') { const u = t * 1.4 % 1; ring(c, x, y, 16 + ease(u) * 30, 1 - u); finger(c, x, y, u < .22 ? 15 : 18); }
     else {

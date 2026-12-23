@@ -96,7 +96,7 @@ test('pangyoMissions', t => withGame(async (p, errors) => {
   await t.test('locks: without dev mode only the first mission is open on a fresh device; the boss follows 1-6', async () => {
     const r = await p.evaluate(() => {
       __K.setDevOpen(false); __K.renderList();
-      const rows = [...document.querySelectorAll('#mList .mrow')].map(b => [b.querySelector('.id').textContent, b.disabled]);
+      const rows = [...document.querySelectorAll('#mList .mrow')].map(b => [b.querySelector('.id').textContent, b.getAttribute('aria-disabled') === 'true']);
       __K.setDevOpen(true); return rows;
     });
     const done = new Set(r.filter(([, d]) => !d).map(([id]) => id));

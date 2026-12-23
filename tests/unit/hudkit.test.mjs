@@ -3,29 +3,34 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, popRows, bestMoment } from '../../js/hudkit.js';
 const ride = (l, sec, s = {}) => { const seen = []; for (let i = 0; i < sec * 60; i++) { l.tick(1 / 60, s); seen.push(l.tip); } return seen; };
 
-test('one prompt at a time, each at most four seconds', () => {
-  const l = new Lesson(); l.begin(1); const seen = ride(l, 30, { ring: true }); let run = 0, last = null;
+const taught = (l, sec = 1) => { for (const s of [{ jumped: true }, { steered: true }, { ring: true, done: true }, { gauge: true, boosted: true }]) { ride(l, sec, { ring: s.ring, gauge: s.gauge }); l.tick(1 / 60, s); ride(l, sec); } };
+test('a first ride asks for one thing at a time, each at most four seconds: jump, steer, the ring, the boost', () => {
+  const l = new Lesson(); l.begin(1); const seen = ride(l, 40, { ring: true, gauge: true }); let run = 0, last = null;
   for (const t of seen) { run = t && t === last ? run + 1 : 1; last = t; assert.ok(!t || run <= SHOW * 60 + 1, t + ' stood ' + run / 60 + ' s'); }
-  assert.deepEqual([...new Set(seen.filter(Boolean))], ['steer', 'jump', 'ring']);
+  assert.deepEqual([...new Set(seen.filter(Boolean))].slice(0, 3), ['jump', 'steer', 'ring']); l.tick(1 / 60, { done: true }); assert.ok(ride(l, 2, { gauge: true }).includes('boost'));
 });
-test('what is asked for ends the prompt and is praised for a moment', () => {
-  const l = new Lesson(); l.begin(1); ride(l, 1); assert.equal(l.tip, 'steer'); l.tick(1 / 60, { moved: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, 'jump'); l.tick(1 / 60, { jumped: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, null, 'the ring is not near yet');
+test('what is asked for ends the prompt; the jump and the steering are praised for a moment, the ring and the boost have words of their own', () => {
+  const l = new Lesson(); l.begin(1); ride(l, 1); assert.equal(l.tip, 'jump'); l.tick(1 / 60, { jumped: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, 'steer'); l.tick(1 / 60, { steered: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, null, 'the ring is not near yet');
   l.tick(1 / 60, { ring: true }); assert.equal(l.tip, 'ring'); l.tick(1 / 60, {}); assert.equal(l.tip, null, 'passed by'); ride(l, 1, { ring: true }); assert.equal(l.tip, 'ring', 'and said again at the next one');
+  l.tick(1 / 60, { ring: true, done: true }); assert.notEqual(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, null, 'the gauge is not full'); l.tick(1 / 60, { gauge: true }); assert.equal(l.tip, 'boost'); l.tick(1 / 60, { boosted: true }); assert.equal(l.tip, null); assert.ok(l.over);
 });
-test('no warning talks over a first ride until the jump is done; one who never jumps is not left without warnings for good', () => {
-  const l = new Lesson(); l.begin(1); assert.ok(l.quiet); ride(l, 1); l.tick(1 / 60, { moved: true }); ride(l, 1); assert.ok(l.quiet); l.tick(1 / 60, { jumped: true }); assert.equal(l.quiet, false);
-  const m = new Lesson(); m.begin(1); ride(m, 40); assert.equal(m.quiet, false); const o = new Lesson(); o.begin(3); assert.equal(o.quiet, false); assert.equal(o.tip, null);
+test('no prompt stands while the rider is in the air or the ramp is still to come: the next one waits for the landing', () => {
+  const l = new Lesson(); l.begin(1); ride(l, 1); l.tick(1 / 60, { jumped: true, wait: true }); assert.equal(l.tip, 'ok', 'the praise comes at once'); const up = ride(l, 3, { wait: true }).slice(60); assert.ok(up.every(t => !t), 'nothing up there'); l.tick(1 / 60, {}); assert.equal(l.tip, 'steer');
+});
+test('off a ramp without a tap is no jump of their own: asked again after a rest, and not for ever', () => {
+  const l = new Lesson(); l.begin(1); ride(l, 3); ride(l, 2, { wait: true }); assert.equal(l.tip, null); const s = ride(l, 9); assert.ok(s.includes('jump')); assert.ok(s.includes(null)); assert.ok(ride(l, 12).includes('steer'));
 });
 test('a customer passed before the ring was spoken of is no mistake', () => {
-  const l = new Lesson(); l.begin(1); assert.ok(l.early); ride(l, 1); l.tick(1 / 60, { moved: true }); ride(l, 1); l.tick(1 / 60, { jumped: true }); ride(l, 1); assert.ok(l.early, 'no ring near yet'); l.tick(1 / 60, { ring: true }); assert.equal(l.early, false);
+  const l = new Lesson(); l.begin(1); assert.ok(l.early); ride(l, 1); l.tick(1 / 60, { jumped: true }); ride(l, 1); l.tick(1 / 60, { steered: true }); ride(l, 1); assert.ok(l.early, 'no ring near yet'); l.tick(1 / 60, { ring: true }); assert.equal(l.early, false);
   const o = new Lesson(); o.begin(3); assert.equal(o.early, false);
 });
-test('a jump made before it is asked for counts', () => { const l = new Lesson(); l.begin(1); l.tick(1 / 60, { jumped: true }); assert.equal(l.quiet, false); ride(l, 1, { moved: true }); ride(l, 2); assert.notEqual(l.tip, 'jump'); });
-test('the first big ramp of the first two rides slows time to .4 for .8 s and shows the flick; not the second ramp, not the third ride', () => {
-  for (const n of [1, 2, 3]) { const l = new Lesson(); l.begin(n); assert.equal(l.slow, 1); l.ramp(); if (n === 3) { assert.equal(l.slow, 1); assert.equal(l.flick, 0); continue; }
+test('what was done before it is asked for counts: it is not asked for any more', () => { const l = new Lesson(); l.begin(1); l.tick(1 / 60, { steered: true, boosted: true }); ride(l, 1); l.tick(1 / 60, { jumped: true }); const s = ride(l, 3, { ring: true }); assert.ok(!s.includes('steer')); assert.ok(s.includes('ring')); l.tick(1 / 60, { ring: true, done: true }); assert.ok(!ride(l, 5, { gauge: true }).includes('boost')); });
+test('the turn in the air is taught on the first big ramp of the second ride, and on the first ride once the rest is done: time at .4 for .8 s; once a ride, not on the third', () => {
+  for (const n of [1, 2, 3]) { const l = new Lesson(); l.begin(n); assert.equal(l.slow, 1); if (n === 1) { l.ramp(); assert.equal(l.flick, 0, 'not on top of the jump'); taught(l); assert.ok(l.over); } l.ramp(); if (n === 3) { assert.equal(l.slow, 1); assert.equal(l.flick, 0); continue; }
     let t = 0; for (; l.slow <= .401; t += 1 / 60) l.real(1 / 60, true); assert.ok(t > .75 && t < .87, 'slow for ' + t); assert.ok(l.flick > 0); for (let i = 0; i < 180; i++) l.real(1 / 60, true); assert.equal(l.slow, 1); assert.equal(l.flick, 0); l.ramp(); assert.equal(l.slow, 1, 'once a ride'); }
 });
-test('the flick goes once the trick has begun, or the wheels are down', () => { for (const [air, trick] of [[true, true], [false, false]]) { const l = new Lesson(); l.begin(1); l.ramp(); l.real(.1, true); l.real(1 / 60, air, trick); assert.equal(l.slow, 1); assert.equal(l.flick, 0); } });
+test('the flick goes once the trick has begun, or the wheels are down', () => { for (const [air, trick] of [[true, true], [false, false]]) { const l = new Lesson(); l.begin(2); l.ramp(); l.real(.1, true); l.real(1 / 60, air, trick); assert.equal(l.slow, 1); assert.equal(l.flick, 0); } });
+test('from the second ride on there is nothing to ask for', () => { for (const n of [2, 3, 9]) { const l = new Lesson(); l.begin(n); assert.ok(ride(l, 20, { ring: true, gauge: true }).every(t => !t)); } });
 
 test('a fall is named by its cause, with what it cost', () => {
   assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 0), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초 · 배터리 -14');   // an event on the ride costs both

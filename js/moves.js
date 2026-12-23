@@ -49,7 +49,7 @@ export class Moves {
     const s = Math.abs(lat) > .5 ? Math.sign(lat) : 0;
     if (ground && s && (!this.side || s === this.side)) { this.side = s; const was = carveLevel(this.carve); this.carve += dt * (.55 + .5 * Math.abs(lat)); const l = carveLevel(this.carve); if (l > was) out.push({ k: 'charge', level: l }); }
     else if (this.side && (s !== this.side && Math.abs(lat) < .35 || s === -this.side || !ground)) {
-      const l = ground ? carveLevel(this.carve) : 0; if (l) { const pts = this.add('carve', ['', '카빙', '딥 카빙', '풀 카빙'][l], CPTS[l]); out.push({ k: 'carve', level: l, kick: KICK[l], pts }); }
+      const l = ground ? carveLevel(this.carve) : 0; if (l) { const pts = this.add('carve', ['', '꺾기', '크게 꺾기', '끝까지 꺾기'][l], CPTS[l]); out.push({ k: 'carve', level: l, kick: KICK[l], pts }); }
       this.carve = 0; this.side = 0;
     }
     this.quiet += dt; if (this.quiet > FLOW.rest) this.flow = Math.max(0, this.flow - FLOW.decay * dt);

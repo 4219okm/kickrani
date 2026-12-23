@@ -256,9 +256,9 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
     // the painted ground and the rest of the view from the air leave the scene once the ride is under way; what comes back lets go of their memory
     dropAir() { if (!parts) return null; const gone = []; air.traverse(o => { if (o.isMesh || o.isSprite) gone.push(o); }); air.clear(); parts = null; built = false;
       return () => { for (const o of gone) { if (!o.isSprite) o.geometry.dispose(); if (o.material !== bm) { o.material.map?.dispose(); o.material.dispose(); } } }; },
-    // beside: the camera, while the title's text covers the left half of a wide screen: no names under it
+    // eye: the camera on the first screen, where the names are read; beside: its text covers the left half of a wide screen, no names under it
     // d: distance on the lap; sky: 0 on the ride .. 1 up in the air; far: the haze's far end; k: how much of the marks (route, names) shows
-    update({ d, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside }) {
+    update({ d, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
       root.visible = show; if (!show) return;
       poseAt(d, pose); const c = Math.cos(pose[2]), s = Math.sin(pose[2]); root.rotation.y = pose[2];
       // the map point under the rider comes to the origin: x' = x cos + z sin, z' = -x sin + z cos, with z = -n
@@ -266,7 +266,9 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
       for (const m of blocks) { const q = m.geometry.boundingSphere, x = q.center.x * c + q.center.z * s + root.position.x, z = -q.center.x * s + q.center.z * c + root.position.z; m.visible = sky > 0 || z < q.radius && x * x + z * z < (2050 + q.radius) ** 2; }
       stand.visible = sky > 0 && high; base.visible = !sky; U.uRide.value = sky > 0 ? 0 : 1; U.uNight.value = night; U.uCap.value = sky > 0 ? 1 / 7000 : 680 / Math.max(80, fogFar) / 2100;
       air.visible = sky > 0; if (!parts || sky <= 0) return;
-      T.value += dt; parts.route.material.uniforms.k.value = parts.ring.material.uniforms.k.value = marks; parts.route.visible = parts.ring.visible = marks > .01; for (const o of parts.names) { const k = marks * (beside ? smooth(clamp(o.getWorldPosition(v).project(beside).x / .14 + .1, 0, 1)) : 1); o.material.opacity = k; o.visible = k > .01; }
+      T.value += dt; parts.route.material.uniforms.k.value = parts.ring.material.uniforms.k.value = marks; parts.route.visible = parts.ring.visible = marks > .01; for (const o of parts.names) {   // a name slides along its place's pin to stay whole on a narrow screen; its place out of sight, it goes
+        const x = eye ? o.getWorldPosition(v).project(eye).x : 0, w = eye ? o.scale.x * eye.projectionMatrix.elements[0] : 1, k = marks * (eye ? smooth(clamp((1.02 - Math.abs(x)) / .1, 0, 1)) : 1) * (beside ? smooth(clamp(x / .14 + .1, 0, 1)) : 1); o.material.opacity = k; o.visible = k > .01; if (eye) o.center.x = clamp(.5, 1 - (.97 - x) / w, (x + .97) / w);
+      }
       for (const m of parts.puffs) { m.position.x = m.userData.x0 + (T.value * 5) % 900 * (m.userData.key ? 0 : 1); const q = m.position.distanceTo(cam); m.material.opacity = m.userData.o * smooth(clamp((q - 25) / (m.userData.key ? 60 : 420), 0, 1)) * clamp(cam.y / 160, 0, 1); m.visible = m.material.opacity > .01; if (sunCol) m.material.color.copy(sunCol); }
       if ((carT += dt) > (mob ? .05 : .02)) { const R = parts.run; for (let i = 0; i < R.length; i++) { const a = R[i], w = a.w; a.s = (a.s + a.v * a.dir * carT + w.L) % w.L; let k = 1; while (k < w.s.length - 1 && w.s[k] < a.s) k++; const p = w.p, t = (a.s - w.s[k - 1]) / (w.s[k] - w.s[k - 1] || 1), dx = p[k * 2] - p[k * 2 - 2], dn = p[k * 2 + 1] - p[k * 2 - 1], l = Math.hypot(dx, dn) || 1, e = a.dir * (w.one ? a.o - w.w * .3 : a.o);
         const x = p[k * 2 - 2] + dx * t + dn / l * e, n = p[k * 2 - 1] + dn * t - dx / l * e; q4.setFromAxisAngle(up, Math.atan2(-dx * a.dir, dn * a.dir)); m4.compose(v.set(x, .9 + hAt(x, n), -n), q4, one.set(a.l > 1 ? 1.25 : 1, a.l > 1 ? 2 : 1, a.l)); parts.cars.setMatrixAt(i, m4); } parts.cars.instanceMatrix.needsUpdate = true; carT = 0; }
