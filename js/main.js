@@ -1808,6 +1808,7 @@ function stepIn(dt) {
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
   const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m); RS.m += dz; }
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
+  if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt <= 0) { batt = 0; if (MV.pot) moveEvent(MV.bank()); crash('batt'); return; }   // an empty battery still banks the chain
   if (!run && !TW.active() && lapAt(dist, rideFrom, LOOP) > RS.lap) lapDone();
   // zone & weather
