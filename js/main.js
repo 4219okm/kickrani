@@ -1498,7 +1498,7 @@ function kerbStep(dt, cx, hw, want, sg, wall) {
   const hard = wall || s > 0 && !sg.park && !sg.trail, col = hard ? 0xffc060 : 0xcfc4b0, y = P.gy + (wall ? .55 : .1);
   if (RD.kv > KERB.hard) { RD.wob = Math.max(RD.wob, .45); shake = Math.max(shake, .25); FEEL.r.kick(-s * .1 * CALM); wall ? A.SFX.block() : A.SFX.land(.4); burst(P.x + s * .3, y, 0, 24, 1.7, col, speed * .85); try { navigator.vibrate?.(12); } catch (x) { } }
   RD.kv = 0; RD.kerb = .05; speed = Math.max(Math.min(speed, 8), kerbDrag(speed, dt)); RD.kerbOn = 1; A.SFX.grind(hard ? 3 : 4, speed);
-  RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .03; burst(P.x + s * .28, y, .35, hard ? 6 : 3, hard ? 1.3 : .9, col, speed * .85); }
+  RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .03; burst(P.x + s * .28, y, .35, hard ? 12 : 5, hard ? 1.3 : .9, col, speed * .85); }
 }
 // TEMP(dev) the auto-drive picks its way a cell at a time and has to be exact, so its steering answers at once, in small steps that
 // showed as jerks. It rides like that, but is drawn following itself in one line, off by a hand's breadth or so (P.ex) in a quick swerve
@@ -1664,7 +1664,7 @@ function fallTick(dt) {
     const u = smooth(clamp(w / (FALLT.lie + FALLT.up * .8), 0, 1)); P.x += (u - P.clear.u) * P.clear.d; P.clear.u = u;
     let go = FALLT.go * smooth(clamp((w - FALLT.lie - FALLT.up * .5) / (FALLT.up * .5), 0, 1)); if (go > 0) { [P.x, go] = guardStep(P.x, go, dt, B, lo, hi); dz += go * dt; } speed = go;
   } else speed = Math.max(0, s.v);
-  if (s.t < FALLT.roll && Math.abs(s.v) > 2) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 5, 2.2, 0xffc060); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
+  if (s.t < FALLT.roll && Math.abs(s.v) > 1) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 12, 1.8, 0xffc060, Math.max(0, s.v) * .7); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
   P.down = Math.max(0, FALL_LEN - s.t); if (fallOver(s)) endFall(); return dz;
 }
 function finishMission() {
