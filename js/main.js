@@ -2091,13 +2091,18 @@ function updateLook(dt, rdt) {
     tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.42, .12, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
-  for (const [i, l] of inLights.entries()) { l.intensity = indoorK > .02 ? indoorK * 26 : 0; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6));
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
+  // two lamps that light what is near the rider: the ceiling's indoors, after dark the two street lamps they are passing, so the light comes over them and goes
+  if (indoorK > .02) for (const [i, l] of inLights.entries()) { l.color.setHex(0xfff0dc); l.distance = 60; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
+  else {
+    let a = null, b = null; if (lampOn > .02 && !AIR.k) for (const o of scenery) if (o.userData.lamp && Math.abs(o.position.z + viewZ) < 34) { if (!a || Math.abs(o.position.z + viewZ) < Math.abs(a.position.z + viewZ)) { b = a; a = o; } else if (!b || Math.abs(o.position.z + viewZ) < Math.abs(b.position.z + viewZ)) b = o; }
+    for (const [i, l] of inLights.entries()) { const o = i ? b : a; l.intensity = o ? lampOn * 46 * smooth(clamp((34 - Math.abs(o.position.z + viewZ)) / 16, 0, 1)) : 0; if (o) { l.color.setHex(0xffd2a0); l.distance = 26; l.position.set(o.position.x + o.userData.lamp.dir * 3, o.position.y + 8.6, o.position.z + viewZ); } }
+  }
   // ambient light and reflections: a probe of this very sky, redone a few times a second as the hour and weather move
   probeT -= rdt;
   if (probeT <= 0 || !scene.environment) {
@@ -2145,7 +2150,7 @@ function updateLook(dt, rdt) {
   if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, beside: AIR.t < 0 && innerWidth > 700 ? cam : null, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
   SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE) + turn * 57.2958, sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
-  if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .9; A.SFX.thunder(); } }
+  if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .3; A.SFX.thunder(); } }
   return { lampOn, nightK };
 }
 
