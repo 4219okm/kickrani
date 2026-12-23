@@ -2,6 +2,7 @@
 // riverside.js), the people and cyclists on the trail, and the zone's mission set pieces (bridge counter, the deer photo, stepping stones,
 // golden cups among cherry petals). No cars here. main.js hands over what it owns through init(ctx).
 import * as THREE from 'three';
+import * as BEND from './bend.js';
 import * as CITY from './city.js';
 import * as ACT from './actors.js';
 import * as CO from './course.js';
@@ -223,12 +224,12 @@ export function frame(dt, t, sun) { if (on) RV.tick(X.viewDist, t, dt, sun); }  
 export function folk(t, dt) { if (on) FOLK.tick(X.viewDist, t, dt, X.dyn); }
 export const folkList = () => FOLK.list(X.dist);
 // T3's photo button: the deer counts when it is in the picture and some way off (tanrules photoOk). One photo per deer
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), seen = p => { const w = BEND.put(p.x, p.y + .8, p.z); return _v.set(w.x, w.y, w.z); };
 export function photo() {
   if (!st || !def || !def.tanDeer) return false;
   for (const o of X.dyn) {
     if (o.t !== 'deer' || o.shot) continue;
-    const far = Math.hypot(o.g.position.x - X.P.x, o.g.position.z); _v.copy(o.g.position); _v.y += .8; _v.project(X.cam);
+    const far = Math.hypot(o.g.position.x - X.P.x, o.g.position.z); seen(o.g.position).project(X.cam);
     if (TR.photoOk(_v, far)) { o.shot = 1; st.photos++; X.photo(); st.flash = 1; A.SFX.near(); X.pop(`찰칵! 고라니 인증 ${st.photos}/${def.tanDeer.length} · -1.5초`, '#ffffff', 1.25); X.flash(.5); return true; }
   }
   st.shots++; A.SFX.block?.(); X.pop('고라니가 화면에 없어요', '#cfd5df', .9); return false;
@@ -238,7 +239,7 @@ export function auto() {
   if (!st || !def || !def.tanDeer) return;
   for (const o of X.dyn) {
     if (o.t !== 'deer' || o.shot) continue;
-    const far = Math.hypot(o.g.position.x - X.P.x, o.g.position.z); _v.copy(o.g.position); _v.y += .8; _v.project(X.cam);
+    const far = Math.hypot(o.g.position.x - X.P.x, o.g.position.z); seen(o.g.position).project(X.cam);
     if (far < 26 && TR.photoOk(_v, far) && Math.abs(_v.x) < .7) { photo(); return; }
   }
 }

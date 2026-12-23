@@ -184,7 +184,8 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
   const hAt = (x, n) => { const u = clamp((x - X0) / W, 0, .9999) * (GX - 1), v = clamp((N1 - n) / H, 0, .9999) * (GN - 1), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = j * GX + i; return (HT[q] * (1 - a) + HT[q + 1] * a) * (1 - b) + (HT[q + GX] * (1 - a) + HT[q + GX + 1] * a) * b; };
 
   /* buildings: the map's own, a draw for every 600 m square of town, so what lies behind the camera or out of sight costs nothing */
-  const bm = facadeMat(U), cells = new Map(); eachB((k, t, h, p) => { if (t) return; const q = Math.floor(p[0] / 600) + ',' + Math.floor(p[1] / 600); cells.has(q) ? cells.get(q).push([p, h, k]) : cells.set(q, [[p, h, k]]); });
+  const far = m => { m.defines = { ...m.defines, NO_BEND: '' }; return m; };   // the city stands as the map has it: it does not follow the street's bends (js/bend.js)
+  const bm = far(facadeMat(U)), cells = new Map(); eachB((k, t, h, p) => { if (t) return; const q = Math.floor(p[0] / 600) + ',' + Math.floor(p[1] / 600); cells.has(q) ? cells.get(q).push([p, h, k]) : cells.set(q, [[p, h, k]]); });
   const blocks = [...cells.values()].map(c => { const g = buildings(U, one => { for (const [p, h, k] of c) one(p, h, k, hAt(p[0], p[1]), true); }); g.computeBoundingSphere(); const m = new THREE.Mesh(g, bm); root.add(m); return m; });
   // the towers round the square are the game's own once the camera is down among them; from high up plain ones stand in
   // (the four on the square itself and its ring are the game's own from the air too: js/plaza.js, js/landmark.js)
@@ -196,7 +197,7 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform sampler2D tN; uniform float uCap, uT, uShade;').replace('#include <map_fragment>', `#include <map_fragment>
 	{ float a = texture2D( tN, vP / 620. ).r, b = texture2D( tN, vP / 90. ).g, c = texture2D( tN, vP / 17. ).g; diffuseColor.rgb *= ( .6 + .34 * a + .3 * b + .16 * c ) * ( 1. - uShade * smoothstep( .54, .66, texture2D( tN, vP / 3400. + uT * .0016 ).r ) ); float gr = clamp( ( diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) ) * 14., 0., 1. ); diffuseColor.rgb *= mix( 1., .45 + 1.1 * texture2D( tN, vP / 48. ).b * ( .5 + texture2D( tN, vP / 9. ).g ), gr ); }`)
         .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('float hazeThin', 'fogFactor = min( fogFactor, 1. - exp( - vFogDepth * uCap ) );\n\tfloat hazeThin')); }; m.customProgramCacheKey = () => 'skyground'; return m; };
-  const base = new THREE.Mesh(lay(-.6, 2), cut(detail(new THREE.MeshStandardMaterial({ map: paint(.16, SM.BOX, [0, 0], 0, square), roughness: 1, vertexColors: true })))); base.frustumCulled = false; root.add(base);
+  const base = new THREE.Mesh(lay(-.6, 2), far(cut(detail(new THREE.MeshStandardMaterial({ map: paint(.16, SM.BOX, [0, 0], 0, square), roughness: 1, vertexColors: true }))))); base.frustumCulled = false; root.add(base);
 
   /* what is there only from the air */
   const air = new THREE.Group(); root.add(air); let built = false, parts = null;
@@ -273,9 +274,9 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
       return () => { for (const o of gone) { if (!o.isSprite) o.geometry.dispose(); if (o.material !== bm) { o.material.map?.dispose(); o.material.dispose(); } } }; },
     // eye: the camera on the first screen, where the names are read; beside: its text covers the left half of a wide screen, no names under it
     // d: distance on the lap; sky: 0 on the ride .. 1 up in the air; far: the haze's far end; k: how much of the marks (route, names) shows
-    update({ d, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
+    update({ d, head, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
       root.visible = show; if (!show) return;
-      poseAt(d, pose); const c = Math.cos(pose[2]), s = Math.sin(pose[2]); root.rotation.y = pose[2];
+      poseAt(d, pose); if (head !== undefined) pose[2] = head; const c = Math.cos(pose[2]), s = Math.sin(pose[2]); root.rotation.y = pose[2];
       // the map point under the rider comes to the origin: x' = x cos + z sin, z' = -x sin + z cos, with z = -n
       root.position.set(-(pose[0] * c - pose[1] * s), 0, -(-pose[0] * s - pose[1] * c));
       for (const m of blocks) { const q = m.geometry.boundingSphere, x = q.center.x * c + q.center.z * s + root.position.x, z = -q.center.x * s + q.center.z * c + root.position.z; m.visible = sky > 0 || z < q.radius && x * x + z * z < (2050 + q.radius) ** 2; }

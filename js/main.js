@@ -89,7 +89,10 @@ $('langBtn').textContent = LANG === 'ko' ? 'English' : '한국어'; $('langBtn')
 const ZONES = CO.ZONES;
 const LOOP = CO.LOOP;
 // where the drawn way bends and climbs (js/bend.js): the roads; the square, the footbridge, the store and the stream trail have bends of their own
-const ROADS = new BEND.Way([[860, 1790], [2240, 4200], [4880, CO.S(-190)]], LOOP);
+// The corners are 판교's own, where the map has them (rad, left negative): from 판교역로 round to the cafe street, on to 동판교로, round the
+// 테크노밸리 and back to the station, and out of the square past the pond to the offices; between them the roads sway
+const TURNS = [[1320, 1760, -Math.PI], [2400, 2660, 1.25], [2780, 3090, -1.25], [3930, 4195, -Math.PI / 2], [4885, 5125, Math.PI / 2], [5265, 5485, -Math.PI / 2], [5600, 5830, -Math.PI / 2], [CO.S(-460), CO.S(-50), -Math.PI], [CO.S(440), CO.S(815), -Math.PI]];
+const ROADS = new BEND.Way([[860, 1380], [3080, 3960], [5840, CO.S(-440)]], LOOP, { turns: TURNS, at0: Math.PI, turn: .3, wave: 420, grade: .04 });
 // the 탄천 runs as it does on the map: its real bearing by the metre, smoothed, with a slight sway where it is straight
 const TANWAY = new BEND.Way([], 6400, { head: TW.bearing, climb: d => .007 * Math.sin(d / 97) + .004 * Math.sin(d / 41 + 1) });
 const bends = () => AIR.k ? null : CO.COURSE === 'pangyo' ? ROADS : TANWAY;
@@ -129,7 +132,7 @@ function dayT(d) {
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
 }
 function dayState(d) {
-  if (skyP) return SKY.skyState(skyP, SKY.headingAt(d, CO.COURSE));
+  if (skyP) return SKY.skyState(skyP, bends() ? bends().slow(d) * 57.2958 : SKY.headingAt(d, CO.COURSE));
   let t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
   if (AIR.k) t = lerp(t, .27, smooth(clamp((AIR.h - 40) / 620, 0, 1)));   // from the sky the town lies in full daylight; down among the buildings the ride's own hour has come
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
@@ -163,10 +166,10 @@ const stars = (() => {
   for (let i = 0; i < 260; i++) { const a = fxRnd(0, 6.28), e = Math.asin(fxRnd(.27, 1)), r = 1500, k = Math.pow(Math.random(), 3) * .85 + .15, w = fxRnd(-.12, .12); p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); c.push(k * (1 + w), k, k * (1 - w)); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
   const s = new THREE.Points(g, new THREE.PointsMaterial({ map: TX.glow('255,255,255', 32, 1.6), vertexColors: true, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
-  s.renderOrder = -2; scene.add(s); return s;
+  s.renderOrder = -2; s.material.defines = { NO_BEND: '' }; scene.add(s); return s;
 })();
 const moon = new THREE.Mesh(new THREE.PlaneGeometry(38, 38), new THREE.MeshBasicMaterial({ map: TX.moon(), color: 0xfff8e8, fog: false, transparent: true, opacity: 0, toneMapped: false }));
-scene.add(moon);
+moon.material.defines = { NO_BEND: '' }; scene.add(moon);
 
 // scene -> (occlusion, light shafts, bloom) -> one film pass to the screen: see gfx.js
 const POST = new GFX.Post(R, MOB), bloom = POST.bloom, FX = { uniforms: POST.U };
@@ -261,7 +264,7 @@ function groundPlane(x0, x1, y, set, tileM, extra = {}) {
   const w = x1 - x0, mats = {};
   for (const k in set) { const t = set[k].clone(); if (set[k].image) t.needsUpdate = true; else set[k].userData.clones.push(t); t.repeat.set(w / tileM, PLANE_L / tileM); mats[k] = t; scrollers.push({ t, per: 1 / tileM }); }
   const m = new THREE.MeshStandardMaterial({ ...mats, ...extra });
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, PLANE_L, 1, PLANE_N).rotateX(-Math.PI / 2), m);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, PLANE_L, Math.max(1, Math.round(w / 9)), PLANE_N).rotateX(-Math.PI / 2), m);
   p.position.set((x0 + x1) / 2, y, PLANE_Z); p.receiveShadow = true; scene.add(p); return p;
 }
 let roadMat, marksMat, bikeMat, walkMat;
@@ -1145,7 +1148,7 @@ let fly = [], edge = 0, edgeC = '#fff', tags = [];
 const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
 const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
 function gotItem(k, g, c) {
-  const v = g.getWorldPosition(_vf).project(cam);
+  const v = g.getWorldPosition(_vf), w = BEND.put(v.x, v.y, v.z); v.set(w.x, w.y, w.z).project(cam);
   fly.push({ k, x: (v.x * .5 + .5) * HW, y: (-v.y * .5 + .5) * HH, t: 0 }); edge = k === 'coffee' ? Math.max(edge, .3) : 1; edgeC = c;
 }
 let fullNoted = false;   // the "boost ready" line has been shown for this fill of the gauge
@@ -2195,7 +2198,7 @@ function updateLook(dt, rdt) {
   const el = THREE.MathUtils.degToRad(ds.el), az = THREE.MathUtils.degToRad(ds.az);
   if (ds.dir) sunDir.fromArray(ds.dir); else sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
   // on a bend the rider turns and the sky stays: the sun and the picture round it swing the other way
-  const turn = bends() ? bends().heading(dist) : 0; if (turn) sunDir.applyAxisAngle(_up, turn);
+  const turn = bends() ? bends().skyTurn(dist) : 0; if (turn) sunDir.applyAxisAngle(_up, turn);
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
   SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
@@ -2280,8 +2283,8 @@ function updateLook(dt, rdt) {
   // the photographed sky, once its pictures are here: the drawn clouds stay for fog only
   const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, (1 - .22 * smooth(clamp((22 - ds.el) / 10, 0, 1)) * (1 - nightK)) / R.toneMappingExposure ** .6, sp && sp.pic);   // a low sun's sky held back a little: the street under it is what counts
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
-  if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, eye: AIR.t < 0 ? cam : null, beside: innerWidth > 700, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
-  SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE) + turn * 57.2958, sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
+  if (CITYSKY) CITYSKY.update({ d: dist + viewZ, head: bends() ? bends().heading(dist + viewZ) : undefined, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, eye: AIR.t < 0 ? cam : null, beside: innerWidth > 700, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
+  SKYFX.update(cam, dist, bends() ? bends().heading(dist) * 57.2958 : SKY.headingAt(dist, CO.COURSE), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
   if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .3; A.SFX.thunder(); } }
   return { lampOn, nightK };
@@ -2515,7 +2518,7 @@ function updateCamera(dt, rdt) {
   // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
   const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
   const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3, camGY + CAM_H - (sp * .42 + bo * .1) * CALM + climb + P.y * .27), back);   // the faster, the lower: the road comes up under the lens
-  const look = camLook.set(ax + u * .85 + P.vx * .1 + BEND.bendX(-26 - sp * 4) * .8, camGY * .3 + ay * .7 + 1.05 + P.y * .46 + BEND.bendY(-26) * .7, -26 - sp * 4);
+  const far = BEND.put(0, 0, -26 - sp * 4), look = camLook.set(ax + u * .85 + P.vx * .1 + far.x * .85, camGY * .3 + ay * .7 + 1.05 + P.y * .46 + far.y * .7, far.z);
   if (airK > .01 || railK > .01) {   // up there the rider stands against the sky; along a rail the camera swings out over the side the rail is not on
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
