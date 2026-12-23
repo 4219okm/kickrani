@@ -40,10 +40,11 @@ export function noise(d, v = .1, fq = 1000, ft = 'bandpass', at = 0, out, q = 1,
 }
 // a place between the ears: -1 left .. 1 right
 function panned(x) { if (!ac || !ac.createStereoPanner) return undefined; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, x)); p.connect(sg); return p; }
+const seqTo = (fs, d, v, gap, p) => fs.forEach((f, i) => tone(f, d, 'triangle', v, 0, i * gap, p, .6));
 const seq = (fs, d, type, v, gap) => fs.forEach((f, i) => tone(f, d, type, v, 0, i * gap, undefined, .3));
 
 // continuous loops: motor, wind, tyre rumble, rain
-let motor, motor2, motorG, motorF, windG, windF, rumbleG, rumbleF, rainG, scrubG, scrubF, jointG, jointL, jointD;
+let motor, motor2, motorG, motorF, windG, windF, rumbleG, rumbleF, rainG, scrubG, scrubF, jointG, jointL, jointD, echoG, humG, humF, humK = null;
 function loopNoise(type, fq, q) { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = fq; f.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(sg); s.start(); return [g, f]; }
 function loops() {
   motor = ac.createOscillator(); motor.type = 'sawtooth'; motor2 = ac.createOscillator(); motor2.type = 'sine';
@@ -55,23 +56,31 @@ function loops() {
   // paving joints and deck boards under the wheels: noise opened and shut once a joint
   [jointG] = loopNoise('bandpass', 420, 1.4); jointL = ac.createOscillator(); jointL.type = 'sawtooth'; jointD = ac.createGain(); jointD.gain.value = 0; jointL.connect(jointD); jointD.connect(jointG.gain); jointL.start();
   [rainG] = loopNoise('highpass', 2500, .5);
+  [humG, humF] = loopNoise('bandpass', 400, 1); echoG = ac.createGain(); echoG.gain.value = 0; sg.connect(echoG); echoG.connect(rev);   // the air of a place
 }
 // o: hard (0..1, how hard the tyre is dragged sideways), joint (metres between the joints of what is ridden on, 0: asphalt), wood, slow (slow motion).
 // Phone speakers give nothing below some 250 Hz: everything that matters has its body above that
 export function drive(speed, boost, air, rain, on, o = {}) {
-  if (!ac || !motor) return; const t = now(), k = on ? 1 : 0;
+  if (!ac || !motor) return; const t = now(), k = on ? 1 : 0, shut = o.shut || 0;   // shut (0..1): between walls, under a roof: the wheels are close, the wind and the music far
   const f = (90 + speed * 8 + boost * 130) * (air ? 1.34 : 1);   // off the ground the wheel runs away
   motor.frequency.setTargetAtTime(f, t, air ? .16 : .08); motor2.frequency.setTargetAtTime(f * 2.01, t, .08); motorF.frequency.setTargetAtTime(f * 3, t, .1);
-  motorG.gain.setTargetAtTime(k * (.045 + boost * .035 + (air ? .02 : 0)), t, .1);
+  motorG.gain.setTargetAtTime(k * (.045 + boost * .035 + (air ? .02 : 0)) * (1 + .6 * shut), t, .1);
   const w = Math.min(1, speed / 35), W = Math.min(1, speed / 55);   // the tyres are at their loudest early, the wind goes on growing up to 200 km/h
-  windG.gain.setTargetAtTime(k * (.035 + Math.pow(W, 1.7) * .52 + boost * .1 + (air ? .1 : 0)), t, .12); windF.frequency.setTargetAtTime(400 + W * 2300 + boost * 500, t, .2);
-  rumbleG.gain.setTargetAtTime(k * (air ? 0 : .1 + w * .2), t, .04); rumbleF.frequency.setTargetAtTime(220 + w * 160, t, .1);
+  windG.gain.setTargetAtTime(k * (.035 + Math.pow(W, 1.7) * .52 + boost * .1 + (air ? .1 : 0)) * (1 - .6 * shut), t, .12); windF.frequency.setTargetAtTime((400 + W * 2300 + boost * 500) * (1 - .4 * shut), t, .2);
+  rumbleG.gain.setTargetAtTime(k * (air ? 0 : .1 + w * .2) * (1 + .7 * shut), t, .04); rumbleF.frequency.setTargetAtTime(220 + w * 160, t, .1);
   const hard = air || !on ? 0 : Math.max(0, Math.min(1, o.hard || 0)); scrubG.gain.setTargetAtTime(hard * hard * .34, t, .04); scrubF.frequency.setTargetAtTime(760 + hard * 520, t, .06);
   const j = on && !air && o.joint ? 1 : 0; jointL.frequency.setTargetAtTime(Math.min(60, speed / (o.joint || 1)), t, .05); jointD.gain.setTargetAtTime(j * (o.wood ? .16 : .07), t, .06); jointG.gain.setTargetAtTime(0, t, .06);
-  mf.frequency.setTargetAtTime(o.slow ? 620 : 19000, t, o.slow ? .04 : .16);
-  rainG.gain.setTargetAtTime(rain * .09, t, .8);
+  mf.frequency.setTargetAtTime(o.slow ? 620 : 19000 * .085 ** shut, t, o.slow ? .04 : .16);
+  rainG.gain.setTargetAtTime(rain * .09 * (1 - shut), t, shut ? .1 : .8);
 }
 
+// the air of a place (js/roomair.js): its echo, the noise that is always there
+const HUM = { sizzle: ['highpass', 5200, .5], fan: ['bandpass', 330, 1.6], gust: ['bandpass', 560, .9], water: ['highpass', 1900, .4], road: ['bandpass', 300, .8], engine: ['bandpass', 280, 2.4], leaves: ['bandpass', 3300, .5], crowd: ['bandpass', 640, 1.1] };
+export function air(a, on) {
+  if (!ac || !echoG) return; const t = now(), h = on && a.hum; echoG.gain.setTargetAtTime(on ? a.echo * 1.5 : 0, t, .12);
+  if (h && humK !== h[0]) { humK = h[0]; const [ty, f, q] = HUM[humK]; humF.type = ty; humF.frequency.setTargetAtTime(f, t, .05); humF.Q.setTargetAtTime(q, t, .05); }
+  const w = !h ? 0 : humK === 'gust' || humK === 'leaves' ? .7 + .5 * Math.sin(t * 1.7) * Math.sin(t * .6 + 1) : humK === 'engine' ? .8 + .3 * Math.sin(t * 9) : 1; humG.gain.setTargetAtTime(h ? h[1] * w : 0, t, .18);
+}
 let GR = null;   // the grind's running sound
 export const SFX = {
   start() { seq([440, 554, 659, 880], .14, 'sawtooth', .04, .08); noise(.6, .12, 600, 'bandpass', .25, undefined, 1, 3000); },
@@ -122,6 +131,29 @@ export const SFX = {
   scrape(side = 0) { const p = panned(side * .7); noise(.38, .5, 1900, 'bandpass', 0, p, 1.8, -900); noise(.16, .5, 480, 'bandpass', 0, p, .8, -200); tone(820, .2, 'sawtooth', .05, -420, 0, p); },
   low() { tone(880, .08, 'square', .03); tone(660, .12, 'square', .03, 0, .1); },
   thunder() { noise(3, .5, 120, 'lowpass', 0, undefined, .7, -60, .6); noise(1.2, .3, 400, 'lowpass', .1, undefined, 1, -300); },
+  // the small sounds of a place, off to one side
+  small(k, side = 0) {
+    if (!ac) return; const p = panned(side * .8), r = Math.random(), n = (c, f) => { for (let i = 0; i < c; i++) f(i); };
+    if (k === 'bird') n(2 + Math.floor(r * 3), i => tone(2500 + r * 1500, .07, 'sine', .03, i % 2 ? -600 : 900, i * .1, p, .2));
+    else if (k === 'dish') { tone(2100 + r * 500, .09, 'triangle', .035, 0, 0, p, .3); tone(2700 + r * 400, .12, 'triangle', .025, 0, .07, p, .3); }
+    else if (k === 'bell') n(2, i => tone(2093, .28, 'triangle', .035, 0, i * .16, p, .4));
+    else if (k === 'ball') n(3, i => noise(.06, .14 - i * .035, 330, 'bandpass', i * .34, p, 1.2, -120));
+    else if (k === 'squeal') noise(.55, .07, 1500 + r * 300, 'bandpass', 0, p, 9, 420, .7);
+    else if (k === 'drip') tone(1400 + r * 800, .05, 'sine', .05, -500, 0, p, .9);
+    else if (k === 'dog') n(2, i => { tone(430, .09, 'sawtooth', .04, -170, i * .24, p, .3); noise(.07, .07, 900, 'bandpass', i * .24, p); });
+    else if (k === 'flap') n(3, i => noise(.07, .1, 620 + r * 300, 'bandpass', i * .11, p, .8, -200));
+    else if (k === 'duck') n(2, i => tone(470, .1, 'sawtooth', .025, -130, i * .17, p));
+    else if (k === 'joint') n(2, i => noise(.09, .26, 360, 'bandpass', i * .13, p, 1.1, -120, .6));
+    else if (k === 'clank') { tone(810 + r * 240, .22, 'square', .022, -60, 0, p, .5); tone(1370 + r * 300, .16, 'triangle', .04, -40, .01, p, .5); noise(.05, .1, 2600, 'bandpass', 0, p); }
+    else if (k === 'beep') n(3, i => tone(1050, .2, 'square', .014, 0, i * .46, p));
+    else if (k === 'step') n(2, i => noise(.03, .06, 2100, 'bandpass', i * .27, p, 2, 0, .5));
+    else if (k === 'peck') n(7, i => noise(.02, .1, 1300, 'bandpass', i * .055, p, 3, 0, .2));
+    else if (k === 'chime') seqTo([784, 659, 988], .32, .03, .24, p);
+    else if (k === 'gate') n(1 + Math.floor(r * 2), i => tone(1760, .06, 'square', .016, 0, i * .18, p, .4));
+  },
+  // into another place: the air closes round the ears; out into the open: it opens
+  shutIn() { noise(.5, .3, 1500, 'bandpass', 0, undefined, .8, -1200, .6); tone(120, .5, 'sine', .14, -50, 0, undefined, .5); },
+  openUp() { noise(.7, .3, 420, 'bandpass', 0, undefined, .7, 3600, .2); seq([659, 988], .3, 'triangle', .035, .09); },
   over() { seq([523, 440, 349, 262], .3, 'triangle', .07, .2); },
   best() { seq([523, 659, 784, 1047, 1319, 1568], .14, 'triangle', .05, .07); }
 };
