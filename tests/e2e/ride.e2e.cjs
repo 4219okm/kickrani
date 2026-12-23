@@ -52,8 +52,9 @@ test('noPayAfterFall: for three seconds after a fall no close call is paid, nor 
 test('surprises: after a minute and a half something of its own comes up between the events, each kind can be laid out, said and ridden to its end', () => withGame(async p => {
   const r = await go(p, () => { const K = __K, out = {}; for (const k of ['cups', 'gates', 'jump', 'bikes', 'cars', 'deer', 'rush']) { K.start(4900); K.airDone(); K.RIDE.off(); K.setAuto(false); K.sim(1); K.actLog.length = 0; K.AC.force(k); let said = '', n = 0, rush = 0; for (let i = 0; i < 60 * 25; i++) { K.P.inv = 99; K.setBatt(90); K.sim(1 / 60); if (K.AC.cur && K.AC.cur.said) said = 1; if (K.hand && K.hand.rush) rush = 1; if (K.actLog.length && !K.AC.cur && (k !== 'rush' || rush)) break; } out[k] = [K.actLog[0] && K.actLog[0].k, said || rush, !!K.AC.cur]; } return out; });
   for (const k in r) assert.deepEqual(r[k], [k, 1, false], JSON.stringify(r));
-  const s = await go(p, () => { const K = __K; K.seed(7); K.start(); K.airDone(); K.setAuto(true); window.__god = 1; const at = []; for (let i = 0; i < 60 * 330 && K.RS.lap < 2; i++) { const n = K.actLog.length; K.setBatt(90); K.sim(1 / 60); if (K.actLog.length > n) at.push([K.actLog[n].k, i / 60 | 0, !!K.run]); } window.__god = 0; return at; });
-  assert.ok(s.length >= 2, JSON.stringify(s)); assert.ok(s[0][1] > 70, 'none in the first minute ' + JSON.stringify(s)); assert.ok(s.every(e => !e[2]), 'none inside an event');
+  // over two laps: the missions' street has room for several, the free ride's course (a place of its own every few seconds) for one at least
+  for (const [rooms, least] of [[0, 2], [1, 1]]) { const s = await go(p, rooms => { const K = __K; K.seed(7); rooms ? K.start() : K.start(-829); K.airDone(); K.setAuto(true); window.__god = 1; const at = []; for (let i = 0; i < 60 * 330 && K.RS.lap < 2; i++) { const n = K.actLog.length; K.setBatt(90); K.sim(1 / 60); if (K.actLog.length > n) at.push([K.actLog[n].k, i / 60 | 0, !!K.run]); } window.__god = 0; return at; }, rooms);
+    assert.ok(s.length >= least, rooms + JSON.stringify(s)); assert.ok(s[0][1] > 70, 'none in the first minute ' + JSON.stringify(s)); assert.ok(s.every(e => !e[2]), 'none inside an event'); }
 }, old));
 test('hallIsASlalom: the department store is ridden at about 95 km/h between rows of stands and shoppers, with the clear line open from door to door; the car-free street has more to steer round', () => withGame(async p => {
   const r = await go(p, () => { const K = __K, out = { v: [], block: 0, near: 0, rows: 0 }; K.seed(5); K.start(200); K.airDone(); K.RIDE.off(); K.setAuto(false); const seen = new Set(), clear = new Map();
@@ -62,6 +63,14 @@ test('hallIsASlalom: the department store is ridden at about 95 km/h between row
       K.sim(1 / 60); if (d > 570 && d < 740) { out.v.push(K.st.speed * 3.6); for (const o of K.dynList) if (['kiosk', 'planter', 'pwalk'].includes(o.t) && Math.abs(o.g.position.z) < 1 && !seen.has(o)) { seen.add(o); const g = Math.abs(o.g.position.x - K.P.x) - (o.t === 'pwalk' ? .3 : .75) - .28; if (g < 0) out.block++; if (g < 2.4) out.near++; } } }
     out.rows = clear.size; out.v = out.v.reduce((a, b) => a + b, 0) / out.v.length; return out; });
   assert.equal(r.rows, 6, JSON.stringify(r)); assert.equal(r.block, 0, 'the line of the cups is clear ' + JSON.stringify(r)); assert.ok(r.near >= 6, JSON.stringify(r)); assert.ok(r.v > 90 && r.v < 125, JSON.stringify(r));
+}, old));
+test('ringRoomInTime: a car makes room before a ring while it is far off, never in the last second and a half before the rider', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K, out = []; window.__god = 1; for (const t of [1.1, 4]) for (const seed of [1, 2, 3]) { K.seed(seed); K.start(2400); K.airDone(); K.RIDE.off(); K.setAuto(false);
+      const clr = o => { for (const q of K.dynList) if (q !== o) q.g.position.z = 60; K.P.inv = 99; }; let n = 0; const H = () => K.hand && !K.hand.judged && K.hand.D - K.st.dist; while (!(H() > 50 && H() < 120) && n++ < 4000) { clr(); K.sim(1 / 60); }
+      const h = K.hand, o = K.spawnTraffic(true, -200, 0); if (!h || !o) continue; o.t = 'car'; o.lc = 2; o.v = 12; o.x = o.tx = o.g.position.x = [-3, 0, 3].reduce((a, l) => Math.abs(l - h.x) < Math.abs(a - h.x) ? l : a);
+      const ahead = () => (-o.g.position.z - o.g.userData.len / 2) / (K.st.speed - o.v); o.g.position.z = -o.g.userData.len / 2 - t * (K.st.speed - o.v); let at = 0; for (let i = 0; i < 30 && !at; i++) { clr(o); K.sim(1 / 60); if (o.lc === 1) at = +ahead().toFixed(2); } out.push({ t, seed, at, m: Math.round(h.D - K.st.dist) }); }
+    window.__god = 0; return out; });
+  const all = JSON.stringify(r), near = r.filter(o => o.t < 2), far = r.filter(o => o.t > 2); assert.ok(near.length >= 2 && far.length >= 2, all); for (const o of near) assert.equal(o.at, 0, 'moved over right before the rider ' + all); assert.ok(far.some(o => o.at > 3), 'and it still makes room in time ' + all);
 }, old));
 test('ringsClear: on three days\' whole rides nobody is in a customer\'s ring as the rider gets there, and no car drives before it over the last 45 m', () => withGame(async (p, errs) => {
   const r = await p.evaluate(() => { const K = __K, out = { rings: 0, men: [], cars: [] }; window.__god = 1; K.tut.rides = 5; K.tut.served = true;

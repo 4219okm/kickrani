@@ -35,13 +35,14 @@ test('rideThrough: from exit 1 to the loop on its own: square, bridge, boardwalk
   assert.deepEqual(errs, []);
 }));
 test('lapComesBack: at the end of a lap the road leads back to the square, the cars turn off before it', () => withGame(async (p, errs) => {
-  const r = await p.evaluate(() => {
-    const K = __K, CO = K.CO; window.__god = 1; K.seed(11); K.start(); K.setAuto(true); K.set({ dist: 6308 + 60 }); let cars = 0, seen = 0;
+  for (const rooms of [false, true]) { const r = await p.evaluate(rooms => {   // the missions' street, and the free ride, which comes back up out of the station
+    const K = __K, CO = K.CO; window.__god = 1; K.seed(11); if (rooms) { K.start(); K.set({ dist: 6308 + 60 }); } else K.start(6308 + 60); K.setAuto(true); let cars = 0, seen = 0;
     for (let i = 0; i < 700 && K.st.mode === 'play' && K.st.dist < CO.PLAZA.d0 + 60; i++) { K.sim(1 / 15); K.P.inv = 1;
       for (const o of K.dynList) if (['car', 'taxi', 'bus', 'oncoming'].includes(o.t)) { seen++; if (Math.abs(o.g.position.x) < 20 && CO.inPlaza(K.st.dist - o.g.position.z, -12)) cars++; } }
-    return { cars, seen, zone: K.st.zone, d: K.st.dist, lapStart: CO.LOOP + CO.START };
-  });
-  assert.equal(r.cars, 0, JSON.stringify(r)); assert.ok(r.seen > 50, 'there was traffic'); assert.equal(r.zone, '판교역 광장', JSON.stringify(r)); assert.deepEqual(errs, []);
+    return { rooms, on: CO.roomsOn(), cars, seen, zone: K.st.zone, d: K.st.dist, lapStart: CO.LOOP + CO.START };
+  }, rooms);
+  assert.equal(r.on, rooms); assert.equal(r.cars, 0, JSON.stringify(r)); if (!rooms) assert.ok(r.seen > 50, 'there was traffic'); assert.equal(r.zone, '판교역 광장', JSON.stringify(r)); }
+  assert.deepEqual(errs, []);
 }));
 test('wheelEffects: a light behind the wheel while riding, sparks and a mark in a hard turn, longer and brighter on a boost, none on foot', () => withGame(async (p, errs) => {
   const r = await p.evaluate(async () => {

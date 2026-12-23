@@ -55,7 +55,7 @@ test('skyKept: the fall out of the sky waits for the first ride, whatever page w
 for (const lang of ['ko', 'en']) test(`skyNames ${lang}: seen from the sky every place\'s name is whole on the screen, or not there`, () => withGame(async p => {
   if (lang === 'en') { await p.goto('about:blank'); await p.goto('http://kick.test/index.html?lang=en#dev'); await p.waitForFunction(() => !document.getElementById('startPanel').hidden, null, { timeout: 240000 }); }
   for (const [w, h] of [[390, 844], [375, 667], [1280, 720]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(600);
-    const r = await go(p, () => { const K = __K, out = [], v = new K.THREE.Vector3(); let n = 0; K.scene.traverse(o => { if (!o.isSprite || o.renderOrder !== 9 || !o.visible || !o.parent.visible) return; n++; const x = o.getWorldPosition(v).project(K.cam).x, w = o.scale.x * K.cam.projectionMatrix.elements[0], l = x - w * o.center.x, r = l + w; if (o.material.opacity > .05 && (l < -1 || r > 1)) out.push([l, r]); }); return { n, out }; });
+    const r = await go(p, () => { const K = __K, out = [], v = new K.THREE.Vector3(); let n = 0; K.scene.traverse(o => { if (!o.isSprite || o.renderOrder !== 9 || !o.visible || !o.parent.visible) return; n++; const x = o.getWorldPosition(v).project(K.cam).x, w = o.scale.x * K.cam.projectionMatrix.elements[0], l = x - w * o.center.x, r = l + w; if (o.material.opacity > .05 && (l < -1 && r > -1 || r > 1 && l < 1)) out.push([l, r]); }); return { n, out }; });
     assert.ok(r.n > 0, `no names at ${w}x${h}`); assert.deepEqual(r.out, [], `cut at ${w}x${h}`); }
 }, phone));
 test('blameAlone: with a fall every word of praise still on the screen goes', () => withGame(async p => {
