@@ -2566,7 +2566,7 @@ function camAside(x, y, z) {
 }
 // how high the camera must be at (x, z) to go over the ramps there and not through their boards: up from beside and before them, in one slope
 function camOver(x, z) {
-  let y = -9; for (const q of rampsNear(0)) { const dx = Math.abs(x - q.x - q.sl * q.z) - q.r.half, u = z - q.z; if (dx > 1.5 || u < -1.5 || u > q.r.len + 5) continue; y = Math.max(y, P.gy + (q.r.h * clamp(1.4 - u / q.r.len, 0, 1) + .75) * clamp((1.5 - dx) / 1.1, 0, 1)); }
+  let y = -9; for (const q of rampsNear(0)) { const dx = Math.abs(x - q.x - q.sl * q.z) - q.r.half, u = z - q.z; if (dx > 1.5 || u < -8 || u > q.r.len + 5) continue; y = Math.max(y, P.gy + (q.r.h * clamp(1.5 - u / q.r.len, 0, 1) + .82 + Math.min(0, u) * .1) * clamp((1.5 - dx) / 1.1, 0, 1)); }   // past the lip it comes down gently
   return y;
 }
 // what throws the camera about (js/feel.js): springs for a sway aside, a dip, a push back, a roll; dan: how near the worst thing ahead is to
