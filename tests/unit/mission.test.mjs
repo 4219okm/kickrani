@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADE, judge, createRun, tick, handoff, fall, score, medalFor, finish, medalTimes as MT } from '../../js/mission.js';
+import { GRADE, judge, createRun, tick, handoff, fall, bank, photo, waitOn, score, medalFor, finish, medalTimes as MT } from '../../js/mission.js';
 import { MISSIONS, byId } from '../../js/missions.js';
 
 const DEF = { id: 't', medals: { dev: 50, gold: 55, silver: 65, bronze: 80 }, clock: null };
@@ -15,6 +15,18 @@ test('judge: grades by distance from the ring centre, edges included', () => {
 test('perfectSubtractsHalfSecond', () => { const r = at(DEF, 40); handoff(r, 'PERFECT'); handoff(r, 'PERFECT'); assert.equal(score(r), 39); });
 test('fallAddsThree', () => { const r = at(DEF, 40); fall(r); assert.equal(score(r), 43); assert.equal(r.falls, 1); });
 test('missResetsChain', () => { const r = at(DEF, 1); handoff(r, 'PERFECT'); handoff(r, 'GOOD'); handoff(r, 'MISS'); assert.equal(r.chain, 0); assert.equal(r.bestChain, 2); assert.equal(r.next, 2); });
+test('a missed customer costs 5 s', () => { const r = at(DEF, 40); handoff(r, 'MISS'); handoff(r, 'MISS'); assert.equal(score(r), 50); });
+test('a banked chain takes a tenth of a second off per step, 3 s in one run at the most', () => { const r = at(DEF, 40); bank(r, 7); assert.ok(Math.abs(score(r) - 39.3) < 1e-9); bank(r, 1); assert.ok(Math.abs(score(r) - 39.3) < 1e-9, 'one move is no chain'); bank(r, 20); bank(r, 20); assert.equal(score(r), 37); });
+test('no medal, and no record, unless every customer is served', () => {
+  const D3 = { ...DEF, handoffs: [1, 2, 3] }, r = at(D3, 40); handoff(r, 'PERFECT'); handoff(r, 'MISS'); handoff(r, 'GOOD'); const f = finish(r); assert.equal(f.failed, 'served'); assert.equal(f.medal, null);
+  const q = at(D3, 40); for (const g of ['PERFECT', 'MISS', 'GOOD', 'SLOPPY']) handoff(q, g); const h = finish(q); assert.equal(h.failed, undefined); assert.equal(h.medal, 'dev'); assert.equal(h.time, 44.5);
+  const s = at({ ...DEF, handoffs: [], shuttle: { windows: [0] } }, 40); assert.equal(finish(s).failed, 'served');
+});
+test('the deer mission asks for one photo at least', () => { const D = { ...DEF, handoffs: [], tanDeer: [[1, 2]] }; assert.equal(finish(at(D, 40)).failed, 'photo'); const r = at(D, 40); photo(r); const f = finish(r); assert.equal(f.failed, undefined); assert.equal(f.time, 38.5); });
+test('a missed customer walks on 300 m to a place of their own, in the order of the way; past the end they are lost', () => {
+  assert.deepEqual(waitOn([100, 600, 1100], 0, 2000), [400, 600, 1100]); assert.deepEqual(waitOn([100, 340, 580, 820], 0, 2000), [340, 460, 580, 820]);
+  assert.deepEqual(waitOn([100, 340], 1, 700), [100, 640]); assert.equal(waitOn([100, 340], 1, 690), null);
+});
 test('clockFails', () => { const r = at(CLOCK, 30.01); assert.equal(r.state, 'fail'); });
 test('clockAdds', () => { const r = createRun(CLOCK); handoff(r, 'PERFECT'); tick(r, 30.01); assert.equal(r.state, 'run'); });
 test('medalFor', () => {

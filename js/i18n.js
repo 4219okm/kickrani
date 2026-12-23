@@ -105,15 +105,15 @@ const EN = {
   '자동차와 부딪힘': 'Hit a car', '택시와 부딪힘': 'Hit a taxi', '버스와 부딪힘': 'Hit a bus', '오토바이와 부딪힘': 'Hit a motorbike', '맞은편 차와 부딪힘': 'Hit an oncoming car', '고라니와 부딪힘': 'Hit a water deer', '보행자와 부딪힘': 'Hit a pedestrian', '자전거와 부딪힘': 'Hit a cyclist', '강아지 앞에서 넘어짐': 'Fell for a dog', '배달 로봇과 부딪힘': 'Hit a robot',
   '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '벤치에 부딪힘': 'Hit a bench', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
   '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
-  '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colours', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
+  '긁힘': 'Scrape', '새 색': 'New colour', '새 색이 열렸어요': 'New colours', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
   '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데로 지나가면 더 많이': 'ride through the middle for more',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
   [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} pts to your best`],
-  [/^완벽한 전달! \+(\d+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+(\d+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
+  [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
   [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],
-  [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+(\d+)$/, (m, a, c) => `${L(a)} +${c}`],
+  [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`], [/^한 바퀴! \+([\d,]+)$/, (m, a) => `One lap! +${a}`], [/^오늘 최고까지 ([\d,.]+)점$/, (m, a) => `${a} pts to today's best`],
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],
   [/^(E · )?(.+) 로비 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`], [/^(E · )?(.+) 들어가기$/, (m, e, a) => `${e || ''}Enter ${L(a)}`],
   [/^E · (.+)$/, (m, a) => `E · ${L(a)}`],
