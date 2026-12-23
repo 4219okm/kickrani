@@ -164,7 +164,7 @@ function cloth(d, f, c) { const T = TYPE[c.t], l = T.L / 2 + .06, w = T.W / 2 + 
   for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const a = k + i * 7 + j, b = a + 7; K.i.push(a, a + 1, b + 1, a, b + 1, b); } for (const [i, q] of [[0, 1], [8, -1]]) for (let j = 1; j < 6; j++) { const a = k + i * 7; q > 0 ? K.i.push(a, a + j + 1, a + j) : K.i.push(a, a + j, a + j + 1); } K.at = null; }
 // the ramps: ribbed floor, striped walls; h: how high they are closed (a number, or by u)
 function ramp(d, a, b, h, o = {}) {
-  floor(d, a, b, span(-WX, WX, 6), (j, i) => i % 2 ? C.ramp : C.rampB, { step: .92, wet: o.wet ?? .2 }); for (const s of [-1, 1]) { bands(d, s, WX, a, b, [[.12, mul(C.wall, .5)], [.55, C.wall], [1.02, C.wall], ...(o.low ? [[1.2, o.low]] : []), ...(h > 1.2 ? [[1.9, C.wall], [h, mul(C.wall, .95)]] : [])], { step: 1.15 }); stripes(d.S, s, s * (WX - .015), a, b, .12, .55, base); }
+  floor(d, a, b, span(-WX, WX, 6), (j, i) => i % 2 ? C.ramp : C.rampB, { step: .92, wet: o.wet ?? .2 }); for (const s of [-1, 1]) { bands(d, s, s * WX, a, b, [[.12, mul(C.wall, .5)], [.55, C.wall], [1.02, C.wall], ...(o.low ? [[1.2, o.low]] : []), ...(h > 1.2 ? [[1.9, C.wall], [h, mul(C.wall, .95)]] : [])], { step: 1.15 }); stripes(d.S, s, s * (WX - .015), a, b, .12, .55, base); }
   if (o.open) return; ceiling(d, a, b, -WX, WX, h, 1.8); if (o.mid) paint(d, -.06, .06, a, b, o.mid, .2);
   for (let u = a + 1.4; u < b; u += 2.7) for (const s of [-1, 1]) d.S.box(s * (WX - .02) - .03, s * (WX - .02) + .03, base(u) + .7, base(u) + .8, d.S.dc - u - .06, d.S.dc - u + .06, LIT, s > 0 ? [.95, .5, .1] : [.9, .9, .85], 'FRL');
 }
