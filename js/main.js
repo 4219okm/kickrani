@@ -774,7 +774,7 @@ function autoDrive(cx, hw, vLat, dt) {
     put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, tall(o), !!o.path, false);
   }
   for (const o of scenery) {
-    const cs = o.userData.cols, long = o.userData.tan ? o.userData.span : 0; if (!cs || o.userData.ghost || o.position.z - long > 14 || o.position.z + long < -(S[K] + 12)) continue;   // long: the stepping stones reach that far to both sides of their middle
+    const cs = o.userData.cols, long = o.userData.tan && o.userData.span || 0; if (!cs || o.userData.ghost || o.position.z - long > 14 || o.position.z + long < -(S[K] + 12)) continue;   // long: the stepping stones reach that far to both sides of their middle
     for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, 0, c.h, true, true);
   }
   // 3. the cheapest sideways route, worked out from the far end back to now (moving sideways costs a little, more the later it is left)

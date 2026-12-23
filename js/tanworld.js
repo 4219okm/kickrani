@@ -61,7 +61,12 @@ function bankTree(d, u, r, size = 1) {
 }
 
 /* ---------------- people on the trail ---------------- */
-const refuge = off => TR.refuge(off, W);   // asked aside by the bell: to the red walk
+function refuge(off) { return stonesOn() && nearConf(X.dist - this.g.position.z, CONF_HALF() + 1) ? Math.max(-1.62, Math.min(1.62, off)) : TR.refuge(off, W); }   // asked aside by the bell: to the red walk; on the stepping stones to one of the outer rows
+// the red walk ends at the stepping stones' water: whoever comes to it there turns round
+function turnAtWater(o) {
+  const c = conf()[0], z = o.g.position.z, side = X.dist - z < c ? -1 : 1, in_ = CONF_HALF() + 1.2 - Math.abs(X.dist - z - c); if (in_ <= 0) return;
+  if (o.v * side < 0) { o.v = -o.v; o.face += Math.PI; } if (in_ > .5) o.g.position.z = X.dist - c - side * (CONF_HALF() + 1.2);
+}
 // on the footpath they stroll, on the bike path the cyclists ride their lane (right lane with the rider, left lane toward)
 function walkerAt(z, off, dir) {
   const d = X.dist - z, g = ACT.person(pick(['park', 'casual', 'any', 'jog']), 'walk'); g.position.set(CO.px(d) + off, CO.py(d), z);
@@ -194,6 +199,7 @@ export function step(dt, dz) {
   const dist = X.dist, P = X.P;
   for (const o of X.dyn) {
     if (o.t === 'cyclist' && !o.dead && Math.abs(o.g.position.z) < 160) o.g.userData.pedal?.(dt);
+    if (o.t === 'pwalk' && !o.dead && W * o.off < -2.6 && stonesOn()) turnAtWater(o);
     if (o.t === 'deer') { o.g.userData.idle?.(o.idle = (o.idle || 0) + dt); }
     if (o.t === 'item' && o.kind === 'gold' && o.got && !o.counted) { o.counted = 1; if (st) { st.cups++; X.bonus(1); } A.SFX.best?.(); X.pop('황금 컵 -1초', '#ffd23f', 1.2); X.gotItem('coffee', o.g, '#ffd23f'); }
   }

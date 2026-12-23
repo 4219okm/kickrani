@@ -31,6 +31,17 @@ test('stonesForLateJumpers: one hop before each channel is enough, from the yell
     const all = JSON.stringify(r); assert.ok(r.d >= 3125, 'across ' + all); assert.deepEqual(r.falls, [], all); assert.equal(r.hops.length, 3, all); assert.ok(r.hops.every(h => h > 0), 'no hop had to wait for the last landing ' + all);
   }
 }));
+// the red walk stops at the water on both sides: who strolls there turns round, and who is asked aside on the stones goes to the outer row, not into the water
+test('nobodyWalksOnWater: on T4 the walkers of the red walk turn at the water, those on the stones step aside onto stones', () => withGame(async p => {
+  const r = await p.evaluate(async () => { const K = __K, { STONES: S } = await import('./js/tanrules.js'); K.setAuto(true); K.startMission('T4'); K.airDone(); const wet = [], stones = []; let turned = 0; const v = new Map();
+    for (let i = 0; i < 60 * 70 && K.st.dist < 3120; i++) { K.sim(1 / 60); for (const o of K.dynList) if (o.t === 'pwalk' && !o.dead) { const d = K.st.dist - o.g.position.z, m = Math.abs(d - 3065); if (v.has(o) && v.get(o) * o.v < 0) turned++; v.set(o, o.v); if (m < S.half && o.off < -2.6) wet.push([Math.round(d), +o.off.toFixed(1)]); if (m < S.half && o.offT != null) stones.push(o.offT); } }
+    // one put on the walk just before the water, one on the stones and asked aside
+    const o = [...K.dynList, ...v.keys()].find(q => q.t === 'pwalk'); K.startMission('T4'); K.setAuto(false); for (const q of K.dynList) q.g.position.z = 60; K.dynList.push(o); Object.assign(o, { dead: 0, off: -4.8, offT: null, v: 1.3 }); let far = 0, on;
+    o.g.position.z = K.st.dist - (3065 - S.half - 4); for (let i = 0; i < 60 * 6; i++) { K.set({ speed: 0 }); K.sim(1 / 60); far = Math.max(far, K.st.dist - o.g.position.z); }
+    o.off = -1; o.g.position.z = K.st.dist - 3060; on = o.refuge(-2.6);
+    return { wet: wet.slice(0, 5), stones: stones.filter(q => Math.abs(q) > 1.7), turned, far: +far.toFixed(1), v: o.v, on }; });
+  const all = JSON.stringify(r); assert.deepEqual(r.wet, [], all); assert.deepEqual(r.stones, [], all); assert.ok(r.far <= 3065 - 42 && r.v < 0, all); assert.equal(r.on, -1.62, all);
+}));
 // T2 and T5 have no customers to miss: their bronze has to be quicker than holding the middle of the trail and doing nothing else
 test('noMedalForTheMiddle: holding the middle of the trail to the end earns no medal', () => withGame(async p => {
   for (const id of ['T2', 'T5']) {
