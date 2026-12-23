@@ -55,9 +55,9 @@ export function makeSkyPhoto(R, U, width = 4096) {
     get failed() { return Object.values(T).some(o => o.bad); },   // a picture that will not come: the drawn clouds stand in (js/skyfx.js)
     // the pictures the ride starts with, fetched and handed to the GPU while the loading bar runs
     async warm(el, morning) { const p = pair(el, morning); for (const n of [p.a, p.b]) { load(n); for (let i = 0; i < 400 && !T[n].t && !T[n].bad; i++) await new Promise(r => setTimeout(r, 25)); if (T[n].t) R.initTexture(T[n].t); } },
-    // el: the sun's height (deg); cl: overcast 0..1; night 0..1; fog: the horizon's colour; tint: brightness
-    update(el, morning, cl, night, fog, tint) {
-      clock++; const p = pair(el, morning), a = get(p.a), b = p.k > .003 ? get(p.b) : null, o = cl > .05 ? get('grey') : null;
+    // el: the sun's height (deg); cl: overcast 0..1; night 0..1; fog: the horizon's colour; tint: brightness; pic: this picture, whatever the hour
+    update(el, morning, cl, night, fog, tint, pic) {
+      clock++; const p = pic ? { a: pic, b: pic, k: 0 } : pair(el, morning), a = get(p.a), b = p.k > .003 ? get(p.b) : null, o = cl > .05 ? get('grey') : null;
       if (!a) return false;
       U.phA.value = a; if (b) U.phB.value = b; if (o) U.phO.value = o;
       k = 1; U.phK.value.set(1, b ? p.k : 0, o ? THREE.MathUtils.smoothstep(cl, .15, .85) : 0, .82); U.phEl.value.set(SUN[p.a], SUN[p.b], hang(p.a, el), hang(p.b, el));
