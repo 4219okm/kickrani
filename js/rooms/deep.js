@@ -89,7 +89,7 @@ ${kind === 'floor' ? `	{ float n1 = vn( vec2( vCP.x, u0 ) * .55 ), n2 = vn( vec2
 	float gl = vLit.w < .5 ? vLit.w * 2. * ( .72 + .4 * n1 ) : mix( .22 + .3 * n1, 1., smoothstep( .47, .56, n1 * .7 + n2 * .3 + ( vLit.w - .75 ) * 1.6 ) );   // up to .5: evenly polished; above: puddles on a duller floor
 	if ( vLit.w >= .5 ) diffuseColor.rgb *= 1. - .45 * smoothstep( .4, .56, n1 * .7 + n2 * .3 + ( vLit.w - .75 ) * 1.6 );
 	vec2 q = vCP.xz - uHead.xz - vec2( 0., .35 ); float up = clamp( 1. - ( uHead.y - vCP.y - .9 ) * .55, 0., 1. ); diffuseColor.rgb *= 1. - .72 * up * exp( - q.x * q.x * 9. - q.y * q.y * 2.6 );
-	diffuseColor.a = 1. - clamp( F * gl, 0., .92 ); }` : `	if ( kd > 2.5 ) { vec3 v = normalize( vCP - uEye ), r = reflect( v, normalize( vN ) ); float F = .05 + .95 * pow( 1. - abs( dot( v, normalize( vN ) ) ), 5. ), yr = vLit.w * 3.;
+	diffuseColor.a = 1. - clamp( F * gl, 0., .92 ); }` : `	if ( kd > 2.5 ) { vec3 v = normalize( vCP - uEye ), r = reflect( v, normalize( vN ) ); float fc = abs( dot( v, normalize( vN ) ) ), F = ( .05 + .4 * pow( 1. - fc, 4. ) ) * smoothstep( .02, .3, fc ), yr = vLit.w * 3.;
 		if ( r.y > .03 ) { float t = ( uRowS.x - yr ) / r.y; diffuseColor.rgb += vec3( .96, 1., 1. ) * F * uRowS.y * aw * lampAt( vec2( vCP.x + r.x * t, u0 - r.z * t ), .05 + t * .03 ) * smoothstep( 14., 7., t ); } diffuseColor.rgb += vLit.rgb * F * .25; }`}`);
       }; const key = 'deep' + kind + n; m.customProgramCacheKey = () => key;
       m.onBeforeRender = (r, sc, cam) => this.now(sc, cam); return m; };
@@ -102,6 +102,11 @@ ${kind === 'floor' ? `	{ float n1 = vn( vec2( vCP.x, u0 ) * .55 ), n2 = vn( vec2
     U.uHead.value.set(l.position.x, l.position.y, l.position.z, this.head); U.uHv.value.set((l.target.position.x - l.position.x) * .4, -1.1, l.target.position.z - l.position.z).normalize();
   }
 
+  // something that moves, or stands by itself: its light goes by where its faces look. fn(kit): built round (0, 0, 0)
+  loose(fn, li = (nx, ny) => .2 + .34 * Math.max(0, ny)) {
+    const M = this.mats(), k = new Kit(WT, 0); fn(k); const n = k.p.length / 3; k.s = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const d = Math.floor(k.x[i * 3 + 2] / 32) % 4, v = d === 1 || d === 2 ? 255 : Math.min(255, Math.sqrt(li(k.n[i * 3], k.n[i * 3 + 1], k.n[i * 3 + 2], k.p[i * 3 + 1]) / MAX) * 255); k.s[i * 4] = k.s[i * 4 + 1] = k.s[i * 4 + 2] = v; k.s[i * 4 + 3] = clamp(k.p[i * 3 + 1] / 3, 0, 1) * 255; }
+    const g = this.shape(k); g.userData.shared = 1; return new THREE.Mesh(g, M.wall);
+  }
   /* ---------- a piece ---------- */
   dig(P, build) {
     const M = this.mats(), dc = P.dc, d = { P, S: new Kit(WT, dc), N: new Kit(WT, dc), F: new Kit(GT, dc), X: new Kit(Array(32).fill(1), dc), a: P.a, b: P.b, r: P.r, y: this.ground };
@@ -145,3 +150,12 @@ ${kind === 'floor' ? `	{ float n1 = vn( vec2( vCP.x, u0 ) * .55 ), n2 = vn( vec2
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('tx', new THREE.BufferAttribute(x, 3)); if (k.s) g.setAttribute('lit', new THREE.BufferAttribute(S, 4, true)); g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); return g;
   }
 }
+
+/* ---------- letters and signs for the rooms' pictures ---------- */
+export const say = (g, t, x, y, size, col, o = {}) => { g.fillStyle = col; g.textAlign = o.at || 'center'; g.textBaseline = 'middle'; let s = size; const f = () => { g.font = `${o.w || 800} ${s}px "Noto Sans KR",sans-serif`; }; f(); while (o.max && g.measureText(t).width > o.max && s > 6) { s -= 1; f(); } g.fillText(t, x, y + s * .04); };
+export const sheet = (g, w, h, c) => { g.fillStyle = c; g.fillRect(0, 0, w, h); };
+export const area = (g, c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+// an arrow, its middle at x, y, s long, turned by a (0: up)
+export const arrow = (g, x, y, s, a, c) => { g.save(); g.translate(x, y); g.rotate(a); area(g, c, [[0, -s / 2], [s * .36, -s * .1], [s * .13, -s * .1], [s * .13, s / 2], [-s * .13, s / 2], [-s * .13, -s * .1], [-s * .36, -s * .1]]); g.restore(); };
+// somebody running through a door: the way out in an emergency, as it hangs in every building
+export const runner = (g, x, y, s, c, back) => { const line = (w, ls) => { g.lineWidth = w; for (const l of ls) { g.beginPath(); l.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); } }; g.save(); g.translate(x, y); g.scale(s / 100, s / 100); g.fillStyle = c; g.fillRect(-46, -48, 92, 96); g.fillStyle = back; g.beginPath(); g.arc(8, -34, 10, 0, 7); g.fill(); g.strokeStyle = back; g.lineCap = g.lineJoin = 'round'; line(11, [[[4, -18], [-4, 8]], [[-4, 8], [14, 20], [8, 42]], [[-4, 8], [-18, 26], [-38, 26]]]); line(8, [[[4, -18], [-20, -10], [-28, 8]], [[4, -18], [22, -6], [34, -12]]]); g.restore(); };
