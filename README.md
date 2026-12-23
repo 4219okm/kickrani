@@ -77,8 +77,9 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/rings.js` | 고리가 서는 자리: 왼쪽·가운데·오른쪽, 달리는 차 옆 |
 | `js/laps.js` | 한 바퀴마다 새로운 것, 오늘 최고와 최고 기록 |
 | `js/goals.js` · `js/looks.js` | 오늘의 목표 세 가지 / 꾸미기 색과 여는 조건 |
-| `js/missions.js` · `js/mission.js` · `js/mfeat.js` | 임무 목록과 메달 시간 / 임무 규칙(시간, 전달 판정, 넘어짐) / 임무마다 다른 장치(정류장 버스, 점프대, 셔틀) |
-| `js/events.js` · `js/coffeerun.js` | 주행 중에 이벤트로 나오는 임무 / 카페에 걸어 들어가 커피를 받아 오는 연출 |
+| `js/missions.js` · `js/mission.js` · `js/mfeat.js` · `js/mfeat-logic.js` · `js/handoff.js` | 임무 목록과 메달 시간 / 임무 규칙(시간, 전달 판정, 넘어짐) / 임무마다 다른 장치(정류장 버스, 점프대, 셔틀) |
+| `js/acts.js` | 주행 중의 깜짝 거리: 급한 손님, 황금 컵, 차 사이 틈새, 버스 넘기, 역주행 오토바이, 끼어드는 차, 고라니 가족. 백화점 홀의 슬라럼 |
+| `js/events.js` · `js/coffeerun.js` · `js/coffeeplan.js` | 주행 중에 이벤트로 나오는 임무 / 카페에 걸어 들어가 커피를 받아 오는 연출 |
 | `js/rules.js` · `js/bell.js` | 사람과 동물은 점수도 아니고 날아가지도 않는다는 규칙 / 벨 |
 | `js/hudkit.js` · `js/gesture.js` | 화면 글의 규칙(첫 안내, 겹치지 않는 자리, 넘어진 이유, 메달까지) / 손가락·키 안내 그림 |
 | `js/bend.js` | 길이 휘고 오르내리게 보이도록 화면만 굽히는 셰이더 (충돌 계산은 곧은 길 그대로) |
@@ -88,7 +89,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/flow.js` | 옆으로 흘러가는 먼지와 잎 |
 | `js/wheelfx.js` | 바퀴 이펙트 (빛줄기·흙먼지·불꽃·타이어 자국) |
 | `js/pangyo.js` | 실제 판교 지도에서 뽑은 코스 구간·건물·미니맵 (`tools/map/build.py`가 만듦, ODbL) |
-| `js/save.js` · `js/share.js` · `js/i18n.js` | 이 기기에만 남는 기록 / 결과 공유 글 / 영어 문구 |
+| `js/save.js` · `js/badges.js` · `js/share.js` · `js/i18n.js` · `js/i18n-ui.js` | 이 기기에만 남는 기록 / 결과 공유 글 / 영어 문구 |
 | `js/lobby.js` | 걸어서 들어가는 실내(오피스 로비, 카페): 자동문, 게이트, 엘리베이터 |
 | `js/city.js` | 건물·가로등·나무·정류장 등 도시 소품과 재질 |
 | `js/hero.js` | 그림 없이 3D로 지은 가게들(카페·빵집·서점·꽃집·편의점·라멘집, 백화점 매장): 종류마다 한 번 만들어 재질별로 합쳐 두고 복제, 멀리서는 껍데기만 그림 |
@@ -103,12 +104,13 @@ python3 -m http.server 8000   # http://localhost:8000
 - 광장 바닥(`plaza_*`, 지금은 쓰지 않음)과 하늘에서 본 도시의 건물 창(`front_day`, `front_night`): 이미지 AI로 만든 그림. 1번 출구와 광장 조형물은 AI 그림을 보고 코드로 만든 모델
 - 하늘 사진(`assets/sky`)과 나무 스캔(`assets/tree`): [Poly Haven](https://polyhaven.com) (CC0). `tools/sky.py`, `tools/trees/bake.mjs`로 줄여서 넣었습니다.
 - 운중천 산책로의 잔디(`Grass004`): [ambientCG](https://ambientcg.com) (CC0), 냇바닥 자갈(`ganges_river_pebbles`)과 돌(`mossy_rock`): Poly Haven (CC0)
-- 스캔 모델(Poly Haven, CC0): 벤치 `painted_wooden_bench`, 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.
+- 스캔 모델(Poly Haven, CC0): 화분 상자 `planter_box_01`, 화분 `potted_plant_02`. 실시간용으로 줄여서 넣었습니다.
 - 가로수는 스캔한 나무의 잎과 가지를 카드로 옮겨 만든 모델입니다(`js/trees.js`). 잎이 카메라 눈높이보다 위에서 시작해 길을 가리지 않습니다.
-- 행인은 코드로 만든 모델입니다. 뼈대와 걷기·달리기·서 있기 동작만 three.js 예제에 포함된 Mixamo 샘플(Xbot)에서 가져와 `assets/bin/rig.glb.txt`에 담았습니다.
+- 행인은 코드로 만든 모델과 Tripo로 만든 모델을 함께 씁니다. 뼈대와 걷기·달리기·서 있기 동작만 three.js 예제에 포함된 Mixamo 샘플(Xbot)에서 가져와 `assets/bin/rig.glb.txt`에 담았습니다.
 - 주인공(킥보드 타는 판교 개발자)은 3D 생성 도구 [Tripo](https://www.tripo3d.ai)로 만들고 자동 리깅한 모델입니다. 청바지·후드티·트레일 러닝화·안경 차림은 코드로 입히고 칠했습니다. 게임 뼈대에 맞게 다시 묶고 삼각형을 2만 4천 개로 줄여 넣었습니다. 만든 글(프롬프트)과 변환 도구는 [`tools/character/`](tools/character/README.md)에 있습니다.
 - 라이더가 타는 킥보드도 Tripo로 만든 모델입니다. 삼각형을 1만 개로 줄이고, 발판·손잡이·등 자리를 재어 모델에 담았습니다. 만든 글과 변환 도구는 [`tools/props/`](tools/props/README.md)에 있습니다.
 - 길 위의 택시와 빨간 광역버스도 Tripo로 만든 모델입니다. 컴퓨터에서는 자세한 버전(삼각형 택시 4만·버스 4만 8천 개, 2048px 텍스처)을, 휴대폰에서는 가벼운 버전(1만 2천·1만 6천 개, 1024px)을 읽습니다. 번호판, 택시 표시등, 버스 노선 표시, 밤의 불빛은 게임이 모델 위 제자리에 직접 그립니다. 만든 글과 변환 명령은 같은 [`tools/props/`](tools/props/README.md)에 있습니다.
+- 그 밖의 차(전기차·소형차·대형 SUV·트럭·승합차·배달 오토바이), 고라니·강아지·고양이, 거리 소품(정류장, 라바콘, 화분, 배달 로봇, 충전기 등)도 같은 방법으로 만들었습니다.
 
 실제 판교 지명을 배경으로 재구성한 가상 게임입니다. 현실에서는 헬멧 착용, 1인 탑승, 차도 역주행 금지!
 
@@ -116,4 +118,4 @@ python3 -m http.server 8000   # http://localhost:8000
 
 게임 화면에 나오는 가게, 광고 포스터, 도로 표지, 아이콘, 타이틀·게임오버 화면은 모두 코드로 그리거나 3D로 만든 것입니다. 링크 미리보기 이미지(`assets/img/og.jpg`)는 실제 게임 화면이고, 앱 아이콘도 직접 그렸습니다.
 
-이전 버전에서 쓰던 이미지 생성 AI 그림은 더 이상 쓰지 않습니다(그림은 git 기록에, 당시 프롬프트는 `docs/nanobanana-prompts.md`에 남아 있습니다). 생성 도구로 만든 것은 주인공 캐릭터, 킥보드, 택시, 버스, 네 모델입니다(위 에셋 출처).
+이전 버전에서 쓰던 이미지 생성 AI 그림은 더 이상 쓰지 않습니다(그림은 git 기록에, 당시 프롬프트는 `docs/nanobanana-prompts.md`에 남아 있습니다). 3D 생성 도구로 만든 것은 주인공, 킥보드, 차, 행인 일부, 동물, 거리 소품 모델입니다(위 에셋 출처).
