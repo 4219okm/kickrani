@@ -2348,7 +2348,7 @@ function updateLook(dt, rdt) {
   { const size = GFX.fitShadow(sun, ld, P.x, P.gy, SHQ.ahead), sh = sun.shadow, tx = size / sh.mapSize.x; sh.bias = -.1 / (sh.camera.far - sh.camera.near); sh.normalBias = Math.max(.04, tx * 1.1); }
   // haze: warm and bright toward the sun, by the hour
   { const hz = GFX.HAZE, k = clamp(sunDir.y * 5 + .35, 0, 1) * (1 - cl * .85) * (1 - nightK);
-    hz.sun[0] = sunDir.x; hz.sun[1] = sunDir.y; hz.sun[2] = sunDir.z; hz.sun[3] = k;
+    hz.sun[0] = sunDir.x; hz.sun[1] = sunDir.y; hz.sun[2] = sunDir.z; hz.sun[3] = k * .7;
     tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.42, .12, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
   indoorK += ((P.indoor && !CO.roomAt(dist) ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }

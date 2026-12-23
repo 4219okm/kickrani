@@ -47,7 +47,7 @@ const S = new Space({ id: 'garage', art: { size: 1024, list: art }, ground: base
   // how much of the day reaches down the two ramps: through their frosted sides, and a little way under the lid
   day(x, yr, u, nx, ny, nz) {
     if (u < IN) return u < HI ? .5 : (ny > .5 ? .3 : ny < -.5 ? .26 : .3) * (.55 + .45 * smooth((IN - u) / 9));
-    if (u > OUT) return (ny > .5 ? .42 : ny < -.5 ? .34 : .4) * (.8 + .6 * smooth((u - OUT) / 20));
+    if (u > OUT) return (ny > .5 ? .36 : ny < -.5 ? .09 : .17) * (.8 + .6 * smooth((u - OUT) / 20));
     const f = ny > .5 ? .3 : ny < -.5 ? .05 : nz > .5 ? .3 : .16; return u < 120 ? f * Math.exp(-(u - IN) / 3.6) : (ny > .5 ? .5 : ny < -.5 ? .16 : nz < -.5 ? .4 : nz > .5 ? .04 : .34) * Math.exp(-(OUT - u) / 7);
   } });
 const TUBES = []; {
@@ -254,7 +254,7 @@ export const pieces = [
   })],
   // up into the light
   [246, 288, P => S.dig(P, d => {
-    const { L, r } = P, zz = u => P.z(u); lidUp(d, 246, OUT); tubes(d, 246, OUT); for (const x of [-1.75, 1.75]) channel(d, x, 246, OUT - 4); ramp(d, OUT, 284, 1.02, { open: 1, wet: .34 }); shed(d, OUT, HO, u => .7 + .3 * smooth((u - OUT) / 14));
+    const { L, r } = P, zz = u => P.z(u); lidUp(d, 246, OUT); tubes(d, 246, OUT); for (const x of [-1.75, 1.75]) channel(d, x, 246, OUT - 4); ramp(d, OUT, 284, 1.02, { open: 1, wet: .34 }); shed(d, OUT, HO, u => .3 + .16 * smooth((u - OUT) / 14));
     { const y = base(OUT) + 2.9; d.S.quad([WX, y, zz(OUT)], [-WX, y, zz(OUT)], [-WX, RH, zz(OUT)], [WX, RH, zz(OUT)], W.CONC, C.wall); }
     for (const s of [-1, 1]) { P.H.box(s * (WX + .16) - .16, s * (WX + .16) + .16, -.4, 1.06, zz(284.2), zz(HO), W.CONC, HC.pale, 'BRLT'); P.floor(HO - 14, 288, s > 0 ? WX + .3 : -44, s > 0 ? 40 : -WX - .3, .06, G.WEAVE, hex('#a89788'), 8); for (let u = HO - 9; u < 283; u += 1.9 + r() * .8) L.dome(s * (WX + 1.2), .1, zz(u), .7 + r() * .25, .95 + r() * .4, 1.2, 15, r() < .3 ? 2 : 1, .5, r); }
     P.floor(284, 288.1, -44, 40, .02, G.SETT, hex('#99948c'), 4);
@@ -280,7 +280,7 @@ function gate(d, u) { const { S: K } = d, y = base(u), z = K.dc - u, p = S.pic('
 
 /* ---------- light, ceilings ---------- */
 export const roof = u => u > HI && u < HO ? u < IN || u > OUT ? RH - .2 - base(u) : 2.62 : undefined;
-export const mood = u => u > IN - 2 && u < OUT + 8 ? { k: 1, abs: 1, expo: 1.7, env: .16, hemi: .75, tint: 0xe4eef0, lamp: { gap: STEP, y: 2.4, k: 5, far: 12, col: 0xeef8ff }, ...(u > 206 ? { out: OUT + 8 - u, reach: 50 } : { fog: 0x0c1012, near: 34, far: 150 }) } : null;
+export const mood = u => u > IN - 2 && u < OUT + 8 ? { k: 1, abs: 1, expo: 1.7, env: .16, hemi: .75, tint: 0xe4eef0, lamp: { gap: STEP, y: 2.4, k: 5, far: 12, col: 0xeef8ff }, ...(u > 206 ? { out: HO + 1 - u, reach: 44 } : { fog: 0x0c1012, near: 34, far: 150 }) } : null;
 
 /* ---------- what is in the way ---------- */
 export const things = {
