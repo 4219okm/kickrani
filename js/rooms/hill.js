@@ -122,7 +122,7 @@ function below(P) {
 
 /* ================= 94-144: the terrace, the steps ================= */
 function terrace(P) {
-  const { H: B, D, r } = P; ground(P, 94, 107, 'ring'); ground(P, 107, 118); ground(P, 122, 144); H.mark(P, S, 'hop', -1.7, 131, 1.9, 4, u => Y(u) + .036); for (const [x, u] of [[1.5, 126.6], [.4, 136.6], [2, 139.4], [-1.6, 141]]) H.mark(P, S, 'sun', x, u, 1.25, 1.25, u => Y(u) + .036); parapet(P, 93, 141, () => -3.65);
+  const { H: B, D, r } = P; ground(P, 94, 107, 'ring'); ground(P, 107, 118); ground(P, 122, 144); H.mark(P, S, 'hop', -1.7, 131, 1.9, 4, u => Y(u) + .05); for (const [x, u] of [[1.5, 126.6], [.4, 136.6], [2, 139.4], [-1.6, 141]]) H.mark(P, S, 'sun', x, u, 1.25, 1.25, u => Y(u) + .05); parapet(P, 93, 141, () => -3.65);
   // the flight of steps: seven of stone, worn edges painted yellow; planks down its middle for whoever pushes a cart
   for (let i = 0; i < 6; i++) { const u = 118 + i * 4 / 6, y0 = Y(u) - .02, y1 = 5 + .9 * (i + 1) / 6; B.box(-FX, FX, y0 - .3, y1 + .01, P.z(u + 4 / 6), P.z(u), W.STONE, mul(C.stone, 1.05), 'FT'); P.box(D, 0, u + .05, FX, .05, y1 + .005, y1 + .02, W.PLAIN, C.yel, 'FT'); }
   for (const s of [-1, 1]) { const x = s * 2.95; for (const u of [117.6, 120, 122.6]) { const y = Y(u); if (s > 0) { D.rod([x + .35, y, P.z(u)], [x + .35, y + .95, P.z(u)], .03, W.PLAIN, HC.zinc, 6); } } if (s > 0) { D.rod([x + .35, Y(117.6) + .95, P.z(117.6)], [x + .35, Y(118) + .97, P.z(118)], .035, W.PLAIN, HC.zinc, 6); D.rod([x + .35, 5.97, P.z(118)], [x + .35, 6.87, P.z(122)], .035, W.PLAIN, HC.zinc, 6); D.rod([x + .35, 6.87, P.z(122)], [x + .35, 6.87, P.z(122.8)], .035, W.PLAIN, HC.zinc, 6); } }
@@ -136,7 +136,7 @@ function terrace(P) {
 
 /* ================= 144-220: the painted wall, between the brick houses, the boards ================= */
 function corner(P) {
-  const { H: B, D, r } = P; ground(P, 144, 174); P.floor(146, 172, -FX + .2, FX - .2, u => Y(u) + .032, G.GRAIN, hex('#47787c'), 1.6); for (const [x, u, w] of [[-1.5, 149, 1.7], [1.3, 153.4, 2.1], [-1.2, 158, 1.9], [1.5, 162, 1.6], [-.8, 166.4, 2.1]]) H.mark(P, S, 'fish', x, u, w * .52, w * 1.0, u => Y(u) + .04, [1, 1, 1], 1); for (const [x, u] of [[1.7, 147.4], [-2, 153], [2, 158.2], [-2.1, 163], [1.8, 168.6], [-1.9, 170.4]]) H.mark(P, S, 'sun', x, u, 1.3, 1.3, u => Y(u) + .042); P.floor(143, 173, FX, 11, u => Y(u) + .015, G.SLAB, C.slab, 2); const y = 5.9;
+  const { H: B, D, r } = P; ground(P, 144, 174); P.floor(146, 172, -FX + .2, FX - .2, u => Y(u) + .032, G.GRAIN, hex('#47787c'), 1.6); for (const [x, u, w] of [[-1.5, 149, 1.7], [1.3, 153.4, 2.1], [-1.2, 158, 1.9], [1.5, 162, 1.6], [-.8, 166.4, 2.1]]) H.mark(P, S, 'fish', x, u, w * .52, w * 1.0, u => Y(u) + .06, [1, 1, 1], 1); for (const [x, u] of [[1.7, 147.4], [-2, 153], [2, 158.2], [-2.1, 163], [1.8, 168.6], [-1.9, 170.4]]) H.mark(P, S, 'sun', x, u, 1.3, 1.3, u => Y(u) + .062); P.floor(143, 173, FX, 11, u => Y(u) + .015, G.SLAB, C.slab, 2); const y = 5.9;
   H.rigid(P, LEG2, 157, () => { const u = 166.2, f = P.frame(0, -2, u, y); P.box(B, -3, u + .2, 15, .2, y - .5, y + .8, W.STONE, C.stone, 'FT'); P.box(B, -3, u + .22, 15, .18, y + .8, y + 5.3, W.STUCCO, hex('#c9c5ba'), 'F'); H.sign(P, S, 'mural', f, -1, .85, 14.6, 4.3, 0); for (const [a, b] of [[-18, 12]]) { const n = 7; for (let i = 0; i < n; i++) { const x = a + (b - a) * (i + .5) / n, w = (b - a) / n / 2; B.box(x - w, x + w, y + 5.3, y + 5.42, P.z(u + .55), P.z(u - .12), W.PLAIN, C.kerb, 'FTD'); } } for (const x of [-12.2, 7.4]) B.box(x - .22, x + .22, y, y + 5.5, P.z(u + .3), P.z(u - .1), W.STONE, C.stone, 'FRL');
     H.villa(P, P.frame(0, -8, u + 4, y + 1), { W: 13, D: 9, n: 3, wall: 'beige', bays: 'bwtb', seed: 3, foot: 1 }); H.villa(P, P.frame(0, 5.4, u + 3.2, y + 1), { W: 12, D: 9, n: 4, wall: 'red', bays: 'btb', seed: 5, foot: 1 }); H.pine(P, -.9, u + 2, 7.4, y + 1); H.fruitTree(P, -14, u + 1.6, 5, y + 1, { dx: .4, s: 1.6 });
     for (let i = 0; i < 9; i++) H.pot(P, -8 + i * 1.5, u - .4, y); H.jars(P, 5, u - .6, y, 5, { dx: .5, du: 0, dep: 0 }); });
@@ -164,7 +164,7 @@ function toRoofs(P) { const y = 5.7; P.floor(203, 220, -14, 14, y - .05, G.GRASS
 
 export const pieces = [
   [0, 28, P => { street(P); H.carsUp(P); }], [28, 58, P => { climb(P); H.carsUp(P); }], [58, 94, P => { lookout(P); below(P); }], [94, 144, terrace], [144, 174, corner], [174, 220, P => { canyon(P); toRoofs(P); }]
-];
+].map(([a, b, f]) => [a, b, H.tidy(f)]);
 export const rails = [{ u: 92, len: 48, x: -3.65, h: .95, name: '전망 길 난간', kind: 'steel', rise: 1 }, { u: 176, len: 26, x: 3.6, h: .95, name: '담장 위', kind: 'steel', rise: 1 }];
 export const folk = [
   { u: 10.8, x: -7, y: .13, at: 's', yaw: 3 }, { u: 12, x: 9, y: .13, lo: 5, hi: 20 }, { u: 11.6, x: -15, y: .13, v: 1 }, { u: 72, x: -4.1, at: 'e', lo: -5, hi: -4 }, { u: 76, x: -6.8, at: 's', yaw: 2.4 }, { u: 66, x: -6.4, at: 's', yaw: -2.6 }, { u: 87, x: -5, at: 's', yaw: -1.6 }, { u: 151, x: 6.4, at: 's', yaw: 2.6 }, { u: 156, x: 7, at: 's', yaw: -.6 }

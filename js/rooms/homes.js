@@ -90,7 +90,8 @@ export const paint = (t, fg, o = {}) => (g, w, h, r) => { g.fillStyle = fg; cons
 // a sign on the front plane of the frame f, its middle at x, its foot at y, w metres wide and h high
 export function sign(P, S, id, f, x, y, w, h, z = .02, tint = [1, 1, 1], o = {}) { const s = S(), K = P.own(s.mat, { cast: false, ...o }), [a, b, c, d] = s.uv[id]; P.on(f, () => K.quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], 0, tint, [a, d, c, d, c, b, a, b]), [K]); }
 // the same lying on the ground, to be read by the rider (or, turn: 1, by whoever comes the other way)
-export function mark(P, S, id, x, u, w, l, y = .03, tint = [1, 1, 1], turn = 0) { const s = S(), K = P.own(s.mat, { cast: false }), [a, b, c, d] = s.uv[id], z0 = P.z(u - l / 2), z1 = P.z(u + l / 2), Y = typeof y === 'function' ? y : () => y, q = turn ? [c, b, a, b, a, d, c, d] : [a, d, c, d, c, b, a, b]; K.quad([x - w / 2, Y(u - l / 2), z0], [x + w / 2, Y(u - l / 2), z0], [x + w / 2, Y(u + l / 2), z1], [x - w / 2, Y(u + l / 2), z1], 0, tint, q); }
+export function mark(P, S, id, x, u, w, l, y = .03, tint = [1, 1, 1], turn = 0) { const s = S(), K = P.own(s.mat, { cast: false }), [a, b, c, d] = s.uv[id], Y = typeof y === 'function' ? y : () => y, q = turn ? [c, b, a, b, a, d, c, d] : [a, d, c, d, c, b, a, b], n = typeof y === 'function' ? Math.ceil(l / .6) : 1, at = (i, j, k) => q[i] + (q[j] - q[i]) * k;
+  for (let i = 0; i < n; i++) { const e = i / n, g = (i + 1) / n, U = u - l / 2 + l * e, V = u - l / 2 + l * g; K.quad([x - w / 2, Y(U), P.z(U)], [x + w / 2, Y(U), P.z(U)], [x + w / 2, Y(V), P.z(V)], [x - w / 2, Y(V), P.z(V)], 0, tint, [at(0, 6, e), at(1, 7, e), at(2, 4, e), at(3, 5, e), at(2, 4, g), at(3, 5, g), at(0, 6, g), at(1, 7, g)]); } }   // over a slope in short lengths, so that it lies on the ground everywhere
 
 /* ---------- plants ---------- */
 const DARK = hex('#2c3a1c');
