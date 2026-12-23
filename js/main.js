@@ -1651,7 +1651,7 @@ function doFall() {
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
   if (touch) { touch.fell = 1; touch.steerX = undefined; }
-  P.fall = fallNew(speed, P.x, side, P.lean); P.clear = undefined; boost = 0; combo = 0; if (RD.rail) { RD.rail = null; A.SFX.grind(0); } RD.lip = RD.kerb = 0;
+  RD.wet = h && h.col && h.col.why === 'water' ? h.col : null; P.fall = fallNew(speed, P.x, side, P.lean); P.clear = undefined; boost = 0; combo = 0; if (RD.rail) { RD.rail = null; A.SFX.grind(0); } RD.lip = RD.kerb = 0;
   Object.assign(P, { vx: 0, vy: Math.min(P.vy, 0), ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, hold: 0, air: false, jumps: 0, inv: FALL_LEN + FALLT.guard, down: FALL_LEN }); RD.prot = FALLT.guard; RD.falls = (RD.falls || 0) + 1;
   if (o && o.t === 'cone') { o.dead = 1; o.dvy = 4.2; o.dvx = -side * 3.4; o.v = speed * .45; o.roll = 1; }   // a cone is light: it goes flying, the rider rolls on
   camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(HK.fallLine(lastHit && lastHit.r, !!run, cost), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
@@ -1666,7 +1666,7 @@ function fallTick(dt) {
     const u = smooth(clamp(w / (FALLT.lie + FALLT.up * .8), 0, 1)); P.x += (u - P.clear.u) * P.clear.d; P.clear.u = u;
     let go = FALLT.go * smooth(clamp((w - FALLT.lie - FALLT.up * .5) / (FALLT.up * .5), 0, 1)); if (go > 0) { [P.x, go] = guardStep(P.x, go, dt, B, lo, hi); dz += go * dt; } speed = go;
   } else speed = Math.max(0, s.v);
-  if (s.t < FALLT.roll && Math.abs(s.v) > 1) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 12, 1.8, 0xffc060, Math.max(0, s.v) * .7); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
+  if (s.t < FALLT.roll && Math.abs(s.v) > 1) { RD.spk -= dt; if (RD.spk <= 0) { RD.spk = .025; const q = fallPose(s).sc; burst(P.x + q.x, P.gy + .08, q.z, 12, 1.8, RD.wet ? 0xd8ecf5 : 0xffc060, Math.max(0, s.v) * .7); } A.SFX.grind(3, Math.abs(s.v)); RD.fallS = 1; } else if (RD.fallS) { RD.fallS = 0; A.SFX.grind(0); }
   P.down = Math.max(0, FALL_LEN - s.t); if (fallOver(s)) endFall(); return dz;
 }
 function finishMission() {
@@ -1873,10 +1873,12 @@ function stepIn(dt) {
     for (const o of dyn) if (!o.dead && WSOLID[o.t] && Math.abs(o.g.position.z) < 9) solid(o.g.position.x, o.g.position.z, DIM[o.t][0], DIM[o.t][1]);
   }
   // static colliders: trees, lamp posts, signal poles, benches, bollards
-  if (P.inv <= 0 && Math.abs(P.gy - .16) < .5 || P.inv <= 0 && P.gy < .1) {
+  // (still blinking after a fall, the next stretch of open water is water all the same)
+  const dry = P.inv <= 0; if ((dry || RD.prot > 0 && !P.fall && !P.walk) && (Math.abs(P.gy - .16) < .5 || P.gy < .1)) {
     for (const o of scenery) {
       const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -9 || o.position.z > 9) continue;
       for (const c of cs) {
+        if (!dry && (c.why !== 'water' || c === RD.wet)) continue;
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
         if ((P.shield || boost > 0) && c.why !== 'water') { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
         if (P.walk) { speed = Math.min(speed, .3); P.inv = .3; break; }
