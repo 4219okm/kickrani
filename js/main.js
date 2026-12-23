@@ -2047,6 +2047,9 @@ const _c3 = new THREE.Color(), AMBK = .5, RAYK = .45;   // AMBK: mean sky radian
 // the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
 // given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
 // stall of seconds on a phone, on the first lap and partly on the second, until every variant was cached)
+const _near = [{}, {}], NOL = [];
+// where a piece of the street has its lamps, from its own place: a lamp post's head, a stretch of the trail's slim ones
+const lightsOf = o => o.userData.lights || (o.userData.lights = o.userData.lamp ? [[o.userData.lamp.dir * 3, 8.6, 0]] : o.children.length ? (() => { let f = NOL; o.traverse(c => { if (c !== o && c.userData.lights) f = c.userData.lights; }); return f; })() : NOL);
 const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 60, 1.4); scene.add(l); return l; });
 const _up = new THREE.Vector3(0, 1, 0);
 // daylight against shade: how strong the sun, what the sky gives, the exposure. A street in the sun is lit by the sun: with the ambient
@@ -2100,8 +2103,9 @@ function updateLook(dt, rdt) {
   // two lamps that light what is near the rider: the ceiling's indoors, after dark the two street lamps they are passing, so the light comes over them and goes
   if (indoorK > .02) for (const [i, l] of inLights.entries()) { l.color.setHex(0xfff0dc); l.distance = 60; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   else {
-    let a = null, b = null; if (lampOn > .02 && !AIR.k) for (const o of scenery) if (o.userData.lamp && Math.abs(o.position.z + viewZ) < 34) { if (!a || Math.abs(o.position.z + viewZ) < Math.abs(a.position.z + viewZ)) { b = a; a = o; } else if (!b || Math.abs(o.position.z + viewZ) < Math.abs(b.position.z + viewZ)) b = o; }
-    for (const [i, l] of inLights.entries()) { const o = i ? b : a; l.intensity = o ? lampOn * 46 * smooth(clamp((34 - Math.abs(o.position.z + viewZ)) / 16, 0, 1)) : 0; if (o) { l.color.setHex(0xffd2a0); l.distance = 26; l.position.set(o.position.x + o.userData.lamp.dir * 3, o.position.y + 8.6, o.position.z + viewZ); } }
+    let n = 0; const Q = _near; Q[0].z = Q[1].z = 99;
+    if (lampOn > .02 && !AIR.k) for (const o of scenery) { const L = lightsOf(o); for (const l of L) { const z = o.position.z + viewZ + l[2]; if (Math.abs(z) > 34 || Math.abs(z) >= Math.abs(Q[1].z)) continue; const q = Q[1]; q.x = o.position.x + l[0]; q.y = o.position.y + l[1]; q.z = z; q.k = l[1] > 6 ? 46 : 13; if (Math.abs(q.z) < Math.abs(Q[0].z)) { Q[1] = Q[0]; Q[0] = q; } } }
+    for (const l of inLights) { const q = Q[n++]; l.intensity = q.z < 99 ? lampOn * q.k * smooth(clamp((34 - Math.abs(q.z)) / 16, 0, 1)) : 0; if (q.z < 99) { l.color.setHex(0xffd2a0); l.distance = 26; l.position.set(q.x, q.y, q.z); } }
   }
   // ambient light and reflections: a probe of this very sky, redone a few times a second as the hour and weather move
   probeT -= rdt;
