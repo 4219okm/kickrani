@@ -294,8 +294,9 @@ export function setTrees(data, leaf, alpha, nor, bark, twig) {
 export function tree(x, s = 1, type, bg, grate = !bg) {   // grate: the iron grating of a tree set in pavement
   const i = type != null ? type % TREE_KINDS.length : Math.floor(Math.random() * TREE_KINDS.length), key = i + (bg ? 'b' : 'w'), [kind, seed, mats] = TREE_KINDS[i];
   if (!TREES[key]) TREES[key] = treeKind(kind, seed, bg);
-  const lm = pick(mats), sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05), sy = sc * rnd(.98, 1.07), ry = Math.random() * 6.28;
-  const o = new THREE.Object3D(); o.position.x = x; o.userData.tree = { key, lm, sc, sy, ry, grate }; return o;
+  // no two alike: a quarter taller or shorter than its kind, half of that in the width, and leaning a little
+  const lm = pick(mats), hi = rnd(.76, 1.25), sc = THREE.MathUtils.clamp(s, .95, 1.3) * rnd(.97, 1.05) * (.55 + .45 * hi), sy = THREE.MathUtils.clamp(s, .95, 1.3) * hi, ry = Math.random() * 6.28, lean = Math.random() * Math.random() * .1;
+  const o = new THREE.Object3D(); o.position.x = x; o.userData.tree = { key, lm, sc, sy, ry, lean, grate }; return o;
 }
 /* ---------- trees and street lights, drawn in batches ----------
    A tree or a street light placed in the street is only a marker. Every frame the markers that stand in the camera's view or
@@ -351,10 +352,10 @@ export function drawBatched(list, cam, sun) {
     const u = o.userData, p = o.position;
     if (u.tree) {
       const t = u.tree, K = TREES[t.key];
-      _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy);
+      _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy) * 1.06;
       if (!seen()) continue;
       const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
-      _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
+      _tm.compose(p, _tq.setFromEuler(_te.set(t.lean, t.ry, 0, 'YXZ')), _ts.set(t.sc, t.sy, t.sc));
       add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1, low: lv === 'n' && K.far.bark }), _tm);
       add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data && lv === 'n', depth: lm.userData.depth, low: lv === 'n' && K.far.leaf }), _tm);
       if (t.grate) add(batch('grate', grate, C.treeGrate, { recv: 1 }), at(_tm, p, 0, .17, 0));
@@ -688,7 +689,7 @@ export function busStop() {
     g.position.y = .16;   // its slab on the pavement, not sunk in it
     // a poster on the end panel, facing the way the street comes from; the boards on the beam under the front of the roof
     g.add(mesh(G('bsad', () => new THREE.PlaneGeometry(1, 1.6)), pick(C.posters), -.035, 1.55, 2.69, false));
-    const board = labelMesh('9007 · 2분 후 도착', 1.5, .28, '#050505', '#ffb020', null, true); board.position.set(-.81, 2.69, -1.3); board.rotation.y = -Math.PI / 2; g.add(board);
+    const board = labelMesh('P-12 · 2분 후 도착', 1.5, .28, '#050505', '#ffb020', null, true); board.position.set(-.81, 2.69, -1.3); board.rotation.y = -Math.PI / 2; g.add(board);
     const sign = labelMesh('판교역 정류장', 1.8, .3, '#1e5aa8', '#fff', null, true); sign.position.set(-.81, 2.69, 1.15); sign.rotation.y = -Math.PI / 2; g.add(sign);
     // a light strip under the roof (the lights' lens material: lit after dark)
     g.add(mesh(G('bslight', () => new THREE.PlaneGeometry(.22, 4.6).rotateX(Math.PI / 2)), C.lampHead, 0, 2.59, 0, false, false));
@@ -701,7 +702,7 @@ export function busStop() {
   const back = mesh(new THREE.PlaneGeometry(5.6, 2.4), C.glass, .85, 1.45, 0, false); back.rotation.y = Math.PI / 2; g.add(back);
   const ad = mesh(new THREE.PlaneGeometry(1.2, 2.2), pick(C.posters), .8, 1.35, 2.2, false); ad.rotation.y = -Math.PI / 2; g.add(ad);
   g.add(mesh(new THREE.BoxGeometry(.5, .08, 3), C.metal, .45, .55, -.6));
-  const board = labelMesh('9007 · 2분 후 도착', 1.5, .3, '#050505', '#ffb020', null, true); board.position.set(-.97, 2.45, 0); board.rotation.y = -Math.PI / 2; g.add(board);
+  const board = labelMesh('P-12 · 2분 후 도착', 1.5, .3, '#050505', '#ffb020', null, true); board.position.set(-.97, 2.45, 0); board.rotation.y = -Math.PI / 2; g.add(board);
   const sign = labelMesh('판교역 정류장', 1.8, .45, '#1e5aa8', '#fff', null, true); sign.position.set(-.97, 2.95, 0); sign.rotation.y = -Math.PI / 2; g.add(sign);
   g.position.x = 6.6; return g;
 }
