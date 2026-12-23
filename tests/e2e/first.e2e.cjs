@@ -59,3 +59,20 @@ test('laterStart: on any later ride nothing is met within the first six seconds,
   const r = await go(p, () => { const out = []; for (let d = 0; d < 20; d++) { window.__days = d; const K = __K, o = newcomer({ hand: 0, secs: 6, rides: 5 }); out.push([d, o.falls, K.dynList.filter(q => ['bike', 'pwalk', 'walker', 'cone', 'jogger'].includes(q.t)).length]); } return out; }); assert.deepEqual(errs, []);
   for (const [d, falls] of r) assert.deepEqual(falls, [], 'day ' + d); assert.ok(r.some(o => o[2] > 0), 'the street is not empty for good');
 }, kit));
+// a finger as people have it: down, across in a tenth of a second and off the glass again; x: css pixels across
+const swipe = `(async (x, n = 5) => { const hud = document.getElementById('hud'); hud.setPointerCapture = () => {}; const ev = (t, X) => hud.dispatchEvent(new PointerEvent(t, { pointerId: 1, clientX: X, clientY: 540, bubbles: true, cancelable: true })); ev('pointerdown', 200); for (let i = 1; i <= n; i++) { ev('pointermove', 200 + x * i / n); __K.sim(1 / 60); } ev('pointerup', 200 + x); })`;
+test('quickSwipe: the steering is learnt by a quick swipe too, most of whose way is ridden after the finger is off', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K; K.start(); K.settle(); K.camStep(1 / 60); K.sim(1); K.jump(); for (let i = 0; i < 1500 && K.LES.tip !== 'steer'; i++) K.sim(1 / 60); return { tip: K.LES.tip, x: K.P.x - K.P.cx }; }); assert.equal(r.tip, 'steer');
+  await p.evaluate(`${swipe}(70)`); const s = await go(p, () => { const at = __K.P.x - __K.P.cx; for (let i = 0; i < 36 && !__K.LES.did.steer; i++) __K.sim(1 / 60); return { at, x: __K.P.x - __K.P.cx, did: !!__K.LES.did.steer }; });
+  assert.ok(Math.abs(s.at - r.x) < 1.1, 'the finger was off after ' + (s.at - r.x)); assert.ok(s.did, JSON.stringify(s));
+}, kit));
+test('nameWaits: the plate with the place\'s name leaves the top to the customer who is near, and comes once they are passed', () => withGame(async p => {
+  const see = () => p.evaluate(async () => { __K.hudText.length = 0; __K.hud.length = 0; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return { text: __K.hudText.join('|'), plate: __K.hud.some(h => h.k === 'plate') }; });
+  const at = async m => { await go(p, m => { const K = __K; K.tut.rides = 5; K.tut.served = true; K.seed(4); K.start(1000); K.airDone(); K.RIDE.off(); K.settle(); K.LES.end(); K.setAuto(false); for (let i = 0; i < 60 * 40 && !(K.hand && !K.hand.judged && K.hand.D - K.st.dist < m && K.hand.D - K.st.dist > m - 40); i++) { K.P.inv = 9; K.setBatt(90); K.sim(1 / 60); } K.clearAhead(); K.setZone(); K.sim(1); }, m); };
+  await at(130); assert.match((await see()).text, /\d+m/, 'the customer, 130 m off'); await at(300); assert.doesNotMatch((await see()).text, /^\d+m/, 'far off: the name first');
+  await at(130); const n = await go(p, () => { const K = __K, h = K.hand; for (let i = 0; i < 60 * 8 && !h.judged; i++) { K.P.inv = 9; K.sim(1 / 60); } K.sim(.1); return K.banner; }); assert.ok(n > 2.8, 'its whole time after the ring: ' + n);
+}, kit));
+test('batteryEnds: a ride whose last battery went with a fall says that it was the battery, and what was hit', () => withGame(async p => {
+  const r = await go(p, () => { const K = __K, t = () => [document.getElementById('why').textContent, document.getElementById('why2').textContent], out = []; for (const why of ['pwalk', 'batt']) { K.start(1000); K.airDone(); K.RIDE.off(); K.setAuto(false); K.sim(1); K.clearAhead(); K.setBatt(why === 'batt' ? .01 : 6); K.P.inv = 0; why === 'batt' ? K.sim(.5) : K.hitBy(why); out.push([K.st.mode, ...t()]); } return out; });
+  assert.deepEqual(r, [['over', '배터리가 다 떨어졌어요', '보행자와 충돌'], ['over', '배터리가 다 떨어졌어요', '오늘은 걸어서 출근합니다.']]);
+}, kit));

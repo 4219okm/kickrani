@@ -104,6 +104,7 @@ const DRUMS = [[16, 49], [-22.4, 4], [28.4, -43], [-31, -89], [22, -93.5]];
 const curve = new THREE.CatmullRomCurve3(ARM.map(([x, s]) => new THREE.Vector3(x, 0, -s)), false, 'centripetal');
 const LINE = curve.getSpacedPoints(80).map(p => [p.x, -p.z]);
 // is this spot on the square (x, s) at least m metres clear of the arm and the glass towers? (what is planted or stands about asks)
+export const basinAt = (x, s, m) => Math.hypot(DRUMS[0][0] - x, DRUMS[0][1] - s) < 8.5 + m;   // the pool about the first glass tower (basin)
 export const clear = (x, s, m) => !LINE.some(p => Math.hypot(p[0] - x, p[1] - s) < m + TUBE.r) && !DRUMS.some(p => Math.hypot(p[0] - x, p[1] - s) < m + 5.5);
 export function ringPiece() {
   const g = group(260), sk = new Build(), wh = new Build(), gl = new Build(), at = s => -(s - RS);

@@ -91,17 +91,22 @@ export function clearOf(x, boxes, lo, hi) {
   return x;
 }
 // for a while after a fall nothing hurts, but nothing is ridden through either: eased round the side of what is in the way, held behind it where
-// there is no room. v: the speed; returns [x, v]
-export function guardStep(x, v, dt, boxes, lo, hi) {
+// there is no room. v: the speed; returns [x, v, where it is heading for (x: nowhere else)]. lag: the seconds a steered scooter needs to get going
+export function guardStep(x, v, dt, boxes, lo, hi, lag = 0) {
+  let to = x;
   for (const b of boxes) {
     const dx = x - b.x, pen = b.hx + .34 - Math.abs(dx), gap = -b.z - b.hz - .5; if (pen <= 0 || b.z > b.hz + .5) continue;
     const away = dx < 0 ? -1 : 1, fits = s => s > 0 ? b.x + b.hx + .34 <= hi + .3 : b.x - b.hx - .34 >= lo - .3, s = fits(away) ? away : fits(-away) ? -away : 0, need = s === away ? pen : 2 * (b.hx + .34) - pen, rel = v - b.v;
     if (rel <= 0 && gap > 0) continue;
-    if (s && gap < need / 5 * rel + .4) x += s * Math.min(need, 5.5 * dt);
+    if (s && gap < need / 5 * rel + .4 + lag * rel) { x += s * Math.min(need, 5.5 * dt); to = b.x + s * (b.hx + .34); }
     if (gap > 0) v = Math.min(v, b.v + (s ? gap * 5.5 / Math.max(.05, need) + .5 : gap * 3)); else if (!s) v = Math.min(v, Math.max(0, b.v));
   }
-  return [x, Math.max(0, v)];
+  return [x, Math.max(0, v), to];
 }
+// a car's side just scraped along: the rider is held `off` metres clear of it by their own steering, not touched again. q: how far the rider is from
+// it to the side (room to be hit counted off), out: the sideways speed away from it (+). Returns the speed away to have now
+export const SCRAPE = { off: .15, clear: .25, push: 7, t: .12 };
+export const scrapeHold = (q, out) => q < SCRAPE.off ? Math.max(out, Math.min(2.5, (SCRAPE.off - q) * 12)) : -kerbHold(-out, q - SCRAPE.off);
 // how the body and the scooter lie at this moment. y: the hips over the ground, hip: their height on the scooter; rx, ry: turned over
 // forward, rolled about its own length; z: ahead of (-) the place they come to rest; loose: how far the limbs fly; sc: the scooter; cam: how
 // far the camera has gone down to them
