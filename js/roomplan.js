@@ -39,8 +39,9 @@ export const ROOMS = [
     keys: [[0, 0, 12, 4], [6, 0, 6, 5, 'j'], [50, 0, .4, 5], [130, 0, 0, 5], [450, 0, 0, 4]],
     corners: [[130, 230, -Q]] },
 
-  { id: 'under', d0: 3480, d1: 3700, name: '토끼굴', sub: '고가 밑 굴다리', vmax: 32, wall: 1, deep: [6, 214], col: '#8d6fb0',
-    keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [50, 0, -3.6, 3.4], [170, 0, -3.6, 3.4], [212, 0, 0, 3.6], [220, 0, 0, 4]],
+  { id: 'under', d0: 3480, d1: 3700, name: '토끼굴', sub: '고가 밑 굴다리', vmax: 32, wall: 1, deep: [6, 214, 44], col: '#8d6fb0',
+    // into the expressway's bank and down, right through a steel pipe, left through a tiled one, and up again (js/rooms/under.js: its sides can be ridden)
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.4], [42, 0, -3.6, 3.4, 'l'], [72, 0, -3.6, 3.5], [170, 0, -3.6, 3.5], [207, 0, 0, 3.4, 'l'], [220, 0, 0, 4]],
     corners: [[78, 106, Q], [138, 166, -Q]] },
 
   { id: 'site', d0: 3700, d1: 4060, name: '공사장', sub: '널빤지 · 배관 · 흙더미', vmax: 31, col: '#e0a030',

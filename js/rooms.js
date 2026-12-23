@@ -9,6 +9,7 @@
      rails: [{ u, len, x, h, name, kind }]         edges to slide along (already drawn by the room): x from the way's middle, h over it; rise: 1 it is ridden onto from the front
      folk: [{ u, x, y, at, yaw, v, lo, hi }]       people who only make up the crowd (never in the riders' way): at 's' stands, 'w' walks, 'j' jogs, 'e' elderly;
                                                    v along the way, or lo..hi: goes to and fro across
+     bank(u, x) -> [height, slope]: sides that rise like a pipe's, ridden up
      things: { id: ... } more of what is in js/rooms/things.js; en: { '한국어': 'English' } for every text of its own */
 import * as THREE from 'three';
 import * as CO from './course.js';
@@ -150,6 +151,8 @@ export function rails(dist) {
 }
 // the crowd's places between two distances
 export function folk(a, b) { const r = CO.roomAt((a + b) / 2), out = []; if (r) for (const f of MAKERS[r.id].folk || []) { const lap = Math.floor(a / CO.LOOP) * CO.LOOP, d = r.d0 + f.u + lap; if (d >= a && d < b) out.push({ ...f, d, y: f.y ?? CO.py(d) }); } return out; }
+// the sides of a way that rise like a pipe's (a room's bank(u, x)): how high the ground is there over its middle and how steep, x to the right of the way's line
+const LEVEL = [0, 0]; export function bankAt(d, x) { const r = CO.roomAt(d), m = r && MAKERS[r.id].bank; return m ? m(into(r, d), x) : LEVEL; }
 // is there a gap under the rider at d: how far it still is to its other side, and the least they leave the edge with (m/s up)
 export function leap(d) { const r = CO.roomAt(d); if (!r || !r.leaps) return null; const u = into(r, d); for (const [a, b, lift = 0] of r.leaps) if (u >= a - 1 && u < b) return { id: r.id + a, left: b - u, lift }; return null; }
 export { ROOM as BY_ID, KIT };
