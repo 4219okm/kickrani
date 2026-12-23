@@ -214,7 +214,7 @@ function waterMesh(out) {
 /* ---------- what is built: kerb, culvert, rails, benches, lamps, signs, bridges, stepping stones ---------- */
 const WHITE = col(0xe9ecee), WOOD = col(0x6b4a33), CONC = col(0xb4b0a7), STEEL = col(0x4d545b), STONE = col(0xaaa69b), DECK = col(0x8d8f8c);
 function built(out, r) {
-  const low = new Solid(), tall = new Solid(), lens = new PZ.Build(), pool = new PZ.Build(), sign = new PZ.Build(), E = WAY.EDGE;
+  const low = new Solid(), tall = new Solid(), lens = new PZ.Build(), pool = new PZ.Build(), sign = new PZ.Build(), lights = [], E = WAY.EDGE;
   for (let d = A; d < WAY.G1; d += 10) low.box(E - .06, -.5, .172, Z(d + 5), .07, 5, CONC);
   // the culvert the stream comes out of
   { const z = Z(WAY.PORTAL), x = E + .3; low.box(x, -4.2, .42, z - 4.3, .28, 1.9, CONC); low.box(x, -4.2, .42, z + 4.3, .28, 1.9, CONC); low.box(x, -1.5, .42, z, .28, 2.5, CONC); low.quad([x + .1, -4.2, z + 2.5], [x + .1, -4.2, z - 2.5], [x + .1, -1.4, z - 2.5], [x + .1, -1.4, z + 2.5], [1, 0, 0], [.004, .005, .005]); }
@@ -231,7 +231,7 @@ function built(out, r) {
   for (let d = WAY.IN + 88, i = 0; d < WAY.CROSS - 30; d += 47, i++) { if (onBridge(d)) d += 8; const [x, dd] = side(d, 3.75), y = WAY.y(d) - .05, [rx, rz] = frame(WAY.x, d), z = Z(dd), B = (a, y0, y1, hw, hd, k) => low.box(x + rx * a, y + y0, y + y1, z + rz * a, hw, hd, k, rx, rz, true);
     for (const o of [-.17, 0, .17]) B(o, .42, .46, .07, .85, WOOD); for (const h of [.6, .78]) B(.3, h, h + .12, .02, .85, WOOD); for (const e of [-1, 1]) low.box(x + rx * .06 - rz * e * .62, y - .1, y + .42, z + rz * .06 + rx * e * .62, .24, .03, STEEL, rx, rz); }
   for (let d = WAY.IN + 34; d < WAY.OUT - 16; d += 34) { if (Math.abs(d - WAY.CROSS) < 12) continue; const [x, dd] = side(d, 3.9), [rx, rz] = frame(WAY.x, d), z = Z(dd), y = WAY.ground(x, dd), h = 4.4;
-    tall.tube([[x, y - .2, z], [x, y + h, z]], [.055, .038], STEEL, MOB ? 5 : 8); tall.box(x - rx * .55, y + h - .02, y + h + .05, z - rz * .55, .62, .07, STEEL, rx, rz, true); const L = (a, b) => [x - rx * a - rz * b, y + h - .03, z - rz * a + rx * b]; lens.quad(L(1.1, -.05), L(.35, -.05), L(.35, .05), L(1.1, .05), [0, -1, 0]);
+    lights.push([x - rx * .7, y + h - .3, z - rz * .7]); tall.tube([[x, y - .2, z], [x, y + h, z]], [.055, .038], STEEL, MOB ? 5 : 8); tall.box(x - rx * .55, y + h - .02, y + h + .05, z - rz * .55, .62, .07, STEEL, rx, rz, true); const L = (a, b) => [x - rx * a - rz * b, y + h - .03, z - rz * a + rx * b]; lens.quad(L(1.1, -.05), L(.35, -.05), L(.35, .05), L(1.1, .05), [0, -1, 0]);
     const o = WAY.y(d) + .05, P = (a, b) => [x - rx * a - rz * b, o, z - rz * a + rx * b]; pool.quad(P(6, 4), P(-.8, 4), P(-.8, -4), P(6, -4), [0, 1, 0]); }
   for (const [d, w, row] of [[WAY.IN + 47, 4, 0], [WAY.STONES[0] - 22, 3.9, 1], [WAY.BRIDGES[1] - 26, 3.9, 1], [WAY.CROSS + 18, 3.8, 2]]) { const [x, dd] = side(d, w), y = WAY.ground(x, dd), z = Z(dd); tall.box(x, y - .2, y + 2.25, z - .04, .035, .035, STEEL); tall.box(x, y + 1.82, y + 2.2, z - .02, .7, .018, col(0x1e5a3e)); sign.quad([x - .68, y + 1.84, z + .004], [x + .68, y + 1.84, z + .004], [x + .68, y + 2.18, z + .004], [x - .68, y + 2.18, z + .004], [0, 0, 1], [0, 1 - (row + 1) / 3, 1, 1 - (row + 1) / 3, 1, 1 - row / 3, 0, 1 - row / 3]); }
   // stepping stones, and flat slabs down to them from the trail
@@ -249,7 +249,7 @@ function built(out, r) {
     for (const t of [.3, .42, .5, .58, .7]) tall.tube([arch(t, -1), arch(t, 1)], .07, WHITE, 6);
     tall.box(s.x0 + .5, -2.6, .1, z, .9, 2, CONC); tall.box(s.x1 - .4, s.y(s.x1) - 2.4, s.y(s.x1) - .06, z, 1, 2, CONC);
   }
-  out.add(low.mesh(M.solid, false), tall.mesh(M.solid, true), lens.mesh(C.lampHead, false, false), sign.mesh(M.sign)); const p = pool.mesh(C.poolMat, false, false); p.renderOrder = 2; out.add(p);
+  out.add(low.mesh(M.solid, false), tall.mesh(M.solid, true), lens.mesh(C.lampHead, false, false), sign.mesh(M.sign)); const p = pool.mesh(C.poolMat, false, false); p.renderOrder = 2; p.userData.lights = lights; out.add(p);
 }
 
 /* ---------- stones, grass, trees ---------- */
@@ -392,6 +392,7 @@ export function tick(d, t, dt, sun, riding) {
 /* ---------- into the street ---------- */
 function build() {
   M = materials(); if (!C.leaves.includes(M.blossom)) C.leaves.push(M.blossom);
+  { const c = M.blossom.color; CITY.night.petals.push([M.blossom, c.clone(), c.clone().multiply(new THREE.Color(.34, .5, .22))]); }   // pink under a night's blue light turned a neon violet
   const g = new THREE.Group(), r = TX.rng(4218), run = f => f(g, r); g.userData.reuse = 1; g.userData.baked = 1; g.userData.span = WAY.G1 - A;
   for (const f of [groundMeshes, trails, waterMesh, built, stones, plants, bushes, skyline, life]) run(f);
   return g;

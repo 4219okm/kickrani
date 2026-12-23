@@ -9,7 +9,7 @@ import * as GFX from './gfx.js';
 import { GLSL as BENDS, uniforms as bendUniforms } from './bend.js';
 
 export const C = {}; // shared materials
-export const night = { mats: [], glows: [], pools: [], signs: [], inner: [], cones: [] };
+export const night = { mats: [], glows: [], pools: [], signs: [], inner: [], cones: [], petals: [] };   // petals: [leaves in blossom, their colour by day, by night]
 const geo = {};
 const G = (k, f) => geo[k] || (geo[k] = f());
 const MC = {}, MAT = (k, f) => MC[k] || (MC[k] = f());

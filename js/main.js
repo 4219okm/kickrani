@@ -1808,6 +1808,7 @@ function stepIn(dt) {
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
   const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m); RS.m += dz; }
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
+  if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt <= 0) { batt = 0; if (MV.pot) moveEvent(MV.bank()); crash('batt'); return; }   // an empty battery still banks the chain
   if (!run && !TW.active() && lapAt(dist, rideFrom, LOOP) > RS.lap) lapDone();
   // zone & weather
@@ -2047,6 +2048,9 @@ const _c3 = new THREE.Color(), AMBK = .5, RAYK = .45;   // AMBK: mean sky radian
 // the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
 // given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
 // stall of seconds on a phone, on the first lap and partly on the second, until every variant was cached)
+const _near = [{}, {}], NOL = [];
+// where a piece of the street has its lamps, from its own place: a lamp post's head, a stretch of the trail's slim ones
+const lightsOf = o => o.userData.lights || (o.userData.lights = o.userData.lamp ? [[o.userData.lamp.dir * 3, 8.6, 0]] : o.children.length ? (() => { let f = NOL; o.traverse(c => { if (c !== o && c.userData.lights) f = c.userData.lights; }); return f; })() : NOL);
 const inLights = [0, 1].map(() => { const l = new THREE.PointLight(0xfff0dc, 0, 60, 1.4); scene.add(l); return l; });
 const _up = new THREE.Vector3(0, 1, 0);
 // daylight against shade: how strong the sun, what the sky gives, the exposure. A street in the sun is lit by the sun: with the ambient
@@ -2091,13 +2095,19 @@ function updateLook(dt, rdt) {
     tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.42, .12, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
   indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
-  for (const [i, l] of inLights.entries()) { l.intensity = indoorK > .02 ? indoorK * 26 : 0; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6));
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
+  // two lamps that light what is near the rider: the ceiling's indoors, after dark the two street lamps they are passing, so the light comes over them and goes
+  if (indoorK > .02) for (const [i, l] of inLights.entries()) { l.color.setHex(0xfff0dc); l.distance = 60; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
+  else {
+    let n = 0; const Q = _near; Q[0].z = Q[1].z = 99;
+    if (lampOn > .02 && !AIR.k) for (const o of scenery) { const L = lightsOf(o); for (const l of L) { const z = o.position.z + viewZ + l[2]; if (Math.abs(z) > 34 || Math.abs(z) >= Math.abs(Q[1].z)) continue; const q = Q[1]; q.x = o.position.x + l[0]; q.y = o.position.y + l[1]; q.z = z; q.k = l[1] > 6 ? 46 : 13; if (Math.abs(q.z) < Math.abs(Q[0].z)) { Q[1] = Q[0]; Q[0] = q; } } }
+    for (const l of inLights) { const q = Q[n++]; l.intensity = q.z < 99 ? lampOn * q.k * smooth(clamp((34 - Math.abs(q.z)) / 16, 0, 1)) : 0; if (q.z < 99) { l.color.setHex(0xffd2a0); l.distance = 26; l.position.set(q.x, q.y, q.z); } }
+  }
   // ambient light and reflections: a probe of this very sky, redone a few times a second as the hour and weather move
   probeT -= rdt;
   if (probeT <= 0 || !scene.environment) {
@@ -2116,6 +2126,7 @@ function updateLook(dt, rdt) {
   for (const m of CITY.night.glows) { m.opacity = lampOn * .5; m.visible = lampOn > .01; }
   for (const m of CITY.night.pools) { m.opacity = lampOn * .2; m.visible = lampOn > .01; }
   for (const m of CITY.night.cones) { m.uniforms.k.value = lampOn * (.07 + rainAmt * .2); m.visible = lampOn > .01; }
+  for (const [m, a, b] of CITY.night.petals) m.color.lerpColors(a, b, nightK);
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
   HERO.mats.innerMall.color.setScalar(lerp(lerp(.8, 1.1, lampOn), 1.5, indoorK));
@@ -2145,7 +2156,7 @@ function updateLook(dt, rdt) {
   if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, beside: AIR.t < 0 && innerWidth > 700 ? cam : null, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
   SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE) + turn * 57.2958, sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
-  if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .9; A.SFX.thunder(); } }
+  if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .3; A.SFX.thunder(); } }
   return { lampOn, nightK };
 }
 
