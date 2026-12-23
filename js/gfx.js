@@ -309,7 +309,7 @@ export class Post {
     this.sceneRT = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: mobile ? 2 : 4 });
     if (!mobile) this.sceneRT.depthTexture = new THREE.DepthTexture(16, 16);
     this.sceneRT.resolveDepthBuffer = false;
-    this.bloom = new Bloom(new THREE.Vector2(256, 256), .12, .42, 1.4);
+    this.bloom = new Bloom(new THREE.Vector2(256, 256), .12, .42, 1.4); { const m = this.bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('texture2D( tDiffuse, vUv )', 'min( texture2D( tDiffuse, vUv ), vec4( 12. ) )'); }   // one overflowing pixel spread into a white square
     this.q = new FullScreenQuad();
     this.aoA = new THREE.WebGLRenderTarget(8, 8, HF); this.aoB = new THREE.WebGLRenderTarget(8, 8, HF);
     this.rayA = new THREE.WebGLRenderTarget(8, 8, HF); this.rayB = new THREE.WebGLRenderTarget(8, 8, HF);
@@ -374,6 +374,7 @@ export class Post {
       tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 }, uPix: { value: new THREE.Vector2(.001, .001) }, sharp: { value: .5 }, wetK: { value: 0 }, camW: { value: new THREE.Matrix3() }, camH: { value: 1.6 }, gN: { value: new THREE.Vector3(0, 1, 0) } };
     this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; uniform mat3 camW; uniform vec3 gN; uniform vec2 uPix; uniform float sharp; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
   float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+  float ign( vec2 p ){ return fract( 52.9829189 * fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }   // finer grain in the blur than plain noise
   vec3 fit( vec3 v ){ vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
   vec3 filmic( vec3 c ){   // the ACES fit three.js uses for its filmic tone mapping
     c *= expo / .6;
@@ -423,12 +424,12 @@ export class Post {
     vec3 col;
     if ( ca > .001 ) {            // boost: radial blur with the colours pulled apart
       col = vec3( 0. );
-      float j = h( gl_FragCoord.xy * .017 ) - .5;
+      float j = ign( gl_FragCoord.xy ) - .5;
       for ( int i = 0; i < 12; i ++ ) { float t = ( float( i ) + j ) / 11.; vec2 uv = c + d * ( 1. - t * len );
         col += vec3( texture2D( tScene, uv + d * ca * .006 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .006 ).b ); }
       col /= 12.;
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
-      col = vec3( 0. ); float w = 0., j = h( gl_FragCoord.xy * .017 ) - .5;
+      col = vec3( 0. ); float w = 0., j = ign( gl_FragCoord.xy ) - .5;
       for ( int i = 0; i < 9; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / 8. * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += s4.rgb * q; w += q; }
       col /= w;
     } else col = sharp > .01 ? crisp( uv0, sharp * ( 1. - len * r / .0012 ) ) : texture2D( tScene, uv0 ).rgb;

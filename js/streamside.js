@@ -124,7 +124,8 @@ float wv( vec2 p, float r ) { return wn( p * vec2( .7, .36 ) + vec2( .1, .32 ) *
 ${river ? river.sky : ''}	vec2 gq = vRU * vec2( 13., 8. ) + uT * vec2( .6, 3.4 ), gc = floor( gq ), gu = fract( gq ) - .5; vec2 gt = vec2( wh( gc ), wh( gc + 17.3 ) ) - .5;
 	float gd = max( dot( reflect( wV, normalize( vec3( gt.x * .34, 1., gt.y * .34 ) ) ), uSun ), 0. ), gl = mix( smoothstep( .996, .9995, gd ) * smoothstep( .3, .02, dot( gu, gu ) * 1.6 ) * smoothstep( 1.5, 9., wd ), .09 * pow( gd, 60. ), smoothstep( 30., 80., wd ) );
 	totalEmissiveRadiance = sky * wF + uSunC * gl * 4. * uDay * ( 1. - fo ) + vec3( .9, .7, .45 ) * uNight * wF * .012; }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .9, fo );');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, .9, fo );')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n\tgl_FragColor.rgb = min( gl_FragColor.rgb, vec3( 10. ) );');   // a single glint ran over, and the glow made a white square of it
   };
   m.customProgramCacheKey = () => river ? 'riverwater' : 'streamwater'; return m;
 }
@@ -246,7 +247,7 @@ function built(out, r) {
       for (const e of [-1, 1]) { const f = z + e * (W + .02); tall.quad([a, ya - T, f], [b, yb - T, f], [b, yb + .07, f], [a, ya + .07, f], [0, 0, e], WHITE);
         tall.box(a, ya, ya + 1.12, z + e * W, .022, .022, WHITE); tall.bar([a, ya + 1.12, z + e * W], [b, yb + 1.12, z + e * W], .035, .03, WHITE); for (const h of MOB ? [.6] : [.3, .57, .84]) tall.bar([a, ya + h, z + e * W], [b, yb + h, z + e * W], .009, .009, WHITE); } }
     const a0 = 2, a1 = n - 2, m = MOB ? 20 : 32, R = 6.2, arch = (t, e) => { const x = mix(xs(a0), xs(a1), t), k = 4 * t * (1 - t); return [x, s.y(x) - .1 + R * k, z + e * mix(W + .22, .95, k)]; };
-    for (const e of [-1, 1]) { const p = []; for (let i = 0; i <= m; i++) p.push(arch(i / m, e)); tall.tube(p, .17, WHITE, MOB ? 6 : 9); for (let i = a0 + 1; i < a1; i++) { const t = (i - a0) / (a1 - a0), q = arch(t, e); tall.tube([[xs(i), s.y(xs(i)), z + e * W], q], .022, WHITE, 4); } }
+    for (const e of [-1, 1]) { const p = []; for (let i = 0; i <= m; i++) p.push(arch(i / m, e)); tall.tube(p, .17, WHITE, MOB ? 6 : 9); for (let i = a0 + 1; i < a1; i++) { const t = (i - a0) / (a1 - a0), q = arch(t, e); tall.tube([[xs(i), s.y(xs(i)), z + e * W], q], .034, WHITE, 4); } }
     for (const t of [.3, .42, .5, .58, .7]) tall.tube([arch(t, -1), arch(t, 1)], .07, WHITE, 6);
     tall.box(s.x0 + .5, -2.6, .1, z, .9, 2, CONC); tall.box(s.x1 - .4, s.y(s.x1) - 2.4, s.y(s.x1) - .06, z, 1, 2, CONC);
   }

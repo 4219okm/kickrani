@@ -356,7 +356,7 @@ export function drawBatched(list, cam, sun) {
       const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
       _tm.compose(p, _tq.setFromAxisAngle(_ty, t.ry), _ts.set(t.sc, t.sy, t.sc));
       add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1, low: lv === 'n' && K.far.bark }), _tm);
-      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data && lv === 'n', depth: lm.userData.depth, low: lv === 'n' && K.far.leaf }), _tm);
+      add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data, depth: lm.userData.depth, low: lv === 'n' && K.far.leaf }), _tm);
       if (t.grate) add(batch('grate', grate, C.treeGrate, { recv: 1 }), at(_tm, p, 0, .17, 0));
     } else if (u.lamp) {
       const l = u.lamp, d = l.dir, K = LAMPS[d] || (LAMPS[d] = lampKind(d));
@@ -717,7 +717,7 @@ export function crossing() {
       const m = new THREE.Mesh(S.geo, S.mat); m.position.set(x, 0, -4); m.rotation.y = -Math.PI / 2; m.scale.z = s;
       m.castShadow = m.receiveShadow = true; m.userData.keep = 1; g.add(m);
       const L = [-3.769, -4.375, -4.982, -5.595, -6.202].map(z => x - s * z), hi = Math.max(...L);
-      for (const lx of L) g.add(mesh(G('slamp2', () => new THREE.CircleGeometry(.215, 20)), lx === hi ? C.sigG : C.sigOff, lx, 6.463, -3.768, false, false));   // just before the lens's dome (its top at .218 out)
+      for (const lx of L) g.add(mesh(G('slamp2', () => new THREE.CircleGeometry(.165, 20)), lx === hi ? C.sigG : C.sigOff, lx, 6.463, -3.768, false, false));   // just before the lens's dome (its top at .218 out)
     } else {
       g.add(mesh(G('spole', () => new THREE.CylinderGeometry(.12, .16, 7, 12).translate(0, 3.5, 0)), C.pole, x, 0, -4));
       const arm = mesh(G('sarm', () => new THREE.BoxGeometry(6.5, .14, .14)), C.pole, x + s * 3.25, 6.6, -4); g.add(arm);
