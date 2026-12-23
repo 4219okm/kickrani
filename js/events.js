@@ -63,7 +63,7 @@ export function stripText(m, res, lang) {
   const en = lang === 'en', k = en ? 1 : 0, nm = m.name[lang] || m.name.ko;
   if (res.failed) return `${nm} · ${en ? 'Failed' : '실패'} · ${(FAIL[res.failed] || FAIL.clock)[k]}`;
   const t = en ? `${res.time.toFixed(1)} s` : `${res.time.toFixed(1)}초`;
-  return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal' : '메달 없음'}${res.newBest ? ' · NEW BEST' : ''}`;
+  return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal yet' : '메달은 다음에'}${res.newBest ? en ? ' · New best' : ' · 최고 기록' : ''}`;
 }
 
 /* The ride's events. ctx: list, rec(id) -> {best, medal}, loop, dist (getter), road(d) -> the road's name there, lang,

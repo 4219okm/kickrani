@@ -1,15 +1,15 @@
 // The day's three goals: the same three for everyone on the same date, met over any number of free rides that day. Pure: no drawing.
 // kind: what is counted. best = the ride's highest value counts (a run of things in a row); otherwise what every ride adds up to
 export const KINDS = {
-  order:   { ns: [5, 8, 12], ko: n => `커피 ${n}잔 전달하기`, en: n => `Deliver ${n} coffees` },
-  perfect: { ns: [2, 3, 4], best: 1, ko: n => `완벽한 전달 ${n}번 연속`, en: n => `${n} perfect hand-offs in a row` },
-  near:    { ns: [15, 25, 40], ko: n => `아슬아슬 추월 ${n}번`, en: n => `${n} close calls` },
-  chain:   { ns: [6, 9, 12], best: 1, ko: n => `연속 ×${n} 만들기`, en: n => `Reach a ×${n} chain` },
-  grind:   { ns: [60, 100, 160], ko: n => `난간 타기 모두 ${n}m`, en: n => `Grind ${n} m in all` },
-  flip:    { ns: [2, 3, 5], ko: n => `공중 회전 ${n}번 착지`, en: n => `Land ${n} spins or flips` },
+  order:   { ns: [5, 8, 12], ko: n => `커피 ${n}잔 배달하기`, en: n => `Deliver ${n} coffees` },
+  perfect: { ns: [2, 3, 4], best: 1, ko: n => `고리 한가운데로 ${n}번 연속`, en: n => `Mid-ring ${n} times in a row` },
+  near:    { ns: [15, 25, 40], ko: n => `차 옆을 바짝 스치기 ${n}번`, en: n => `Brush past ${n} cars` },
+  chain:   { ns: [6, 9, 12], best: 1, ko: n => `묘기 ${n}번 끊지 않고 잇기`, en: n => `Link ${n} moves in a row` },
+  grind:   { ns: [60, 100, 160], ko: n => `난간 위로 ${n}m 미끄러지기`, en: n => `Slide ${n} m along rails` },
+  flip:    { ns: [2, 3, 5], ko: n => `공중에서 ${n}바퀴 돌기`, en: n => `Spin ${n} times in the air` },
   km:      { ns: [3, 5, 8], ko: n => `모두 ${n}km 달리기`, en: n => `Ride ${n} km in all` },
-  roof:    { ns: [1, 2, 3], ko: n => `자동차 지붕 밟고 점프 ${n}번`, en: n => `Bounce off ${n} car roofs` },
-  score:   { ns: [5000, 10000, 20000], best: 1, ko: n => `한 번에 ${n.toLocaleString('en-US')}점`, en: n => `${n.toLocaleString('en-US')} points in one ride` },
+  roof:    { ns: [1, 2, 3], ko: n => `자동차 지붕 밟고 뛰기 ${n}번`, en: n => n === 1 ? 'Bounce off a car roof' : `Bounce off ${n} car roofs` },
+  score:   { ns: [5000, 10000, 20000], best: 1, ko: n => `한 판에 ${n.toLocaleString('en-US')}점 넘기`, en: n => `Score ${n.toLocaleString('en-US')} in one ride` },
 };
 export const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return (h ^ h >>> 13) >>> 0; };
