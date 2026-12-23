@@ -63,3 +63,13 @@ test('hallIsASlalom: the department store is ridden at about 95 km/h between row
     out.rows = clear.size; out.v = out.v.reduce((a, b) => a + b, 0) / out.v.length; return out; });
   assert.equal(r.rows, 6, JSON.stringify(r)); assert.equal(r.block, 0, 'the line of the cups is clear ' + JSON.stringify(r)); assert.ok(r.near >= 6, JSON.stringify(r)); assert.ok(r.v > 90 && r.v < 125, JSON.stringify(r));
 }, old));
+test('ringsClear: on three days\' whole rides nobody is in a customer\'s ring as the rider gets there, and no car drives before it over the last 45 m', () => withGame(async (p, errs) => {
+  const r = await p.evaluate(() => { const K = __K, out = { rings: 0, men: [], cars: [] }; window.__god = 1; K.tut.rides = 5; K.tut.served = true;
+    for (const day of [11, 13, 17]) { K.seed(day * 7919 + 13); K.start(); K.settle(); K.setAuto(true); let last = null, t = 0;
+      for (let i = 0; i < 60 * 300 && K.st.dist < 6900; i++) { K.setBatt(90); K.P.inv = 9; K.sim(1 / 60); const H = K.hand; if (!H || H.judged) continue; const D = K.st.dist, m = H.D - D; if (H !== last) { last = H; out.rings++; t = 0; }
+        for (const e of K.dynList) { if (e.dead || e.hid || !e.g.visible || H.car && e === H.car.o) continue; const z = -e.g.position.z, dx = Math.abs(e.g.position.x - H.x), car = ['car', 'taxi', 'bus'].includes(e.t);
+          if (car && dx < e.g.userData.w / 2 + .5 && m > 8 && m < 45 && z > 3 && z < m + 3) { if (++t === 12) out.cars.push([day, e.t, Math.round(H.D), e.lc, e.cups]); }
+          if (!car && ['pwalk', 'bike', 'robot', 'ped', 'gorani', 'walker'].includes(e.t) && Math.abs(m) < 1 && Math.abs(z) < 3 && dx < 1.25) out.men.push([day, e.t, Math.round(H.D)]); } } }
+    window.__god = 0; K.setAuto(false); return out; });
+  assert.ok(r.rings > 60, 'rings ' + r.rings); assert.deepEqual(r.men, []); assert.ok(r.cars.length <= 1, JSON.stringify(r.cars)); assert.deepEqual(errs, []);
+}));

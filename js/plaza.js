@@ -80,7 +80,28 @@ export const inBed = (x, s, m = .6) => BEDS.some(b => Math.abs(s - b[0]) < b[2] 
 // round planters with a tree each: [s, x, how wide, the tree's size]; and racks for bicycles: [s, x, how many fours]
 const ROUND = [[-104, -9.5, 1.7, 1.05], [-98, 12.5, 1.9, 1.15], [-78, -12, 2, 1.2], [-66, 21, 1.8, 1], [-52, -19, 2, 1.15], [-40, 17.5, 1.8, 1.1], [-34, -24, 1.7, 1], [12, -15, 1.9, 1.1], [30, 20, 1.8, 1.05], [34, -22, 2, 1.2], [48, -13.5, 1.7, 1], [50, 14, 1.9, 1.1]];
 const RACKS = [[-23, 15.5, 2], [-22, -14, 1], [40, 10.2, 2], [86, -12.5, 2]];
-export const inRound = (x, s, m = .5) => ROUND.some(b => Math.hypot(s - b[0], x - b[1]) < b[2] + m) || RACKS.some(b => Math.abs(x - b[1]) < 1 + m && Math.abs(s - b[0]) < b[2] * 1.5 + m);
+// the seats with a tree in them along both sides of the way: is there one at s, on side e?
+const SEAT = { x: 9.6, r: 1.6, s0: -20, s1: 322, step: 13 }, seatAt = (s, e) => s >= 60 && !STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) && LM.clear(e * SEAT.x, s, 5);
+const SEATS = []; for (let s = SEAT.s0; s < SEAT.s1; s += SEAT.step) for (const e of [-1, 1]) if (seatAt(s, e)) { SEATS.push([s, e * SEAT.x, SEAT.r]); if (Math.round(s) % 2) SEATS.push([s + 6.5, e * 6.4, .4]); }   // and the lamps between them (with room enough that nobody's step misses one)
+const POSTS = [-150 + 14, 93, 111, 296, 316];   // the rows of posts at the streets, one every two metres
+export const inRound = (x, s, m = .5) => Math.abs(x) < 14.2 + m && POSTS.some(p => Math.abs(s - p) < .3 + m) || ROUND.some(b => Math.hypot(s - b[0], x - b[1]) < b[2] + m) || SEATS.some(b => Math.hypot(s - b[0], x - b[1]) < b[2] + m) || RACKS.some(b => Math.abs(x - b[1]) < 1 + m && Math.abs(s - b[0]) < b[2] * 1.5 + m);
+// no ground to stand on: the river, the pond (js/station.js), the banks down to them and to the road. And how high the park's ground is beside the way
+export const wet = (x, s) => {
+  if (s > 324 && s < 375 || s > 492 && s < 507 || LM.basinAt(x, s, .3)) return true; if (s < 404 || s > 492) return false; let c = false;
+  for (let i = 0, j = POND.length - 2; i < POND.length; j = i, i += 2) { const a = POND[i], b = POND[i + 1], u = POND[j], v = POND[j + 1], q = Math.max(0, Math.min(1, ((x - a) * (u - a) + (s - b) * (v - b)) / ((u - a) ** 2 + (v - b) ** 2))); if (Math.hypot(a + (u - a) * q - x, b + (v - b) * q - s) < 1.2) return true; if (b > s !== v > s && x < (u - a) * (s - b) / (v - b) + a) c = !c; }
+  return c;
+};
+export const floorAt = s => s > 324 && s < 507 ? LAWN : null;
+// within m metres of a tower's wall, or inside it
+const WALLS = TOWERS.map(([s, x, , f]) => { const p = []; let far = 0; for (let i = 0; i < f.length; i += 2) { p.push([x + f[i], s - f[i + 1]]); far = Math.max(far, Math.hypot(f[i], f[i + 1])); } return { s, x, p, far }; });
+export const inTower = (x, s, m = .5) => WALLS.some(w => {
+  if (Math.hypot(x - w.x, s - w.s) > w.far + m) return false; let inside = false;
+  for (let i = 0, j = w.p.length - 1; i < w.p.length; j = i++) {
+    const [ax, as] = w.p[i], [bx, bs] = w.p[j]; if (as > s !== bs > s && x < (bx - ax) * (s - as) / (bs - as) + ax) inside = !inside;
+    const ux = bx - ax, us = bs - as, t = Math.max(0, Math.min(1, ((x - ax) * ux + (s - as) * us) / (ux * ux + us * us || 1))); if (Math.hypot(ax + ux * t - x, as + us * t - s) < m) return true;
+  }
+  return inside;
+});
 function sitter(x, y, yaw, k) { const o = new THREE.Object3D(); o.position.set(x, y, 0); o.userData.prop = { k: 'pmSit' + Math.floor(k * (MOB ? 3 : 4)), items: [[0, 0, 0, yaw]], c: [0, 1, 0], r: 1, far: MOB ? 60 : 110 }; return o; }
 function squarePiece() {
   const s0 = -138, g = group(330 + 130), z = s => -(s - s0), dark = new Build(), st = new Build(), tac = new Build(), road = new Build(), wh = new Build();
@@ -100,13 +121,13 @@ function squarePiece() {
   g.add(dark.mesh(M.paveDark), st.mesh(M.stone), tac.mesh(M.tactile), road.mesh(M.asphalt), wh.mesh(M.paint));
   // stone seats that are also planters, a tree in each; slim lamps between them
   const ex = [], seat = new Build(), soil = new Build(), pole = new Build(), sits = [], r = lcg(91);
-  for (let s = -20; s < 322; s += 13) for (const e of [-1, 1]) {
-    if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 14) continue; const big = 1 + r() * .15; if (s < 60 || !LM.clear(e * 9.6, s, 5)) continue;   // the view of the arm over the way stays open; the number is drawn all the same, or everyone after it stands elsewhere
-    const x = e * 9.6; KIT.drum(seat, soil, x, Y, Y + .48, z(s), 1.6, .42, MOB ? 14 : 20); sits.push([x, s, 1.42]);
+  for (let s = SEAT.s0; s < SEAT.s1; s += SEAT.step) for (const e of [-1, 1]) {
+    if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 4) || s < 14) continue; const big = 1 + r() * .15; if (!seatAt(s, e)) continue;   // the view of the arm over the way stays open; the number is drawn all the same, or everyone after it stands elsewhere
+    const x = e * SEAT.x; KIT.drum(seat, soil, x, Y, Y + .48, z(s), SEAT.r, .42, MOB ? 14 : 20); sits.push([x, s, 1.42]);
     const t = CITY.tree(x, big, undefined, false, false); t.position.y = Y + .4; ex.push([t, z(s)]);
     if (Math.round(s) % 2) { const px = e * 6.4, pz = z(s + 6.5); pole.box(px, Y, Y + 5.2, pz, .06, .06); pole.box(px - e * .35, Y + 5.12, Y + 5.2, pz, .42, .09, 1, 0, true); }
   }
-  for (const s of [-150 + 14, 93, 111, 296, 316]) for (let x = -14; x <= 14; x += 2) if (Math.abs(x) > 3.9) { pole.box(x, Y, Y + .85, z(s), .09, .09); }
+  for (const s of POSTS) for (let x = -14; x <= 14; x += 2) if (Math.abs(x) > 3.9) { pole.box(x, Y, Y + .85, z(s), .09, .09); }
   // more of them out on the open square, off the way so that the arm over it stays in sight; racks of bicycles by the way out of the station
   const shrub = [], k3 = lcg(1203); for (const [s, x, R, big] of ROUND) { if (!LM.clear(x, s, R + 1) || inBed(x, s, R + .5)) continue; KIT.drum(seat, soil, x, Y, Y + .5, z(s), R, .42, MOB ? 14 : 20); sits.push([x, s, R - .18]); const t = CITY.tree(x, big, Math.floor(k3() * 3), false, false); t.position.y = Y + .4; ex.push([t, z(s)]); for (let i = 0; i < 5; i++) { const a = i * 1.257 + k3() * .5; shrub.push([x + Math.cos(a) * (R - .8), z(s) + Math.sin(a) * (R - .8), .24 + k3() * .1, a]); } }
   for (const [s, x, n] of RACKS) { KIT.hoops(pole, x, Y, z(s), n * 4); for (let k = 0; k < n; k++) { const o = new THREE.Object3D(); o.position.set(x, Y, 0); o.userData.prop = { k: 'pubbike', items: [0, 1, 2, 3].filter(() => k3() < .8).map(i => [.12, 0, (i - 1.5) * .72, Math.PI / 2 * Math.sign(x) + (k3() - .5) * .1]), c: [0, .72, 0], r: 1.9, far: MOB ? 60 : 95 }; ex.push([o, z(s) + (k - (n - 1) / 2) * 2.88]); } }
@@ -130,7 +151,7 @@ function squarePiece() {
     for (const [x, s, yaw] of spot) ex.push([sitter(x, Y + .03, yaw, q()), z(s)]); }
   // people about, and cars waiting at the crossings
   const who = [];
-  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if ((Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) && !(w.walk ? BEDS.some(b => Math.abs(w.x - b[1]) < b[3] + .6) : inBed(w.x, s)) && !inRound(w.x, s, w.walk ? 1 : .5)) who.push(w); }
+  for (let i = 0; i < 34; i++) { const s = -28 + r() * 345, e = r() < .5 ? -1 : 1; if (STREETS.some(q => Math.abs(s - q.s) < q.w / 2 + 2)) continue; const w = { s, x: e * (r() < .5 ? 5.1 + r() * 1 : 11.8 + r() * 9), walk: r() < .72, dir: r() < .5 ? 1 : -1, r: r() }; if ((Math.abs(w.x) < 9 || LM.clear(w.x, s, 2)) && !(w.walk ? BEDS.some(b => Math.abs(w.x - b[1]) < b[3] + .6) : inBed(w.x, s)) && !inRound(w.x, s, w.walk ? 1 : .5) && !(w.walk && Array.from({ length: 24 }, (_, k) => s - w.dir * k * 1.5).some(q => inBed(w.x, q, .5) || inRound(w.x, q) || inTower(w.x, q) || !LM.clear(w.x, q, 1.2)))) who.push(w); }   // the line they walk is clear as far as they come
   for (const [s, x, q] of [[-6, -6.4, 1.3], [-8.5, -7.3, 2.6], [-13, 5.6, -1.6], [-22, -9.5, .4], [-23, -10.4, 2.2]]) who.push({ s, x, walk: false, turn: q, r: .3 });
   const cars = []; for (const q of STREETS) for (const [e, lane] of [[1, 1], [-1, -1]]) for (let i = 0; i < 3; i++) if (i < 1 || r() < .6) cars.push({ s: q.s + lane * q.w / 4, x: e * (10.4 + i * 6.6), yaw: e > 0 ? Math.PI / 2 : -Math.PI / 2 });
   return { g, d0: CO.S(s0), extra: ex, who, cars };

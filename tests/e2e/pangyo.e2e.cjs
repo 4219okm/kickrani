@@ -113,3 +113,7 @@ test('pangyoMissions', t => withGame(async (p, errors) => {
   });
   assert.deepEqual(errors, []);
 }));
+test('nobodyInAWall: those who walk the square and the cafe street stay off walls, seats, tables, posts, water and the riders\' way, however long they walk', () => withGame(async (p, errs) => {
+  const r = await p.evaluate(() => { const K = __K, E = K.CROWDENV, out = {}; for (const d of [-780, -600, -400, 1880, 2040]) { K.start(d); K.airDone(); K.settle(); K.sim(.2); const D = K.st.dist; let bad = [], n = 0; K.CROWD.clear(); for (let i = 0; i <= 900; i++) { K.CROWD.tick(D, i / 20, 1 / 20, E); if (i % 300) continue; for (const o of K.CROWD.all()) { n++; if (!E.clear(o.x, o.d, .3)) bad.push([+o.x.toFixed(1), +o.d.toFixed(1)]); } } out[d] = { n, bad }; } return out; });
+  for (const d in r) { assert.deepEqual(r[d].bad, [], 'at ' + d); assert.ok(r[d].n > (d === '-400' ? 0 : 60), d + ': ' + r[d].n); } assert.deepEqual(errs, []);
+}));

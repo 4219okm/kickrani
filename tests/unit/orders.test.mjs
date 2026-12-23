@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, thrift, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay, atRing, meetAt } from '../../js/orders.js';
+import { Orders, PAY, drain, thrift, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay, hides, atRing, meetAt } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -59,4 +59,9 @@ test('nothing is set out from 30 m before a ring to 14 m behind it, whichever ri
 // from: the rider, d: where the thing is now, v: the rider's speed, ov: its own along the way (below 0: towards them)
 test('something that moves is met elsewhere than where it was set out', () => {
   assert.equal(meetAt(0, 300, 30, 0), 300); assert.equal(meetAt(0, 300, 30, -10), 225); assert.equal(meetAt(100, 400, 30, 10), 550); assert.equal(meetAt(0, 300, 10, 12), Infinity, 'never caught up with');
+});
+test('a car hides a ring when it is between the rider and the ring, or in it, over the last 45 m', () => {
+  const at = o => hides({ D: 500, gap: 280, v: 28, ...o });   // the rider at 220, there after 10 s
+  assert.equal(at({ d: 400, cv: 10 }), true, 'just at the ring as the rider comes'); assert.equal(at({ d: 385, cv: 10 }), true, '15 m before it, right before the rider'); assert.equal(at({ d: 340, cv: 17 }), true);
+  assert.equal(at({ d: 300, cv: 10 }), false, 'passed by the rider long before'); assert.equal(at({ d: 440, cv: 10 }), false, 'gone on past it'); assert.equal(at({ d: 497, cv: 0 }), true, 'one that stands there');
 });

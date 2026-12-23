@@ -36,7 +36,7 @@ import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, atRing, meetAt } from './orders.js';
+import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -858,10 +858,14 @@ function sunShades(look) {
   for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
 }
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
-const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d), greens: BR.greens,
+const squareAt = d => { const q = CO.wrap(d) - CO.S(0); return q < -CO.LOOP / 2 ? q + CO.LOOP : q; };   // metres along the square and the park behind it
+const CROWDENV = { on: true, night: 0, at: 1e9, from: 0, cols: [], shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => PZ.floorAt(squareAt(d)) ?? CO.py(d), greens: BR.greens,
   clear(x, d, r) {
-    const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
-    if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1) && !PZ.inRound(x, at, r + .1);
+    if (Math.abs(d - this.at) > 6 || this.from !== dist) { this.at = d; this.from = dist; this.cols = []; for (const o of scenery) { const cs = o.userData.cols, D = dist - o.position.z; if (cs && Math.abs(D - d) < 66) for (const c of cs) this.cols.push([o.position.x + (c.x || 0), D - (c.z || 0), c.hx, c.hz]); } }   // what stands about there, looked up once for all who are set out there
+    for (const c of this.cols) if (Math.abs(c[0] - x) < c[2] + r && Math.abs(c[1] - d) < c[3] + r) return false;
+    if (Math.abs(x - CO.px(d)) < CO.phw(d) + .35 + r) return false;   // the riders' way, wherever it turns
+    if (CO.inCafe(CO.wrap(d), 4)) return PR.clear(x, d, r); if (Math.abs(CO.wrap(d) - 131) < 7 + r && Math.abs(x - 9.6) < 2.5 + r) return false;   // (the way down to the trains there)
+    if (!CO.inPlaza(d)) return true; const at = squareAt(d); return !PZ.wet(x, at) && LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1) && !PZ.inRound(x, at, r + .1) && !PZ.inTower(x, at, r + 1);
   } };
 function thinTick() {
   if (THINJ.length) { const [g, mat, r] = THINJ.shift(), b = r.t && tinted(g, mat, [[.25, .012], [.11, .04]]); r.t = !!b; r.f = b ? [g, ...b] : [g, thin(g, .25, .015), thin(g, .11, .04)]; }
@@ -946,6 +950,7 @@ function spawnShopper(z) {
 }
 // obstacles on the course when it leaves the road: walkers, joggers, shoppers, kiosks, delivery bikes on the sidewalk
 let sz = SP;   // where the spawners put things: the far end, or nearer while a ride's opening is laid out (prefill)
+const inRing = (d, v) => ringNear(meetAt(dist, d, Math.max(20, speed), v));   // whoever moves is where the rider meets them, not where they were set out
 const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return TW.active() ? TW.footing(x, dist - z) : CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
@@ -959,12 +964,12 @@ function spawnPathObstacle(dd) {
   if ((t === 'pwalk' || t === 'jogger') && AS.rig) {
     const jog = t === 'jogger', o = off(), toward = sim.rand() < .6;
     const g = ACT.person(jog ? 'jog' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, sz);
-    const face = toward ? 0 : Math.PI; g.rotation.y = face;
-    addDyn({ g, t: 'pwalk', why: jog && !s.pl ? 'jogger' : 'pwalk', v: (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)), x: cx + o, off: o, face, path: 1 });
+    const face = toward ? 0 : Math.PI, v = (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)); g.rotation.y = face; if (inRing(dd, v)) return;
+    addDyn({ g, t: 'pwalk', why: jog && !s.pl ? 'jogger' : 'pwalk', v, x: cx + o, off: o, face, path: 1 });
     return;
   }
-  if (t === 'pbike') { const o = off(); const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(cx + o, y, sz); addDyn({ g, t: 'bike', why: 'pbike', v: -rnd(4, 6), x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
-  if (t === 'robot') { const g = CITY.robot(); if (!g) return; const o = off(), dir = sim.rand() < .5 ? 1 : -1, face = dir > 0 ? 0 : Math.PI; g.position.set(cx + o, y, sz); g.rotation.y = face; addDyn({ g, t: 'robot', v: -dir * rnd(.9, 1.2), x: cx + o, off: o, face, path: 1 }); return; }   // a delivery robot in the middle of the car-free street
+  if (t === 'pbike') { const o = off(), g = ACT.deliveryBike(), v = -rnd(4, 6); g.rotation.y = Math.PI; g.position.set(cx + o, y, sz); if (!inRing(dd, v)) addDyn({ g, t: 'bike', why: 'pbike', v, x: cx + o, off: o, face: Math.PI, path: 1, warned: 0, wtxt: '인도 위 배달 오토바이!' }); return; }
+  if (t === 'robot') { const g = CITY.robot(); if (!g) return; const o = off(), dir = sim.rand() < .5 ? 1 : -1, face = dir > 0 ? 0 : Math.PI, v = -dir * rnd(.9, 1.2); g.position.set(cx + o, y, sz); g.rotation.y = face; if (!inRing(dd, v)) addDyn({ g, t: 'robot', v, x: cx + o, off: o, face, path: 1 }); return; }   // a delivery robot in the middle of the car-free street
   if (t === 'cone' && !spotFree(cx, sz - 10, sz + 6, hw)) return;
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.wasX(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), sz - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
   if (t === 'gorani') { const g = ACT.gorani(); const sd = sim.rand() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, sz); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); g.position.y = deerFoot(g.position.x, sz, y); }
@@ -1045,7 +1050,7 @@ function spawnObstacle() {
 }
 // a gate: two cars side by side in lanes a and a + 1, the cups between them. Through the middle, or round
 function gateAt(z, a) {
-  const l0 = LANES[a], l1 = LANES[a + 1]; let o = null; for (const l of [l0, l1]) { const g = ACT.car({}); g.position.set(l, 0, z); o = addDyn({ g, t: 'car', v: 11, x: l, tx: l, lc: 2, cups: 1 }); }
+  const l0 = LANES[a], l1 = LANES[a + 1]; let o = null; for (const l of [l0, l1]) { const g = ACT.car({}); g.position.set(l, 0, z); o = addDyn({ g, t: 'car', v: 11, x: l, tx: l, lc: 2, cups: 1, gate: 1 }); }
   for (let i = 0; i < 5; i++) { addItem('coffee', (l0 + l1) / 2, .9, z + 5 - i * 1.6); const c = dyn[dyn.length - 1]; c.v = 11; c.hot = 1; } return o;
 }
 const bikeAt = (z, l) => { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(l, 0, z); return addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); };
@@ -1071,7 +1076,7 @@ function spawnItems() {
   if ((!run || run.ev) && !need && sim.rand() < .42) {   // cups beside a car, going along with it: only to be had by passing it close
     const car = dyn.find(o => o.t === 'car' && !o.dead && !o.cups && !o.lc && o.v > 0 && LANES.includes(o.x) && o.g.position.z < Math.min(-90, sz + 260) && o.g.position.z > sz - 40);
     if (car) { const sd = car.x > 0 ? -1 : car.x < 0 ? 1 : sim.rand() < .5 ? 1 : -1, x = car.x + sd * (car.g.userData.w / 2 + .72); car.cups = 1;
-      for (let i = 0; i < 5; i++) { addItem('coffee', x, .9, car.g.position.z + 3 - i * 1.6); const c = dyn[dyn.length - 1]; c.v = car.v; c.hot = 1; } return false; }
+      for (let i = 0; i < 5; i++) { addItem('coffee', x, .9, car.g.position.z + 3 - i * 1.6); const c = dyn[dyn.length - 1]; c.v = car.v; c.hot = 1; c.by = car; c.dx = x - car.x; } return false; }
   }
   if ((!run || run.ev) && !need && dist - rideFrom > 900 && sim.rand() < .2) {
     const a = sim.rand() < .5 ? 0 : 1; if (spotFree(LANES[a], sz - 14, sz + 14, 1.2) && spotFree(LANES[a + 1], sz - 14, sz + 14, 1.2)) { gateAt(sz, a); nextOurs = Math.max(nextOurs, 40); return false; }
@@ -1691,20 +1696,22 @@ const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - R
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
-const RG = createRings({ CO, scene, DIM, warm, spotFree, get dist() { return dist; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
+const RG = createRings({ CO, scene, DIM, warm, spotFree, get dist() { return dist; }, get speed() { return speed; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
 // a customer ahead of an order: at distance D in a place that is clear; sometimes two rings, a safe one at the kerb and one beside a moving car
 function nextHand() {
   if (OR.pair && !hurry && dist > OR.next - 330) {
     const q = RG.car(170, 330, speed, orderOk); if (q) { OR.next = q.D; OR.last = 2; const h = RG.put(q.D, 2, 'safe'); h.car = RG.beside(q); return h; }
     if (dist < OR.next - 190) return null; OR.pair = false;   // no car for it in time: one ring as ever
   }
-  const D = OR.plan(dist, 320, D => orderOk(D) && RG.free(D).length > 0); return D === null ? null : RG.put(D, first && !OR.done ? OR.last = FR.ringPlace(RG.free(D), OR.missed, P.x - P.cx, CO.phw(D)) : OR.place(RG.free(D)), hurry ? 'rush' : undefined);
+  const D = OR.plan(dist, 320, D => orderOk(D) && RG.free(D, 1).length > 0); return D === null ? null : RG.put(D, first && !OR.done ? OR.last = FR.ringPlace(RG.free(D, 1), OR.missed, P.x - P.cx, CO.phw(D)) : OR.place(RG.free(D, 1)), hurry ? 'rush' : undefined);
 }
-// cars that would stand in the ring's lane just when the rider gets there move over in time, blinking; one with no room beside it drives on faster
+// cars that would stand in the ring's lane just when the rider gets there, or before it as they come up to it, move over in time, blinking; one with no
+// room beside it drives on faster, or waits for the rider to pass it. (In a mission only those near the ring do: its traffic is what its medals were timed in)
+const ownRide = () => !run || run.ev, seeRing = (o, v = o.v) => hides({ d: dist - o.g.position.z, D: hand.D, gap: hand.D - dist, v: Math.max(20, speed), cv: v || 0 });
 function clearLane(h, dt) {
-  if (h.judged || !CO.onRoad(h.D)) return;
-  for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz;
-    if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } else if (o.v > 0 && inWay({ d: oD, D: h.D, gap: h.D - dist, v: speed, cv: o.v })) o.v = Math.min(17, o.v + 4 * dt); } }
+  if (h.judged || !CO.onRoad(h.D)) return; const own = ownRide();
+  for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups && !own || o.gate || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz, hid = own && seeRing(o);
+    if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12 || hid && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } else if (o.v > 0 && inWay({ d: oD, D: h.D, gap: h.D - dist, v: speed, cv: o.v })) o.v = Math.min(17, o.v + 4 * dt); else if (hid && o.v > 6 && spotFree(o.x, oz + 7, oz + 20, .8, 'solid')) o.v -= 3 * dt; } }
 }
 // handed over: the battery, the chain banked, a push (kind: 'safe' or 'car' where there were two rings)
 function deliver(gr, x, D, kind) {
@@ -2023,7 +2030,7 @@ function stepIn(dt) {
     if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
     if ((o.t === 'taxi' || o.t === 'car' && !run && !o.cups && (lapInfo(RS.lap).swerve || AC.cut)) && !o.lc && cutIn(-g.position.z, g.userData.len / 2, speed - o.v) && sim.rand() < dt * 2) { // a lane change, blinking first: early enough to be read
-      const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
+      const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2) && !(hand && !hand.judged && ownRide() && Math.abs(l - hand.x) < 1.9 && seeRing(o)));   // never in before a ring
       if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; if (!o.hid) A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
     if (!o.dead && PR.isCar(o)) PR.turnOff(o, dist - g.position.z, -g.position.z, P.x);
@@ -2071,6 +2078,7 @@ function stepIn(dt) {
     }
     if (o.step) asideStep(o, dt);
     if (o.t === 'item') {
+      if (o.by && !o.by.dead && !o.by.off) { o.v = o.by.v; o.x = g.position.x = o.by.g.position.x + o.dx; }   // the cups of a car go where it goes
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
@@ -3024,5 +3032,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
       r.near = dyn.filter(q => !q.dead && DIM[q.t] && q.g.position.z > -70 && q.g.position.z < 12).map(q => [q.t, +(q.g.position.x - P.cx).toFixed(1), +q.g.position.z.toFixed(1), +(q.v || 0).toFixed(1), q.lc || 0, q.go || 0]); }
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
-if (window.__K) Object.assign(window.__K, { tut, MFX, BD, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.defineProperty(window.__K, 'banner', { get: () => banner });   // setZone(): as if a place were just being reached
+if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.defineProperty(window.__K, 'banner', { get: () => banner });   // setZone(): as if a place were just being reached
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)

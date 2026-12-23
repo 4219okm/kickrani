@@ -29,6 +29,8 @@ export const CLEAR = { before: 16, after: 3, side: 1.2 };
 export const clearLine = (cols, d, u) => !cols.some(c => c.d + c.hz > d - CLEAR.before && c.d - c.hz < d + CLEAR.after && Math.abs(c.u - u) < CLEAR.side + c.hx);
 // would a car at d, going cv, be within reach of the ring at D (`gap` metres ahead of the rider, who goes v) just as the rider gets there?
 export const inWay = ({ d, D, gap, v, cv }) => { const at = d + cv * Math.max(0, gap) / Math.max(8, v); return at > D - 12 && at < D + 22; };
+// would that car hide the ring from the rider, or stand in it, over the last 45 metres to it?
+export const hides = ({ d, D, gap, v, cv }) => [45, 25, 5].some(m => { const g = Math.min(gap, m), a = d + cv * (Math.max(0, gap) - Math.max(0, g)) / Math.max(8, v) - (D - g); return a > 2 && a < g + 9; });
 // is d where nothing may be set out because of a ring there? Ds: the rings still to come, all of a run's: what is set out stands 340 m on
 export const RING = { before: 30, after: 14 }, atRing = (d, Ds) => Ds.some(D => d > D - RING.before && d < D + RING.after);
 // where a rider at `from` going v comes up with something now at d that goes ov along the way itself (below 0: towards them)
