@@ -19,3 +19,10 @@ test('판교 lies the right way round behind the rooms: together they turn as fa
   for (const d of [900, 1900, 2300, 4300, 4870, 6958, 7788]) assert.ok(whole(upto(A, d) - upto(B, d)), `at ${d}: ${upto(A, d)} for ${upto(B, d)}`);
 });
 test('gaps are leapt from a ledge', () => { for (const r of ROOMS) for (const [a, b] of r.leaps || []) { assert.ok(b - a >= 8 && b - a <= 60, r.id); assert.ok(r.keys.some(k => k[4] === 'j' && Math.abs(k[0] - a) < .6), `${r.id} ${a} has no ledge`); } });
+
+test('the hours of the lap: they only go on, the light changes in a jump only below ground, elsewhere the sun walks slowly', async () => {
+  const { HOURS, hourAt } = await import('../../js/roomplan.js'); const dark = d => ROOMS.some(r => r.deep && d >= r.d0 + 8 && d <= r.d1 - 8); let was = hourAt(0);
+  assert.ok(Math.abs(hourAt(7788 - 1e-6)[0] - hourAt(0)[0] - 2) < 1e-3 && Math.abs(hourAt(7787.99)[1] - hourAt(0)[1]) < .5, 'the lap closes');
+  for (let d = 4; d < 7788; d += 4) { const h = hourAt(d); assert.ok(h[0] >= was[0] - 1e-9, d); if (!dark(d) && !dark(d - 4)) { assert.ok(h[0] - was[0] < .007, `${d} hour ${h[0] - was[0]}`); assert.ok(Math.abs(h[1] - was[1]) < .5, `${d} sun ${h[1] - was[1]}`); } was = h; }
+  const t = d => hourAt(d)[0] % 1; assert.ok(t(2700) > .54 && t(2880) < .61, 'low sun over the roofs'); assert.ok(t(3300) > .62 && t(3300) < .66, 'sunset in the park'); assert.ok(t(3720) < .1, 'morning at the building site'); assert.ok(t(5500) > .5 && t(5600) < .58, 'the low sun on the glass bridge'); assert.ok(t(6300) > .75 && t(6300) < .93, 'night in the wood'); assert.ok(HOURS.length > 8);
+});

@@ -45,7 +45,7 @@ export function createActs(c) {
   const room = k => {
     const a = ACTS[k], D = c.dist - c.SP, e = D + a.len + 60; if (!c.free(c.dist, e)) return false;
     if (a.road) return every(D - 20, e, (s, d) => CO.onRoad(d));
-    return every(D - 10, e, s => !s.bridge && !s.indoor && !s.mall && s.kind !== 'curb' && s.kind !== 'door');
+    return every(D - 10, e, s => !s.room && !s.bridge && !s.indoor && !s.mall && s.kind !== 'curb' && s.kind !== 'door');
   };
   const LAY = {
     rush: n => c.rush(n),
