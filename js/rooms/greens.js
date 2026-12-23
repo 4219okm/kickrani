@@ -40,7 +40,7 @@ export const steps = (a, b, d) => { const n = Math.max(1, Math.round((b - a) / d
 
 /* ---------- bark: four kinds side by side on one sheet, each wraps round its trunk and repeats up it ---------- */
 const KIND = { pine: 0, oak: 1, birch: 2, cedar: 3 };
-export const bark = () => once('bark', () => {
+export const bark = (stone = 0) => once('bark' + stone, () => {
   const N = 256, H = 512, t = TX.canvasTex(N * 4, H, g => {
     const r = TX.rng(77), cell = (i, f) => { g.save(); g.beginPath(); g.rect(i * N, 0, N, H); g.clip(); g.translate(i * N, 0); f(); g.restore(); }, wrap = (x, y, w, h, f) => { for (const a of [-N, 0, N]) for (const b of [-H, 0, H]) if (x + a > -w && x + a < N + w && y + b > -h && y + b < H + h) { g.save(); g.translate(x + a, y + b); f(); g.restore(); } };
     cell(0, () => {   // red pine: plates like a tortoise's shell, dark cracks between them
@@ -51,11 +51,19 @@ export const bark = () => once('bark', () => {
       g.fillStyle = '#dcd8ce'; g.fillRect(0, 0, N, H); for (let k = 0; k < 90; k++) { const x = r() * N, y = r() * H, w = 30 + r() * 90, h = 4 + r() * 26; wrap(x, y, w, h, () => { g.fillStyle = r() < .5 ? 'rgba(255,252,244,.35)' : 'rgba(150,128,110,.16)'; g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); }); }
       for (let k = 0; k < 150; k++) { const x = r() * N, y = r() * H, w = 5 + r() * r() * 46, h = 1.2 + r() * 2.6; wrap(x, y, w, h, () => { g.fillStyle = `rgba(48,40,36,${.35 + r() * .5})`; g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); }); }
       for (let k = 0; k < 7; k++) { const x = r() * N, y = r() * H, w = 16 + r() * 26, h = 12 + r() * 20; wrap(x, y, w, h * 2, () => { g.fillStyle = '#231e1b'; g.beginPath(); g.moveTo(-w, h * .6); g.quadraticCurveTo(-w * .2, h * .2, 0, -h); g.quadraticCurveTo(w * .2, h * .2, w, h * .6); g.quadraticCurveTo(0, h * .1, -w, h * .6); g.fill(); }); } });
-    cell(3, () => { g.fillStyle = '#4a2f22'; g.fillRect(0, 0, N, H); for (let k = 0; k < 520; k++) { const x = r() * N, y = r() * H, h = 40 + r() * 150, b = (r() - .5) * 14; wrap(x, y, 20, h, () => { g.strokeStyle = `hsla(${14 + r() * 12},${26 + r() * 14}%,${18 + r() * 30}%,.75)`; g.lineWidth = 1 + r() * 3.4; g.beginPath(); g.moveTo(0, -h / 2); g.quadraticCurveTo(b, 0, 0, h / 2); g.stroke(); }); } });
+    if (stone) cell(3, () => {   // (in a room that lights its own stems: weathered stone in place of the cedar)
+      g.fillStyle = '#a39d8f'; g.fillRect(0, 0, N, H); for (let k = 0; k < 160; k++) { const x = r() * N, y = r() * H, w = 10 + r() * 46, h = 8 + r() * 34; wrap(x, y, w, h, () => { g.rotate(r()); g.fillStyle = r() < .5 ? 'rgba(210,204,190,.22)' : 'rgba(70,68,62,.2)'; g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 7); g.fill(); }); }
+      for (let k = 0; k < 1500; k++) { const x = r() * N, y = r() * H, w = .6 + r() * 1.8; wrap(x, y, w, w, () => { g.fillStyle = r() < .5 ? 'rgba(236,230,216,.5)' : 'rgba(44,42,40,.5)'; g.fillRect(-w / 2, -w / 2, w, w); }); } for (let k = 0; k < 26; k++) { const x = r() * N, y = r() * H, w = 6 + r() * 22; wrap(x, y, w, w, () => { g.fillStyle = r() < .6 ? 'rgba(112,128,66,.42)' : 'rgba(206,200,160,.4)'; g.beginPath(); g.ellipse(0, 0, w, w * (.5 + r() * .4), r() * 3, 0, 7); g.fill(); }); } });
+    else cell(3, () => { g.fillStyle = '#4a2f22'; g.fillRect(0, 0, N, H); for (let k = 0; k < 520; k++) { const x = r() * N, y = r() * H, h = 40 + r() * 150, b = (r() - .5) * 14; wrap(x, y, 20, h, () => { g.strokeStyle = `hsla(${14 + r() * 12},${26 + r() * 14}%,${18 + r() * 30}%,.75)`; g.lineWidth = 1 + r() * 3.4; g.beginPath(); g.moveTo(0, -h / 2); g.quadraticCurveTo(b, 0, 0, h / 2); g.stroke(); }); } });
   }, { repeat: 1 });
   t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .95, metalness: 0, envMapIntensity: .5 });
 });
-const barkLit = () => once('barkLit', () => baked(bark().clone(), 'bark'));
+const barkLit = () => once('barkLit', () => baked(bark(1), 'bark'));
+// a flat face in the same mesh (of a room that lights its own things): wood (grain along a-b) or stone, corners a b c d against the clock
+export function slab(P, a, b, c, d, kind = 'stone', col = [1, 1, 1]) {
+  const K = P.own(barkLit()), k = K.p.length / 3, U = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], V = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], l = Math.hypot(...n) || 1, N = n.map(v => v / l), u0 = kind === 'stone' ? .754 : KIND[kind] / 4 + .004, L = Math.hypot(...U), W = Math.min(1, Math.hypot(...V) / 1.4), o = kind === 'stone' ? 0 : (Math.abs(a[0] * 7.3 + a[2] * 3.1) % 1) * (1 - W), v0 = (a[0] * 3.7 + a[2] * 1.9) % 1;
+  for (const [p, i, j] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [d, 0, 1]]) K.vert(...p, ...N, glow(P, col, ...p, N), u0 + .242 * (o + W * j), v0 + i * L / 2.4, 0); K.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+}
 // a stem through the points pts ([x, y, z] in the piece's own frame), rs: how thick it is at each; col: its tone, darker at the foot
 export function trunk(P, pts, rs, kind = 'oak', n = 8, col = [1, 1, 1]) {
   const K = P.own(P.lit ? barkLit() : bark()), k0 = K.p.length / 3, u0 = KIND[kind] / 4 + .004, du = .242; let run = 0; const T = Math.max(1.2, rs[0] * 6.28 * 2);
@@ -74,7 +82,7 @@ export class Crown {
   constructor(P) { this.P = P && P.lit ? P : null; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   // a bunch: its middle, half axes a (across) and b (up along the bunch), which picture, normal, tone
   card(c, a, b, k, n, t) { const o = this.p.length / 3, D = SCAN.data, cols = D ? D.cols : 4, rows = D ? D.rows : 2; if (!D) k = 1; const du = 1 / cols, dv = 1 / rows, u0 = (k % cols) * du, v1 = 1 - Math.floor(k / cols) * dv, e = du * .03;
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(c[0] + a[0] * i + b[0] * j, c[1] + a[1] * i + b[1] * j, c[2] + a[2] * i + b[2] * j); this.n.push(...n); const m = this.p.length, q0 = Array.isArray(t[0]) ? t[j < 0 ? 0 : 1] : t, q = this.P ? glow(this.P, q0, this.p[m - 3], this.p[m - 2], this.p[m - 1], null) : q0; this.c.push(...q); this.u.push(i < 0 ? u0 + e : u0 + du - e, j < 0 ? v1 - dv + e : v1 - e); }
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(c[0] + a[0] * i + b[0] * j, c[1] + a[1] * i + b[1] * j, c[2] + a[2] * i + b[2] * j); this.n.push(...n); const m = this.p.length, q0 = Array.isArray(t[0]) ? t[j < 0 ? 0 : 1] : t, q = this.P ? glow(this.P, q0, this.p[m - 3], this.p[m - 2], this.p[m - 1], null).map((v, i) => v > 1 ? 1 + (v - 1) * (this.soft || 1) : v) : q0; this.c.push(...q); this.u.push(i < 0 ? u0 + e : u0 + du - e, j < 0 ? v1 - dv + e : v1 - e); }
     this.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   mesh(mat, cast = true) { if (!this.i.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; if (mat.userData.depth) m.customDepthMaterial = mat.userData.depth; return m; }
@@ -105,7 +113,7 @@ function pad(P, x, y, z, rx, ry, n, size, tint) { const C = crownOf(P), r = P.r;
 // red pine: a bending stem, orange above, flat cushions of needles high up (the cafe street's sheet of plants)
 export function pine(P, x, y, u, h, o = {}) {
   const r = P.r, z = P.z(u), b = o.bend ?? 1, a = r() * TAU, bx = Math.cos(a) * b, bz = Math.sin(a) * b * .6, pt = t => [x + (o.lean || 0) * t * t + bx * Math.sin(t * 2.6) * .5 * t, y + h * t, z + bz * Math.sin(t * 3 + 1) * .4 * t], R = o.r || h * .021, tint = o.tint || [.62, .82, .6]; const T = [0, .06, .3, .55, .78, 1].map(pt); T[0][1] -= .3;
-  trunk(P, T, [R * 1.45, R * 1.1, R * .92, R * .74, R * .5, R * .14], 'pine', o.sides || 7, [1.1, 1, .95]);
+  trunk(P, T, [R * 1.45, R * 1.1, R * .92, R * .74, R * .5, R * .14], 'pine', o.sides || 7, P.lit ? [.8, .86, .9] : [1.1, 1, .95]);
   const nb = o.pads || 5; for (let i = 0; i < nb; i++) { const t = .66 + .36 * i / (nb - 1 || 1), c = pt(Math.min(1, t)), g = a + i * 2.4 + r(), d = (1.05 - t) * h * .28 * (o.wide || 1) * (.6 + r() * .6), px = c[0] + Math.cos(g) * d, pz = c[2] + Math.sin(g) * d, s = h * .11 * (o.wide || 1) * (.75 + r() * .5); if (i < nb - 1) trunk(P, [[c[0], c[1] - .3, c[2]], [px, c[1] + .2, pz]], [R * .4, .03], 'pine', 4); pad(P, px, c[1] + .1, pz, s * 1.35, s * .5, o.cards || 15, s * .62, tint); }
 }
 // one of the town's own trees (js/city.js draws them all together): a marker. o: s size, type, bg low crown, lm which leaves, hard: its stem can be hit
