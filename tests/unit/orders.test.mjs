@@ -49,9 +49,9 @@ test('nothing solid stands within 1.2 m of the way to a ring, from 16 m before i
 test('a car is in the way of a ring when it would be right there as the rider comes', () => {
   assert.equal(inWay({ d: 400, D: 500, gap: 300, v: 30, cv: 10 }), true); assert.equal(inWay({ d: 470, D: 500, gap: 300, v: 30, cv: 10 }), false, 'long past it'); assert.equal(inWay({ d: 300, D: 500, gap: 300, v: 30, cv: 10 }), false, 'behind it still');
 });
-test('a fall costs 14; the first three of a player\'s first ride 7; a second one within 20 s 22', () => {
+test('a fall costs 14, each one of a player\'s first ride 7; a second one within 20 s 22', () => {
   assert.equal(fallCost({ n: 0, since: 99 }), FALL); assert.equal(fallCost({ n: 1, since: 12 }), 22); assert.equal(fallCost({ n: 1, since: 21 }), FALL); assert.equal(fallCost({ n: 2, since: 4, was: 22 }), FALL, 'the third of a row');
-  assert.equal(fallCost({ first: true, n: 2, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 3, since: 3 }), 22); assert.equal(fallCost({ first: true, n: 3, since: 60 }), FALL);
+  assert.equal(fallCost({ first: true, n: 2, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 3, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 9, since: 60 }), 7);
 });
 test('nothing is set out from 30 m before a ring to 14 m behind it, whichever ring of a run it is', () => {
   for (const [d, v] of [[969, false], [971, true], [1013, true], [1015, false], [1290, true]]) assert.equal(atRing(d, [1000, 1300]), v, String(d)); assert.equal(atRing(1000, []), false);

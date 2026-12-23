@@ -2,15 +2,15 @@
    and a danger, made of what the street has anyway. Each comes once before any comes again, and then there is more of it.
    Which and when is plain numbers (Acts, tests/unit/acts.test.mjs); createActs lays them out with what main.js hands over. */
 import { makeRng } from './rng.js';
-// good: a present (0: a danger); road: only where the way is the road; len: the metres it takes. ko/en: what is said as it comes up
+// good: a present (0: a danger); alive: people or animals, never worth points; road: only where the way is the road; len: the metres it takes. ko/en: what is said as it comes up
 export const ACTS = {
   rush: { good: 1, len: 0, ko: '급한 손님! 시간 안에 두 배', en: 'In a hurry! Double if in time' },
   cups: { good: 1, len: 230, ko: '황금 컵 다섯 개!', en: 'Five golden cups!' },
   gates: { good: 1, road: 1, len: 460, ko: '차 사이로! 틈새 셋', en: 'Between the cars! Three gaps' },
   jump: { good: 1, road: 1, len: 150, ko: '버스를 뛰어넘어요!', en: 'Jump the bus!' },
-  bikes: { good: 0, road: 1, len: 240, ko: '역주행 오토바이 떼!', en: 'Wrong-way bikes!' },
+  bikes: { good: 0, alive: 1, road: 1, len: 240, ko: '역주행 오토바이 떼!', en: 'Wrong-way bikes!' },
   cars: { good: 0, road: 1, len: 360, ko: '차들이 끼어들어요!', en: 'Cars are cutting in!' },
-  deer: { good: 0, road: 1, len: 170, ko: '고라니 가족이 건너요!', en: 'Water deer crossing!' }
+  deer: { good: 0, alive: 1, road: 1, len: 170, ko: '고라니 가족이 건너요!', en: 'Water deer crossing!' }
 };
 // the ground floor of the department store (js/course.js: the hall lies at 565-745 m): where the rows of things stand, and what is in one. Three lines
 // lie side by side (0 1 2), one is clear, and it is always the next one over from the last: a slalom, never a wall
@@ -38,11 +38,13 @@ export class Acts {
 
 /* Lays them out ahead of the rider. c: CO, MFX (js/mfeat.js: golden cups, the bus and its ramp), LANES, SP (the horizon, below 0), dist, speed and
    falls (getters), free(a, b): is the way from a to b left alone by events and the coffee run, bike(z, x), gate(z, a) and deer(z, side), which return
-   the thing set out, rush(level): the next customer is in a hurry, tell(text), good() and bad(): their sounds, safe(level): a danger ridden through without a fall */
+   the thing set out, rush(level): the next customer is in a hurry, tell(text), good() and bad(): their sounds, safe(level): a danger ridden through without a fall,
+   past(): the same where it was people or animals: no points */
 export function createActs(c) {
   const { CO } = c, A = new Acts(), log = []; let cur = null;   // cur: {k, level, a, b: its stretch, end, first, last: the first and the last thing of it, said, falls}
   const every = (a, b, f) => { for (let d = a; d <= b; d += 15) if (!f(CO.segAt(d), d)) return false; return true; };
   const room = k => {
+    if (k === 'rush') return c.free(c.dist, c.dist + 330);   // it is the next customer's: nothing is laid out for it. So it fits between the coffee run and the event after it, and a ride's first surprise comes before 3 km
     const a = ACTS[k], D = c.dist - c.SP, e = D + a.len + 60; if (!c.free(c.dist, e)) return false;
     if (a.road) return every(D - 20, e, (s, d) => CO.onRoad(d));
     return every(D - 10, e, s => !s.bridge && !s.indoor && !s.mall && s.kind !== 'curb' && s.kind !== 'door');
@@ -65,7 +67,7 @@ export function createActs(c) {
         LAY[e.k](e.level, D); if (e.k === 'rush') cur = null; return;
       }
       const a = ACTS[cur.k], f = cur.first, gap = f ? -f.g.position.z : cur.a - c.dist, v = c.speed - (f ? f.v : 0); if (!cur.said && gap < Math.max(10, v) * 4.2) { cur.said = true; cur.falls = c.falls; c.tell(a); a.good ? c.good() : c.bad(); }
-      if (cur.said && (cur.last ? gone(cur.last) : c.dist > cur.end + 25)) { if (!a.good && c.falls === cur.falls) c.safe(cur.level); if (cur.k === 'cups' || cur.k === 'jump') c.MFX.free(null); cur = null; }
+      if (cur.said && (cur.last ? gone(cur.last) : c.dist > cur.end + 25)) { if (!a.good && c.falls === cur.falls) a.alive ? c.past() : c.safe(cur.level); if (cur.k === 'cups' || cur.k === 'jump') c.MFX.free(null); cur = null; }
     },
     stop() { if (cur && (cur.k === 'cups' || cur.k === 'jump')) c.MFX.free(null); cur = null; },   // an event or a mission begins: it has the street to itself
     // is d on its stretch, where the street's own things would be in its way?

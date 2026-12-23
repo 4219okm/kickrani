@@ -11,7 +11,7 @@ const EN = {
   ...UI,
   // missions: the list and the result
   '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
-  '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '아슬': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
+  '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
   '첫 완주!': 'First finish!', '최고 기록!': 'New best!', '가장 높은 메달이에요': 'The highest medal there is', '다시 도전하세요': 'Try again', '앞 임무를 마치면 열려요': 'Finish the one before',
   // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
   '묘기! -2초': 'Trick! -2 s', '황금 컵 -1초': 'Golden cup -1 s', '놓침 · 셔틀이 앞서 가요': 'Missed · the shuttle pulls ahead', '황금 컵 배지': 'Golden cup badge',
@@ -66,7 +66,7 @@ const EN = {
   '라바콘 직격': 'Straight into a traffic cone', '공사 중인 판교 도로.': 'Roadworks, as always.',
   '공사 펜스 충돌': 'Hit a construction fence', '점프했어야 했는데.': 'Should have jumped.',
   '방호벽 충돌': 'Hit a concrete barrier', '콘크리트는 이길 수 없다.': 'Concrete always wins.',
-  '배터리 방전': 'Battery dead', '오늘은 걸어서 출근합니다.': 'Walking to work today.',
+  '배터리가 다 떨어졌어요': 'The battery ran out', '오늘은 걸어서 출근합니다.': 'Walking to work today.',
   '가로수 충돌': 'Hit a street tree', '인도 위 가로수는 피해서 달리세요.': 'Steer around the trees on the sidewalk.',
   '기둥 정면충돌': 'Head-on with a pole', '가로등·신호등 기둥은 움직이지 않는다.': 'Lamp posts do not move.',
   '시설물 충돌': 'Hit street furniture', '벤치·볼라드도 점프로 넘을 수 있어요.': 'Benches and bollards can be jumped.',
@@ -109,7 +109,7 @@ const EN = {
   '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
   '제때 도착! 두 배': 'In time! Double', '놓쳤어요 · 다음 정류장에서 기다려요': 'Missed · waiting at the next stop', '모두 전달하면 메달': 'serve them all for a medal', '다 모으면 메달': 'get them all for a medal', '묘기! +3,000': 'Trick! +3,000',
   '긁힘': 'Scrape', '긁힘 +1초': 'Scrape +1 s', '완벽 -0.5초': 'Perfect -0.5 s', '배터리 끝 · 이 배달까지만!': 'Battery empty · this job is the last!', '아슬아슬!': 'Close call!', '초근접!': 'By a hair!', '틈새 돌파!': 'Threaded the gap!', '새 색': 'New colour', '새 색이 열렸어요': 'New colour', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
-  '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '아슬아슬 전달': 'Just made it', '가운데면 더 많이': 'more in the middle',
+  '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '무사 통과!': 'Safe and sound!', '가운데면 더 많이': 'more in the middle',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
