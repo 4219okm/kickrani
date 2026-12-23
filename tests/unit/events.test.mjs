@@ -78,6 +78,6 @@ test('retry flag: readable by other modules', () => {
 test('notice: the banner line names the job, the road and what to do', () => {
   const d = MISSIONS[0];
   assert.equal(notice(d, '동판교로', 'ko'), '배달 요청 · 노트북 배달 — 동판교로 손님 3명');
-  assert.equal(notice(d, 'Dongpangyo-ro', 'en'), 'Delivery request · Laptop Run — 3 customers on Dongpangyo-ro');
+  assert.equal(notice(d, 'Dongpangyo-ro', 'en'), 'New order · Laptop Run — 3 customers on Dongpangyo-ro');
   assert.match(notice(MISSIONS.find(m => m.id === '1-4'), 'x', 'ko'), /황금 컵 5개/);
 });

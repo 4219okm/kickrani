@@ -16,7 +16,7 @@ export class Lesson {
     if (this.ok > 0) { if ((this.ok -= dt) <= 0) this.go(); return; }
     if (done) { this.step = 3; this.hush = false; return; }
     if (this.step === 1 && this.jumped && !this.t) { this.go(); return; }
-    if (this.step === 2 && !this.t && !ring) return;
+    if (this.step === 2 && !ring) { this.t = 0; return; }   // passed by while it was being spoken of: said again at the next one
     this.t += dt;
     if (this.step === 0 && moved && this.t > .5 || this.step === 1 && this.jumped) { this.ok = OK; return; }
     if (this.t <= SHOW) return;
@@ -27,6 +27,8 @@ export class Lesson {
   // what stands at the top now: 'steer', 'jump', 'ring', 'ok' (done, well done) or null
   get tip() { return this.step > 2 || !this.on ? null : this.ok > 0 ? 'ok' : this.t > 0 ? ['steer', 'jump', 'ring'][this.step] : null; }
   get quiet() { return this.hush; }
+  // the green ring has not been spoken of yet: a customer passed now is no mistake of theirs
+  get early() { return this.step < 2 || this.step === 2 && !this.t; }
   // off a big ramp: the first one of a ride stops the clock for a moment and shows the flick
   ramp() { if (!this.ramps) return false; this.ramps = 0; this.air = 0; return true; }
   // in real time, not the slowed one. air: still up there, trick: a turn has begun
@@ -41,7 +43,7 @@ export const CAUSE = {
   ped: '보행자와 부딪힘', pwalk: '보행자와 부딪힘', walker: '보행자와 부딪힘', waiting: '보행자와 부딪힘', shopper: '보행자와 부딪힘', jogger: '보행자와 부딪힘', cyclist: '자전거와 부딪힘', dog: '강아지 앞에서 넘어짐', robot: '배달 로봇과 부딪힘',
   cone: '고깔에 부딪힘', fence: '펜스에 부딪힘', jersey: '방호벽에 부딪힘', tree: '나무에 부딪힘', pole: '기둥에 부딪힘', furn: '벤치에 부딪힘', kiosk: '안내기에 부딪힘', planter: '화분에 부딪힘', terrace: '테이블에 부딪힘', charger: '충전기에 부딪힘', water: '물에 빠짐'
 };
-export const fallLine = (why, mission, cost) => `${CAUSE[why] || '넘어짐'} · ${mission ? '+3초' : '배터리 -' + cost}`;
+export const fallLine = (why, mission, cost) => [CAUSE[why] || '넘어짐', mission ? '+3초' : cost ? '배터리 -' + cost : ''].filter(Boolean).join(' · ');
 
 // a mission's end: what was reached, and the next medal up with the seconds missing. first: never finished before
 const TIER = ['bronze', 'silver', 'gold', 'dev'];

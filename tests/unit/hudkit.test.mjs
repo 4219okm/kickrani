@@ -10,11 +10,15 @@ test('one prompt at a time, each at most four seconds', () => {
 });
 test('what is asked for ends the prompt and is praised for a moment', () => {
   const l = new Lesson(); l.begin(1); ride(l, 1); assert.equal(l.tip, 'steer'); l.tick(1 / 60, { moved: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, 'jump'); l.tick(1 / 60, { jumped: true }); assert.equal(l.tip, 'ok'); ride(l, 1); assert.equal(l.tip, null, 'the ring is not near yet');
-  l.tick(1 / 60, { ring: true }); assert.equal(l.tip, 'ring');
+  l.tick(1 / 60, { ring: true }); assert.equal(l.tip, 'ring'); l.tick(1 / 60, {}); assert.equal(l.tip, null, 'passed by'); ride(l, 1, { ring: true }); assert.equal(l.tip, 'ring', 'and said again at the next one');
 });
 test('no warning talks over a first ride until the jump is done; one who never jumps is not left without warnings for good', () => {
   const l = new Lesson(); l.begin(1); assert.ok(l.quiet); ride(l, 1); l.tick(1 / 60, { moved: true }); ride(l, 1); assert.ok(l.quiet); l.tick(1 / 60, { jumped: true }); assert.equal(l.quiet, false);
   const m = new Lesson(); m.begin(1); ride(m, 40); assert.equal(m.quiet, false); const o = new Lesson(); o.begin(3); assert.equal(o.quiet, false); assert.equal(o.tip, null);
+});
+test('a customer passed before the ring was spoken of is no mistake', () => {
+  const l = new Lesson(); l.begin(1); assert.ok(l.early); ride(l, 1); l.tick(1 / 60, { moved: true }); ride(l, 1); l.tick(1 / 60, { jumped: true }); ride(l, 1); assert.ok(l.early, 'no ring near yet'); l.tick(1 / 60, { ring: true }); assert.equal(l.early, false);
+  const o = new Lesson(); o.begin(3); assert.equal(o.early, false);
 });
 test('a jump made before it is asked for counts', () => { const l = new Lesson(); l.begin(1); l.tick(1 / 60, { jumped: true }); assert.equal(l.quiet, false); ride(l, 1, { moved: true }); ride(l, 2); assert.notEqual(l.tip, 'jump'); });
 test('the first big ramp of the first two rides slows time to .4 for .8 s and shows the flick; not the second ramp, not the third ride', () => {
@@ -24,7 +28,7 @@ test('the first big ramp of the first two rides slows time to .4 for .8 s and sh
 test('the flick goes once the trick has begun, or the wheels are down', () => { for (const [air, trick] of [[true, true], [false, false]]) { const l = new Lesson(); l.begin(1); l.ramp(); l.real(.1, true); l.real(1 / 60, air, trick); assert.equal(l.slow, 1); assert.equal(l.flick, 0); } });
 
 test('a fall is named by its cause, with what it cost', () => {
-  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
+  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', false, 0), '자동차와 부딪힘'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
   for (const k in CAUSE) assert.ok(CAUSE[k].length <= 14, CAUSE[k]);
 });
 test('the result says what was reached and how far the next medal is, never "no medal, new best"', () => {

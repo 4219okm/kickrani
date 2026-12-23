@@ -56,17 +56,17 @@ export function notice(m, road, lang) {
   const en = lang === 'en', n = m.handoffs.length, nm = m.name[lang] || m.name.ko;
   const what = n ? (en ? `${n} customer${n > 1 ? 's' : ''} on ${road}` : `${road} 손님 ${n}명`)
     : m.cups ? (en ? `${m.cups.at.length} golden cups on ${road}` : `${road} 황금 컵 ${m.cups.at.length}개`)
-    : m.shuttle ? (en ? `catch the shuttle on ${road}` : `${road} 셔틀 따라잡기`) : road;
-  return `${en ? 'Delivery request' : '배달 요청'} · ${nm} — ${what}`;
+    : m.shuttle ? (en ? `catch it on ${road}` : `${road} 셔틀 따라잡기`) : road;
+  return `${en ? 'New order' : '배달 요청'} · ${nm} — ${what}`;
 }
 const MED = { dev: ['개발자 메달', 'Developer medal'], gold: ['금메달', 'Gold'], silver: ['은메달', 'Silver'], bronze: ['동메달', 'Bronze'] };
-const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'not enough golden cups'], served: ['손님을 놓쳤어요', 'a customer was left out'], photo: ['고라니 사진이 없어요', 'no photo of the deer'] };
-// the result strip's line
+const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'too few golden cups'], served: ['손님을 놓쳤어요', 'missed a customer'], photo: ['고라니 사진이 없어요', 'no photo of the deer'] };
+// the result strip's line, short enough for a phone: the prize, or else that it is a best
 export function stripText(m, res, lang) {
   const en = lang === 'en', k = en ? 1 : 0, nm = m.name[lang] || m.name.ko;
   if (res.failed) return `${nm} · ${en ? 'Failed' : '실패'} · ${(FAIL[res.failed] || FAIL.clock)[k]}`;
   const t = en ? `${res.time.toFixed(1)} s` : `${res.time.toFixed(1)}초`;
-  return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal yet' : '메달은 다음에'}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : ''}${res.newBest ? en ? ' · New best' : ' · 최고 기록' : ''}`;
+  return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal yet' : '메달은 다음에'}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : res.newBest ? en ? ' · New best' : ' · 최고 기록' : ''}`;
 }
 
 /* The ride's events. ctx: list, rec(id) -> {best, medal}, loop, dist (getter), road(d) -> the road's name there, lang,
