@@ -8,6 +8,8 @@ import * as BEND from '../bend.js';
 import * as TX from '../tex.js';
 import { GROUND, noiseTex } from '../gfx.js';
 import { KIT } from '../promenade.js';
+import * as ACT from '../actors.js';
+import { thin } from '../thin.js';
 const { G, W, HC, hex, mul, LAMP, GLOW, CLOTH, PANE } = KIT;
 
 /* ---------- materials ---------- */
@@ -16,15 +18,15 @@ const swap = (m, key, f) => { m.onBeforeCompile = f; m.customProgramCacheKey = (
 // marks what a material draws as a mirror, k of a full one: the film pass lays the picture above it into it (js/gfx.js, alpha 1 .. 1.19)
 const mirrorOut = k => `#include <dithering_fragment>\n\t#ifdef OPAQUE\n\tgl_FragColor.a = 1. + .19 * ${k};\n\t#endif`;
 export const mat = {
-  // big slabs of polished stone, 4.8 m a tile. kind: pale, dark, warm
+  // big slabs of polished stone, 4.8 m a tile. kind: pale, dark, warm (indoors); street: brown and duller, for out of doors, where the whole sky lies in it; wet: small and rough, water standing on it
   floor: kind => once('floor' + kind, () => {
-    const base = { pale: [196, 193, 186], dark: [74, 77, 82], warm: [176, 160, 138], wet: [104, 98, 90] }[kind], r = TX.rng(41 + kind.length * 7), nx = kind === 'wet' ? 8 : 4, ny = kind === 'wet' ? 16 : 8;
+    const base = { pale: [196, 193, 186], dark: [74, 77, 82], warm: [176, 160, 138], street: [134, 100, 72], wet: [74, 66, 58] }[kind], r = TX.rng(41 + kind.length * 7), nx = kind === 'wet' ? 8 : 4, ny = kind === 'wet' ? 16 : 8;
     const map = TX.canvasTex(768, 768, (g, w, h) => { const j = kind === 'wet' ? 4 : 2; g.fillStyle = `rgb(${base.map(v => v * .55 | 0)})`; g.fillRect(0, 0, w, h);
       for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const t = .9 + r() * .16, W2 = w / nx, H2 = h / ny, o = y % 2 ? W2 / 2 : 0; for (const q of x === nx - 1 && o ? [0, -nx] : [0]) { g.fillStyle = `rgb(${base.map(v => Math.min(255, v * t) | 0)})`; g.fillRect((x + q) * W2 + o + j / 2, y * H2 + j / 2, W2 - j, H2 - j); } }
       for (let i = 0; i < 9000; i++) { const a = r(), s = 1 + r() * 2; g.fillStyle = a < .5 ? `rgba(30,28,26,${r() * .16})` : `rgba(255,252,246,${r() * .16})`; g.fillRect(r() * w, r() * h, s, s); }
       if (kind !== 'wet') for (let i = 0; i < 26; i++) { g.strokeStyle = r() < .5 ? `rgba(255,255,255,${.05 + r() * .12})` : `rgba(60,56,50,${.05 + r() * .12})`; g.lineWidth = .6 + r() * 2.4; let x = r() * w, y = r() * h, a = r() * 6.28; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += (r() - .5) * .9; x += Math.cos(a) * 34; y += Math.sin(a) * 34; g.lineTo(x, y); } g.stroke(); } }, { repeat: 1 });
-    map.repeat.set(1 / 4.8, 1 / 4.8); const wet = kind === 'wet', m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: wet ? .24 : .2, metalness: 0, envMapIntensity: wet ? .85 : .6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N = noise();
-    return swap(m, 'floor' + (wet ? 'w' : ''), sh => { sh.uniforms.tGNoise = N; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tGNoise;').replace('#include <dithering_fragment>', wet ? `#include <dithering_fragment>\n\t#ifdef OPAQUE\n\t{ float pd = texture2D( tGNoise, vMapUv * .37 ).r * .6 + texture2D( tGNoise, vMapUv * 1.3 ).g * .4; gl_FragColor.a = 1. + .19 * ( .5 + .5 * smoothstep( .42, .58, pd ) ); }\n\t#endif` : mirrorOut('.86')); });
+    map.repeat.set(1 / 4.8, 1 / 4.8); const wet = kind === 'wet', m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: wet ? .24 : kind === 'street' ? .34 : .2, metalness: 0, envMapIntensity: wet ? .6 : kind === 'street' ? .35 : .6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N = noise();
+    return swap(m, 'floor' + (wet ? 'w' : kind === 'street' ? 's' : ''), sh => { sh.uniforms.tGNoise = N; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tGNoise;').replace('#include <dithering_fragment>', wet ? `#include <dithering_fragment>\n\t#ifdef OPAQUE\n\t{ float pd = texture2D( tGNoise, vMapUv * .37 ).r * .6 + texture2D( tGNoise, vMapUv * 1.3 ).g * .4; gl_FragColor.a = 1. + .19 * ( .3 + .55 * smoothstep( .42, .58, pd ) ); }\n\t#endif` : mirrorOut(kind === 'street' ? '.42' : '.86')); });
   }),
   // still water in a basin: black, a mirror, ripples running over it
   pool: () => once('pool', () => swap(new THREE.MeshStandardMaterial({ color: 0x0c1a1c, roughness: .06, metalness: .1, envMapIntensity: 1.3 }), 'pool', sh => { sh.uniforms.uT = CITY.C.wind; sh.uniforms.tGNoise = noise();
@@ -54,6 +56,10 @@ export const mat = {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSc = uv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc; uniform sampler2D tGNoise; uniform float uT, uDay; uniform vec3 uHaze;').replace('#include <opaque_fragment>', `{ float y = vSc.y + uT * 5.5, e = 1. - abs( vSc.x * 2. - 1. ), n = texture2D( tGNoise, vec2( vSc.x * .16 + vColor.g * 3., y * .19 ) ).r, m = texture2D( tGNoise, vec2( vSc.x * .7, y * .62 + vColor.g ) ).g;
 	float a = smoothstep( .1, .75, e ) * smoothstep( .3, .62, n * .55 + m * .6 ) * vColor.r; outgoingLight = ( uHaze * .8 + vec3( .5, .52, .54 ) * uDay + vec3( .3, .24, .16 ) ) * ( .7 + .6 * m ); diffuseColor.a = a * .82; }\n\t#include <opaque_fragment>`); })),
+  // a sheet of water running down a wall: fine threads of it over a wet dark stone. uv in metres
+  fall: () => once('fall', () => swap(new THREE.MeshStandardMaterial({ color: 0x2b302f, roughness: .12, metalness: .1, envMapIntensity: 1.2 }), 'fall', sh => { sh.uniforms.uT = CITY.C.wind; sh.uniforms.tGNoise = noise(); sh.uniforms.uDay = FC.uniforms.uDay; sh.uniforms.uHaze = FC.uniforms.uHaze;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSc = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSc; uniform sampler2D tGNoise; uniform float uT, uDay; uniform vec3 uHaze;').replace('#include <emissivemap_fragment>', `{ float n = texture2D( tGNoise, vec2( vSc.x * .9, vSc.y * .05 - uT * .22 ) ).r, m = texture2D( tGNoise, vec2( vSc.x * 2.6, vSc.y * .11 - uT * .5 ) ).g, k = smoothstep( .42, .75, n * .6 + m * .5 ); totalEmissiveRadiance += ( uHaze * .55 + vec3( .16, .17, .17 ) * uDay + vec3( .12, .09, .05 ) ) * ( .12 + .88 * k ); }`); })),
   // the mist over it: soft and round
   mist: () => once('mist', () => { const m = new THREE.MeshBasicMaterial({ map: TX.radial('rgba(255,255,255,.5)', 'rgba(255,255,255,0)', 128), transparent: true, depthWrite: false, opacity: .3 }); return m; }),
   sign: () => once('sign', () => { const t = TX.canvasTex(1024, 1024, (g, w) => SIGNS.forEach(([ko, en, bg, fg], i) => { const x = i % 2 * w / 2, y = Math.floor(i / 2) * w / 8, W2 = w / 2, H2 = w / 8; g.fillStyle = bg; g.fillRect(x, y, W2, H2); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -101,6 +107,10 @@ export function bed(P, x0, x1, u0, u1, y, h, what = 'mix', o = {}) {
 }
 // climbers and hanging green: loose leaves in an ellipsoid, no dark middle to them
 export function vine(P, x, y, z, rx, ry, rz, n, cell = 7, size = .3, tint = [1, 1.1, .8]) { const r = P.r, U = () => { const a = r() * 6.2832, b = r() * 2 - 1, c = Math.sqrt(1 - b * b); return [c * Math.cos(a), b, c * Math.sin(a)]; }; for (let i = 0; i < n; i++) { const o = U(), k = Math.cbrt(r()), C = [x + o[0] * rx * k, y + o[1] * ry * k, z + o[2] * rz * k], e = U(), f = U(), d = e[0] * f[0] + e[1] * f[1] + e[2] * f[2], g = f.map((v, j) => v - d * e[j]), l = Math.hypot(...g) || 1, s = size * (.7 + r() * .6) / 2, t = .72 + r() * .5, c = tint.map(v => v * t), m = Math.hypot(o[0], o[1] + .9, o[2]) || 1, nr = [o[0] / m, (o[1] + .9) / m, o[2] / m]; P.L.card(C, e.map(v => v * s), g.map(v => v / l * s), cell, () => c, () => nr); } }
+// people who sit: [x, height of what they sit on, u, which way they look (0: towards those who come), which of them]
+const SITS = ['casual_f', 'office_m', 'casual_m', 'office_f']; export function sitters(P, list) { const by = {}; for (const q of list) (by[q[4] % (P.mob ? 2 : 4)] ??= []).push(q); const o = new THREE.Object3D(); for (const k in by) { const p = ACT.seated(SITS[k], +k) || ACT.seated('casual_f', +k); if (!p) continue; const m = new THREE.InstancedMesh(thin(p.geo, P.mob ? .16 : .4, .04), p.mat, by[k].length); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y - .46, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.frustumCulled = false; P.stand(m, 0, 0, 0); } }
+// little flags on a string from a to b ([x, y, u])
+export function flags(P, a, b, sag, cols, n = 14) { P.cable(a, b, sag, .01, HC.black, 8); const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), P.z(a[2] + (b[2] - a[2]) * t)]; for (let i = 0; i < n; i++) { const p = at((i + .14) / n), q = at((i + .86) / n), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - .42, (p[2] + q[2]) / 2 + .05], c = cols[i % cols.length]; P.D.quad(p, m, m, q, CLOTH, c); P.D.quad(q, m, m, p, CLOTH, c); } }
 // a hedge clipped square along the way
 export function hedge(P, x0, x1, u0, u1, y, h, tint = [.9, 1, .85]) { const { L, H } = P, r = P.r, cx = (x0 + x1) / 2, hw = (x1 - x0) / 2; for (let u = u0; u < u1 - .1; u += 1.1) { const v = Math.min(u1, u + 1.1), m = (u + v) / 2; H.box(x0 + .1, x1 - .1, y, y + h * .86, P.z(v), P.z(u), W.PLAIN, hex('#26351f'), 'FBRLT'); L.dome(cx, y + h * .35, P.z(m), hw * 1.12, h * .68, .78, 15, 1, .4, r, { seg: 5, ring: 2, base: -.7, free: 1, tint }); } }
 // a person's seat for two or three: timber on steel legs, along the way
