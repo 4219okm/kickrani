@@ -100,3 +100,23 @@ function lot(side, a, b, real, last, lots) {
   const names = NAMES[kind], name = kind === 'shops' ? null : kind === 'flats' ? null : r() < .8 ? names[Math.floor(r() * names.length)] : null;
   return { side, d0: a, d1: b, u: front, kind, look, coat: COATS[kind][coat], seed, name, parts, yard, path: dp, hedge: hedge.filter(q => q[2] - q[1] > 2.5), trees, wood };
 }
+
+/* ---------- the parks ---------- */
+// where a park's path runs (metres out): a slow meander; the parks are laid out in beds of about 55 m: { side, d0, d1, seed, benches: [[u, d]], bushes: [[u, d, size]], trees, hut }
+export const pathAt = (side, d) => EDGE[side] + 9.5 + 3.6 * Math.sin(d / 21 + side) + 1.3 * Math.sin(d / 8.7);
+export function parks(junctions = JUNCTIONS) {
+  const out = [];
+  for (const p of PARKS) {
+    let cuts = [[p.d0, p.d1]]; for (const j of junctions) cuts = cuts.flatMap(([a, b]) => j.d - 13 >= b || j.d + 13 <= a ? [[a, b]] : [[a, j.d - 13], [j.d + 13, b]].filter(q => q[1] - q[0] > 12));
+    for (const [a, b] of cuts) { const n = Math.max(1, Math.round((b - a) / 55)), w = (b - a) / n;
+      for (let i = 0; i < n; i++) {
+        const d0 = a + w * i, d1 = d0 + w, seed = Math.round(d0) * 2 + (p.side > 0 ? 1 : 0) + 50000, r = dice(seed), e = EDGE[p.side], trees = [], bushes = [], benches = [];
+        // trees stand in groups of three to six, with lawn between them; none on the path
+        for (let g = 0, m = 2 + Math.round(w / 26); g < m; g++) { const cu = g % 2 ? e + 34 + r() * 20 : e + 17 + r() * 9, cd = d0 + 4 + (w - 8) * (g + .2 + r() * .6) / m; for (let k = 0, q = 3 + Math.floor(r() * 4); k < q; k++) { const t = k * 2.4 + r(), R = k ? 3 + r() * 3.5 : 0, d = Math.min(d1 - .5, Math.max(d0 + .5, cd + Math.cos(t) * R)); trees.push([Math.max(pathAt(p.side, d) + 3, cu + Math.sin(t) * R), d, .95 + r() * .4]); }
+          for (let k = 0; k < 3; k++) { const d = cd + (r() - .5) * 9; bushes.push([Math.max(pathAt(p.side, d) + 2.6, cu - 5 - r() * 3), d, .6 + r() * .6]); } }
+        for (let d = d0 + 8 + r() * 6; d < d1 - 4; d += 17 + r() * 8) benches.push([pathAt(p.side, d) + 2, d]);
+        out.push({ side: p.side, d0, d1, seed, trees, bushes, benches, hut: i === Math.floor(n / 2) ? [e + 27 + r() * 3, d0 + w * .5] : null });
+      } }
+  }
+  return out.sort((p, q) => p.d0 - q.d0);
+}

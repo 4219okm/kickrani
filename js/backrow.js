@@ -8,12 +8,12 @@ import * as CITY from './city.js';
 import * as FC from './facade.js';
 import * as BP from './backplan.js';
 
-let MOB = false, M = null, LOTS = [], CARS = null; const hsh = BP.hsh;
+let MOB = false, M = null, LOTS = [], GREEN = []; const hsh = BP.hsh;
 export const lots = () => LOTS;
 
 /* ---------- the sheet of words: white letters on nothing, a cell of 256 x 64 each ---------- */
 const TRADES = ['약국', '치과', '수학학원', '영어학원', '분식', '김밥', '부동산', '세탁소', '피아노', '태권도', '편의점', '안경', '문구점', '빵집', '커피', '미용실', '내과', '소아과', '꽃집', '국수', '치킨', '미술학원', '필라테스', '한의원', '반찬', '동물병원', '독서실', '공방'];
-const PLAIN = ['A동', 'B동', 'C동', 'D동', '연구동 A', '연구동 B', '연구동 C', '실험동', '업무동', '본관', '별관', '주차장 입구', '어린이집', '작은도서관', '체육관', '경로당'], WORDS = [...TRADES, ...PLAIN], ROWS = Math.ceil(WORDS.length / 4);
+const PLAIN = ['A동', 'B동', 'C동', 'D동', '연구동 A', '연구동 B', '연구동 C', '실험동', '업무동', '본관', '별관', '주차장 입구', '어린이집', '작은도서관', '체육관', '경로당', '근린공원', '산책로'], WORDS = [...TRADES, ...PLAIN], ROWS = Math.ceil(WORDS.length / 4);
 function sheet() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = ROWS * 64; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   WORDS.forEach((t, i) => { g.font = `900 ${t.length > 5 ? 40 : 48}px "Noto Sans KR",sans-serif`; g.fillText(t, (i % 4) * 256 + 128, (i >> 2) * 64 + 34, 236); });
@@ -135,8 +135,21 @@ function build(l) {
   if (l.wood) { b.tint('#5d7a3a').as('wood', 0, 0, sd0); const n = Math.ceil((l.d1 - l.d0) / 11), P = [[66, 0], [74, 7], [86, 12], [104, 15]]; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = l.d0 + (l.d1 - l.d0) * i / n, c = l.d0 + (l.d1 - l.d0) * (i + 1) / n, [u0, y0] = P[k], [u1, y1] = P[k + 1], nl = Math.hypot(u1 - u0, y1 - y0), nn = [-s * (y1 - y0) / nl, (u1 - u0) / nl, 0], uv = [a, u0, c, u0, c, u1, a, u1], q = [[X(u0), y0, Z(a)], [X(u0), y0, Z(c)], [X(u1), y1, Z(c)], [X(u1), y1, Z(a)]]; s > 0 ? b.quad(q[0], q[3], q[2], q[1], nn, [a, u0, a, u1, c, u1, c, u0]) : b.quad(...q, nn, uv); } }
   return b;
 }
+// a bed of a park: the path, benches beside it, clipped bushes, a shelter of timber posts under a slatted roof
+function buildPark(l) {
+  const b = new Row(), s = l.side, X = u => s * u, Z = d => l.d0 - d, block = (u0, u1, y0, y1, d0, d1, kind) => b.block(Math.min(X(u0), X(u1)), Math.max(X(u0), X(u1)), y0, y1, Z(d1), Z(d0), kind), n = Math.ceil((l.d1 - l.d0) / 4), at = d => BP.pathAt(s, d);
+  b.tint('#b08d6a').as('path'); for (let i = 0; i < n; i++) { const d = l.d0 + (l.d1 - l.d0) * i / n, e = l.d0 + (l.d1 - l.d0) * (i + 1) / n, P = (o, q) => [X(at(q) + o), .06, Z(q)], q = [P(-1.3, d), P(-1.3, e), P(1.3, e), P(1.3, d)], uv = [d, 0, e, 0, e, 2.6, d, 2.6]; s > 0 ? b.quad(q[0], q[3], q[2], q[1], [0, 1, 0], [d, 0, d, 2.6, e, 2.6, e, 0]) : b.quad(...q, [0, 1, 0], uv); }
+  { const d = (l.d0 + l.d1) / 2; b.tint('#a9a49a'); b.ground(Math.min(X(BP.EDGE[s]), X(at(d))), Math.max(X(BP.EDGE[s]), X(at(d))), Z(d + 1.2), Z(d - 1.2), .055, 'pave', .4); }   // in from the pavement
+  for (const [u, d] of l.benches) { b.tint('#8a6242'); block(u - .22, u + .22, .42, .48, d - .85, d + .85); block(u + .2, u + .26, .55, .9, d - .85, d + .85); b.tint('#3f4448'); for (const e of [-.65, .65]) block(u - .2, u + .2, 0, .42, d + e - .04, d + e + .04); }
+  b.tint('#6d8a4a'); for (const [u, d, k] of l.bushes) dome(b, X(u), Z(d), 1.5 * k, 1.15 * k);
+  if (l.hut) { const [u, d] = l.hut; b.tint('#a39e94'); b.ground(Math.min(X(u - 3), X(u + 3)), Math.max(X(u - 3), X(u + 3)), Z(d + 4), Z(d - 4), .08, 'pave', .2); b.tint('#6f4c33'); for (const a of [-2.4, 2.4]) for (const c of [-3.2, 0, 3.2]) block(u + a - .09, u + a + .09, 0, 2.7, d + c - .09, d + c + .09); for (const a of [-2.4, 2.4]) block(u + a - .08, u + a + .08, 2.7, 2.95, d - 3.7, d + 3.7); b.tint('#8a6242'); for (let c = -3.5; c <= 3.5; c += .7) block(u - 2.9, u + 2.9, 2.95, 3.07, d + c - .06, d + c + .06); block(u - .6, u + .6, .45, .52, d - 2, d + 2); block(u - .5, u + .5, 0, .45, d - 1.8, d - 1.6); block(u - .5, u + .5, 0, .45, d + 1.6, d + 1.8); }
+  return b;
+}
+function dome(b, x, z, r, h) { b.as('hedge', 1, h, 0); const N = 7, R = [[1, 0], [.94, .5], [.6, .88], [0, 1]], P = (k, i) => { const a = i / N * 6.283; return [x + Math.cos(a) * r * R[k][0], h * R[k][1], z + Math.sin(a) * r * R[k][0]]; }; for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) { const a = (i + .5) / N * 6.283, up = [.2, .6, 1][k], l = Math.hypot(1, up), u0 = i / N * 6.283 * r, u1 = (i + 1) / N * 6.283 * r; b.quad(P(k, i + 1), P(k, i), P(k + 1, i), P(k + 1, i + 1), [Math.cos(a) / l, up / l, Math.sin(a) / l], [u1, h * R[k][1], u0, h * R[k][1], u0, h * R[k + 1][1], u1, h * R[k + 1][1]]); } }
 const own = (b, span) => { const g = new THREE.Group(); g.userData.own = 1; g.userData.baked = 1; g.userData.span = span; g.userData.back = 1; const m = b.mesh(M, false, true); m.userData.keep = 1; g.add(m); return g; };
 const tree = (x, sz, seed, y = 0) => { const t = CITY.tree(x, sz, [0, 1, 3][Math.floor(hsh(seed) * 3)], true, false); t.position.y = y; t.userData.back = 1; return t; };
+// somebody who sits there (js/promenade.js gives the figures); y: how high the ground is
+export function sitter(x, d, turn, seed, y = 0, far = MOB ? 55 : 110) { const o = new THREE.Object3D(), z = (hsh(seed) - .5) * .8; o.position.set(x, y, 0); o.userData.prop = { k: 'pmSit' + Math.floor(hsh(seed * 3 + 1) * (MOB ? 2 : 4)), items: [[0, 0, z, turn]], c: [0, 1, z], r: 1, far }; return o; }
 function lotPiece(l) {
   return { d: l.d0, make: () => ({ g: own(build(l), l.d1 - l.d0), d0: l.d0, extra: l.trees.map(([u, d, sz], i) => [tree(l.side * u, sz, l.seed * 31 + i, u > 67 && l.wood ? (u - 66) * .8 : 0), l.d0 - d]) }) };
 }
@@ -144,11 +157,13 @@ function lotPiece(l) {
 /* what main.js asks for. real: its buildings (REAL) as they will stand; returns the pieces of the way. park: a hook of js/roads.js for parked cars */
 export function init({ mob, real }) {
   MOB = mob; M = material(); LOTS = BP.plan(real.map(r => ({ side: r.side, t: r.t, d0: r.d - r.half, d1: r.d + r.half, near: r.near, far: 2 * Math.abs(r.x) - r.near })));
-  return LOTS.map(lotPiece);
+  GREEN = BP.parks(); return [...LOTS.map(lotPiece), ...GREEN.map(l => ({ d: l.d0, make: () => ({ g: own(buildPark(l), l.d1 - l.d0), d0: l.d0, extra: [...l.trees.map(([u, d, sz], i) => [tree(l.side * u, sz, l.seed * 31 + i), l.d0 - d]), ...l.benches.filter((_, i) => hsh(l.seed + i * 7) < .6).map(([u, d], i) => [sitter(l.side * (u - .02), d, -l.side * Math.PI / 2, l.seed + i), l.d0 - d])] }) }))];
 }
+// the parks beside this place (d) of the way: { side, x: where its path runs } (js/crowd.js sets people there)
+export const greens = d => { const w = CO.wrap(d), o = []; for (const l of GREEN) if (w >= l.d0 && w < l.d1) o.push({ side: l.side, x: l.side * BP.pathAt(l.side, w) }); return o; };
 export const cars = () => LOTS.filter(l => l.yard && l.yard.cars.length).map(l => ({ d: (l.d0 + l.d1) / 2, cars: l.yard.cars.map(([k, u, d, turn]) => [k, l.side * u, d, turn]) }));
 // may a tree of the street stand here (x, d)? not among the parked cars nor on a path (js/main.js sceneryAt)
-export const free = (x, d) => { const w = CO.wrap(d), s = x > 0 ? 1 : -1, u = Math.abs(x); return !LOTS.some(l => l.side === s && w > l.d0 && w < l.d1 && (Math.abs(w - l.path) < 2.4 || l.yard && u > l.yard.u0 - 1 && w > l.yard.d0 - 1 && w < l.yard.d1 + 1)); };
+export const free = (x, d) => { const w = CO.wrap(d), s = x > 0 ? 1 : -1, u = Math.abs(x); return !LOTS.some(l => l.side === s && w > l.d0 && w < l.d1 && (Math.abs(w - l.path) < 2.4 || l.yard && u > l.yard.u0 - 1 && w > l.yard.d0 - 1 && w < l.yard.d1 + 1)) && !GREEN.some(l => l.side === s && w >= l.d0 && w < l.d1 && Math.abs(u - BP.pathAt(s, w)) < 2.2); };
 // the plots' hard ground, for the verge plants (js/main.js floraAt)
-export const hard = () => LOTS.flatMap(l => [{ side: l.side, d: l.path, half: 1.5, near: BP.EDGE[l.side], b: [], rot: 1 }, ...(l.yard ? [{ side: l.side, d: (l.yard.d0 + l.yard.d1) / 2, half: (l.yard.d1 - l.yard.d0) / 2, near: l.yard.u0 - 1.4, b: [], rot: 1 }] : [])]);
+export const hard = () => LOTS.flatMap(l => [{ side: l.side, d: l.path, half: 1.5, near: BP.EDGE[l.side], b: [], rot: 1 }, ...(l.yard ? [{ side: l.side, d: (l.yard.d0 + l.yard.d1) / 2, half: (l.yard.d1 - l.yard.d0) / 2, near: l.yard.u0 - 1.4, b: [], rot: 1 }] : [])]).concat(GREEN.flatMap(l => { const o = []; for (let d = l.d0; d < l.d1; d += 8) o.push({ side: l.side, d: d + 4, half: 4, near: BP.pathAt(l.side, d + 4) - 2, b: [], rot: 1 }); return o; }));
 export const materialOf = () => M;

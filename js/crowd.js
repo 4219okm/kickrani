@@ -77,6 +77,7 @@ function people(i, env) {
   for (const e of [1, -1]) { if (CO.blocked(e, d) || CO.riding(e, d) || CO.blocked(e, d + 16) || CO.blocked(e, d - 16)) continue;
     for (let q = 0; q < 2; q++) if (r() < n * day * (MOB ? .42 : .55)) walk(e > 0 ? (r() < .4 ? 6.2 + r() * .6 : 8.05 + r() * .4) : -17.2 + r() * 2.1, kd === 'park' || kd === 'stream' ? 'jew' : 'wwwe', .16);
     if (e > 0 && r() < .12 * n * day) group(8.2, .16, 2); }
+  if (env.greens) for (const g of env.greens(d)) { if (r() < .45 * day) walk(g.x + (r() - .5) * 1.2, 'jewe', .07); if (r() < .16 * day) group(g.x + g.side * (3 + r() * 5), .03, 2 + Math.floor(r() * 2)); }   // in the parks beside the way (js/backrow.js)
   return out;
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
