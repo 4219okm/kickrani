@@ -4,4 +4,4 @@
 export const PERSON = new Set(['ped', 'walker', 'waiting', 'pwalk', 'bike', 'gorani', 'dog', 'cyclist']);
 export const isPerson = t => PERSON.has(t);
 export const launchable = t => !PERSON.has(t);
-export const nearMissCounts = t => !PERSON.has(t);
+export const nearMissCounts = t => !PERSON.has(t) && t !== 'oncoming';   // a car on the other side of the centre line comes by whatever the rider does

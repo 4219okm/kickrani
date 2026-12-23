@@ -124,7 +124,7 @@ export function createFeatures(c) {
   function miss() {
     const p = shuttle(); if (!p) return false;
     p.D = c.dist + 300; if (p.o) p.o.g.position.z = -300; p.swerved = false;
-    c.pop('MISS · 셔틀이 앞서 갑니다', '#ff5a6e'); return true;
+    c.pop('놓침 · 셔틀이 앞서 가요', '#ff7a8a'); return true;
   }
   // the auto-drive's wish list: the golden cups on the road (worth a little detour, never a hit)
   function auto(mark, S, K, DT, CX, hand) {

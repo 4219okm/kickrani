@@ -64,7 +64,7 @@ function textures(tex) {
     (g, n, r) => { joint(g, n, 96); const j = Math.max(1.5, n * .0024), w = n / 4, h = n / 8; for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const t = .74 + r() * .14, sd = Math.floor(r() * 9999); for (const q of x === 3 && y % 2 ? [0, -4] : [0]) slab(g, n, TX.rng(sd + 1), (x + q + (y % 2) * .5) * w, y * h, w, h, j, t); } },
     (g, n, r) => { joint(g, n, 90); const j = Math.max(1.3, n * .002), c = n / 12; for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) for (let k = 0; k < 2; k++) { const t = .7 + r() * .22; (x + y) % 2 ? slab(g, n, r, x * c, y * c + k * c / 2, c, c / 2, j, t, .55) : slab(g, n, r, x * c + k * c / 2, y * c, c / 2, c, j, t, .55); } },
     (g, n, r) => { joint(g, n, 84); const j = n * .006, c = n / 16; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) slab(g, n, r, x * c, y * c, c, c, j, .66 + r() * .3, .6); },
-    (g, n) => cover(g, n, tex.grass.map.image, 'hue-rotate(28deg) saturate(1.15)'),
+    (g, n) => cover(g, n, tex.grass.map.image, 'brightness(.92)'),
     (g, n) => cover(g, n, tex.planks.map.image, 'contrast(.8) brightness(1.15)'),
     (g, n) => { g.drawImage(grain, 20, 20, 300, 300, 0, 0, n, n); },
     (g, n) => cover(g, n, tex.asphalt.map.image)
@@ -571,9 +571,12 @@ function strings(T, a, b, d0, d1, step) {
 }
 // cloth sails hung across, in washed colours
 function sails(T, a, b, d0, d1) {
-  const cs = ['#d2cab8', '#c9a27e', '#cfc6b0', '#a9b3a4', '#d2cab8'].map(h => hex(h)); let i = 0;
-  for (let d = d0; d < d1; d += 9.5, i++) { if (d < a || d >= b) continue; const { K } = T, z = T.dc - d, x0 = i % 2 ? -8.8 : -3.2, x1 = i % 2 ? 2.6 : 8.6, y = Y + 6.2, c = cs[i % 5], n = 6; for (let k = 0; k < n; k++) for (let j = 0; j < 2; j++) { const f = (u, v) => [lerp(x0, x1, u), y - .75 * Math.sin(u * 3.14) - .25 * Math.sin(v * 3.14) + (i % 3) * .12, z - (v - .5) * 2.6 * (1 - .18 * Math.sin(u * 3.14))], p = [f(k / n, j / 2), f((k + 1) / n, j / 2), f((k + 1) / n, (j + 1) / 2), f(k / n, (j + 1) / 2)]; K.quad(...p, W.PLAIN, c); K.quad(p[1], p[0], p[3], p[2], CLOTH, c); }
-    for (const [x, e] of [[x0, -FACE], [x1, FACE]]) for (const v of [-.5, .5]) K.rod([x, y + (i % 3) * .12, z - v * 2.6], [e, y + .5, z - v * 2.2], .012, W.PLAIN, HC.black, 3); }
+  const cs = ['#d9cfb6', '#c08a5e', '#d3c8ac', '#8fa08c', '#d9cfb6'].map(h => hex(h)); let i = 0;
+  for (let d = d0; d < d1; d += 9.5, i++) { if (d < a || d >= b) continue; const { K } = T, z = T.dc - d, x0 = i % 2 ? -8.8 : -3.2, x1 = i % 2 ? 2.6 : 8.6, y = Y + 7.5, n = 12, m = 3, e = (i % 3) * .14;
+    const f = (u, v) => [lerp(x0, x1, u), y - .85 * Math.sin(u * 3.14) - .3 * Math.sin(v * 3.14) * (.4 + .6 * Math.sin(u * 3.14)) + e, z - (v - .5) * 1.75 * (1 - .3 * Math.sin(u * 3.14))];
+    // sewn from strips: every other one a little darker, a hem along both sides
+    for (let k = 0; k < n; k++) for (let j = 0; j < m; j++) { const c = mul(cs[i % 5], (k % 2 ? 1 : .86) * (j === 1 ? 1 : .9)), p = [f(k / n, j / m), f((k + 1) / n, j / m), f((k + 1) / n, (j + 1) / m), f(k / n, (j + 1) / m)]; K.quad(...p, W.PLAIN, c); K.quad(p[1], p[0], p[3], p[2], CLOTH, c); }
+    for (const [x, q] of [[x0, -FACE], [x1, FACE]]) for (const v of [-.5, .5]) K.rod([x, y + e, z - v * 1.75], [q, y + .5, z - v * 1.6], .012, W.PLAIN, HC.black, 3); }
 }
 
 // one stretch of the street: its meshes, near and far

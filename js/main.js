@@ -11,11 +11,11 @@ import * as ACT from './actors.js';
 import * as CO from './course.js';
 import { isPerson, launchable, nearMissCounts } from './rules.js';
 import { Goals, dayKey } from './goals.js';
-import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape } from './feel.js';
+import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape, pulledOut } from './feel.js';
 import { makeFlow } from './flow.js';
 import * as STREET from './street.js';
 import { makeCumulus } from './cumulus.js';
-import { sim, hashSeed } from './rng.js';
+import { sim, hashSeed, makeRng } from './rng.js';
 import * as MS from './mission.js';
 import { byId, MISSIONS } from './missions.js';
 import { makeSave } from './save.js';
@@ -36,11 +36,14 @@ import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, FALL, drain } from './orders.js';
+import { Orders, PICK, drain, low as lowAt, fallCost, grade } from './orders.js';
+import { createRings } from './rings.js';
+import { lapAt, lapInfo, LAP_PTS, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
 import { createLines, railTop } from './lines.js';
 import { thin } from './thin.js';
 import * as CROWD from './crowd.js';
+import * as SHADE from './shade.js';
 import * as ROAD from './roads.js';
 import * as EV from './events.js';
 import * as SH from './share.js';
@@ -54,6 +57,8 @@ import { makeWheelFx } from './wheelfx.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
+import * as HK from './hudkit.js';
+import { drawGesture } from './gesture.js';
 import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch, shove, shoveAt, SHOVE, FALL as FALLT, FALL_LEN, fallNew, fallStep, fallOver, fallPose, clearOf, guardStep } from './ride.js';
 BEND.install(THREE);
 
@@ -79,7 +84,9 @@ const ZONES = CO.ZONES;
 const LOOP = CO.LOOP;
 // where the drawn way bends and climbs (js/bend.js): the roads; the square, the footbridge, the store and the stream trail have bends of their own
 const ROADS = new BEND.Way([[860, 1790], [2240, 4200], [4880, CO.S(-190)]], LOOP);
-const bends = () => CO.COURSE === 'pangyo' && !AIR.k ? ROADS : null;
+// the 탄천 runs as it does on the map: its real bearing by the metre, smoothed, with a slight sway where it is straight
+const TANWAY = new BEND.Way([], 6400, { head: TW.bearing, climb: d => .007 * Math.sin(d / 97) + .004 * Math.sin(d / 41 + 1) });
+const bends = () => AIR.k ? null : CO.COURSE === 'pangyo' ? ROADS : TANWAY;
 // the list starts where the ride does (판교역 exit 1), its distances counted from there
 const wayAt = z => { if (CO.COURSE !== 'pangyo') return z.at; const v = (z.at + CO.INTRO) % LOOP; return v > LOOP - 200 ? 0 : v; };
 const renderRoute = () => { $('route').innerHTML = ZONES.map((z, i) => [wayAt(z), i, z]).sort((a, b) => a[0] - b[0]).map(([d, i, z]) => `<li id="z${i}"><b>${L(z.name)}</b>${(d / 1000).toFixed(1)}km</li>`).join(''); }; renderRoute();
@@ -99,25 +106,26 @@ const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
   [.16, 30, 56, '#fff0d6', 5.2, .3, '#b9cbe0', 1, .92],
   [.34, 37, 54, '#fff6e6', 5.6, .3, '#b4c9e4', 1, .88],
   [.46, 30, -40, '#ffeccc', 5.2, .3, '#bccbdc', 1, .92],
-  [.56, 16, -17, '#ffc98a', 4.2, .28, '#c9c0b0', 1.05, 1.1],
-  [.64, 4, -13, '#ff9350', 2.6, .26, '#c98f76', 1.15, 1.3],
+  [.56, 16, -17, '#ffc98a', 4.2, .42, '#c9c0b0', 1.35, 1.1],
+  [.64, 4, -13, '#ff9350', 2.6, .42, '#c98f76', 1.5, 1.3],
   [.70, -5, -13, '#8a6aa0', .3, .2, '#4a3a55', 1.3, 1.45],
   [.78, -20, -20, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
   [.92, -20, 34, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
-  [.97, -3, 40, '#c08a90', .5, .2, '#7a6470', 1.25, 1.4],
+  [.97, -3, 40, '#c08a90', .5, .4, '#7a6470', 1.6, 1.5],
   [1, 13, 40, '#ffcf96', 3.4, .3, '#c9c2bc', 1.05, 1.2]
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
 // morning in the square, noon by the cafe street, a long low sun over 테크노밸리, dusk on 판교로, and the night on the way back
-const DAY_T = [[0, .16], [900, .2], [2400, .32], [4200, .42], [4850, .46], [5500, .505], [5850, .565], [6080, .62], [PG.LEN, .7], [PG.LEN + 280, .9], [PG.LEN + 390, .97], [CO.S(-150), 1.05], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
+const DAY_T = [[0, .16], [900, .2], [2400, .32], [4200, .42], [4850, .46], [5380, .505], [5690, .565], [5890, .62], [6060, .7], [6190, .78], [6470, .92], [6660, .97], [CO.S(-150), 1.02], [CO.S(0), 1.09], [CO.S(506), 1.125], [LOOP, 1.16]];
 function dayT(d) {
   const m = ((d % LOOP) + LOOP) % LOOP; let i = 0; while (i < DAY_T.length - 2 && DAY_T[i + 1][0] <= m) i++;
   const a = DAY_T[i], b = DAY_T[i + 1]; return (a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) % 1;
 }
 function dayState(d) {
   if (skyP) return SKY.skyState(skyP, SKY.headingAt(d, CO.COURSE));
-  const t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
+  let t = window.__tod ?? dayT(d); // __tod: dev override of the time of day
+  if (AIR.k) t = lerp(t, .27, smooth(clamp((AIR.h - 40) / 620, 0, 1)));   // from the sky the town lies in full daylight; down among the buildings the ride's own hour has come
   let i = 0; while (i < DAY.length - 2 && DAY[i + 1][0] <= t) i++;
   const a = DAY[i], b = DAY[i + 1], f = smooth((t - a[0]) / (b[0] - a[0]));
   const col = (x, y) => tmpC1.set(x).lerp(tmpC2.set(y), f).getHex();
@@ -128,7 +136,7 @@ const clockText = t => { let i = 0; while (i < CLK.length - 2 && CLK[i + 1][0] <
 
 /* ================= renderer & post ================= */
 const R = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false });
-R.info.autoReset = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1;
+GFX.ownAlpha(R.getContext()); R.info.autoReset = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const BASEPR = Math.min(devicePixelRatio || 1, MOB ? 1.5 : 1.75);
 R.setPixelRatio(BASEPR);
@@ -148,10 +156,10 @@ const stars = (() => {
   const g = new THREE.BufferGeometry(), p = [], c = [];
   for (let i = 0; i < 260; i++) { const a = fxRnd(0, 6.28), e = Math.asin(fxRnd(.27, 1)), r = 1500, k = Math.pow(Math.random(), 3) * .85 + .15, w = fxRnd(-.12, .12); p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); c.push(k * (1 + w), k, k * (1 - w)); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  const s = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  const s = new THREE.Points(g, new THREE.PointsMaterial({ map: TX.glow('255,255,255', 32, 1.6), vertexColors: true, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   s.renderOrder = -2; scene.add(s); return s;
 })();
-const moon = new THREE.Mesh(new THREE.CircleGeometry(17, 32), new THREE.MeshBasicMaterial({ color: 0xfff8e8, fog: false, transparent: true, opacity: 0, toneMapped: false }));
+const moon = new THREE.Mesh(new THREE.PlaneGeometry(38, 38), new THREE.MeshBasicMaterial({ map: TX.moon(), color: 0xfff8e8, fog: false, transparent: true, opacity: 0, toneMapped: false }));
 scene.add(moon);
 
 // scene -> (occlusion, light shafts, bloom) -> one film pass to the screen: see gfx.js
@@ -230,7 +238,7 @@ const loads = [
 const asphalt = { map: TL('clean_asphalt_diff.jpg'), normalMap: TL('clean_asphalt_nor.jpg'), roughnessMap: TL('clean_asphalt_rough.jpg') };
 const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL('interlocking_concrete_pavers_nor.jpg'), roughnessMap: TL('interlocking_concrete_pavers_rough.jpg') };
 const blocks = ROAD.blocks(MOB);   // the pavements' pale grey blocks
-const grass = { map: TL('leafy_grass_diff.jpg'), normalMap: TL('leafy_grass_nor.jpg'), roughnessMap: TL('leafy_grass_rough.jpg') };
+const grass = { map: TL('grass_004_diff.jpg'), normalMap: TL('grass_004_nor.jpg') };   // a mown lawn
 const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
 const plaza = { map: TL('plaza_diff.jpg'), normalMap: TL('plaza_nor.jpg'), roughnessMap: TL('plaza_rough.jpg') }, front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the square's paving and its towers' windows by day and by night: the user's own pictures
 const cafeTex = { grain: { map: TL('granite_tile_03_diff.jpg') }, stucco: { map: TL('white_stucco_02_diff.jpg') } };   // for the cafe street's paving and walls (js/promenade.js)
@@ -251,7 +259,7 @@ function groundPlane(x0, x1, y, set, tileM, extra = {}) {
 let roadMat, marksMat, bikeMat, walkMat;
 function buildGround() {
   const road = groundPlane(TX.ROAD_L, TX.ROAD_L + TX.ROAD_W, 0, asphalt, 6, { color: 0x9a9a9a, normalScale: new THREE.Vector2(.8, .8) });
-  roadMat = road.material;
+  roadMat = road.material; roadMat.color.setScalar(1.35);
   const grime = TX.roadGrime(); grime.repeat.set(1, PLANE_L / 24); scrollers.push({ t: grime, per: 1 / 24 });
   roadMat.aoMap = grime; roadMat.aoMapIntensity = 1;
   const mk = TX.roadMarkings(); mk.repeat.set(1, PLANE_L / TX.MARK_TILE); scrollers.push({ t: mk, per: 1 / TX.MARK_TILE });
@@ -261,11 +269,11 @@ function buildGround() {
   bikeMat = groundPlane(4.95, 6.45, .165, blocks, 2.4, { color: 0xb4513c }).material;
   GFX.uneven(roadMat, 3); GFX.uneven(walkMat, 1); GFX.uneven(bikeMat, 1);
   GFX.uneven(groundPlane(-20, -13.62, .16, blocks, 2.4).material, 1);
-  STREAM.cut(GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xb8c8a8 }).material, 2));   // open where the stream's valley lies
-  GFX.uneven(groundPlane(-60, -20, .02, grass, 6, { color: 0xb8c8a8 }).material, 2);
+  STREAM.cut(GFX.uneven(groundPlane(10.8, 70, .02, grass, 6, { color: 0xdce4d2 }).material, 2));   // open where the stream's valley lies
+  GFX.uneven(groundPlane(-60, -20, .02, grass, 6, { color: 0xdce4d2 }).material, 2);
   // the park's knolls wear the lawn: the same textures (their own copies, since the lawn's scroll and a knoll's stay put) and tone
   { const m = {}; for (const k in grass) { const t = grass[k].clone(); if (grass[k].image) t.needsUpdate = true; else grass[k].userData.clones.push(t); m[k] = t; }
-    CITY.C.mound = GFX.uneven(new THREE.MeshStandardMaterial({ ...m, color: 0xb8c8a8 }), 2); }
+    CITY.C.mound = GFX.uneven(new THREE.MeshStandardMaterial({ ...m, color: 0xdce4d2 }), 2); }
   for (const x of [4.6, -13.6]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.24, .18, PLANE_L, 1, 1, PLANE_N), CITY.C.concrete); c.position.set(x, .09, PLANE_Z); c.receiveShadow = true; c.castShadow = false; scene.add(c); }
   // bike lane marking on the red lane: yellow dashes down the middle, as where both directions share it
   const bl = TX.canvasTex(64, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(222,172,42,.9)'; g.fillRect(w / 2 - 3, 0, 6, h * .5); }, { repeat: 1 });
@@ -275,7 +283,7 @@ function buildGround() {
 }
 
 /* ================= world streaming ================= */
-let scenery = [], far = [], dyn = [], SKYFX = null;
+let scenery = [], dyn = [], SKYFX = null;
 const SP = -340; // spawn distance
 // bake: merge all static meshes of a scenery group by material (+shadow flags) -> a handful of draw calls per object
 const _bm = new THREE.Matrix4(), _bi = new THREE.Matrix4();
@@ -642,7 +650,6 @@ function seedWorld() {
     place(ROAD.sign('판교역', '분당', '서울', 57), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
   }
   decoNext = 230;
-  for (const f of far) { scene.remove(f); f.geometry.dispose(); } far = [];   // each tower has its own box (its material is shared)
   for (let z = -900; z < 0; z += rnd(25, 60));   // towers stood here once (now js/skycity.js): the dice are still thrown, so the traffic of every seed, which the medals were set by, stays what it was
   for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - (CO.wrap(dist) < 60 ? 90 : 30)); }
   for (let i = 0; i < 16; i++) spawnWalker(-i * 18 - 6);
@@ -674,7 +681,7 @@ function autoDrive(cx, hw, vLat, dt) {
   const land = landT;
   const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
   const safe = boost - .3, free = RD.prot > 0 ? 0 : P.inv - .1, nose = wet > .5 ? 5 : 3;   // until then: boost smashes through / still untouchable; time steps of early clearance
-  const tEmpty = batt / (.85 + speed / 60);   // seconds of battery left: a pick-up further away than that will never be reached
+  const tEmpty = batt / (drain(RS.m) * Math.max(speed, 10));   // seconds of battery left: a pick-up further away than that will never be reached
   // 2. what it costs to be in each cell: off the course, in or next to an obstacle, minus what a pick-up is worth
   for (let k = 0; k <= K; k++) { const lim = HWK[k] - .14, row = k * M; for (let i = 0; i < M; i++) { const a = Math.abs((i - half) * CELL); C[row + i] = a > lim ? 3000 : a > lim - .4 ? (a - lim + .4) * 1.5 : 0; } }
   // cells lo..hi (metres from the course centre) at time step k: add the cost; up to 1 m either side: a little, so it keeps its distance when it can,
@@ -818,8 +825,15 @@ function thinDyn(o) {
   const l = []; o.g.traverse(m => { const g = m.geometry; if (!m.isMesh || !g.index || g.index.count < 1500 || g.userData.own) return; l.push([m, g]); if (!thinned.has(g)) { thinned.add(g); THINJ.push(g); } });
   if (l.length) { o.thin = l; o.lod = 0; o.near = NEARK * (o.g.userData.len ? 2.6 : o.t === 'item' ? .8 : 1.15); }
 }
+// the sun's shadow of whoever moves, laid on the ground where the shadow map leaves them out (js/shade.js): on a phone everybody, else the far traffic and the crowd
+function sunShades(look) {
+  const sh = QUAL[QL][1], day = (1 - look.nightK) * clamp(sunDir.y * 7, 0, 1) * (1 - weatherK.cloud * .85) * (P.indoor ? 0 : 1);
+  SHADE.begin(_v.copy(sunDir).setY(Math.max(.22, sunDir.y)).normalize(), AIR.high || cine ? 0 : .8 * day); if (sh === 1 || sh === 2 && (mode !== 'play' || CR.busy)) return;
+  if (rider && !P.walk && mode !== 'lobby') SHADE.put(rider.root.position.x, P.gy, rider.root.position.z, P.yaw, .25, .56, 1.78, Math.max(0, rider.root.position.y - P.gy), 2);
+  for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
+}
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
-const CROWDENV = { on: true, night: 0, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d),
+const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d),
   clear(x, d, r) {
     const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
     if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1);
@@ -907,9 +921,10 @@ function spawnShopper(z) {
 }
 // obstacles on the course when it leaves the road: walkers, joggers, shoppers, kiosks, delivery bikes on the sidewalk
 let sz = SP;   // where the spawners put things: the far end, or nearer while a ride's opening is laid out (prefill)
-const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
+const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return TW.active() ? TW.footing(x, dist - z) : CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
+  if (ringNear(dd)) return;
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   if (s.pl && CO.wrap(dd) < CO.S(run ? 100 : 40) && CO.wrap(dd) > CO.S(-20)) return;   // the first stretch out of the exit is clear
@@ -947,7 +962,7 @@ const STATIC_T = new Set(['cone', 'fence', 'jersey', 'ramp', 'kiosk', 'planter']
 function spotFree(x, z0, z1, rx, cls = 'all') {
   for (const o of dyn) {
     const st = STATIC_T.has(o.t), it = o.t === 'item';
-    if (cls === 'static' && !st || cls === 'item' && !it || o.t === 'oncoming' || o.t === 'decor') continue;
+    if (cls === 'static' && !st || cls === 'item' && !it || cls === 'solid' && it || o.t === 'oncoming' || o.t === 'decor') continue;
     const z = o.g.position.z, back = o.r ? o.r.len : 0, hz = o.g.userData.len ? o.g.userData.len / 2 + 2 : 1.2, hx = o.r ? o.r.half : o.t === 'fence' || o.t === 'jersey' ? 1.5 : o.g.userData.w ? o.g.userData.w / 2 : .4;
     if (z + back > z0 - hz && z < z1 + hz && Math.abs((o.lx ?? o.g.position.x) - x) < rx + hx) return false;
   }
@@ -959,6 +974,7 @@ function spotFree(x, z0, z1, rx, cls = 'all') {
 const walkBand = s => s > 0 ? pick([rnd(6.15, 6.9), rnd(8.05, 8.45)]) : rnd(-17.2, -15);
 // the first metres of a free ride are laid out at once, so that something comes from the third second on
 function prefill() { let k = 0; for (sz = -70; sz > SP; sz -= rnd(26, 38)) k++ % 3 === 1 ? spawnObstacle() : spawnItems(); sz = SP; }
+const ringNear = d => hand && !hand.judged && d > hand.D - 22 && d < hand.D + 9;   // nothing that stands still right at a ring
 function spawnObstacle() {
   if (TW.active() || CR.busy) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js)
   if (!CO.onRoad(dist - sz)) { spawnPathObstacle(dist - sz); return; }
@@ -971,7 +987,7 @@ function spawnObstacle() {
     cafe: ['car', 'taxi', 'taxi', 'bike', 'cone', 'ped', 'fence', 'bus']
   }[k];
   let t = pick(pool);
-  if (dist < 150 && ['bike', 'gorani', 'fence', 'jersey'].includes(t)) t = 'car';
+  if (dist < 150 && ['bike', 'gorani', 'fence', 'jersey'].includes(t) || ringNear(dist - sz) && ['cone', 'fence', 'jersey'].includes(t)) t = 'car';
   let l = pick(LANES);
   if (!spotFree(l, sz - 8, sz + 8, 1.2)) { l = LANES.find(x => spotFree(x, sz - 8, sz + 8, 1.2)); if (l === undefined) return; }
   if (t === 'car' || t === 'taxi' || t === 'bus') { const o = spawnTraffic(true, sz, l); if (o && t === 'taxi' && o.t !== 'bus') { o.t = 'taxi'; } return; }
@@ -994,14 +1010,14 @@ function spawnItems() {
   if (TW.active()) return TW.spawnItems();
   const dd = dist - sz;
   // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
-  // (40%: a pick-up appears about 16% of battery ahead, which leaves time for a second one if the first is missed)
-  const need = batt < (run ? 40 : 28) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
+  // (lowAt: enough to get to it, up to where the ride is meant to end; js/orders.js)
+  const need = batt < (run && !run.ev ? 40 : lowAt(RS.m)) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
     const s = CO.segAt(dd), hw = CO.wasHw(dd); let o = pick([-hw * .5, 0, hw * .5]);
     if (s.kind === 'curb' || s.kind === 'door') return need;
     if (s.onR) o = pick([6.3, 8.4]) - CO.wasX(dd); if (s.onL) o = pick([-17.2, -15.4]) - CO.px(dd);
     if (!spotFree(CO.wasX(dd) + o, sz - 18, sz + 3, .8, 'static')) return need;
-    if (need || batt < 45 && sim.rand() < .5) { addItem('batt', CO.wasX(dd) + o, CO.py(dd) + 1, sz); return; }
+    if (need) { addItem('batt', CO.wasX(dd) + o, CO.py(dd) + 1, sz); return; }
     for (let i = 0; i < 6; i++) { const d = dd + i * 3; addItem('coffee', CO.wasX(d) + o, CO.py(d) + .9, sz - i * 3); }
     return;
   }
@@ -1016,13 +1032,13 @@ function spawnItems() {
       for (let i = 0; i < 5; i++) { addItem('coffee', (l0 + l1) / 2, .9, sz + 5 - i * 1.6); const c = dyn[dyn.length - 1]; c.v = 11; c.hot = 1; } nextOurs = Math.max(nextOurs, 40); return false; }
   }
   const r = sim.rand(); let l = pick(LANES);
-  if (!need && r < (run ? .12 : .2) && dist > 200 && spotFree(l, sz - 30, sz + 6, 1.4)) { // ramp with an arc of coffee in the air
+  if (!need && r < (run ? .12 : .2) && dist > 200 && !ringNear(dist - sz) && spotFree(l, sz - 30, sz + 6, 1.4)) { // ramp with an arc of coffee in the air
     const r = RAMPS.line, g = ACT.ramp('line'); l = l ? l / 2 : 1.5; g.position.set(l, 0, sz); addDyn({ g, t: 'ramp', v: 0, x: l, r, sl: 0 });   // between two lanes: the cars pass it on either side
     for (let i = 1; i < 8; i++) { const t = flightTime(r) * i / 8; addItem('coffee', l, 1 + arcY(r, t), sz - 27 * t); }
     return;
   }
   l = pick([-1.5, 1.5]); if (!spotFree(l, sz - 18, sz + 3, .9, 'static')) { l = -l; if (!spotFree(l, sz - 18, sz + 3, .9, 'static')) return need; }
-  const t = need || batt < 45 && r < .5 ? 'batt' : r < (run ? .2 : .26) && !P.shield ? 'helmet' : r < (run ? .32 : .28) ? 'batt' : 'coffee';
+  const t = need ? 'batt' : r < (run ? .2 : .26) && !P.shield ? 'helmet' : r < (run ? .32 : .28) ? 'batt' : 'coffee';
   if (t === 'coffee') { const arc = sim.rand() < .3; for (let i = 0; i < 6; i++) addItem('coffee', l, arc ? .9 + Math.sin(i / 5 * Math.PI) * 1.6 : .9, sz - i * 3); return; }
   addItem(t, l, 1, sz);
 }
@@ -1059,7 +1075,8 @@ const rnData = []; for (let i = 0; i < RN; i++) rnData.push({ x: rnd(-25, 25), y
 const sparkGeo = new THREE.BufferGeometry(); const SPK = 420; const spkPos = new Float32Array(SPK * 3), spkVel = new Float32Array(SPK * 3), spkLife = new Float32Array(SPK);
 const spkCol = new Float32Array(SPK * 3).fill(1); sparkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(spkCol, 3));
 const softDot = TX.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64);
-const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot, vertexColors: true, size: .1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot, vertexColors: true, size: .055, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+sparks.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min( gl_PointSize, scale * .008 );\n\t#include <logdepthbuf_vertex>'); };   // glowing grains, however near the lens
 sparks.frustumCulled = false; scene.add(sparks); let spkI = 0;
 // the ring of dust a hard landing drives out over the ground: soft on both sides
 const dustRing = new THREE.Mesh(new THREE.RingGeometry(.35, 1, 40, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfc6b6, transparent: true, opacity: 0, depthWrite: false, vertexColors: true, side: THREE.DoubleSide })); dustRing.visible = false; dustRing.renderOrder = 3; scene.add(dustRing);
@@ -1069,7 +1086,7 @@ function burst(x, y, z, n, spread, col, run = 0) {   // run: m/s they fly on alo
   _sc.set(col || 0xffc070);
   for (let i = 0; i < n; i++) { const k = spkI++ % SPK; spkCol[k * 3] = _sc.r; spkCol[k * 3 + 1] = _sc.g; spkCol[k * 3 + 2] = _sc.b; spkPos[k * 3] = x; spkPos[k * 3 + 1] = y; spkPos[k * 3 + 2] = z; spkVel[k * 3] = fxRnd(-1, 1) * spread; spkVel[k * 3 + 1] = fxRnd(.5, 2) * spread; spkVel[k * 3 + 2] = fxRnd(0, 2) * spread - run * fxRnd(.6, 1); spkLife[k] = fxRnd(.3, .7); }
 }
-const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .09, transparent: true, opacity: .45, depthWrite: false }));
+const spray = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot, color: 0xdfe6ee, size: .05, transparent: true, opacity: .3, depthWrite: false }));
 const SPR = 300, sprPos = new Float32Array(SPR * 3), sprVel = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR); let sprI = 0;
 spray.geometry.setAttribute('position', new THREE.BufferAttribute(sprPos, 3)); spray.frustumCulled = false; scene.add(spray);
 
@@ -1089,13 +1106,17 @@ function gotItem(k, g, c) {
 let fullNoted = false;   // the "boost ready" line has been shown for this fill of the gauge
 let weather = 'clear', wet = 0, rainAmt = 0, cloudAmt = .2, weatherNext = 900, thunderT = 0;
 let nextObs = 0, nextItem = 0, nextOncoming = 0, nextOurs = 0;
-let best = 0; try { best = +localStorage.getItem('kickrani-best3') || 0; } catch (e) { }
 const P = { x: 0, vx: 0, y: 0, vy: 0, air: false, jumps: 0, lean: 0, shield: false, inv: 0, steer: 0, brake: 0, cx: 0, ax: 0, vxWas: 0, ex: 0, sv: 0, sa: 0, gy: 0, yaw: 0, indoor: false, walk: false };
 let rider = null, lobbyNear = null, lobbyBusy = false;
 // tricks, rails, carving, the chain and the flow (js/moves.js), and what there is to ride them on (js/lines.js).
 // air: seconds since the wheels left the ground; rail: the one being ridden; kick: m/s a carve, a clean landing or a slipstream has thrown in
 const MV = new Moves(); let LN = null;
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
+// the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
+const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
+// a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
+const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); pulse.batt = 1; };
+const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
 const linesOn = () => LN && !run && !zoneRide && !TW.active() && !CR.busy;   // zoneRide: a mission's street is laid out before its run begins
 const GRAV = () => P.air && RD.big ? 15 : 20;
 const landIn = () => { const g = GRAV(), h = Math.max(0, P.y); return (P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * g * h))) / g; };   // seconds until the wheels are down
@@ -1106,9 +1127,9 @@ function trick(k) {
 }
 function moveEvent(e) {
   if (e.k === 'charge') { A.SFX.charge(e.level); if (e.level > 1) try { navigator.vibrate?.(8); } catch (x) { } }
-  else if (e.k === 'carve') { RD.kick = Math.max(RD.kick, e.kick); gauge = Math.min(1, gauge + .03 * e.level); A.SFX.carve(e.level); A.SFX.chain(MV.n); burst(P.x, P.gy + .08, .5, 14 * e.level, 1.6, CARVE_COL[e.level]); FEEL.z.kick(.5 * e.level * CALM); if (e.level > 1) pop(`${MV.last} +${e.pts}`, '#7ff0ff', 1.1); }
+  else if (e.k === 'carve') { RD.kick = Math.max(RD.kick, e.kick); fill(.03 * e.level); A.SFX.carve(e.level); A.SFX.chain(MV.n); burst(P.x, P.gy + .08, .5, 14 * e.level, 1.6, CARVE_COL[e.level]); FEEL.z.kick(.5 * e.level * CALM); if (e.level > 1) pop(`${MV.last} +${e.pts}`, '#7ff0ff', 1.1); }
   else if (e.k === 'turned') A.SFX.turned(MV.done.length);
-  else if (e.k === 'bank') { score += e.pts; RD.bank = e; RD.bankT = 1.5; if (e.n > 2) A.SFX.bank(Math.min(8, e.n)); }
+  else if (e.k === 'bank') { gain(e.pts); if (run) MS.bank(run, e.n); goal('chain', e.n); RD.bank = e; RD.bankT = 1.5; if (e.n > 2) A.SFX.bank(Math.min(8, e.n)); }
 }
 const OR = new Orders();
 const EV_BUSY = () => false;   // where nothing of the lines may be put (a mission's own pieces)
@@ -1116,7 +1137,7 @@ const CARVE_COL = [0xffc070, 0x66c8ff, 0xffa030, 0xff5ad0];
 function landed(vy) {
   const e = MV.land(RD.air), hard = Math.min(1, -vy / 14); RD.air = 0; RD.big = 0; RD.landT = .4;
   if (e.k === 'wobble') { RD.wob = 1; RD.kick = 0; speed *= .72; A.SFX.wobble(); shake = Math.max(shake, .5); FEEL.r.kick(.35 * CALM); if (e.lost) pop('착지 실패 · 연속 끊김', '#ff8a6a', 1.1); burst(P.x, P.gy + .1, .3, 30, 1.8); }
-  else if (e.k === 'clean') { goal('flip', e.n); RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); gauge = Math.min(1, gauge + .16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(`${e.name} +${e.pts}`, '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
+  else if (e.k === 'clean') { goal('flip', e.n); RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); fill(.16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(`${e.name} +${e.pts}`, '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
   if (hard > .6) { burst(P.x, P.gy + .08, .2, 26, 2.4, 0xe8dcc4); try { navigator.vibrate?.(18); } catch (x) { } }
 }
 // the rails near the rider: caught from the air, or ridden onto over their sloped ends; held to the end, a jump, or a hard steer away
@@ -1153,17 +1174,17 @@ function rampStep(dt, dz) {
 // off a ramp. k: how far up it (1 the lip)
 function leap(q, k) {
   const { o, r } = q, v = clamp(speed / 17, .3, 1); if (P.fall) { RD.ramp = null; P.vy = 1; return; } RD.ramp = null; P.vy = (k < 1 ? Math.max(7.6, r.up * (.55 + .45 * k)) : r.up) * v; P.air = true; P.jumps = 1; RD.air = 0; RD.big = r.G === 15 && k > .5 ? 1 : 0; RD.lip = 1; RD.rail = null; if (P.walk) { P.vy = 1; return; } A.SFX.ramp(); o.used = 1;
-  if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + P.y + .1, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); if (!run) score += 30; }
+  if (o.line) { MV.add('ramp', o.big ? '대점프' : '점프', o.big ? 60 : 30); FEEL.y.kick(-.4 * CALM); shake = Math.max(shake, .2); burst(P.x, P.gy + P.y + .1, .4, 24, 2, 0xffe0a0); if (o.big) try { navigator.vibrate?.([14, 20, 24]); } catch (x) { } } else { pop('점프대!', '#ffd23f'); gain(30); }
 }
 function railOff(vy) {
   const e = MV.grindOff(), r = RD.rail; RD.rail = null; RD.air = 0; A.SFX.grind(0); P.vy = vy; P.air = true; P.jumps = 1; P.y += .02; P.vx = -Math.sign(r.off) * 1.6;
-  if (e) { goal('grind', e.m); gauge = Math.min(1, gauge + .05 + e.m * .004); RD.kick = Math.max(RD.kick, 2 + e.m * .06); A.SFX.chain(MV.n); pop(`${e.name} 그라인드 ${Math.round(e.m)}m +${e.pts}`, '#ffd23f', 1.2); }
+  if (e) { goal('grind', e.m); fill(.05 + e.m * .004); RD.kick = Math.max(RD.kick, 2 + e.m * .06); A.SFX.chain(MV.n); pop(`${e.name} 그라인드 ${Math.round(e.m)}m +${e.pts}`, '#ffd23f', 1.2); }
 }
 // tucked in close behind a vehicle its wake draws the rider along; pulled out from behind it after long enough, it slings them past
 function draftStep(dt) {
   let v = null; if (!P.air && speed > 12) for (const o of dyn) { const z = -o.g.position.z, u = o.g.userData; if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus') && !o.dead && !o.hid && z > 2 && z < 15 + u.len / 2 && Math.abs(o.g.position.x - P.x) < 1.05) { v = o; break; } }
-  if (v) { RD.draft = Math.min(1.2, RD.draft + dt * (v.t === 'bus' ? 1.5 : 1.1)); gauge = Math.min(1, gauge + dt * .05); RD.dv = v; }
-  else if (RD.draft > 0) { if (RD.draft > .55 && RD.dv && !RD.dv.passed) { const p = MV.add('draft', '슬립스트림', 80); RD.kick = Math.max(RD.kick, 5.5); A.SFX.sling(); A.SFX.chain(MV.n); FEEL.z.kick(.8 * CALM); pop(`슬립스트림 +${p}`, '#9affd0', 1.15); } RD.draft = 0; RD.dv = null; }
+  if (v) { RD.draft = Math.min(1.2, RD.draft + dt * (v.t === 'bus' ? 1.5 : 1.1)); fill(dt * .05); RD.dv = v; }
+  else if (RD.draft > 0) { const o = RD.dv; if (RD.draft > .55 && o && !o.passed && !o.dead && pulledOut({ z: -o.g.position.z, dx: Math.abs(o.g.position.x - P.x), vx: P.vx, half: o.g.userData.len / 2 })) { const p = MV.add('draft', '슬립스트림', 80); RD.kick = Math.max(RD.kick, 5.5); A.SFX.sling(); A.SFX.chain(MV.n); FEEL.z.kick(.8 * CALM); pop(`슬립스트림 +${p}`, '#9affd0', 1.15); } RD.draft = 0; RD.dv = null; }
 }
 const camPos = new THREE.Vector3(0, 2, 5), camLook = new THREE.Vector3();
 
@@ -1228,24 +1249,29 @@ $('bellBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPr
 $('photoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.photo(); });
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
-$('go').onclick = () => { if (!run) start(); }; $('again').onclick = () => { if (!run) start(); }; $('overHome').onclick = () => { if (!run) toTitle(); }; $('overMissions').onclick = () => { if (!run) { document.body.classList.remove('over'); openZones(); } };   // a focused start button must not end a mission's result
+$('go').onclick = () => { if (!run) start(); }; $('again').onclick = () => { if (!run) start(); }; $('overHome').onclick = () => { if (!run) home('go'); }; $('overMissions').onclick = () => { if (!run) { document.body.classList.remove('over'); openZones(); } };   // a focused start button must not end a mission's result
 let userPause = false;
 function setPause(on) {
-  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; $('resume').focus();
+  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; document.body.classList.add('paused'); $('resume').focus(); $('perfLine').hidden = location.hash !== '#dev';
     // how the game is running here: the quality step (the top one the best), the frame rate, the size it draws at, its draw calls
     const c = R.domElement; $('perfLine').textContent = L(`화질 ${QUAL.length - QL}/${QUAL.length} · 초당 ${PF.fps ? Math.round(PF.fps) : '-'}프레임 · 해상도 ${c.width}×${c.height} · 드로콜 ${R.info.render.calls.toLocaleString('en-US')}회`); }
-  else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } }
+  else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; document.body.classList.remove('paused'); A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); } }
 }
 $('autoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setAuto(!auto); }); if (/[?&]auto\b/.test(location.search)) setAuto(true); // TEMP(dev)
 $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setPause(!userPause); });
 $('resume').addEventListener('click', () => setPause(false));
+// the other two ways on from a pause: the same thing from its start, or out of it (a mission: back to its list). A free ride's record is kept
+$('restart').onclick = () => { const m = run && !run.ev; closeRide(); setPause(false); if (m) { retryBusy = false; retryMission(); } else start(); };
+$('quit').onclick = () => { const m = run && !run.ev && run.def.zone; closeRide(); setPause(false); if (m) { toTitle(); openList(m); } else home('go'); };
+function closeRide() { if (run && !run.ev) return; run = null; REC.add(Math.floor(score)); goal2(); mode = 'pause'; }
+if (!box.requestFullscreen) $('fsBtn').hidden = true;   // an iPhone's browser has none
 document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(1); if (mode === 'play') setPause(true); } else if (!userPause) A.suspend(0); });
 
 function jump() {
   if (mode !== 'play' || P.fall) return;
   if (RD.rail) { railOff(8.4); A.SFX.jump(); return; }
   if (RD.ramp && !P.walk) { leap(RD.ramp, clamp((RD.ramp.r.len + RD.ramp.z) / RD.ramp.r.len, 0, 1)); return; }   // on a ramp: off it here, the higher up the higher
-  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); }
+  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); goal('jump'); }
   else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; RD.lip = 0; A.SFX.jump2(); }
   else trick('grab');
 }
@@ -1280,48 +1306,55 @@ function ringBell() {
   pop(r.n ? `따르릉 · ${r.n}명 비켜섬` : '따르릉', '#e6f3ff', .9);
 }
 function bellChain() { bellN++; if (run) { run.chain++; run.bestChain = Math.max(run.bestChain, run.chain); } pop(`벨 매너 체인 +1${run ? ' · ' + run.chain : ''}`, '#c8f25a', 1.05); }
-function useBoost() { if (P.fall) return; if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.classList.add('no'); A.SFX.low(); pop('커피를 더 모아요', '#fff', .9); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
+function useBoost() { if (P.fall) return; if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.classList.add('no'); A.SFX.low(); pop('커피를 더 모아요', '#fff', .9); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RS.dry = 0; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
 // a line of text that rises over the road for a moment. The same text again while it shows only starts it over; at most four show
 function pop(t, c = '#fff', s = 1) { t = L(t); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2, t0: T }); if (pops.length > 2) pops.shift(); }
-// the day's three goals (js/goals.js): only the free ride counts towards them
-const GL = new Goals((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date())); let goalKm = 0, goalN = 0;
+// the day's three goals (js/goals.js): only the free ride counts towards them; and the best rides of today and of all time (js/laps.js).
+// lastRide: what the end panel can show of the ride just ended
+const GL = new Goals((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date())); let goalKm = 0, lastRide = null, seeded = false;
+const REC = new Records((() => { try { return localStorage; } catch (e) { return null; } })(), dayKey(new Date()));
 // what free rides add up to opens colours for the hoodie, the helmet and the wheels' light, one after another (js/looks.js)
 const WR = new Locker((() => { try { return localStorage; } catch (e) { return null; } })()); let fresh = [], dressing = 0;
 const PARTS = { hood: ['후드티', 'Hoodie'], helm: ['헬멧', 'Helmet'], light: ['바퀴 불빛', 'Wheel light'] }, lookName = (p, i) => LANG === 'en' ? `${LOOKS[p][i][1]} ${PARTS[p][1].toLowerCase()}` : `${LOOKS[p][i][0]} ${PARTS[p][0]}`;
 function dress() { for (const p of ['hood', 'helm']) wear(p, LOOKS[p][WR.on[p]][2]); WFX?.tint(LOOKS.light[WR.on.light][2]); }
 const swatch = c => c === 'rainbow' ? 'conic-gradient(#ff5a5a,#ffd23f,#7dff5a,#3fc8ff,#a06bff,#ff5a5a)' : c || '#c9ccd2';
-// the page of colours: a row for each part, what is still closed with what opens it
+// the page of colours: a row for each part: what is worn, the nearest one still closed with its price; the closed ones quiet, a small lock on them
+const have = n => { const f = Math.floor(WR.life[n[0]] * 10) / 10; return `${Math.min(f, n[1]).toLocaleString('en-US')}/${n[1].toLocaleString('en-US')}`; };
 function lookRows() {
   const box = $('lookRows'); box.textContent = ''; const en = LANG === 'en';
-  for (const p in LOOKS) { const h = document.createElement('p'), r = document.createElement('div'); h.className = 'gHead'; h.textContent = PARTS[p][en ? 1 : 0]; r.className = 'sw';
+  for (const p in LOOKS) { const h = document.createElement('p'), r = document.createElement('div'), nm = document.createElement('b'), pr = document.createElement('span'); h.className = 'gHead'; nm.textContent = `${PARTS[p][en ? 1 : 0]} · ${LOOKS[p][WR.on[p]][en ? 1 : 0]}`; r.className = 'sw';
+    { const i = LOOKS[p].findIndex((l, i) => !WR.open(p, i)); if (i > 0) pr.textContent = `${LOOKS[p][i][en ? 1 : 0]}: ${needText(LOOKS[p][i][3], en)}`; } h.append(nm, pr);
     LOOKS[p].forEach((l, i) => { const b = document.createElement('button'), open = WR.open(p, i); b.style.setProperty('--c', swatch(l[2])); b.className = (WR.on[p] === i ? 'on ' : '') + (open ? '' : 'shut'); b.setAttribute('aria-pressed', WR.on[p] === i); b.setAttribute('aria-label', lookName(p, i) + (open ? '' : ' · ' + needText(l[3], en)));
-      b.onclick = () => { if (WR.wear(p, i)) { dress(); A.ainit(); A.SFX.coffee(); lookRows(); $('lookNote').textContent = lookName(p, i); } else { const n = l[3], f = Math.floor(WR.life[n[0]] * 10) / 10; $('lookNote').textContent = `${lookName(p, i)} · ${needText(n, en)} (${f.toLocaleString('en-US')}/${n[1].toLocaleString('en-US')})`; } }; r.append(b); });
+      b.onclick = () => { if (WR.wear(p, i)) { dress(); A.ainit(); A.SFX.coffee(); lookRows(); $('lookNote').textContent = lookName(p, i); } else $('lookNote').textContent = `${lookName(p, i)} · ${needText(l[3], en)} (${have(l[3])})`; }; r.append(b); });
     box.append(h, r); }
 }
-function openLooks() { if (AIR.k) airDone(); fresh = []; dressing = 1; mode = 'title'; $('start').hidden = $('over').hidden = true; document.body.classList.add('menu'); document.body.classList.remove('over'); lookRows(); lookNext($('lookNote')); $('looks').hidden = false; $('lookBack').focus(); }
+function openLooks() { if (AIR.k) airDone(); fresh = []; dressing = 1; mode = 'title'; $('start').hidden = $('over').hidden = true; document.body.classList.add('menu'); document.body.classList.remove('over'); lookRows(); $('lookNote').textContent = ''; $('looks').hidden = false; $('lookBack').focus(); camSet(); }
+// the camera where it belongs at once, no flight there from wherever the ride has left it
+function camSet() { updateCamera(0, 9); camLagX = camVX = shake = 0; }
 function lookNext(el) { const n = WR.next(); el.textContent = n ? L('다음에 열릴 색') + ': ' + lookName(n[0], n[1]) + ' · ' + needText(LOOKS[n[0]][n[1]][3], LANG === 'en') : ''; }
 // the end of a ride: what it opened, else what is next
 function lookNews() { const f = fresh, el = $('lookNew'); WR.save(); el.classList.toggle('got', f.length > 0); if (f.length) el.textContent = L('새 색이 열렸어요') + ': ' + f.map(([p, i]) => lookName(p, i)).join(', '); else lookNext(el); el.style.setProperty('--c', f.length ? swatch(LOOKS[f[0][0]][f[0][1]][2]) : swatch(WR.next() && LOOKS[WR.next()[0]][WR.next()[1]][2])); el.hidden = !el.textContent; }
 function goal(kind, v = 1) {
-  if (run || mode !== 'play' || auto) return;
+  if (run && (!run.ev || run.again) || mode !== 'play' || auto) return;
   for (const o of WR.add(kind, v)) { fresh.push(o); pop(L('새 색') + ` · ${lookName(...o)}`, '#ffd23f', 1.1); A.SFX.zone(); }
-  for (const g of GL.add(kind, v)) { score += 1000; gauge = 1; batt = Math.min(100, batt + 20); pulse.batt = 1; A.SFX.best(); flash = .15; pop(`목표 달성! ${GL.text(g, LANG === 'en')}`, '#c8f25a', 1.2); if (GL.done === 3) setTimeout(() => pop(GL.streak > 1 ? `오늘의 목표 모두 달성 · ${GL.streak}일 연속` : '오늘의 목표 모두 달성', '#ffd23f', 1.3), 1300); }
+  for (const g of GL.add(kind, v)) { gain(1000); gauge = 1; charge(20); A.SFX.best(); flash = .15; pop(`목표 달성! ${GL.text(g, LANG === 'en')}`, '#c8f25a', 1.2); if (GL.done === 3) setTimeout(() => pop(GL.streak > 1 ? `오늘의 목표 모두 달성 · ${GL.streak}일 연속` : '오늘의 목표 모두 달성', '#ffd23f', 1.3), 1300); }
 }
-function goalTick(dt) { goalKm += speed * dt / 1000; if (goalKm > .05) { goal('km', goalKm); goalKm = 0; goal('score', Math.floor(score)); } if (MV.n > goalN) goal('chain', MV.n); goalN = MV.n; }
+function goalTick(dt) { goalKm += speed * dt / 1000; if (goalKm > .05) { goal('km', goalKm); goalKm = 0; goal('score', Math.floor(score)); goal('dry', RS.dry / 1000); } }
 // the goals as a list on the page: the first screen and the end of a ride
 function goalList(ul) {
   ul.textContent = ''; GL.list.forEach((g, i) => { const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), u = document.createElement('i'); li.className = GL.met(i) ? 'met' : ''; b.textContent = GL.text(g, LANG === 'en'); n.textContent = GL.met(i) ? '✓' : GL.left(i); u.style.width = Math.min(100, 100 * GL.have[i] / g.n) + '%'; li.append(u, b, n); ul.append(li); });
 }
-// the first rides' three short prompts, one at a time, each gone once it is done (js: tutStep)
-const tut = { rides: 0, i: 9, t: 0, ok: 0 }; try { tut.rides = +localStorage.getItem('kickrani-rides') || 0; } catch (e) { }
-function tutNew() { say = sideWord = null; goalKm = goalN = 0; scS = 0; tut.i = tut.rides < 2 ? 0 : 9; tut.t = tut.ok = 0; tut.x = P.x - P.cx; tut.rides++; try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } }
-const TIPS = () => [MOB ? '좌우로 끌어 피해요' : '← → 로 피해요', MOB ? '탭하면 점프해요' : '스페이스로 점프해요', '초록 고리를 지나면 배달 완료예요'];
+// the first rides' short prompts, one at a time, each gone once it is done (js/hudkit.js Lesson)
+const tut = { rides: 0, x: 0 }, LES = new HK.Lesson(); try { tut.rides = +localStorage.getItem('kickrani-rides') || 0; } catch (e) { }
+function tutNew() { say = sideWord = topChain = null; goalKm = 0; scS = 0; if (zoneRide) { LES.end(); return; }   // a mission teaches nothing and counts as no ride
+  tut.x = P.x - P.cx; tut.rides++; LES.begin(tut.rides); try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } }
+const TIPS = { steer: MOB ? '좌우로 끌기' : '← → 로 피하기', jump: MOB ? '탭하면 점프' : '스페이스로 점프', ok: '좋아요!' };
+let topChain = null;   // the richest chain of this ride, for its end panel
 function tutStep(dt) {
-  if (tut.i > 2 || run || auto || TW.active() || CR.busy || AIR.k && AIR.t < DIVE_GO || camIntro < CAM_IN) return;
-  if (tut.ok > 0) { tut.ok -= dt; if (tut.ok <= 0) { tut.i++; tut.t = 0; } return; }
-  if (tut.i === 2 && !(hand && dist > hand.D - 130)) return; tut.t += dt;
-  const did = tut.i === 0 ? Math.abs(P.x - P.cx - tut.x) > 1.1 && tut.t > .6 : tut.i === 1 ? P.air && tut.t > .4 : OR.done > 0;
-  if (did) { tut.ok = .7; A.SFX.coffee(); } else if (tut.t > (tut.i === 2 ? 9 : 6)) { tut.i++; tut.t = 0; }
+  if (RD.bank && (!topChain || RD.bank.pts > topChain.pts)) topChain = RD.bank;
+  if (run || auto || TW.active() || CR.busy || AIR.k && AIR.t < DIVE_GO) return;
+  if (RD.big && P.air && RD.air < .2) LES.ramp();
+  if (camIntro >= CAM_IN) LES.tick(dt, { moved: Math.abs(P.x - P.cx - tut.x) > 1.1, jumped: P.air, ring: !!hand && !hand.judged && dist > hand.D - 130, done: OR.done > 0 });
 }
 // a line or two in the message place at the top for a few seconds: a mission's task
 let say = null; const tell = (t, l = 4.5) => { say = { t, l }; };
@@ -1339,11 +1372,14 @@ function start(d0) {
   endFall(); RD.prot = 0;
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
+  // the street of the day: the same for everyone who rides on this date (a mission has its own)
+  if (!zoneRide && !TW.active() && !seeded) sim.seed(hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
+  Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
   dist = d0; speed = 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
-  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; OR.reset(d0); freePending = null;
-  tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); }
+  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; OR.reset(d0, zoneRide ? 1 : Math.floor(sim.rand() * 4294967296)); freePending = null;
+  tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (d0 === CO.START && !zoneRide && !TW.active()) { prefill(); nextObs = nextItem = 20; }
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; document.body.classList.remove('menu', 'over'); clearTimeout(overTimer); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
@@ -1404,19 +1440,26 @@ function crash(r, o, last_) {   // last_: the end of the ride, whatever the batt
   if (!window.__god) { MV.hit(); RD.rail = null; RD.kick = RD.draft = 0; A.SFX.grind(0); }
   $('lobbyBtn').hidden = true;
   if (window.__god) { window.__hits = (window.__hits || []); window.__hits.push(r + '@' + Math.round(dist)); P.inv = .6; return; }
+  if (r === 'batt' && run) { MFX.end(); run = null; }   // the battery gave out in an event: that ends the ride like anywhere else
   if (run && run.state === 'run') { if (inStep) run.fallPending = run.fallPending || r; else doFall(); return; }   // on a mission a crash is a fall
   // the free ride: a fall costs battery and the chain, the ride goes on; it ends when that was the last of the battery
-  if (!run && r !== 'batt' && !last_ && !TW.active() && batt > FALL + 1) { if (inStep) freePending = r; else freeFall(); return; }
+  if (!run && r !== 'batt' && !last_ && !TW.active() && batt > fallNow() + 1) { if (inStep) freePending = r; else freeFall(); return; }
   endFall(); RD.prot = 0; dropHand(); RIDE.off(); mode = 'over'; shake = 1; hitFx = 1; flash = .4; A.musicStop(); r === 'batt' ? A.tone(440, .9, 'sawtooth', .06, -380) : A.SFX.crash(); A.SFX.over();
   burst(P.x, P.gy + 1, -.5, 80, 3, 0xffd080);
-  const m = Math.floor(dist - rideFrom), s = Math.floor(score), nb = s > best, had = best > 0;
-  if (nb) { setTimeout(() => A.SFX.best(), 1300); best = s; try { localStorage.setItem('kickrani-best3', best); } catch (e) { } }
+  const m = Math.floor(dist - rideFrom), s = Math.floor(score), had = REC.all > 0, nw = REC.add(s);
+  lastRide = { score: s, m, lap: RS.lap, falls: RS.falls, today: REC.today, all: REC.all, newToday: nw.today, newAll: nw.all };
+  if (nw.today) setTimeout(() => A.SFX.best(), 1300);
   const RR = r === 'bus' && o && o.g && REASON['bus_' + o.g.userData.bus] || REASON[r] || REASON.car;
   $('why').textContent = L(RR[0]); $('why2').textContent = L(RR[1]);
-  $('res').textContent = L(`${(m / 1000).toFixed(2)}km · ${s.toLocaleString()}점`);
-  $('best').textContent = L(nb && had ? '최고 기록 갱신!' : nb ? '첫 기록이에요. 다음엔 더 멀리!' : `최고 기록까지 ${Math.max(1, best - s).toLocaleString()}점`);
+  overFigures(m, s, nw, had);
   if (r !== 'batt') crashCine();
   document.body.classList.add('over'); goal2(); overT = performance.now(); clearTimeout(overTimer); overTimer = setTimeout(overShow, r === 'batt' ? 900 : 1250);
+}
+// the end panel's figures: the points large, how far, today's best (once something keeps it), the best ever, the ride's best moment
+function overFigures(m, s, nw, had) {
+  const n = v => v.toLocaleString('en-US'), nb = nw.all, day = REC.today; $('res').textContent = L(`${n(s)}점`); $('best').textContent = L(nb && had ? '최고 기록 갱신!' : nb ? '첫 기록!' : nw.today ? '오늘 최고 기록!' : `최고 기록까지 ${n(Math.max(1, REC.all - s))}점`);
+  $('nKm').textContent = (m / 1000).toFixed(2) + 'km'; $('nBest').textContent = n(REC.all); $('nDayBox').hidden = !(day > 0); $('nDay').textContent = n(day || 0);
+  const t = HK.bestMoment({ chain: topChain, orders: OR.done, perfect: OR.perfect }), e = $('moment'); e.textContent = ''; if (t) { const l = document.createElement('span'); l.textContent = L('최고의 순간'); e.append(l, L(t)); }
 }
 // the end panel: soon after the crash, at once on a tap
 let overT = 0, overTimer = 0;
@@ -1425,7 +1468,12 @@ function overSkip() { if (performance.now() - overT > 350) overShow(); }
 function goal2() { mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); if (GL.done === 3) for (const o of WR.add('streak', GL.streak)) fresh.push(o); lookNews(); }
 // back to the first screen from the end of a ride: the square at exit 1 again
 function toTitle() {
-  start(CO.START); tut.rides--; try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } A.musicStop(); RIDE.off(); dropHand(); mode = 'title'; tut.i = 9; titlePanel(); $('start').hidden = false; $('go').focus();
+  start(CO.START); tut.rides--; try { localStorage.setItem('kickrani-rides', tut.rides); } catch (e) { } A.musicStop(); RIDE.off(); dropHand(); mode = 'title'; LES.end(); titlePanel(); $('start').hidden = false; $('go').focus(); camSet();
+}
+// from the pages back to the first screen: whatever was ridden (a mission and its hour, its ghost, its place on the way) is left behind for good
+function home(focus) {
+  for (const k of ['over', 'result', 'missions', 'zones', 'looks']) $(k).hidden = true; document.body.classList.remove('menu', 'over');
+  if (run || mode !== 'title' || dist !== CO.START) toTitle(); else { titlePanel(); $('start').hidden = false; } $(focus).focus();
 }
 function titlePanel() { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); goalList($('goalsStart')); $('gStreak').textContent = GL.streak > 1 && GL.last ? L(` · ${GL.streak}일 연속 달성`) : ''; }
 
@@ -1462,7 +1510,7 @@ function autoTo(vx, dt) {
 // cruising speed at distance d: the base pace grows with distance; off-road sections ease it instead of braking hard
 // (their cap grows with the base speed, is read far enough ahead to start slowing early, and is approached gently)
 // how hard the way ahead turns under the rider, m/s² (right positive): the drawn bends of the roads and the course's own swings
-const sideG = d => { const k = CO.segAt(d).kind; return speed * speed * ((bends() ? ROADS.curve(d) : 0) + (k === 'road' || k === 'park' || k === 'trail' || k === 'walk' ? clamp((CO.slopeX(d + 5) - CO.slopeX(d - 5)) / 10, -.012, .012) : 0)); };
+const sideG = d => { const k = CO.segAt(d).kind; return speed * speed * ((bends() ? bends().curve(d) : 0) + (k === 'road' || k === 'park' || k === 'trail' || k === 'walk' ? clamp((CO.slopeX(d + 5) - CO.slopeX(d - 5)) / 10, -.012, .012) : 0)); };
 function cruise(d, v) {
   const base = clamp(24 + d * .003, 24, 42), cap = CO.vmaxAhead(d, Math.max(60, v * 3.5));
   return cap >= 99 ? base : Math.min(base, cap + 2 + (base - 24) * (cap < 21 ? .45 : .7));
@@ -1489,7 +1537,7 @@ function startMission(id) {
 }
 // the mission's run itself: its rules, its set pieces, its ghost (a mission from the list, or an event on the ride)
 function beginRun(def) {
-  run = MS.createRun(def); run.hs = def.handoffs.slice(); runId = def.id; starts++; MFX.begin(def, run);
+  run = MS.createRun(def); run.hs = def.handoffs.slice(); run.rand = makeRng(def.seed); OR.last = -1; runId = def.id; starts++; MFX.begin(def, run);
   ghostRec = []; ghostData = SV.ghost(def.id);
   // the best run's track is still saved and read (ghostData), but no see-through rider is drawn: players took it for someone else
   if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
@@ -1512,8 +1560,9 @@ const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, 
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
     }
     if (P.walk) setWalk(false);
-    beginRun(def); run.ev = true; run.off = def.off; run.t = def.trim / 24;   // a start trimmed on lap 1 (the cafe street) costs the time it would have taken
+    beginRun(def); run.ev = true; run.again = retry; run.cap = batt; run.off = def.off; run.t = def.trim / 24;   // a start trimmed on lap 1 (the cafe street) costs the time it would have taken
   },
+  pay(p) { score += p.pts; if (p.batt) charge(p.batt); },   // a medal's pay (the run is over by now)
   resume() { sim.seed(EV.isRetry ? hashSeed(evSalt, ++evN, 7) : hashSeed(evSalt, ++evN)); weatherNext = Math.max(weatherNext, 300); }
 });
 $('evAgain').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'play') RIDE.retry(); }); if (MOB) $('evAgain').textContent = L('다시');   // a phone has the button, no key
@@ -1527,36 +1576,52 @@ function retryMission() {
   retryBusy = true; startMission(runId); camIntro = CAM_IN;   // a retry skips the opening swoop
 }
 // on the free ride a crash is a fall as on a mission, paid for in battery
-function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); batt = Math.max(1, batt - FALL); pulse.batt = 1; }
+const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - RS.fell });
+function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)); };
+const RG = createRings({ CO, scene, DIM, warm, get dist() { return dist; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
+// a customer ahead of an order: at distance D in a place that is clear; sometimes two rings, a safe one at the kerb and one beside a moving car
+function nextHand() {
+  if (OR.pair && dist > OR.next - 330) {
+    const q = RG.car(170, 330, speed, orderOk); if (q) { OR.next = q.D; OR.last = 2; const h = RG.put(q.D, 2, 'safe'); h.car = RG.beside(q); return h; }
+    if (dist < OR.next - 190) return null; OR.pair = false;   // no car for it in time: one ring as ever
+  }
+  const D = OR.plan(dist, 320, D => orderOk(D) && RG.free(D).length > 0); return D === null ? null : RG.put(D, OR.place(RG.free(D)));
+}
+// cars that would stand in the ring's lane just when the rider gets there move over in time, blinking
+function clearLane(h) {
+  if (h.judged || !CO.onRoad(h.D)) return;
+  for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz;
+    if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } } }
+}
+// handed over: the battery, the chain banked, a push (kind: 'safe' or 'car' where there were two rings)
+function deliver(gr, x, D, kind) {
+  const e = OR.hand(gr, D, OR.gap(), kind), good = gr !== 'MISS'; if (!good) return;
+  goal('order'); if (gr === 'PERFECT') goal('perfect', e.run);
+  MV.last = gr === 'PERFECT' ? '완벽한 전달' : '전달'; const b = MV.deliver(gr, e.pts, e.n); moveEvent(b); charge(run ? e.batt * 1.3 : e.batt); fill(.1); if (!run) RD.kick = Math.max(RD.kick, e.kick);
+  A.SFX.chain(Math.max(2, b.n)); if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); burst(x, P.gy + 1, 0, 30, 2, kind === 'car' ? 0xffb02e : 0x9dff3a); } else A.SFX.coffee();
+  const pts = b.pts.toLocaleString('en-US'); if (!run || run.ev) pop(gr === 'PERFECT' ? (e.run > 1 ? `완벽 ${e.run}연속! +${pts}` : `완벽한 전달! +${pts}`) : gr === 'GOOD' || kind ? `전달 +${pts}` : `전달 +${pts} · 가운데로 지나가면 더 많이`, gr === 'PERFECT' ? '#9dff3a' : '#7ff0ff', gr === 'PERFECT' ? 1.35 : 1.1);
+}
 function orderStep(dt) {
   if (freePending) freeFall();
-  if (run || TW.active() || CR.busy || RIDE.phase === 'notice') { if (hand && !run) dropHand(); return; }
-  if (!hand) { const D = OR.plan(dist, 330, orderOk); if (D !== null) setHand(D); }
-  if (!hand) return;
-  const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
-  // a car would stand in the ring's lane just when the rider gets there: it moves over in time, blinking
-  if (!hand.judged && CO.onRoad(hand.D)) for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || o.x < 2) continue; const oz = o.g.position.z, oD = dist - oz; if (oD > hand.D - 110 && oD < hand.D + 15 && oD > dist + 12 && spotFree(0, oz - 9, oz + 9, 1.2)) { o.tx = 0; o.lc = 1; o.blinkT = 0; } }
-  if (!hand.judged && z >= 0) {
-    hand.judged = true; const gr = handGrade(), e = OR.hand(gr, hand.D, rnd(230, 330));
-    if (gr === 'MISS') { A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); }
-    else {
-      goal('order'); if (gr === 'PERFECT') goal('perfect', e.run);
-      const pts = MV.add('order' + OR.done, gr === 'PERFECT' ? '완벽한 전달' : gr === 'GOOD' ? '전달' : '아슬아슬 전달', e.pts); if (e.n > 1) MV.n++; batt = Math.min(100, batt + e.batt); pulse.batt = 1; RD.kick = Math.max(RD.kick, e.kick); gauge = Math.min(1, gauge + .1);
-      A.SFX.chain(MV.n); if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); } else A.SFX.coffee();
-      pop(gr === 'PERFECT' ? (e.run > 1 ? `완벽 ${e.run}연속! +${pts}` : `완벽한 전달! +${pts}`) : gr === 'GOOD' ? `전달 +${pts}` : `전달 +${pts} · 가운데로 지나가면 더 많이`, gr === 'PERFECT' ? '#9dff3a' : '#7ff0ff', gr === 'PERFECT' ? 1.35 : 1.1);
-    }
-  }
-  hand.ring.visible = !hand.judged || z < 0; if (z > 20) dropHand();
+  if (TW.active() || CR.busy) { if (hand && !run) dropHand(); return; }
+  if (hand && !hand.free) return;   // a mission's own rings: missionStep
+  if (!hand) { if (run && !(run.ev && !run.hs.length) || RIDE.phase === 'notice') return; hand = nextHand(); if (!hand) return; hand.free = true; }   // an event with no customers has the ride's
+  const z = dist - hand.D, c = hand.car; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
+  clearLane(hand); let miss = false;
+  if (c && !c.judged) { RG.follow(c); c.ring.userData.pulse(T); if (c.gone || z > 200) { c.judged = true; miss = hand.judged; } else if (c.z >= 0) { c.judged = true; const gr = handGrade(P.x - c.x, 'car'); if (gr !== 'MISS') { hand.judged = true; deliver(gr, c.x, Math.max(dist, hand.D), 'car'); } else miss = hand.judged; } }
+  if (!hand.judged && z >= 0) { hand.judged = true; const gr = handGrade(P.x - hand.x, hand.kind); if (gr !== 'MISS') { if (c) c.judged = true; deliver(gr, hand.x, hand.D, hand.kind); } else miss = !c || c.judged; }
+  if (miss) { deliver('MISS', 0, Math.max(dist - 60, hand.D)); A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); }
+  hand.ring.visible = !hand.judged; if (c) c.ring.visible = !c.judged; if (z > 20 && hand.judged && (!c || c.judged)) dropHand();
 }
-const handGrade = () => { const g = MS.judge(P.x - hand.x); return P.fall && g !== 'MISS' ? 'SLOPPY' : g; };   // rolling through on one's back is no perfect hand-off
-function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); hand = null; } }
+const handGrade = (dx, kind) => { const g = grade(dx, kind); return P.fall && g !== 'MISS' ? 'SLOPPY' : g; };   // rolling through on one's back is no perfect hand-off
+function dropHand() { if (hand) { scene.remove(hand.ring, hand.post); if (hand.car) scene.remove(hand.car.ring); hand = null; } }
+// a mission's ring: at the kerb where its street is laid out for that (bay, shuttle), else on the left or the right in turn: never in the
+// middle, where a rider who does nothing would ride through it
 function setHand(D) {
-  const ring = HO.makeRing(), post = HO.makePost(1), e = CO.px(D) + CO.phw(D);
-  hand = { D, ring, post, x: e - .8, judged: false };
-  ring.position.set(hand.x, CO.py(D), dist - D); post.position.set(e + .35, CO.py(D) + (CO.segAt(D).way ? 0 : .16), dist - D);
-  scene.add(ring, post); warm(ring); warm(post);
+  const d = run.def, f = d.bay || d.shuttle ? [2] : RG.free(D).filter(k => k !== 1); hand = RG.put(D, f.length ? OR.place(f, run.rand) : 2);
+  if (d.bay || d.shuttle) { hand.x = CO.px(D) + CO.phw(D) - .8; hand.ring.position.x = hand.x; }
 }
 // what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way
 const _bx = [];
@@ -1579,6 +1644,7 @@ function asideStep(o, dt) {
 function doFall() {
   // the rider is thrown off where it happened (js/ride.js fallStep): on past what they hit or back off it, never through it, and never taken
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { batt = Math.max(1, batt - cost); pulse.batt = 1; RS.falls++; RS.fell = T; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell();
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
@@ -1586,7 +1652,7 @@ function doFall() {
   P.fall = fallNew(speed, P.x, side, P.lean); P.clear = undefined; boost = 0; combo = 0; if (RD.rail) { RD.rail = null; A.SFX.grind(0); } RD.lip = RD.kerb = 0;
   Object.assign(P, { vx: 0, vy: Math.min(P.vy, 0), ax: 0, ex: 0, sv: 0, sa: 0, steer: 0, hold: 0, air: false, jumps: 0, inv: FALL_LEN + FALLT.guard, down: FALL_LEN }); RD.prot = FALLT.guard; RD.falls = (RD.falls || 0) + 1;
   if (o && o.t === 'cone') { o.dead = 1; o.dvy = 4.2; o.dvx = -side * 3.4; o.v = speed * .45; o.roll = 1; }   // a cone is light: it goes flying, the rider rolls on
-  camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(run ? '넘어짐 +3초' : `넘어짐 · 배터리 -${FALL}`, '#ff5a6e'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
+  camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(HK.fallLine(lastHit && lastHit.r, !!run, cost), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
 }
 function endFall() { if (!P.fall) return; P.fall = null; P.clear = undefined; P.down = 0; A.SFX.grind(0); rider && rider.upright(); }
 // a step of the fall: the metres it goes on (or back)
@@ -1604,6 +1670,7 @@ function fallTick(dt) {
 function finishMission() {
   A.SFX.grind(0); RD.kerbOn = 0;
   const res = run.res = MS.finish(run), id = runId, ev = run.ev; dropHand(); if (!ev) { mode = 'over'; A.musicStop(); }
+  res.first = SV.get(id).best == null;
   const { newBest } = res.failed ? { newBest: false } : SV.record(id, res.time, res.medal); res.newBest = newBest; if (newBest || res.medal) A.SFX.best(); else if (res.failed) A.SFX.over();
   if (res.badge) BD.set(id);
   if (newBest) SV.setGhost(id, packSamples(ghostRec));
@@ -1614,7 +1681,7 @@ function finishMission() {
 /* ---------- the screens around a mission: the list, the result ---------- */
 const SV = makeSave(), MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' }, TIER = ['bronze', 'silver', 'gold', 'dev'];
 const secs = t => LANG === 'en' ? `${t.toFixed(1)} s` : `${t.toFixed(1)}초`;
-const ZONE_NAME = { pangyo: '판교역', tancheon: '탄천' };
+const ZONE_NAME = { pangyo: LANG === 'en' ? 'Pangyo' : '판교역', tancheon: '탄천' };
 // the zone screen (spec 7.7): the two zones on one map, the real 판교 loop and the real 탄천 stretch where they lie; each opens its missions
 const PG_BOX = [-150, -1200, 490, 980];   // the loop's extent in metres from the map origin (tools/map/route.json)
 let listZone = 'pangyo';
@@ -1628,12 +1695,11 @@ function renderZones() {
   const n = z => MISSIONS.filter(m => m.zone === z).length, got = z => MISSIONS.filter(m => m.zone === z && SV.get(m.id).medal).length;
   const cx = b => ((b[0] + b[2]) / 2 - X0) * sc, cy = b => (Y1 - (b[1] + b[3]) / 2) * sy;
   $('zMap').innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${L('구역 지도')}">
-<rect width="${VW}" height="${VH}" rx="14" fill="rgba(255,255,255,.06)"/>
+<rect width="${VW}" height="${VH}" rx="20" fill="rgba(255,255,255,.07)"/>
 <polyline points="${tcPts}" fill="none" stroke="#5fb4d8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
-<g class="zb" data-z="tancheon" tabindex="0"><polyline class="halo" points="${tcPts}" fill="none" stroke="transparent" stroke-width="22"/><text x="${cx(tb) + 26}" y="${cy(tb)}" fill="#bfe8ff" font-size="22" font-weight="900">${L('탄천')}</text></g>
-<g class="zb" data-z="pangyo" tabindex="0"><polygon class="halo" points="${pgPts}" fill="rgba(166,214,8,.18)" stroke="#a6d608" stroke-width="3" stroke-linejoin="round"/><text x="${cx(PG_BOX) - 70}" y="${cy(PG_BOX) + 6}" fill="#fff" font-size="20" font-weight="900" text-anchor="end">${L('판교역')}</text></g>
-<text x="12" y="${VH - 10}" fill="rgba(255,255,255,.55)" font-size="11">${L('지도 데이터 © OpenStreetMap contributors (ODbL)')}</text>
-</svg><div class="zcards"><button id="zPangyo">${L('판교역')}<small>${L('임무')} ${n('pangyo')} · ${L('메달')} ${got('pangyo')}</small></button><button id="zTancheon" class="alt">${L('탄천')}<small>${L('임무')} ${n('tancheon')} · ${L('메달')} ${got('tancheon')}</small></button></div>`;
+<g class="zb" data-z="tancheon" tabindex="0"><polyline class="halo" points="${tcPts}" fill="none" stroke="transparent" stroke-width="22"/><text x="${cx(tb) + 80}" y="${cy(tb)}" fill="#bfe8ff" font-size="28" font-weight="900">${L('탄천')}</text></g>
+<g class="zb" data-z="pangyo" tabindex="0"><polygon class="halo" points="${pgPts}" fill="rgba(166,214,8,.18)" stroke="#a6d608" stroke-width="3" stroke-linejoin="round"/><text x="${cx(PG_BOX) - 70}" y="${cy(PG_BOX) + 6}" fill="#fff" font-size="28" font-weight="900" text-anchor="end">${ZONE_NAME.pangyo}</text></g>
+</svg><div class="zcards"><button id="zPangyo">${ZONE_NAME.pangyo}<small>${L('메달')} ${got('pangyo')}/${n('pangyo')}</small></button><button id="zTancheon">${L('탄천')}<small>${L('메달')} ${got('tancheon')}/${n('tancheon')}</small></button></div><p class="mapc">${L('지도 데이터 © OpenStreetMap contributors (ODbL)')}</p>`;
   for (const g of $('zMap').querySelectorAll('.zb')) { g.onclick = () => openList(g.dataset.z); g.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); openList(g.dataset.z); } }; }
   $('zPangyo').onclick = () => openList('pangyo'); $('zTancheon').onclick = () => openList('tancheon');
 }
@@ -1642,29 +1708,30 @@ function openZones() { renderZones(); document.body.classList.add('menu'); for (
 const BD = makeBadges(); let devOpen = location.hash === '#dev';
 const canPlay = m => { const zl = MISSIONS.filter(q => q.zone === m.zone); return MS.isUnlocked(zl, zl.indexOf(m), id => SV.get(id).best != null, devOpen); };
 function renderList() {
-  const box = $('mList'); box.textContent = ''; let zone = '';
+  const box = $('mList'); box.textContent = ''; $('mTitle').textContent = L(ZONE_NAME[listZone] || listZone); let shut = 0;
   for (const m of MISSIONS) {
     if (m.zone !== listZone) continue;
-    if (m.zone !== zone) { zone = m.zone; const h = document.createElement('div'); h.className = 'zone'; h.textContent = L(ZONE_NAME[zone] || zone); box.append(h); }
     const r = SV.get(m.id), b = document.createElement('button'); b.className = 'mrow';
     const sp = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; };
     const open = canPlay(m), bd = BD.has(m.id) && sp('badge', '★'); if (bd) bd.title = L('황금 컵 배지');
-    b.append(sp('id', m.id === 'boss' ? L('보스') : m.id), sp('nm', m.name[LANG] || m.name.ko), ...(bd ? [bd] : []), sp('bt', !open ? L('잠김') : r.best != null ? secs(r.best) : L('기록 없음')), sp('med' + (r.medal ? ' ' + r.medal : ''), ''));
-    if (!open) { b.disabled = true; b.classList.add('lock'); }
+    // right: the best time with the next medal's under it; the first closed one says how it opens
+    const up = TIER[r.medal ? TIER.indexOf(r.medal) + 1 : 0], bt = sp('bt', !open ? '' : r.best != null ? secs(r.best) : ''), sm = document.createElement('small'); sm.textContent = !open ? (shut++ ? '' : L('앞 임무를 마치면 열려요')) : up ? `${L(MED[up])} ${secs(m.medals[up])}` : ''; bt.append(sm);
+    b.append(sp('id', m.id === 'boss' ? L('보스') : m.id), sp('nm', m.name[LANG] || m.name.ko), ...(bd ? [bd] : []), bt, open ? sp('med' + (r.medal ? ' ' + r.medal : ''), '') : sp('lockI', ''));
+    if (!open) { b.disabled = true; b.classList.add('lock'); b.setAttribute('aria-label', `${m.name[LANG] || m.name.ko} · ${L('잠김')}`); }
     b.onclick = () => { if (!canPlay(m)) return; $('missions').hidden = true; startMission(m.id); };
     box.append(b);
   }
 }
-function openList(z) { if (typeof z === 'string') listZone = z; renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'zones']) $(k).hidden = true; $('missions').hidden = false; $('mList').querySelector('button')?.focus(); }
+function openList(z) { if (typeof z === 'string') listZone = z; renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'zones']) $(k).hidden = true; $('missions').hidden = false; { const open = [...$('mList').querySelectorAll('button:not([disabled])')]; (open.find(b => !b.querySelector('.bt').firstChild.data) || open[0])?.focus({ preventScroll: true }); } }
 const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id), n = MISSIONS[i + 1]; return n && n.zone === MISSIONS[i].zone && canPlay(n) ? n : null; };   // the next open one in the same zone
 function showResult(res) {
-  const def = run.def, m = def.medals, k = res.medal ? TIER.indexOf(res.medal) : -1, up = TIER[k + 1];
-  $('rTitle').textContent = L(res.failed === 'clock' ? '시간 초과!' : res.failed === 'cups' ? '황금 컵이 모자라요' : '배달 완료!'); $('result').classList.toggle('fail', !!res.failed);
+  const def = run.def, end = HK.medalLines(res, def.medals), en = LANG === 'en', el = (t, c) => { const e = document.createElement('span'); e.textContent = t; if (c) e.className = c; return e; };
+  $('rTitle').textContent = L(res.failed === 'clock' ? '시간 초과!' : res.failed === 'cups' ? '황금 컵이 모자라요' : res.failed === 'served' ? '손님을 놓쳤어요' : res.failed === 'photo' ? '고라니 사진이 없어요' : '배달 완료!'); $('result').classList.toggle('fail', !!res.failed);
   $('rTime').textContent = secs(res.time);
-  $('rMedal').textContent = res.failed ? L('실패 · 다시 도전하세요') : L(res.medal ? MED[res.medal] : '메달 없음') + (res.newBest ? ' · NEW BEST' : '');
-  $('rNext').textContent = res.failed ? '' : up ? (LANG === 'en' ? `${L(MED[up])} in ${(res.time - m[up]).toFixed(1)} s` : `${MED[up]}까지 ${(res.time - m[up]).toFixed(1)}초`) : '';
-  const g = res.grades; $('rGrades').textContent = `PERFECT ${g.PERFECT} · GOOD ${g.GOOD} · SLOPPY ${g.SLOPPY} · MISS ${g.MISS} · ${L('넘어짐')} ${res.falls}`
-    + (def.cups ? ` · ${L('황금 컵')} ${res.cups}/${def.cups.at.length}` : def.ramps ? ` · ${L('묘기')} ${res.tricks}` : '') + (res.badge ? ` · ★ ${L('배지 획득')}` : '');
+  const how = [end.medal && L(MED[end.medal]), L(end.head)].filter(Boolean).join(' · '), gap = end.next && (en ? `${L(MED[end.next[0]])} in ${end.next[1].toFixed(1)} s` : `${MED[end.next[0]]}까지 ${end.next[1].toFixed(1)}초`);
+  $('rMedal').textContent = ''; if (res.failed) $('rMedal').append(el(L('다시 도전하세요'))); else $('rMedal').append(...(end.medal ? [el('', 'med ' + end.medal)] : []), el(how && !end.medal ? `${how} ${gap}` : how || gap));
+  $('rNext').textContent = res.failed || !end.medal ? '' : gap || L('가장 높은 메달이에요');
+  const g = res.grades, had = def.handoffs.length || def.shuttle; $('rGrades').textContent = ''; $('rGrades').append(...[...(had ? [['완벽', g.PERFECT], ['좋음', g.GOOD], ['아슬', g.SLOPPY], ['놓침', g.MISS]] : []), ['넘어짐', res.falls], ...(def.cups ? [['황금 컵', `${res.cups}/${def.cups.at.length}`]] : def.ramps ? [['묘기', res.tricks]] : [])].map(([t, v]) => el(`${L(t)} ${v}`)), ...(res.badge ? [el(`★ ${L('배지 획득')}`)] : []));
   $('rNextMission').hidden = !nextOf(runId);
   $('rShare').textContent = L('공유하기');
   if (MOB) { $('rAgain').textContent = L('다시'); $('rNextMission').textContent = L('다음 임무'); $('rList').textContent = L('목록'); }   // a phone has buttons, no keys
@@ -1677,9 +1744,9 @@ function resultKey(code) {   // Enter / R again, N the next mission, Esc the lis
   return false;
 }
 $('missionsBtn').onclick = openZones; $('looksBtn').onclick = $('overLooks').onclick = () => { if (mode === 'over') toTitle(); openLooks(); };
-$('lookBack').onclick = () => { dressing = 0; WR.save(); $('looks').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; titlePanel(); mode = 'title'; $('looksBtn').focus(); };
+$('lookBack').onclick = () => { dressing = 0; WR.save(); home('looksBtn'); };
 $('mBack').onclick = () => { $('missions').hidden = true; openZones(); };
-$('zBack').onclick = () => { $('zones').hidden = true; document.body.classList.remove('menu'); $('start').hidden = false; titlePanel(); mode = 'title'; $('missionsBtn').focus(); };
+$('zBack').onclick = () => home('missionsBtn');
 // share the result: the system share sheet on a phone, else the clipboard. The game sends nothing itself.
 if (SH.FEEDBACK_URL) { $('rFeedback').href = SH.FEEDBACK_URL; $('rFeedback').hidden = false; }
 $('rShare').onclick = async () => {
@@ -1700,22 +1767,26 @@ function missionStep(dt) {
   if (ghost && ghostData) { const g = sampleAt(ghostData, run.t); ghost.visible = !!g && Math.abs(dist - gOff - g.d) < 150;
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
-  if (hand) {
+  if (hand && !hand.free) {
+    if (!run.def.bay && !run.def.shuttle) clearLane(hand);
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {
-      hand.judged = true; const gr = handGrade(); MS.handoff(run, gr);
-      if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); pop('PERFECT!', '#9dff3a', 1.25); burst(hand.x, P.gy + 1, 0, 30, 2, 0x9dff3a); }
-      else if (gr === 'GOOD') { A.SFX.coffee(); pop('GOOD', '#7ff0ff', 1.1); }
-      else if (gr === 'SLOPPY') { A.SFX.coffee(); pop('SLOPPY', '#ffd23f'); }
+      hand.judged = true; const gr = handGrade(P.x - hand.x); MS.handoff(run, gr); deliver(gr, hand.x, hand.D);
+      if (gr !== 'MISS') { if (!run.ev) pop(gr === 'PERFECT' ? '완벽!' : gr === 'GOOD' ? '좋음' : '아슬', gr === 'PERFECT' ? '#9dff3a' : gr === 'GOOD' ? '#7ff0ff' : '#ffd23f', gr === 'PERFECT' ? 1.25 : 1.1); }
       else { A.SFX.low(); if (!MFX.miss()) {   // the boss's shuttle handles its own miss
-        if (run.hs[run.next] + 300 <= run.def.d1 - 60) { run.hs[run.next] += 300; pop('MISS · 손님이 다음 정류장으로', '#ff5a6e'); }
-        else { run.next++; pop('MISS', '#ff5a6e'); } } }   // no stop left before the end: that customer is lost
+        const hs = MS.waitOn(run.hs, run.next, run.def.d1); if (hs) { run.hs = hs; pop('놓침 · 손님은 다음 정류장에', '#ff7a8a'); }
+        else { run.next++; pop('놓침', '#ff7a8a'); } } }   // no stop left before the end: that customer is lost
     }
     hand.ring.visible = !hand.judged || z < 0;   // ridden through: its pillar would sweep through the camera (the shuttle's ring is ahead again after a miss)
     if (z > 20) dropHand();
   }
   if (run.state === 'run' && run.next >= run.hs.length && dist >= run.def.d1) { finishMission(); return true; }
+}
+// once round: a moment of its own, and something new on the road from here on (js/laps.js)
+function lapDone() {
+  const i = lapInfo(++RS.lap); score += LAP_PTS; A.SFX.best(); flash = .3; camPunch = 1; tell(LANG === 'en' ? `One lap! +5,000 · ${i.en}` : `한 바퀴! +5,000 · ${i.ko}`, 3.5);
+  if (i.weather) { weather = i.weather; weatherNext = 2600; if (weather === 'rain') thunderT = rnd(8, 14); }
 }
 function step(dt) {
   inStep = true; try { stepIn(dt); } finally { inStep = false; }
@@ -1728,22 +1799,23 @@ function stepIn(dt) {
   const capK = cruise(run && run.off ? dist - run.off : dist, speed);   // an event on a later lap keeps its mission's pace
   P.block = Math.max(0, (P.block || 0) - dt); if (P.walk && P.block > 0) speed = 0;
   RD.kick = Math.max(0, RD.kick - dt * (RD.kick > 4 ? 5 : 3.2)); RD.wob = Math.max(0, RD.wob - dt * 1.6); RD.bankT = Math.max(0, RD.bankT - dt); RD.landT = Math.max(0, (RD.landT || 0) - dt);
-  const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 11 : 4);   // flow is speed: up to 40 km/h more on an open road
+  const free = CO.vmaxAhead(dist, 30) >= 99, fl = run ? 0 : MV.flow * (free ? 15 : 5);   // flow is speed: up to 54 km/h more on an open road
   const target = P.walk ? (P.block > 0 ? 0 : 1.7) : capK + fl + RD.kick * (free ? 1 : .6) + (boost > 0 ? 14 : 0);
   const fell = !!P.fall, slid = fell ? fallTick(dt) : 0;   // thrown off: js/ride.js has the speed until they ride again
   if (!fell) speed += ((RD.kerb > 0 ? Math.min(target, speed) : target) - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
   if (RD.prot > 0 && !fell) { RD.prot = Math.max(0, RD.prot - dt); if (!P.walk && !(boost > 0)) { const c = CO.px(dist), w = CO.phw(dist); [P.x, speed] = guardStep(P.x, speed, dt, boxesNear(), c - w, c + w); } }
   boost = Math.max(0, boost - dt);
-  const dz = fell ? slid : speed * dt; dist += dz; score += Math.max(0, dz) * (1 + MV.flow);
-  const pb = batt; if (!P.walk && !run) batt -= dt * drain(dist - rideFrom, capK, boost > 0);
+  const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
+  const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m); RS.m += dz; }
   if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
-  if (batt <= 0) { batt = 0; crash('batt'); return; }
+  if (batt <= 0) { batt = 0; if (MV.pot) moveEvent(MV.bank()); crash('batt'); return; }   // an empty battery still banks the chain
+  if (!run && !TW.active() && lapAt(dist, rideFrom, LOOP) > RS.lap) lapDone();
   // zone & weather
   const z = zoneIdx(dist);
   if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   banner = Math.max(0, banner - dt); warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
-  if (weatherNext <= 0 && !run) { weather = pick(['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
+  if (weatherNext <= 0 && !run) { weather = pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
   // steering within the course: carry the rider along the path's lateral shifts, clamp to its width
   const cx = CO.px(dist), hw = CO.phw(dist);
   P.x += cx - P.cx; P.cx = cx; P.gy = CO.py(dist);
@@ -1788,7 +1860,6 @@ function stepIn(dt) {
   GFX.GROUND.scroll.value = (GFX.GROUND.scroll.value + dz) % 96;
   for (const o of scenery) o.position.z += dz;
   for (let i = scenery.length - 1; i >= 0; i--) if (scenery[i].position.z - (scenery[i].userData.span || 0) > 60) { dispose(scenery[i]); scenery.splice(i, 1); }
-  for (const f of far) { f.position.z += dz * .3; if (f.position.z > 80) f.position.z -= 980; }
   fillScenery(dz);
   for (const o of scenery) if (o.userData.tick) o.userData.tick(dist);
   // on foot, street furniture and standing obstacles are solid: slide around the side, stop at the front
@@ -1811,7 +1882,7 @@ function stepIn(dt) {
     }
   }
   // spawning
-  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : 1); }
+  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic); }
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(2.4, 5); }   // the rest of the stream is drawn (ROAD.flow)
   // dynamic actors
@@ -1825,7 +1896,7 @@ function stepIn(dt) {
     if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
     if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
-    if (o.t === 'taxi' && !o.lc && g.position.z > -90 && g.position.z < -30 && sim.rand() < dt * .8) { // sudden lane change with blinker
+    if ((o.t === 'taxi' || o.t === 'car' && !run && !o.cups && lapInfo(RS.lap).swerve) && !o.lc && g.position.z > -90 && g.position.z < -30 && sim.rand() < dt * .8) { // sudden lane change with blinker
       const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
       if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; if (!o.hid) A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
@@ -1878,8 +1949,8 @@ function stepIn(dt) {
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
-        if (o.kind === 'coffee') { coffee++; if (o.hot) { gauge = Math.min(1, gauge + .05); MV.flow = Math.min(1, MV.flow + .02); } score += 10 * (1 + MV.flow); if (P.air) MV.left = Math.max(MV.left, 1.6); gauge = Math.min(1, gauge + .06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
-        if (o.kind === 'batt') { batt = Math.min(100, batt + 35); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
+        if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
+        if (o.kind === 'batt') { batt = Math.min(again() ? run.cap : 100, batt + PICK); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
     }
@@ -1895,7 +1966,7 @@ function stepIn(dt) {
       const ram = veh && boost > 0 && !P.fall && !(P.air && pa > y1 - .95) ? Math.min(2.2, Math.max(0, speed - o.v) * .045) : 0;   // flat out it starts to give as the rider gets there, not a picture later
       if (Math.abs(oz) < hz + .55 + (oz < 0 ? ram : 0) && dx < hxw + .28 && pa < y1 && pa + 1.7 > y0) {
         if (veh && P.air && pa > y1 - (P.vy < 0 ? .85 : .55)) {   // come down on its roof, or nearly up on it: off it again, higher
-          RD.ey = pa - y1; P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); gauge = Math.min(1, gauge + .12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
+          RD.ey = pa - y1; P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); fill(.12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(`지붕 점프 +${p}`, '#ffd23f', 1.3); o.passed = 1; }
         else if (P.inv > 0 && !((RD.prot > 0 || veh) && !P.fall && boost > 0 && launchable(o.t))) {   // the next car in the row is shoved too, not ridden through
           if (isPerson(o.t) && (P.fall || RD.prot > 0)) stepAside(o); }
         else if (!run && veh && !P.shield && !(boost > 0) && scrape(dx, hxw + .28, oz, hz)) {   // along its side: the rider bounces off it, slower, and rides on
@@ -1922,7 +1993,7 @@ function stepIn(dt) {
         if (o.bell && BELL.passed(o, gap)) bellChain();   // a warned person passed with room to spare: manners, never points
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t)) {
           const side = Math.sign(ox - P.x) || 1, tier = nearTier(gap) || 1, between = threaded(FEEL.last, T, side); FEEL.last = { t: T, side };
-          const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); gauge = Math.min(1, gauge + .14);
+          const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); fill(.14);
           slow = between || tier > 1 ? .26 : .16; camPunch = 1; A.SFX.near(between ? 2 : tier, side); popSide(`${between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!'} +${pts}`, between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#fff', side); goal('near'); shake = Math.max(shake, tier > 1 ? .3 : .16); brush(side, between ? 1.9 : tier > 1 ? 1.7 : .9); if (!run) RD.kick = Math.max(RD.kick, between || tier > 1 ? 3 : 2);
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') { const side = Math.sign(ox - P.x) || 1; A.SFX.pass(clamp(1.6 - dx / 4, .2, 1), side); if (gap < 2.6 && gap > 0) brush(side, (o.t === 'bus' ? .55 : .25) * (1.4 - gap * .4)); }
       }
@@ -1938,7 +2009,7 @@ function stepIn(dt) {
   if (auto && bellT <= 0 && dyn.some(o => BELL.HEARS.has(o.t) && !o.bell && !o.dead && o.g.position.z < -18 && o.g.position.z > -46 && Math.abs(o.g.position.x - P.x) < 3.2)) ringBell();   // TEMP(dev): the auto-drive rings too
   if (TW.active()) { TW.step(dt, dz); if (auto) TW.auto(); }
   // spawn same-direction traffic from far ahead to keep the road busy
-  nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90) / (run ? MFX.traffic() : 1); }
+  nextOurs -= dz; if (nextOurs <= 0) { spawnTraffic(true, SP); nextOurs = rnd(45, 90) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic); }
   // a building entrance in front of you while walking on the sidewalk
   lobbyNear = null;
   if (P.walk && !P.indoor && (P.x > 8.8 || P.x < -18)) {
@@ -1948,7 +2019,7 @@ function stepIn(dt) {
   $('lobbyBtn').classList.remove('in'); $('lobbyBtn').hidden = !lobbyNear; if (lobbyNear) $('lobbyBtn').textContent = L((MOB ? '' : 'E · ') + lobbyNear.name + (lobbyNear.kind === 'cafe' ? ' 들어가기' : ' 로비 들어가기'));
   combo = MV.n; goalTick(dt); tutStep(dt); if (say && (say.l -= dt) <= 0) say = null; if (sideWord && (sideWord.l -= dt) <= 0) sideWord = null;
   // the gauge has just filled (coffee or near misses): say so once, until the boost is spent
-  if (gauge >= 1 && !fullNoted) { fullNoted = true; if (tut.rides < 4) pop(MOB ? '부스트 준비 완료 · 부스트 버튼' : '부스트 준비 완료 · Shift', '#ffd23f'); } else if (gauge < 1) fullNoted = false;
+  if (gauge >= 1 && !fullNoted) { fullNoted = true; if (tut.rides < 4) pop(MOB ? '부스트 준비!' : '부스트 준비! · Shift', '#ffd23f'); } else if (gauge < 1) fullNoted = false;
   for (const p of pops) p.l -= dt; pops = pops.filter(p => p.l > 0);
   // newest lowest, each older one a line above it (eased there), so no two overlap
   for (let i = pops.length - 1, s = 0; i >= 0; i--) { const p = pops[i]; p.y = p.y == null ? s : p.y + (s - p.y) * Math.min(1, dt * 14); s += p.s; }
@@ -1959,7 +2030,7 @@ function stepIn(dt) {
 const M_REFL = { w: null, r: null };
 { const t = TX.streak(); M_REFL.w = new THREE.MeshBasicMaterial({ map: t, color: 0xfff0d8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true });
   M_REFL.r = M_REFL.w.clone(); M_REFL.r.color.set(0xff2a30); }
-const reflGeo = new THREE.PlaneGeometry(.55, 7).rotateX(-Math.PI / 2).translate(0, 0, 3.5);
+const reflGeo = new THREE.PlaneGeometry(.42, 2.8).rotateX(-Math.PI / 2).translate(0, 0, 1.4);
 function addReflections(g) {
   const u = g.userData; u.refl = [];
   const add = (f, mat) => {
@@ -1993,7 +2064,7 @@ function updateLook(dt, rdt) {
   const el = THREE.MathUtils.degToRad(ds.el), az = THREE.MathUtils.degToRad(ds.az);
   if (ds.dir) sunDir.fromArray(ds.dir); else sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
   // on a bend the rider turns and the sky stays: the sun and the picture round it swing the other way
-  const turn = bends() ? ROADS.heading(dist) : 0; if (turn) sunDir.applyAxisAngle(_up, turn);
+  const turn = bends() ? bends().heading(dist) : 0; if (turn) sunDir.applyAxisAngle(_up, turn);
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
   SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
@@ -2003,11 +2074,11 @@ function updateLook(dt, rdt) {
   { const tw = clamp(1 - Math.abs(ds.el + 3) / 8, 0, 1), ag = clamp(1 - Math.abs(ds.el + 1) / 7, 0, 1), ng = smooth(clamp((-ds.el - 6) / 8, 0, 1)), k = 1 - cl * .6;
     SU.glow.value.setRGB((.1 * tw + .03 * ng) * k, (.16 * tw + .045 * ng) * k, (.34 * tw + .09 * ng) * k); SU.aft.value.setRGB(.9 * ag * k, .38 * ag * k, .12 * ag * k); }
   sky.position.copy(cam.position);
-  stars.position.copy(cam.position); stars.material.opacity = (sp ? clamp((nightK - .4) / .5, 0, 1) * (sp.stars ?? 1) : nightK) * (1 - cl * .8);
-  moon.position.copy(cam.position).add(_v.set(-.16, .5, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - cl * .7);
+  stars.position.copy(cam.position); stars.material.opacity = (sp ? clamp((nightK - .4) / .5, 0, 1) * (sp.stars ?? 1) : nightK) * (1 - smooth(clamp((cl - .15) / .45, 0, 1)));   // no star shows through a closed sky
+  moon.position.copy(cam.position).add(_v.set(-.16, .5, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - smooth(clamp((cl - .2) / .5, 0, 1)));
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
   scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 230, rainAmt);
-  if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 700, a); scene.fog.far = lerp(scene.fog.far, 15000, a); }
+  if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 1500, a); scene.fog.far = lerp(scene.fog.far, 21000, a); fogCol.lerp(tmpC2.set(0x8fb8ea), a * .75); scene.fog.color.copy(fogCol); }   // the air between here and the hills is blue
   // the sun's light fades out as it sets; only then does the light turn round and come back from the moon's side
   const sunVis = nightK > .6 ? smooth(clamp((nightK - .6) / .3, 0, 1)) : 1 - smooth(clamp((nightK - .25) / .35, 0, 1));
   sun.color.setHex(ds.sunCol); sun.intensity = ds.sunI * lerp(1, .25, cl) * sunVis;
@@ -2023,7 +2094,7 @@ function updateLook(dt, rdt) {
   for (const [i, l] of inLights.entries()) { l.intensity = indoorK > .02 ? indoorK * 26 : 0; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6));
-  R.toneMappingExposure = ds.expo * lerp(1, 1.12, cl) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
@@ -2043,7 +2114,7 @@ function updateLook(dt, rdt) {
     else m.emissiveIntensity = .03 + lampOn * .85;
   }
   for (const m of CITY.night.glows) { m.opacity = lampOn * .5; m.visible = lampOn > .01; }
-  for (const m of CITY.night.pools) { m.opacity = lampOn * .3; m.visible = lampOn > .01; }
+  for (const m of CITY.night.pools) { m.opacity = lampOn * .2; m.visible = lampOn > .01; }
   for (const m of CITY.night.cones) { m.uniforms.k.value = lampOn * (.07 + rainAmt * .2); m.visible = lampOn > .01; }
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
@@ -2055,11 +2126,10 @@ function updateLook(dt, rdt) {
   bloom.strength *= 1 - indoorK * .75; bloom.threshold = lerp(bloom.threshold, 1, indoorK);
   // wet road
   GFX.GROUND.wet.value = wet;
-  roadMat.roughness = lerp(1, .32, wet); roadMat.color.setScalar(lerp(1.35, .7, wet)); roadMat.envMapIntensity = lerp(1, 2.2, wet);
-  walkMat.roughness = lerp(1, .55, wet); bikeMat.roughness = lerp(1, .5, wet);
+  roadMat.envMapIntensity = lerp(1, 1.5, wet);   // darker and smoother: every ground material does that by itself (GFX.uneven)
   // flares on vehicles at night
   const lightsOn = lampOn > .05 || rainAmt > .3, reflK = wet * Math.max(lampOn, rainAmt * .7);
-  M_REFL.w.opacity = reflK * .55; M_REFL.r.opacity = reflK * .7;
+  M_REFL.w.opacity = reflK * .26; M_REFL.r.opacity = reflK * .24; HO.dusk(lampOn);
   for (const o of dyn) {
     const u = o.g.userData;
     if (Array.isArray(u.head)) for (const f of u.head) { f.visible = lightsOn; f.material.opacity = Math.max(lampOn, rainAmt * .6); }
@@ -2070,7 +2140,7 @@ function updateLook(dt, rdt) {
   if (rider) { if (!rider.refl) { rider.refl = new THREE.Mesh(reflGeo, M_REFL.r); rider.refl.position.set(0, .03, rider.sc.tail[1] + .04); rider.refl.scale.set(.6, 1, .5); rider.scooter.add(rider.refl); } rider.refl.visible = reflK > .02; rider.scooter.userData.headFlare.visible = lampOn > .05; rider.scooter.userData.tailFlare.visible = lampOn > .05 || rainAmt > .3; }
   PZ.light(clamp((ds.el + 4) / 16, 0, 1) * lerp(1, .62, cl), lampOn, fogCol, tmpC2.copy(SU.zen.value).multiplyScalar(.8), sunDir);
   // the photographed sky, once its pictures are here: the drawn clouds stay for fog only
-  const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, 1 / R.toneMappingExposure ** .6);
+  const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, (1 - .22 * smooth(clamp((22 - ds.el) / 10, 0, 1)) * (1 - nightK)) / R.toneMappingExposure ** .6, sp && sp.pic);   // a low sun's sky held back a little: the street under it is what counts
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
   if (CITYSKY) CITYSKY.update({ d: dist + viewZ, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, beside: AIR.t < 0 && innerWidth > 700 ? cam : null, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
   SKYFX.update(cam, dist, SKY.headingAt(dist, CO.COURSE) + turn * 57.2958, sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
@@ -2087,6 +2157,7 @@ function updateParticles(dt) {
   const mtx = new THREE.Matrix4();
   for (let i = 0; i < SL_N; i++) {
     const d = slData[i]; d.z += (speed * 2.4) * dt; if (d.z > 12) { d.z = fxRnd(-100, -60); d.x = P.x + fxRnd(-14, 14); d.y = P.gy + fxRnd(.3, 8); if (Math.abs(d.x - P.x) < 2.2 && d.y - P.gy < 2.6) d.x += 4 * Math.sign(d.x - P.x || 1); }
+    if (d.z > -8 && Math.hypot(d.x - cam.position.x, d.y - cam.position.y) < 1.8) d.x += 3.6 * Math.sign(d.x - cam.position.x || 1);   // right before the lens a streak would be a pale blot over the road
     mtx.makeRotationX(-Math.PI / 2); mtx.setPosition(d.x, d.y, d.z); speedLines.setMatrixAt(i, mtx);
   }
   speedLines.instanceMatrix.needsUpdate = true; speedLines.visible = sl > .01;
@@ -2119,9 +2190,9 @@ function initWheels() {
 function wheelFx(dt, look) {
   if (!WFX) return;
   const D = dist + viewZ, dz = D - wfxD; wfxD = D; if (Math.abs(dz) > 8) WFX.clear();
-  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.trail ? [.66, .57, .43] : sg.pl || sg.cafe ? [.74, .73, .71] : [.58, .57, .55];
+  const sg = CO.segAt(dist), day = 1 - look.nightK * .86, ground = sg.deck ? [.56, .47, .38] : sg.trail && !TW.active() ? [.66, .57, .43] : sg.pl || sg.cafe ? [.74, .73, .71] : [.58, .57, .55];
   WFX.tick({ x: P.x + Math.sin(P.yaw) * .445, z: viewZ + Math.cos(P.yaw) * .445, y: CO.py(dist - .4), dz: Math.abs(dz) > 8 ? 0 : dz, dt, on: mode === 'play' && !P.walk && !CR.busy && speed > 2, air: P.air || !!RD.ramp, boost: boost > 0, speed, wet, night: look.nightK,
-    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.trail ? .9 : .3 });
+    hard: smooth(clamp((Math.abs(P.lean) - .19) / .2, 0, 1)) * clamp(speed / 24, 0, 1), side: Math.sign(P.vx), ground: ground.map(v => v * day), loose: P.indoor ? 0 : sg.trail && !TW.active() ? .9 : .3 });
 }
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
@@ -2167,7 +2238,7 @@ function airOpen() {   // before the title shows: the city as it looks from the 
   if (!CITYSKY || TW.active()) return; updateLook(0, 0); CITYSKY.buildAir(sunDir); AIR.k = 1; AIR.t = -1;
   CITYSKY.root.traverse(o => o.layers.enable(1)); for (const o of [sky, stars, moon, SKYFX.clouds, hemi, sun, sun.target]) o.layers.enable(1);
 }
-function airDone() { if (!AIR.k) return; AIR.k = 0; AIR.t = -1; AIR.h = 0; cam.layers.enableAll(); cam.near = .15; cam.far = 2200; SKYFX.clouds.scale.setScalar(1); SKYFX.hills.visible = true; { const free = CITYSKY.dropAir(); if (free) Promise.all(COMPILING).then(free); } document.body.classList.remove('diving'); }
+function airDone() { if (!AIR.k) return; AIR.k = 0; AIR.high = false; AIR.t = -1; AIR.h = 0; cam.layers.enableAll(); cam.near = .15; cam.far = 2200; SKYFX.clouds.scale.setScalar(1); SKYFX.hills.visible = true; { const free = CITYSKY.dropAir(); if (free) Promise.all(COMPILING).then(free); } document.body.classList.remove('diving'); }
 const airSkip = () => { if (diving() && AIR.t < DIVE_GO - .5) AIR.t = DIVE_GO - .5; };
 // where the camera hangs over the city on the title: round the station, slowly, seen from the south-east (east = +x, north = -z)
 function airTitle(want, look) {
@@ -2293,7 +2364,7 @@ function updateCamera(dt, rdt) {
   if (AIR.k) { const go = mode === 'play' ? 1 : 0; if (!go || AIR.t < 0) { airCam(rdt, want, look, 72); return; } camIntro = CAM_IN; }
   if (mode === 'title') {   // (after a ride) the square from in front of the rider: exit 1, the ring walkway and the towers behind them. The panel lies on the left of a wide screen, so the picture's things stand to the right of it
     const w = clamp((cam.aspect - .8) / .8, 0, 1), a = Math.sin(T * .16) * .5; want.set(P.x + lerp(.4, 1.6, w) + a * lerp(.5, 1, w), P.gy + lerp(1.4, 1.5, w), lerp(-7.4, -7.6, w)); look.set(want.x + lerp(6.2, 7.6, w) - a * .6, want.y + lerp(.8, 4.7, w), want.z + 22); fovT = lerp(76, 77, w);
-    if (dressing) { const b = 2.5 + Math.sin(T * .4) * .75, r = 3.1; want.set(P.x + Math.sin(b) * r, P.gy + 1.35, Math.cos(b) * r); look.set(P.x - w * 1.1 * Math.cos(b), P.gy + lerp(.35, .95, w), w * 1.1 * Math.sin(b)); fovT = 50; }   // choosing colours: close to the rider, who stands above the panel (beside it on a wide screen)
+    if (dressing) { const b = 2.5 + Math.sin(T * .4) * .75, r = 3.1; want.set(P.x + Math.sin(b) * r, P.gy + 1.35, Math.cos(b) * r); look.set(P.x - w * 1.1 * Math.cos(b), P.gy + lerp(.05, .95, w), w * 1.1 * Math.sin(b)); fovT = 50; }   // choosing colours: close to the rider, who stands above the panel (beside it on a wide screen)
   }
   if (mode === 'over') { // slow orbit around the crash
     if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 4.6 + Math.min(1.4, camCrashT * .7);
@@ -2410,21 +2481,23 @@ function tanHud(r) {
   hx.restore();
 }
 // the chain: what it holds and its multiplier over the road's end, with the time left to add to it; then what it was banked for
+const evB = { on: 0, w: 0, y: 0 };   // the event's banner: how far down it reaches, measured once as it comes up
 let chN = 0, chP = 0, chS = 0, scP = 0, scS = 0;
 const boostAt = () => { const b = boostEl; return b.offsetWidth ? [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2] : [HW - 60, HH - 60]; };
 // where the words of what just happened stand: over the road's end, clear of it and of the rider; on a phone held sideways there is no room there: to the left
-const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, HH * .4] : [HW / 2, HW > HH ? Math.max(HH * .2, 158) : HH * .2];
+// (plateB: how far down the message place above reaches, eased: nothing stands behind it; wordB: the words now standing there: left, right, bottom)
+let plateB = 0, wordB = null; const wordsAt = () => HW > HH && HH < 500 ? [HW * .16, Math.max(112, HH * .34)] : [HW / 2, Math.max(HH * .2, HW < 560 ? 164 : 172, plateB + (HW < 560 ? 46 : 58))];
 function chainHud(sm) {
   if (mode !== 'play') return; const [x, y] = wordsAt();
   if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;
   hx.save();
-  if (MV.n > 0) {
-    const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 5 ? '#ffd23f' : MV.n >= 3 ? '#c8f25a' : '#fff', s = (sm ? 34 : 46) * (1 + chP * .35), w = sm ? 120 : 180;
-    otx(`×${MV.n}`, x, y, s, hot, 'center', 400, BHS);
-    otx(Math.round(chS).toLocaleString(), x, y + (sm ? 20 : 26), sm ? 16 : 20, '#fff', 'center', 900);
-    hx.fillStyle = OUTL; rr(x - w / 2 - 1.5, y + (sm ? 27 : 34) - 1.5, w + 3, 8, 4); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + (sm ? 27 : 34), Math.max(5, w * (P.air ? 1 : u)), 5, 2.5); hx.fill();
-    otx(MV.last, x, y + (sm ? 51 : 60), sm ? 14 : 16, '#fff', 'center', 700, undefined, w * 1.8);
-  } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(`+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 26, sm ? 30 : 40, '#c8f25a', 'center', 400, BHS); hx.globalAlpha = 1; }
+  if (MV.n > 1 || MV.pot > 0) {   // the multiplier and, beside it, the points it will multiply; under them the time left to go on. Carried on from a delivery: no points yet
+    const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 5 ? '#ffd23f' : MV.n >= 3 ? '#c8f25a' : '#fff', s0 = sm ? 34 : 46, s = s0 * (1 + chP * .25), pts = MV.pot > 0 ? Math.round(chS).toLocaleString() : '', gap = pts ? 9 : 0;
+    hx.font = `900 ${sm ? 17 : 21}px "Noto Sans KR",sans-serif`; const wp = hx.measureText(pts).width; hx.font = `400 ${s0}px ${BHS}`; const wn = hx.measureText(`×${MV.n}`).width, w = Math.max(sm ? 104 : 150, wn + gap + wp), x0 = x - (wn + gap + wp) / 2;
+    otx(`×${MV.n}`, x0 + wn / 2, y, s, hot, 'center', 400, BHS); if (pts) otx(pts, x0 + wn + 9, y, sm ? 17 : 21, '#fff');
+    hx.fillStyle = OUTL; rr(x - w / 2 - 1.5, y + 8.5, w + 3, 8, 4); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + 10, Math.max(5, w * (P.air ? 1 : u)), 5, 2.5); hx.fill();
+    wordB = [x - w / 2, x + w / 2, y + 16]; hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + gap + wp, y0: y - s * .78, y1: y + 16, y });
+  } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(`+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 12, sm ? 30 : 40, '#c8f25a', 'center', 400, BHS); hx.globalAlpha = 1; }
   if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = x, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); }
   hx.restore();
 }
@@ -2459,44 +2532,52 @@ function drawHud(look) {
   }
   // top right: the battery (a mission has none), a helmet beside it while one is worn
   const bw = 62, bx = HW - bw - 14, by = 14, low = batt < 20;
-  if (!run) {
+  if (!run || run.ev) {   // an event is part of the ride: its battery runs on
     const k = low && Math.sin(T * 10) > 0; hx.fillStyle = OUTL; rr(bx - 3, by - 3, bw + 6, 32, 9); hx.fill(); rr(bx + bw + 1, by + 7, 6, 12, 3); hx.fill();
     hx.fillStyle = k ? '#ff5a6e' : 'rgba(255,255,255,.16)'; rr(bx, by, bw, 26, 6); hx.fill(); hx.fillStyle = low ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#9fd01e'; rr(bx, by, Math.max(8, bw * batt / 100), 26, 6); hx.fill();
     otx(Math.ceil(batt) + '%', bx + bw / 2, by + 19, 15, '#fff', 'center');
   }
   hudT.batt = [bx + bw / 2, by + 13]; hudT.helmet = [bx - 20, by + 13]; if (P.shield) icon('helmet', bx - 36, by - 3, 30);
-  const mapR = MAP.box(); if (TW.active()) tanHud(mapR.mini ? { x: HW - 124, y: 48, w: 110, h: 100 } : mapR); else MAP.draw(mapR);
+  const mapR = MAP.box(); const evOn = !$('evBanner').hidden, wide = sm && (evOn || say && !(warnT > 0));   // a line right across a phone's top: the little map makes room for it
+  if (TW.active()) { if (!wide) tanHud(mapR.mini ? { x: HW - 124, y: 48, w: 110, h: 100 } : mapR); } else if (!wide) MAP.draw(mapR);
   // bottom left: the speed, a plain number
-  { const bo = boost > 0, y = HH - (sm ? 26 : 30); otx(String(Math.round(speed * 3.6)), 18, y, sm ? 38 : 50, bo ? '#ffd23f' : '#fff', 'left', 400, BHS); const w = hx.measureText(String(Math.round(speed * 3.6))).width; otx('km/h', 18 + w + 6, y, 14, '#fff', 'left', 700); }
+  if ($('evStrip').hidden) { const bo = boost > 0, y = HH - (sm ? 26 : 30); otx(String(Math.round(speed * 3.6)), 18, y, sm ? 38 : 50, bo ? '#ffd23f' : '#fff', 'left', 400, BHS); const w = hx.measureText(String(Math.round(speed * 3.6))).width; otx('km/h', 18 + w + 6, y, 14, '#fff', 'left', 700); }
   hudT.coffee = boostAt();
-  chainHud(sm);
+  if (mode === 'pause') return;   // the pause screen stands alone: no messages behind it
   // the message place under the top edge: one thing at a time. A warning, else a first ride's prompt, else what a mission asks, else the
   // place just reached, else the next customer (how far, which side), else what comes on the way
-  const my = sm ? 80 : 78, evOn = !$('evBanner').hidden, free = mode === 'play' && !evOn, avail = HW - (sm ? 2 * 82 : 2 * 180);
-  const plate = (t, bg, fg, fs = 17, k = 1) => { t = L(t); hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; const w = Math.min(Math.max(avail, 200), hx.measureText(t).width + 34), h = fs + 21; hx.globalAlpha = k; hx.fillStyle = bg; rr(mid - w / 2, my, w, h, h / 2); hx.fill(); hudText?.push(t); hx.fillStyle = fg; hx.textAlign = 'center'; hx.fillText(t, mid, my + h / 2 + fs * .36, w - 20); hx.globalAlpha = 1; return w; };
-  const order = !run && hand && !hand.judged && !hand.gone, hint = CO.hintAt(dist), tip = tut.i < 3 && (tut.t > 0 || tut.ok > 0) && !run;
-  if (mode === 'pause') return;   // the pause screen stands alone: no messages behind it
-  if (warnT > 0) { const w = plate(warnTxt, '#d8263f', '#fff', 18, .86 + .14 * Math.sin(T * 18)); hudLog?.push({ k: 'warn', x0: mid - w / 2, x1: mid + w / 2, y: my + 18 }); }
+  const my = sm ? 80 : 78, free = mode === 'play' && !evOn, tip = !run && LES.tip, calm = !run && LES.quiet; let low1 = 0; if (evOn) { if (!evB.on || evB.w !== HW) { evB.on = 1; evB.w = HW; evB.y = $('evBanner').offsetTop + $('evBanner').offsetHeight; } low1 = evB.y; } else evB.on = 0;   // low1: how far down it reaches now
+  const avail = HW - (sm ? 2 * 82 : 2 * 180);
+  const plate = (t, bg, fg, fs = 17, k = 1) => { t = L(t); hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; const w = Math.min(Math.max(avail, 200), hx.measureText(t).width + 34), h = fs + 21; hx.globalAlpha = k; hx.fillStyle = bg; rr(mid - w / 2, my, w, h, h / 2); hx.fill(); low1 = my + h; hudText?.push(t); hx.fillStyle = fg; hx.textAlign = 'center'; hx.fillText(t, mid, my + h / 2 + fs * .36, w - 20); hx.globalAlpha = 1; return w; };
+  const order = !run && hand && !hand.judged && !hand.gone, hint = CO.hintAt(dist);
+  if (warnT > 0 && !calm) { const w = plate(warnTxt, '#d8263f', '#fff', 18, .86 + .14 * Math.sin(T * 18)); hudLog?.push({ k: 'warn', x0: mid - w / 2, x1: mid + w / 2, y: my + 18 }); }
   else if (!free) { }
-  else if (tip) plate(tut.ok > 0 ? '좋아요!' : TIPS()[tut.i], tut.ok > 0 ? '#c8f25a' : 'rgba(8,12,24,.86)', tut.ok > 0 ? '#16210a' : '#fff', 18);
+  else if (LES.flick) plate(MOB ? '튕기면 회전' : '← → 로 회전', '#c8f25a', '#16210a', 20);
+  else if (tip && tip !== 'ring') plate(TIPS[tip], tip === 'ok' ? '#c8f25a' : 'rgba(8,12,24,.9)', tip === 'ok' ? '#16210a' : '#fff', 20);
   else if (say) {
     const W = Math.min(HW - 32, 440), al = clamp(say.l * 3, 0, 1); hx.font = '700 15px "Noto Sans KR",sans-serif'; const ln = []; let c = ''; for (const w of L(say.t).split(' ')) { const n = c ? c + ' ' + w : w; if (hx.measureText(n).width > W - 32 && c) { ln.push(c); c = w; } else c = n; } ln.push(c);
-    hx.globalAlpha = al; hx.fillStyle = 'rgba(8,12,24,.86)'; rr(mid - W / 2, my, W, ln.length * 22 + 20, 14); hx.fill(); ln.forEach((t, i) => txt(t, mid, my + 27 + i * 22, 15, '#fff', 'center', 700)); hx.globalAlpha = 1;
+    hx.globalAlpha = al; hx.fillStyle = 'rgba(8,12,24,.86)'; rr(mid - W / 2, my, W, ln.length * 22 + 20, 14); hx.fill(); low1 = my + ln.length * 22 + 20; ln.forEach((t, i) => txt(t, mid, my + 27 + i * 22, 15, '#fff', 'center', 700)); hx.globalAlpha = 1;
   } else if (banner > .6 && zi >= 0) {   // a road-name plate (navy, white keyline, pointed in the direction of travel)
     const z = ZONES[zi], al = clamp(Math.min((3.2 - banner) * 5, (banner - .6) * 3), 0, 1), fs = sm ? 20 : 24; hx.font = `400 ${fs}px ${BHS}`; const wn = hx.measureText(L(z.name)).width;
     const w = Math.min(wn + 52, Math.max(avail, 200)), h = sm ? 38 : 44, x = mid - w / 2, y = my - (1 - al) * 10, tip = 14, shape = i => { hx.beginPath(); hx.moveTo(x + 9 + i, y + i); hx.lineTo(x + w - tip - i * .6, y + i); hx.lineTo(x + w - i * 1.4, y + h / 2); hx.lineTo(x + w - tip - i * .6, y + h - i); hx.lineTo(x + 9 + i, y + h - i);
       hx.quadraticCurveTo(x + i, y + h - i, x + i, y + h - 9 - i); hx.lineTo(x + i, y + 9 + i); hx.quadraticCurveTo(x + i, y + i, x + 9 + i, y + i); hx.closePath(); };
     hx.globalAlpha = al; shape(0); hx.fillStyle = '#17357e'; hx.fill(); shape(3); hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.5; hx.stroke(); txt(z.name, x + 18, y + h / 2 + fs * .36, fs, '#fff', 'left', 400, BHS, w - 38); hx.globalAlpha = 1;
   } else if (order && dist < hand.D) {
-    const m = Math.round(hand.D - dist), sx = hand.x - P.x, on = Math.abs(sx) < 1, t = `${m}m`, h = 38; hx.font = '900 18px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 88, x = mid - w / 2;
+    const m = Math.round(hand.D - dist), sx = hand.x - P.x, on = Math.abs(sx) < 1, t = (tip === 'ring' ? L('초록 고리로!') + ' ' : '') + `${m}m`, h = 38; low1 = my + h; hx.font = '900 18px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 88, x = mid - w / 2;
     hx.fillStyle = on ? '#c8f25a' : 'rgba(8,12,24,.8)'; rr(x, my, w, h, h / 2); hx.fill(); icon('coffee', x + 9, my + 5, 27); txt(t, x + 40, my + 25.5, 18, on ? '#16210a' : '#fff');
     const ax = x + w - 24, ay = my + h / 2; hx.fillStyle = on ? '#16210a' : '#c8f25a'; hx.beginPath(); if (on) { hx.moveTo(ax, ay - 8); hx.lineTo(ax + 8, ay + 6); hx.lineTo(ax - 8, ay + 6); } else { const s = Math.sign(sx) * (1 + .15 * Math.sin(T * 9)); hx.moveTo(ax + 9 * s, ay); hx.lineTo(ax - 6 * s, ay - 8); hx.lineTo(ax - 6 * s, ay + 8); } hx.closePath(); hx.fill();
   } else if (hint && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
-  // what just happened: big words under the chain, the newest lowest; and by the rider's shoulder what passed there
-  { const [wx, wy] = wordsAt(), y0 = wy + (MV.n > 0 ? (sm ? 84 : 98) : 30);
-    pops.forEach((p, i) => { const fs = (sm ? 19 : 24) * Math.min(1.35, p.s), a = clamp(1.2 - p.l, 0, 1), k = a < .14 ? lerp(1.5, 1, a / .14) : 1; hx.globalAlpha = clamp(p.l * 3, 0, 1); otx(p.t, wx, y0 + i * (sm ? 30 : 38), fs * k, p.c, 'center', 900, undefined, HH < 500 && HW > HH ? HW * .28 : HW - 24); hx.globalAlpha = 1;
-      hudLog?.push({ k: 'pop', x0: wx - 60, x1: wx + 60, y: y0 + i * (sm ? 30 : 38) }); });
-    if (sideWord) { const w = sideWord, a = .8 - w.l, k = a < .12 ? lerp(1.6, 1, a / .12) : 1; _v.set(P.x + w.side * .75, P.gy + P.y + 1.5, viewZ).project(cam); const x = clamp((_v.x * .5 + .5) * HW, w.side > 0 ? 20 : 130, w.side > 0 ? HW - 130 : HW - 20), y = (.5 - _v.y * .5) * HH - a * 34; hx.globalAlpha = clamp(w.l * 5, 0, 1); otx(w.t, x, y, (sm ? 21 : 26) * k, w.c, w.side > 0 ? 'left' : 'right'); hx.globalAlpha = 1; } }
+  if (low1) hudLog?.push({ k: 'plate', y0: my, y1: low1, y: my + 18 }); plateB += (low1 - plateB) * (low1 > plateB ? .5 : .08);
+  wordB = null; chainHud(sm);
+  // the prompt's finger (or keys) beside the rider; under them when they are up in the air
+  if (LES.flick) drawGesture(hx, 'flick', LES.flick, mid, HH * (HH < 500 ? .84 : .8), MOB); else if (free && (tip === 'steer' || tip === 'jump')) drawGesture(hx, tip, LES.t, HW < HH ? HW * .24 : HW * .3, HH * (HH < 500 ? .6 : .63), MOB);
+  // what just happened: big words under the chain, the newest lowest, none touching another; and by the rider's shoulder what passed there
+  { const [wx, wy] = wordsAt(), base = sm ? 19 : 24, sq = HH < 500 && HW > HH; for (const p of pops) if (!p.w) { hx.font = `900 ${base}px "Noto Sans KR",sans-serif`; p.w = hx.measureText(p.t).width + 6; }
+    HK.popRows(pops, wy + (MV.n > 0 ? 20 : RD.bankT > 0 && RD.bank && RD.bank.n > 1 ? 6 : -24), base, sq ? HW * .3 : HW - 24).forEach((r, i) => { const p = pops[i], a = clamp(1.2 - p.l, 0, 1), k = a < .14 ? lerp(r.k0, 1, a / .14) : 1; hx.globalAlpha = clamp(p.l * 3, 0, 1); otx(p.t, wx, r.y, r.fs * k, p.c, 'center'); hx.globalAlpha = 1;
+      const w = p.w * r.fs / base, B = wordB || [HW, 0, 0]; wordB = [Math.min(B[0], wx - w / 2), Math.max(B[1], wx + w / 2), Math.max(B[2], r.y + r.fs * .25)]; hudLog?.push({ k: 'pop', x0: wx - w / 2, x1: wx + w / 2, y0: r.y - r.fs * .95, y1: r.y + r.fs * .25, y: r.y }); });
+    if (sideWord) { const w = sideWord, a = .8 - w.l, g = sm ? 1.3 : 1.6, fs = sm ? 21 : 26, k = a < .12 ? lerp(g, 1, a / .12) : 1; if (!w.w) { hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; w.w = hx.measureText(w.t).width + 6; }
+      _v.set(P.x + w.side * .75, P.gy + P.y + 1.5, viewZ).project(cam); const f = HK.fitSide((_v.x * .5 + .5) * HW, w.w, w.side, HW, k), W = w.w * f.k * k, l = w.side > 0 ? f.x : f.x - W; let y = (.5 - _v.y * .5) * HH - a * 34; if (wordB && l < wordB[1] + 8 && l + W > wordB[0] - 8) y = Math.max(y, wordB[2] + fs * f.k * k + 4);   // never on the words in the middle
+      hx.globalAlpha = clamp(w.l * 5, 0, 1); otx(w.t, f.x, y, fs * f.k * k, w.c, w.side > 0 ? 'left' : 'right'); hx.globalAlpha = 1; hudLog?.push({ k: 'side', x0: l, x1: l + W, y0: y - fs * f.k * k * .95, y1: y, y }); } }
   if (hudLog && hudLog.length > 200) hudLog.splice(0, 100);
   // pick-ups: a glow round the edge of the screen, the icon flying to its gauge, a ring where it lands
   if (edge > 0) {
@@ -2508,12 +2589,13 @@ function drawHud(look) {
     const cup = f.k === 'coffee'; f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = cup ? lerp(20, 16, u) : lerp(34, 18, u);
     if (cup && !f.off) { const l = Math.hypot(tx2 - f.x, ty2 - f.y) || 1, a = Math.min(l, HH * .11); f.off = 1; f.x += (tx2 - f.x) / l * a; f.y += (ty2 - f.y) / l * a; }   // a cup goes straight there, from beside the rider: never over their back
     icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - (cup ? 0 : Math.sin(u * Math.PI) * 50) - z / 2, z);
-    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: '+35%', x: tx2, y: ty2 + 22, l: 1, c: '#c8f25a' }); }
+    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: `+${PICK}%`, x: tx2 - (P.shield ? 78 : 42), y: ty2 + 5, l: 1, c: '#c8f25a' }); }
   }
   if (fly.length) fly = fly.filter(f => !f.done);
   for (const k in pulse) if (pulse[k] > 0) {
     const [x, y] = hudT[k], q = pulse[k]; hx.globalAlpha = q; hx.strokeStyle = k === 'batt' ? '#c8f25a' : '#ffd23f'; hx.lineWidth = 3;
-    hx.beginPath(); hx.arc(x, y, 8 + (1 - q) * 18, 0, 7); hx.stroke(); hx.globalAlpha = 1; pulse[k] = Math.max(0, q - 1 / 60 * 2.5);
+    { const d = (1 - q) * 9; if (k === 'batt') rr(x - 34 - d, y - 16 - d, 68 + 2 * d, 32 + 2 * d, 9 + d); else { hx.beginPath(); hx.arc(x, y, (k === 'coffee' ? 38 : 14) + d, 0, 7); } }   // round the gauge, never over its figure
+    hx.stroke(); hx.globalAlpha = 1; pulse[k] = Math.max(0, q - 1 / 60 * 2.5);
   }
   for (const t of tags) { hx.globalAlpha = clamp(t.l * 2, 0, 1); txt(t.t, t.x, t.y - (1 - t.l) * 10, 13, t.c, 'right', 900); hx.globalAlpha = 1; t.l -= 1 / 60; }
   if (tags.length) tags = tags.filter(t => t.l > 0);
@@ -2609,7 +2691,8 @@ function loop(now) {
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000));
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
-  const dt = rdt * (stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
+  if (mode === 'play') LES.real(rdt, P.air && !RD.rail, !!MV.now || MV.done.length > 0);
+  const dt = rdt * Math.min(LES.slow, stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
   if (mode === 'play' && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
@@ -2653,7 +2736,7 @@ function drawFrame(dt, rdt) {
   STREAM.tick(dist + viewZ, T, mode === 'play' ? dt : rdt, sun, mode === 'play');
   speedFilm(look, rdt);
   FX.uniforms.time.value = T; flash = Math.max(0, flash - rdt * 2.5); FX.uniforms.flash.value = flash;
-  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
+  hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK) * (1 - .5 * look.nightK), indoorK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
   FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
     FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
@@ -2665,7 +2748,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  thinTick(); ROAD.flow(dist, odt, TW.active()); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -2681,12 +2764,12 @@ CO.initCourse({ pavers: blocks });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
 LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
-  mat: { steel: new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .32, metalness: .85 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
+  mat: { steel: new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: .52, metalness: .55, envMapIntensity: .7 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
-  get dist() { return dist; }, get dyn() { return dyn; }, get far() { return far; },
-  get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, flash: v => { flash = Math.max(flash, v); } });
+  get dist() { return dist; }, get viewDist() { return dist + viewZ; }, get dyn() { return dyn; }, mob: MOB,
+  get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, photo: () => { if (run) MS.photo(run); }, flash: v => { flash = Math.max(flash, v); } });
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);
 requestAnimationFrame(loop);
@@ -2703,7 +2786,7 @@ Promise.all(loads).then(async () => {
   if (AS.tufts) CITY.setTufts(...AS.tufts);
   if (AS.trees) CITY.setTrees(...AS.trees);
   PR.build({ tex: { grass, planks, asphalt, brick, ...cafeTex }, uneven: GFX.uneven });
-  CROWD.init({ scene, mob: MOB });
+  CROWD.init({ scene, mob: MOB }); SHADE.init(scene);
   rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();
@@ -2721,7 +2804,7 @@ Promise.all(loads).then(async () => {
     dist = d; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); jobs.push(compileFor(scene));
   }
   dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
-  { const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); }   // the sky's own pictures too: no plain sky for the first moments
+  { const was = AIR.k; for (const k of [was, 0]) { AIR.k = k; const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); } AIR.k = was; }   // the sky's own pictures too: no plain sky for the first moments
   await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
@@ -2729,11 +2812,11 @@ Promise.all(loads).then(async () => {
   mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('에셋을 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
-if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); },
+if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, popSide, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); seeded = true; },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
-  ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), get tz() { return TW.info(); }, get course() { return CO.COURSE; },
-  goal, WR, openLooks,
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
+  goal, WR, openLooks, LES,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around

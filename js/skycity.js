@@ -122,12 +122,12 @@ function facadeMat(U) {
 }
 
 /* ---------------- the ground, painted like a photo from the air ---------------- */
-const LANDC = ['#2c4a52', '#33472a', '#56703a', '#5f8250', '#6a6b6c', '#767a6c', '#7b7c78', '#7d7550', '#94846a', '#8f8976', '#5f8040', '#a19b90'];
+const LANDC = ['#2c4a52', '#33472a', '#56703a', '#5f8250', '#6a6b6c', '#5d6f45', '#77786f', '#75724a', '#8a7a5c', '#7c7f5e', '#56793a', '#9c968a'];
 const ROADW = [30, 26, 19, 9.5, 5, 3, 4], ROADC = ['#4b4d51', '#4e5054', '#525458', '#5b5d60', '#74757a', '#8f6a58', '#3d6570'];
 function paint(px, box, sunXZ, slope, square) {
   const [ax, bx, an, bn] = box, w = Math.round((bx - ax) * px), h = Math.round((bn - an) * px), c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), T = q => q.setTransform(px, 0, 0, -px, -ax * px, bn * px), path = (q, p, close = true) => { q.beginPath(); q.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i], p[i + 1]); if (close) q.closePath(); };
-  T(g); g.fillStyle = '#69705c'; g.fillRect(ax, an, bx - ax, bn - an);
+  T(g); g.fillStyle = '#5b6b44'; g.fillRect(ax, an, bx - ax, bn - an);
   for (const l of SM.LAND) { g.fillStyle = LANDC[l[0]]; path(g, unpack(l, 1, (l.length - 1) / 2)); g.fill(); }
   g.lineCap = 'round'; g.lineJoin = 'round';
   const lines = SM.LINES.map(l => ({ k: l[0], w: Math.max(l[1] / 2, l[2] ? ROADW[l[0]] * .5 : ROADW[l[0]] * .72), p: unpack(l, 4, l[3]) }));
@@ -214,13 +214,13 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('normal', new THREE.Float32BufferAttribute(wp.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); wg.setIndex(wi);
     const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x1d4148, roughness: .12, metalness: .1, envMapIntensity: 1.5, side: THREE.DoubleSide }));
     // trees: thick in the woods, scattered in the parks, among the flats and along the big roads
-    mg.fillStyle = '#000'; mg.fillRect(X0, N0, W, H); const DEN = { 1: '#ff0000', 2: '#700000', 5: '#300000', 9: '#280000', 10: '#380000', 7: '#0c0000' };
+    mg.fillStyle = '#000'; mg.fillRect(X0, N0, W, H); const DEN = { 1: '#ff0000', 2: '#700000', 5: '#780000', 9: '#400000', 10: '#480000', 7: '#0c0000' };
     for (const l of SM.LAND) fill(unpack(l, 1, (l.length - 1) / 2), DEN[l[0]] || '#000');
     mg.lineCap = 'round'; for (const l of SM.LINES) if (l[0] < 5) { const p = unpack(l, 4, l[3]), w = Math.max(l[1] / 2, ROADW[l[0]] * .72); mg.beginPath(); mg.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) mg.lineTo(p[i], p[i + 1]); if (l[0] < 3) { mg.strokeStyle = '#a00000'; mg.lineWidth = w + 14; mg.stroke(); } mg.strokeStyle = '#000'; mg.lineWidth = w + 3; mg.stroke(); }
     eachB((k, t, h, p) => { fill(p, '#000'); mg.strokeStyle = '#000'; mg.lineWidth = 7; mg.stroke(); });
-    const md = mg.getImageData(0, 0, mw, mh).data, TN = mob ? 7000 : 17000, mtx = new THREE.Matrix4(), col = new THREE.Color(), tg = new THREE.IcosahedronGeometry(1, 0); tg.computeVertexNormals(); { const p = tg.attributes.position, q = tg.attributes.normal; for (let i = 0; i < p.count; i++) q.setXYZ(i, p.getX(i), p.getY(i) + .25, p.getZ(i)); }
+    const md = mg.getImageData(0, 0, mw, mh).data, TN = mob ? 9500 : 26000, mtx = new THREE.Matrix4(), col = new THREE.Color(), tg = new THREE.IcosahedronGeometry(1, 0); tg.computeVertexNormals(); { const p = tg.attributes.position, q = tg.attributes.normal; for (let i = 0; i < p.count; i++) q.setXYZ(i, p.getX(i), p.getY(i) + .25, p.getZ(i)); }
     const trees = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ roughness: 1 }), TN); let tn = 0;
-    for (let i = 0; i < TN * 60 && tn < TN; i++) { const x = X0 + r() * W, n = N0 + r() * H, v = md[(Math.min(mh - 1, Math.floor((N1 - n) / M)) * mw + Math.min(mw - 1, Math.floor((x - X0) / M))) * 4] / 255; if (r() * 1.3 > v || Math.abs(x) < 60 && n > -160 && n < 520) continue; const s = 3 + r() * 2.6, y = hAt(x, n); mtx.makeScale(s, s * (.9 + r() * .35), s); mtx.setPosition(x, y + s * .75, -n); trees.setMatrixAt(tn, mtx); const g = .45 + r() * .45; trees.setColorAt(tn++, col.setRGB((.075 + r() * .045) * g, (.115 + r() * .025) * g, .04 * g)); }
+    for (let i = 0; i < TN * 60 && tn < TN; i++) { const x = X0 + r() * W, n = N0 + r() * H, v = md[(Math.min(mh - 1, Math.floor((N1 - n) / M)) * mw + Math.min(mw - 1, Math.floor((x - X0) / M))) * 4] / 255; if (r() * 1.3 > v || Math.abs(x) < 60 && n > -160 && n < 520) continue; const s = 3 + r() * 2.6, y = hAt(x, n); mtx.makeScale(s, s * (.9 + r() * .35), s); mtx.setPosition(x, y + s * .75, -n); trees.setMatrixAt(tn, mtx); const g = .6 + r() * .55; trees.setColorAt(tn++, col.setRGB((.075 + r() * .045) * g, (.115 + r() * .025) * g, .04 * g)); }
     trees.count = tn; trees.frustumCulled = false;
     // cars on the big roads
     const CN = mob ? 160 : 380, ways = SM.LINES.filter(l => l[0] < 3 && l[3] > 1).map(l => { const p = unpack(l, 4, l[3]), s = [0]; for (let i = 1; i < l[3]; i++) s.push(s[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1])); return { p, s, L: s[s.length - 1], w: Math.max(l[1] / 2, ROADW[l[0]] * .5), one: l[2] }; }).filter(w => w.L > 60), sum = ways.reduce((a, w) => a + w.L, 0);
@@ -246,7 +246,7 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
     g.fillStyle = big ? '#b8e60a' : 'rgba(12,18,26,.72)'; g.beginPath(); g.roundRect ? g.roundRect(2, 2, w - 4, 72, 36) : g.rect(2, 2, w - 4, 72); g.fill(); g.fillStyle = big ? '#12200a' : '#fff'; g.fillText(s, w / 2, 40); g.fillStyle = big ? '#b8e60a' : 'rgba(255,255,255,.75)'; g.fillRect(w / 2 - 1.5, 74, 3, 54);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   function puffTex(k) { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), r = lcg(31 + k * 7); g.globalCompositeOperation = 'source-over';
-    const bl = []; for (let i = 0; i < 46; i++) { const x = .5 + (r() + r() + r() - 1.5) * .5, q = 1 - Math.abs(x - .5) * 1.9; bl.push([x, .66 - r() * .34 * q, (.05 + r() * .13) * Math.max(.3, q)]); }
+    const bl = []; for (let i = 0; i < 46; i++) { const x = .5 + (r() + r() + r() - 1.5) * .5, q = 1 - Math.abs(x - .5) * 1.9; const w = (.05 + r() * .13) * Math.max(.3, q); bl.push([clamp(x, w + .02, .98 - w), .66 - r() * .34 * q, w]); }   // whole inside the picture: a cloud cut off at its edge shows a straight side
     bl.sort((a, b) => a[1] - b[1]); for (const [x, y, w] of bl) { const s = g.createRadialGradient(x * n - w * n * .25, y * n - w * n * .35, 0, x * n, y * n, w * n), t = clamp((y - .3) / .4, 0, 1), v = q => Math.round(q); s.addColorStop(0, `rgba(${v(255 - t * 26)},${v(255 - t * 20)},${v(255 - t * 10)},.42)`); s.addColorStop(.6, `rgba(${v(240 - t * 34)},${v(243 - t * 28)},${v(250 - t * 18)},.2)`); s.addColorStop(1, 'rgba(225,232,244,0)'); g.fillStyle = s; g.fillRect(0, 0, n, n); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   const pose = [], m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3();

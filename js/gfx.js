@@ -190,18 +190,22 @@ const ASPHALT2 = `diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D(
 const GROUND_TONE = [
   // asphalt
   ASPHALT2 + `float gT = gA.r * .6 + gB.g * .4; diffuseColor.rgb *= mix( .78, 1.14, gT );
-   gPud = smoothstep( .54, .66, gA.b * .6 + gB.r * .4 ) * uGWet; diffuseColor.rgb *= 1. - gPud * .4;`,
+   gPud = smoothstep( .47, .56, gA.b * .6 + gB.r * .4 ) * uGWet; diffuseColor.rgb *= 1. - gPud * .45;`,
   // pavers
   `float gT = gA.g * .5 + gB.r * .5; diffuseColor.rgb *= mix( vec3( .74, .73, .7 ), vec3( 1.1, 1.09, 1.06 ), gT );
    diffuseColor.rgb *= 1. - smoothstep( .6, .85, gB.b ) * .22;
-   gPud = smoothstep( .6, .7, gA.r * .5 + gB.g * .5 ) * uGWet; diffuseColor.rgb *= 1. - gPud * .35;`,
+   gPud = smoothstep( .5, .59, gA.r * .5 + gB.g * .5 ) * uGWet; diffuseColor.rgb *= 1. - gPud * .4;`,
   // grass
   `float gT = gA.r * .5 + gB.g * .5; diffuseColor.rgb *= mix( vec3( .7, .76, .6 ), vec3( 1.18, 1.14, .9 ), gT );
-   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.3, 1.1, .6 ), smoothstep( .52, .8, gA.b ) * .5 );
+   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.16, 1.04, .7 ), smoothstep( .52, .8, gA.b ) * .4 );
    diffuseColor.rgb *= 1. - smoothstep( .62, .9, gB.b ) * .3;`
 ];
 // asphalt with traffic on it: the wheels' tracks in each lane are smoother and a little darker, the middle of the lane is oiled
 GROUND_TONE.push( GROUND_TONE[ 0 ] + ` { float u = vGXZ.x - 3. * floor( vGXZ.x / 3. + .5 ), t = exp( - pow( ( abs( u ) - .78 ) / .3, 2. ) ) * ( .55 + gB.g * .6 ); gSlk = t * .2; diffuseColor.rgb *= 1. - t * .1 - .07 * exp( - u * u / .05 ) * gB.b; }`);
+// soaked: how much darker, and how smooth, each kind gets under a film of water
+const WET = [['.42', '.24'], ['.36', '.26'], ['.2', '.62'], ['.42', '.22']];
+// how much of a mirror the soaked ground is outside its puddles; the film pass draws what it shows (alpha 1 … 1.19, see `mirror`)
+const WETA = ['.62', '.52', '.0', '.66'];
 export function uneven(mat, kind) {
   if (!GROUND.noise.value) GROUND.noise.value = noiseTex();
   mat.onBeforeCompile = sh => {
@@ -209,9 +213,10 @@ export function uneven(mat, kind) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGXZ;\nuniform float uGScroll;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\t{ vec4 gw = modelMatrix * vec4( position, 1. ); vGXZ = vec2( gw.x, uGScroll - gw.z ); }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGXZ;\nuniform sampler2D tGNoise;\nuniform float uGWet;')
-      .replace('#include <map_fragment>', `#include <map_fragment>\n\tvec3 gA = texture2D( tGNoise, vGXZ / 96. ).rgb, gB = texture2D( tGNoise, vGXZ / 19.2 + .37 ).rgb; float gPud = 0., gSlk = 0.;\n\t${GROUND_TONE[kind]}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor * ( 1. - gSlk ), .03, gPud );')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( mix( normal, nonPerturbedNormal, gPud ) );');
+      .replace('#include <map_fragment>', `#include <map_fragment>\n\tvec3 gA = texture2D( tGNoise, vGXZ / 96. ).rgb, gB = texture2D( tGNoise, vGXZ / 19.2 + .37 ).rgb; float gPud = 0., gSlk = 0.;\n\t${GROUND_TONE[kind]}\n\tdiffuseColor.rgb *= 1. - uGWet * ${WET[kind][0]};`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n\troughnessFactor = mix( mix( roughnessFactor * ( 1. - gSlk ), ${WET[kind][1]} + gB.g * .14 - gSlk * .4, uGWet ), .03, gPud );`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( mix( normal, nonPerturbedNormal, max( gPud, uGWet * .45 ) ) );')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n\t#ifdef OPAQUE\n\tif ( uGWet > .01 ) gl_FragColor.a = 1. + .19 * uGWet * ( ${WETA[kind]} + gPud * ( 1. - ${WETA[kind]} ) );\n\t#endif`);
   };
   mat.customProgramCacheKey = () => 'uneven' + kind;
   return mat;
@@ -239,12 +244,14 @@ export function grime(mat, k = 1) {
 // One shadow map, laid along the way ahead instead of around the rider: its long side follows the road, so shadows
 // reach `ahead` metres down the street. box: the ground the shadow should cover, around the rider at (x, y).
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 0, -1);
-// what a material draws is marked as the rider's own (alpha 2 in the scene's picture): the film's motion blur leaves it sharp
+// what a material draws is marked as the rider's own (alpha 16 in the scene's picture; glows leave alpha alone, see ownAlpha): the film's motion blur leaves it sharp
 export function stamp(root) {
   root.traverse(o => { if (!o.isMesh) return; const one = m => { if (!m || m.transparent || m.userData.stamped) return m; const n = m.clone(), was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ''; n.userData = { ...m.userData, stamped: 1 };
-    n.onBeforeCompile = function (sh, r) { was.call(n, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = 2.;'); }; n.customProgramCacheKey = () => key + 'stamp'; return n; };
+    n.onBeforeCompile = function (sh, r) { was.call(n, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = 16.;'); }; n.customProgramCacheKey = () => key + 'stamp'; return n; };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
 }
+// light laid over the picture (additive) adds colour only: added to alpha as well, every glow counted as a piece of the rider and stayed sharp
+export function ownAlpha(gl) { const was = gl.blendFunc.bind(gl); gl.blendFunc = (s, d) => d === gl.ONE ? gl.blendFuncSeparate(s, d, gl.ZERO, gl.ONE) : was(s, d); }
 export function fitShadow(sun, dir, x, y, ahead, half = 46, behind = 14, tall = 16) {
   const cam = sun.shadow.camera, D = 420;
   const cx = x, cy = y, cz = (behind - ahead) / 2;
@@ -364,8 +371,8 @@ export class Post {
     this.U = { tScene: { value: null }, tBloom: { value: black }, tAO: { value: white }, tRays: { value: black }, expo: { value: 1 }, raysCol: { value: new THREE.Color(0, 0, 0) },
       amt: { value: 0 }, ca: { value: 0 }, vig: { value: .3 }, time: { value: 0 }, flash: { value: 0 }, wet: { value: 0 }, lens: { value: 0 }, hit: { value: 0 }, warm: { value: 0 }, night: { value: 0 },
       sunUV: { value: new THREE.Vector2(-9, -9) }, sunI: { value: 0 }, aspect: { value: 1.7 }, aoK: { value: 0 },
-      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 }, uPix: { value: new THREE.Vector2(.001, .001) }, sharp: { value: .5 } };
-    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform vec2 uPix; uniform float sharp; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
+      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 }, uPix: { value: new THREE.Vector2(.001, .001) }, sharp: { value: .5 }, wetK: { value: 0 }, camW: { value: new THREE.Matrix3() }, camH: { value: 1.6 }, gN: { value: new THREE.Vector3(0, 1, 0) } };
+    this.film = mat(this.U, `uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; uniform mat3 camW; uniform vec3 gN; uniform vec2 uPix; uniform float sharp; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
   float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   vec3 fit( vec3 v ){ vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
   vec3 filmic( vec3 c ){   // the ACES fit three.js uses for its filmic tone mapping
@@ -403,14 +410,14 @@ export class Post {
     // The camera's own motion blur. Riding forward, every spot runs out from where we are heading (foe), as fast as it is near. How
     // far off a spot is: its depth where there is one, else what it would be on the road below or on the street's sides. mb: metres
     // ridden while the shutter is open, the lens's height over the road, how much of it the screen may smear at most.
-    // The rider keeps pace with the lens and stays sharp: their materials write an alpha of 2 (stamp, below), which nothing else reaches
+    // The rider keeps pace with the lens and stays sharp: their materials write an alpha of 16 (stamp, above), which nothing else reaches
     float len = amt * smoothstep( .12, .75, r ) * .09, keep = 0.;
     if ( mb.x > .001 ) {
       vec2 t = abs( d ) * 2. * uProj.xy; float side = 10. / max( t.x, 1e-3 ), z = d.y < 0. ? min( side, mb.y / max( t.y, 1e-3 ) ) : side * ( 1. + 9. * smoothstep( 9., 24., side * t.y ) );   // higher up the street's side than trees and lamps reach there is mostly sky
      
       if ( depthK > .5 ) { float q = min( mb.x / z, mb.z ), a = 1.; for ( int i = 0; i < 4; i ++ ) a = min( a, texture2D( tDepth, c + d * ( 1. - float( i ) * .3 * q ) ).x );   // the nearest thing whose smear could reach here: its edge runs out into the sky behind it
         z = max( z, uProj.z * uProj.w / ( uProj.w - a * ( uProj.w - uProj.z ) ) ); }
-      keep = smoothstep( 1.15, 1.6, texture2D( tScene, uv0 ).a );
+      keep = smoothstep( 5., 11., texture2D( tScene, uv0 ).a );
       len = max( len, min( mb.x / z, mb.z ) * ( 1. - keep ) );
     }
     vec3 col;
@@ -418,13 +425,26 @@ export class Post {
       col = vec3( 0. );
       float j = h( gl_FragCoord.xy * .017 ) - .5;
       for ( int i = 0; i < 12; i ++ ) { float t = ( float( i ) + j ) / 11.; vec2 uv = c + d * ( 1. - t * len );
-        col += vec3( texture2D( tScene, uv + d * ca * .012 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .012 ).b ); }
+        col += vec3( texture2D( tScene, uv + d * ca * .006 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .006 ).b ); }
       col /= 12.;
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
       col = vec3( 0. ); float w = 0., j = h( gl_FragCoord.xy * .017 ) - .5;
-      for ( int i = 0; i < 9; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / 8. * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.15, 1.6, s4.a ); col += s4.rgb * q; w += q; }
+      for ( int i = 0; i < 9; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / 8. * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += s4.rgb * q; w += q; }
       col /= w;
     } else col = sharp > .01 ? crisp( uv0, sharp * ( 1. - len * r / .0012 ) ) : texture2D( tScene, uv0 ).rgb;
+    // soaked ground mirrors the street: the ray thrown back off the road is followed to where it would meet something some way on, and the
+    // picture is read there, drawn out up and down as rough wet asphalt does it (what is off the picture, the rider and a ray into the ground are left out)
+    if ( wetK > .01 ) { float g = texture2D( tScene, uv0 ).a, m = clamp( ( g - 1. ) / .19, 0., 1. ) * step( g, 1.21 );
+      if ( m > .02 ) {
+        vec3 w = normalize( camW * vec3( ( uv0 * 2. - 1. ) * uProj.xy, -1. ) ); float wn = dot( w, gN );
+        if ( wn < -.004 ) {
+          float s0 = camH / - wn, F = .03 + .97 * pow( 1. + wn, 5. ), n = h( gl_FragCoord.xy * .031 + time ) - .5, sum = 0.; vec3 acc = vec3( 0. ), up = reflect( w, gN );
+          for ( int i = 0; i < 8; i ++ ) { float t = ( float( i ) + .5 + n ) / 8., k = mix( .55, 1.9, t * t ), far = max( 34., s0 * 1.7 );
+            vec3 q = w * s0 + normalize( vec3( up.x, up.y * k, up.z ) ) * far; q = q * camW; if ( q.z > -.1 ) continue;
+            vec2 u = q.xy / ( - q.z * uProj.xy ) * .5 + .5; float ed = smoothstep( 0., .04, u.x ) * smoothstep( 1., .96, u.x ), y = min( u.y, .985 ); vec4 sc = texture2D( tScene, vec2( clamp( u.x, .01, .99 ), y ) );
+            float ww = ( .25 + .75 * ed ) * ( 1. - .94 * smoothstep( 1.25, 3., sc.a ) ) * mix( 1., .6, abs( t - .4 ) ); acc += min( sc.rgb, vec3( 6. ) ) * ww; sum += ww; }
+          if ( sum > .01 ) col = mix( col, acc / sum, clamp( F * 1.5, 0., .88 ) * m * wetK );
+        } } }
     // creases keep their shade where the light is indirect; full sun washes most of it out
     float ao = texture2D( tAO, uv0 ).r; float l0 = dot( col, vec3( .2126, .7152, .0722 ) );
     col *= mix( 1., mix( ao, 1., smoothstep( .25, 1.2, l0 ) * .55 ), aoK );

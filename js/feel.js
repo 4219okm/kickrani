@@ -40,6 +40,9 @@ export function steerPush(v, a, want, w, dt) {
 // the sideways speed to ask for so as to come to rest dx to the side, top speed at most; v: the speed sideways now (looked a moment ahead, so as
 // not to swing past)
 export const steerFor = (dx, top, v = 0) => { dx -= v * .05; return Math.sign(dx) * Math.min(top, 6.5 * Math.abs(dx), Math.sqrt(2 * 14 * Math.abs(dx))); };
+// out of a car's slipstream sideways, by the rider's own steering, with the car still ahead. z: metres from the rider to its middle, half: half its
+// length, dx: metres apart across, vx: the rider's sideways speed
+export const pulledOut = ({ z, dx, vx, half }) => z > .5 && z < 15 + half && dx >= 1.05 && Math.abs(vx) > .5;
 // touching a car along its side (not running into its back or front): dx apart across, reach of the two together, oz the car's
 // middle ahead (-) or behind (+), hz half its length
 export const scrape = (dx, reach, oz, hz) => reach - dx < .42 && Math.abs(oz) < hz + .1;

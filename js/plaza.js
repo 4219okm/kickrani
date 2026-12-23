@@ -148,6 +148,9 @@ function exitPiece() {
     q([[-x, b + t, zb], [x, b + t, zb], [x, a + t, za], [-x, a + t, za]], [0, 1, 0]); q([[-x, a, za], [x, a, za], [x, b, zb], [-x, b, zb]], [0, -1, 0]); q([[x, a, za], [-x, a, za], [-x, a + t, za], [x, a + t, za]], [0, 0, -1]); q([[-x, b, zb], [x, b, zb], [x, b + t, zb], [-x, b + t, zb]], [0, 0, 1]);
     q([[x, b, zb], [x, a, za], [x, a + t, za], [x, b + t, zb]], [1, 0, 0]); q([[-x, a, za], [-x, b, zb], [-x, b + t, zb], [-x, a + t, za]], [-1, 0, 0]); };
   plate(0, .06, .05); plate(.06, .16, 0); plate(.22, .06, .05);
+  { const za = -hd - 1.3, zb = hd + .25, on = (t, x0, x1, u, v, y) => t.quad([x0, ry(v) + y, v], [x1, ry(v) + y, v], [x1, ry(u) + y, u], [x0, ry(u) + y, u], [0, 1, 0]);   // seen from above: panes let into the roof, dark joints between its sheets, a gutter at its low end
+    for (let i = 0; i < 4; i++) { const u = za + (zb - za) * (i + .12) / 4, v = za + (zb - za) * (i + .88) / 4; for (const e of [-1, 1]) on(gl, e * hw * .5 - hw * .36, e * hw * .5 + hw * .36, u, v, .292); }
+    for (let i = 0; i <= 4; i++) { const u = za + (zb - za) * i / 4; on(ed, -hw - .3, hw + .3, u - .02, u + .02, .287); } for (const x of [-hw - .02, 0, hw + .02]) on(ed, x - .02, x + .02, za, zb, .288); }
   for (const e of [-1, 1]) lamp.box(e * 1.1, ry(0) - .2, ry(0) - .17, 0, .06, 1.6, 1, 0, true);
   // the sign hangs under the front of the roof; the same on the side people come along
   const sign = (w, h, px, py, pz, rot) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.sign); l.position.set(px, py, pz); l.rotation.y = rot; g.add(l); };
@@ -237,7 +240,7 @@ export function init({ mob, tex, uneven }) {
   const pave = cl(tex.plaza);
   M = {
     pave: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0xe2e0dc, envMapIntensity: .6 }), 1), paveDark: uneven(new THREE.MeshStandardMaterial({ ...pave, color: 0x7d756c, envMapIntensity: .6 }), 1),
-    asphalt: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.asphalt), color: 0x8a8a8a }), 0), lawn: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.grass), color: 0xb8c8a8 }), 2), deck: new THREE.MeshStandardMaterial({ ...cl(tex.planks), color: 0xc9b9a4 }),
+    asphalt: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.asphalt), color: 0x8a8a8a }), 0), lawn: uneven(new THREE.MeshStandardMaterial({ ...cl(tex.grass), color: 0xdce4d2 }), 2), deck: new THREE.MeshStandardMaterial({ ...cl(tex.planks), color: 0xc9b9a4 }),
     stone: std(0xc2b7a4, { roughness: .7 }), rock: std(0x8d8a82, { roughness: .95 }), white: std(0xeef0f1, { roughness: .35, metalness: .1 }), tactile: std(0xe0b23a, { roughness: .75 }), paint: std(0xe9e9e4, { roughness: .7 }),
     rail: new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: .05, metalness: .1, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false }), railBar: std(0xb9bec4, { roughness: .35, metalness: .85, side: THREE.DoubleSide }),
     water: waterMat(), led: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 1.1 }),

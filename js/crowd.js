@@ -92,6 +92,7 @@ export function tick(dist, t, dt, env) {
     if (o.v) o.d += o.v * dt; const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
     const e = Math.min(1, (AHEAD - a) / 6);   // the furthest grow in: no one stands there all at once
     k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v ? Math.max(.8, Math.abs(o.v) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
+    if (a < 42 && env.shade) env.shade(o.x, o.y, -a, o.yaw, .2, .12, 1.68, 0, 2);
     if (a < 60 && b < shade.instanceMatrix.count) shade.setMatrixAt(b++, _m.makeScale(1.05, 1, 1.05).setPosition(o.x, o.y + .02, -a));
   }
   stats.n = 0; for (const k of KIND) { k.m.count = k.n; k.m.visible = k.n > 0; stats.n += k.n; if (k.n) { k.m.instanceMatrix.needsUpdate = k.st.needsUpdate = k.m.instanceColor.needsUpdate = true; } }

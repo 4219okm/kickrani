@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { goalsFor, Goals, KINDS, dayKey } from '../../js/goals.js';
+import { goalsFor, Goals, KINDS, dayKey, FIRST_DAY } from '../../js/goals.js';
+const been = () => { const s = mem(); s.setItem('kickrani-day', JSON.stringify({ key: '2027-01-01', have: [0, 0, 0], streak: 0, last: '' })); return s; };   // a player who has been here before
 const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
 
 test('the same date gives everyone the same three different goals, and dates differ', () => {
@@ -7,10 +8,18 @@ test('the same date gives everyone the same three different goals, and dates dif
   const seen = new Set(); for (let d = 1; d < 29; d++) seen.add(goalsFor(`2027-02-${String(d).padStart(2, '0')}`).map(g => g.k).join()); assert.ok(seen.size > 15, seen.size + ' different days');
   for (const g of a) assert.ok(KINDS[g.k].ns.includes(g.n) && KINDS[g.k].ko(g.n) && KINDS[g.k].en(g.n));
 });
-test('sums add up over rides, bests count the highest, and each goal is met once', () => {
-  const s = mem(), g = new Goals(s, '2027-01-05'); g.list = [{ k: 'order', n: 5, lv: 0 }, { k: 'chain', n: 9, lv: 1 }, { k: 'km', n: 8, lv: 2 }]; g.have = [0, 0, 0];
-  assert.deepEqual(g.add('order', 3), []); assert.equal(g.add('order', 2)[0].k, 'order'); assert.deepEqual(g.add('order', 2), [], 'only once');
+// a goal is a thing done in one ride: what the rides of a day add up to is no skill
+test('a goal is met within one ride: sums start over with each ride, bests count the highest, and each goal is met once', () => {
+  const s = been(), g = new Goals(s, '2027-01-05'); g.list = [{ k: 'order', n: 5, lv: 0 }, { k: 'chain', n: 9, lv: 1 }, { k: 'km', n: 8, lv: 2 }]; g.have = [0, 0, 0];
+  assert.deepEqual(g.add('order', 3), []); g.newRide(); assert.deepEqual(g.add('order', 2), [], 'another ride'); assert.equal(g.have[0], 3, 'the best ride is what the list shows'); assert.deepEqual(g.add('order', 2), []); assert.equal(g.add('order')[0].k, 'order'); assert.deepEqual(g.add('order', 2), [], 'only once');
   g.add('chain', 5); g.add('chain', 4); assert.equal(g.have[1], 5); assert.equal(g.add('chain', 9).length, 1); assert.deepEqual(g.add('near'), [], 'not one of today\'s');
+});
+test('the first day of a new player has three simple goals, which add up over the rides; the next day has the usual ones', () => {
+  const s = mem(), g = new Goals(s, '2027-01-05'); assert.deepEqual(g.list.map(q => q.k), ['order', 'jump', 'km']); assert.deepEqual(g.list, FIRST_DAY); assert.equal(g.text(g.list[0]), '배달 3번'); assert.equal(g.text(g.list[1]), '점프 5번'); assert.equal(g.text(g.list[2]), '1km 달리기');
+  g.add('order', 2); g.newRide(); assert.equal(g.add('order').length, 1); g.save(); assert.deepEqual(new Goals(s, '2027-01-05').list, FIRST_DAY, 'the same all day'); assert.deepEqual(new Goals(s, '2027-01-06').list, goalsFor('2027-01-06'));
+});
+test('the usual goals are skills: no jumps to count, and a stretch without a boost among them', () => {
+  const ks = new Set(); for (let d = 1; d < 29; d++) for (const g of goalsFor(`2027-02-${String(d).padStart(2, '0')}`)) ks.add(g.k); assert.ok(!ks.has('jump')); assert.ok(ks.has('dry')); assert.ok(ks.size >= 8);
 });
 test('all three on days in a row make a streak; a day left out starts it over; the day is kept, a new day begins empty', () => {
   const s = mem(); const all = key => { const g = new Goals(s, key); g.list.forEach(q => g.add(q.k, q.n)); g.save(); return g; };

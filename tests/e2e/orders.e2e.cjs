@@ -7,10 +7,11 @@ test('firstOrder: the first customer waits within the first 25 seconds, the ring
     K.setBatt(50); let got = -1; for (let i = 0; i < 60 * 40 && got < 0; i++) { K.P.inv = 99; if (K.hand) K.P.x = K.hand.x; K.sim(1 / 60); if (K.OR.done > 0) got = t + i / 60; } const b = K.batt, n = K.MV.n; let next = false; for (let i = 0; i < 60 && !next; i++) { K.P.inv = 99; K.sim(.25); next = !!K.hand && K.hand.D > D + 100; } return { D: D - K.CO.START, seen, got, b, n, perfect: K.OR.perfect, next }; });
   assert.ok(r.D > 90 && r.D < 420, 'first ring at ' + r.D + ' m'); assert.ok(r.got > 0 && r.got < 25, 'delivered after ' + r.got + ' s'); assert.ok(r.b > 60, 'battery ' + r.b); assert.ok(r.n >= 1 && r.perfect === 1, JSON.stringify(r)); assert.ok(r.next, 'the next customer'); assert.deepEqual(errs, []);
 }));
+// a player who has ridden before: a fall is 14, a second one within 20 s 22 (a first ride's falls: ride.e2e)
 test('freeFall: a crash on the free ride costs battery and the chain, the ride goes on; with an empty battery it ends', () => withGame(async p => {
   const r = await go(p, () => { const K = __K; K.start(1000); K.setAuto(false); K.sim(1); K.clearAhead(); K.P.inv = 0; K.setBatt(60); K.MV.add('near', '아슬아슬', 60); K.hitBy('car'); K.sim(.3); const a = { mode: K.st.mode, batt: K.batt, n: K.MV.n, down: K.P.down }; for (let i = 0; i < 8; i++) { K.clearAhead(); K.sim(.5); } const b = { mode: K.st.mode, down: K.P.down, v: K.st.speed }; K.P.inv = 0; K.setBatt(10); K.hitBy('car'); K.sim(.1); return { a, b, c: K.st.mode }; });
   assert.equal(r.a.mode, 'play'); assert.ok(r.a.batt < 47 && r.a.batt > 43, 'battery ' + r.a.batt); assert.equal(r.a.n, 0); assert.ok(r.a.down > 0); assert.equal(r.b.mode, 'play'); assert.ok(!(r.b.down > 0) && r.b.v > 8, JSON.stringify(r.b)); assert.equal(r.c, 'over');
-}));
+}, { init: () => localStorage.setItem('kickrani-rides', '5') }));
 // (it ends in a bend, which carries the rider outward by about a third of a metre from where the finger points)
 test('twoFingers: the first finger steers, a second one jumps, and lifting it does not let go of the steering', () => withGame(async p => {
   const r = await go(p, () => { const K = __K, h = document.getElementById('hud'), w = innerWidth; h.setPointerCapture = () => {}; K.start(1000); K.airDone(); K.setAuto(false); K.sim(1); K.clearAhead(); K.P.inv = 99; const ev = (t, id, x, y = 300) => h.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true }));

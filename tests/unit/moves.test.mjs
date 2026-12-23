@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Moves, carveLevel, railCatch, FLOW } from '../../js/moves.js';
+import { Moves, carveLevel, railCatch, FLOW, CAP, SOFT } from '../../js/moves.js';
 
 const run = (m, sec, o = {}) => { const ev = []; for (let t = 0; t < sec - 1e-9; t += 1 / 60) ev.push(...m.step(1 / 60, { lat: 0, ground: true, ...o })); return ev; };
 
@@ -9,9 +9,29 @@ test('a move opens a chain, each more adds one to its multiplier, and the chain 
   const ev = run(m, FLOW.window + .1); const b = ev.find(e => e.k === 'bank');
   assert.equal(b.pts, 440); assert.equal(m.n, 0); assert.equal(m.pot, 0);
 });
-test('the same move again and again is worth less each time', () => {
-  const m = new Moves(); m.add('near', 'a', 100); m.add('near', 'a', 100); m.add('near', 'a', 100);
-  assert.ok(m.pot < 300 && m.pot > 150, String(m.pot)); assert.equal(m.n, 3);
+// a chain is a string of different moves, not one move held down (js/moves.js add)
+test('the same kind of move twice running adds its points but no step; the third time in one chain it is worth a quarter and gives no flow', () => {
+  const m = new Moves(); m.add('near', 'a', 100); m.add('near', 'a', 100); assert.equal(m.n, 1); assert.equal(m.pot, 200);
+  m.add('ramp', 'b', 40); assert.equal(m.n, 2); const f = m.flow; m.add('near', 'a', 100); assert.equal(m.n, 2, 'third time'); assert.equal(m.pot, 265); assert.equal(m.flow, f);
+  const t = new Moves(); for (const k of ['near', 'ramp', 'near', 'ramp', 'near', 'ramp']) t.add(k, k, 60); assert.equal(t.n, 4);
+});
+test('a turn to the left and one to the right are the same kind of move', () => {
+  const m = new Moves(), spin = k => { m.trick(k); run(m, .52, { ground: false }); m.land(1); }; m.add('near', 'a', 60); spin('spinR'); assert.equal(m.n, 2); spin('spinL'); assert.equal(m.n, 2);
+});
+test('with no ramp, rail, roof or near miss in it a chain stops at x5; with one it goes on to x20 and no further', () => {
+  const m = new Moves(); for (let i = 0; i < 9; i++) m.add('soft' + i, 'a', 10); assert.equal(m.n, SOFT); m.add('near', 'b', 60); assert.equal(m.n, SOFT + 1);
+  for (let i = 0; i < 40; i++) m.add('x' + i, 'a', 10); assert.equal(m.n, CAP);
+});
+test('a delivery banks the pot: PERFECT carries on at half the steps, GOOD at x1, a sloppy one ends the chain, a miss banks nothing', () => {
+  const full = () => { const m = new Moves(); for (const k of ['near', 'ramp', 'near2', 'grind', 'spin1', 'roof']) m.add(k, k, 100); return m; };
+  let m = full(), e = m.deliver('PERFECT', 300, 2); assert.equal(e.k, 'bank'); assert.equal(e.n, 8); assert.equal(e.pts, 900 * 8); assert.equal(m.n, 4); assert.equal(m.pot, 0); assert.ok(m.left > 0);
+  m.add('near', 'a', 100); assert.equal(m.n, 5); assert.equal(m.pot, 100, 'a new chain: the same moves count again');
+  m = full(); e = m.deliver('GOOD', 160, 1); assert.equal(e.pts, 760 * 7); assert.equal(m.n, 1);
+  m = full(); e = m.deliver('SLOPPY', 60, 1); assert.equal(e.n, 7); assert.equal(m.n, 0);
+  m = full(); assert.equal(m.deliver('MISS', 0, 0), null); assert.equal(m.n, 6); assert.equal(m.pot, 600);
+});
+test('a carried chain nothing follows is over without a word', () => {
+  const m = new Moves(); m.add('near', 'a', 100); m.deliver('PERFECT', 300, 2); assert.ok(m.n >= 1); assert.ok(!run(m, FLOW.window + .2).some(e => e.k === 'bank')); assert.equal(m.n, 0);
 });
 test('the chain does not run out in the air or on a rail', () => {
   const m = new Moves(); m.add('near', 'a', 100);
@@ -38,8 +58,8 @@ test('a wide carve charges and pays out when it is let go or turned over; a smal
   const s = new Moves(); run(s, .15, { lat: .9 }); assert.ok(!run(s, .3).some(e => e.k === 'carve'));
 });
 test('flow rises with moves, falls when nothing happens, and is lost to a wobble', () => {
-  const m = new Moves(); for (let i = 0; i < 9; i++) m.add('near' + i, 'a', 50); const f = m.flow; assert.ok(f > .5 && f <= 1);
-  run(m, 12); assert.ok(m.flow < f); const g = m.flow; m.trick('flip'); run(m, .1, { ground: false }); m.land(.5); assert.ok(m.flow < g);
+  const m = new Moves(); for (let i = 0; i < 9; i++) m.add('near' + i, 'a', 50); const f = m.flow; assert.ok(f > .25 && f <= 1);
+  run(m, 5); assert.ok(m.flow < f); const g = m.flow; assert.ok(g > 0); m.trick('flip'); run(m, .1, { ground: false }); m.land(.5); assert.ok(m.flow < g);
 });
 test('a rail is caught from above and close by, not from under or from far aside', () => {
   const r = { x: 4, y: .8 };

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, FIRST } from '../../js/orders.js';
+import { Orders, PAY, drain, low, FIRST, FALL, fallCost, spots, grade, clearLine } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -11,6 +11,34 @@ test('perfect hand-offs in a row pay more, a sloppy one ends the row, a miss pay
   const o = new Orders(); const a = o.hand('PERFECT', 0, 1), b = o.hand('PERFECT', 0, 1), c = o.hand('PERFECT', 0, 1); assert.ok(b.pts > a.pts && c.pts > b.pts && c.batt > a.batt); assert.equal(c.run, 3);
   assert.equal(o.hand('SLOPPY', 0, 1).run, 0); assert.equal(o.best, 3); assert.deepEqual(o.hand('MISS', 0, 1).batt, 0); assert.equal(o.done, 4); assert.equal(o.missed, 1);
 });
-test('the battery: a good hand-off about every 280 m keeps it level for a while, then the ride asks for perfect ones', () => {
-  const cost = (r, v) => 280 / v * drain(r, v); assert.ok(cost(300, 26) < PAY.GOOD.batt); assert.ok(cost(9000, 40) < PAY.PERFECT.batt + 2); assert.ok(cost(3000, 30) > PAY.SLOPPY.batt);
+// the battery goes by the metre, more the further the ride has come: standing still costs nothing, and no ride goes on for ever
+test('the battery: rings alone keep it level at first; after one lap only perfect ones nearly do; at three laps nothing does', () => {
+  const cost = km => 280 * drain(km * 1000); assert.ok(cost(.3) < PAY.GOOD.batt + 1); assert.ok(cost(7.8) > PAY.GOOD.batt); assert.ok(cost(7.8) < PAY.PERFECT.batt + 10); assert.ok(cost(23) > PAY.PERFECT.batt + 20);
+  for (let r = 0; r < 20000; r += 500) assert.ok(drain(r + 500) > drain(r));
+});
+test('a battery is always in reach: the next pick-up is one while what is left still lasts to it, up to where the ride is meant to end', () => {
+  for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) < 60, r + ': ' + low(r));
+  assert.ok(low(30000) <= 45);
+});
+test('a ring stands on the left, in the middle or on the right of the way, never twice running in one place, always within reach', () => {
+  const o = new Orders(); o.reset(0, 7); const seen = []; for (let i = 0; i < 200; i++) seen.push(o.place([0, 1, 2]));
+  for (let i = 1; i < 200; i++) assert.notEqual(seen[i], seen[i - 1]); for (const k of [0, 1, 2]) { const n = seen.filter(x => x === k).length; assert.ok(n > 45 && n < 90, k + ': ' + n); }
+  assert.equal(o.place([seen[199]]), seen[199], 'the only free place is taken all the same'); assert.equal(o.place([]), -1);
+  for (const hw of [1.3, 2.4, 4]) { const a = spots(hw); assert.equal(a.length, 3); assert.ok(a[0] < a[1] && a[1] < a[2]); assert.equal(a[1], 0); assert.ok(a[2] <= hw - .45 && a[2] - a[0] > 1.6, hw + ': ' + a); }
+});
+test('the same day gives the same rings', () => { const row = s => { const o = new Orders(); o.reset(0, s); return Array.from({ length: 30 }, () => [o.place([0, 1, 2]), o.gap(), o.two()].join()).join(' '); }; assert.equal(row(5), row(5)); assert.notEqual(row(5), row(6)); });
+test('two rings come from the fourth order on, and not each time', () => {
+  const o = new Orders(); o.reset(0, 3); assert.equal(o.two(), false); for (let i = 0; i < 3; i++) o.hand('GOOD', 0, 1); let n = 0; for (let i = 0; i < 200; i++) n += o.two(); assert.ok(n > 50 && n < 130, String(n));
+});
+test('the safe ring of two is a GOOD at most; the one beside the moving car pays double and 6 battery more', () => {
+  assert.equal(grade(0, 'safe'), 'GOOD'); assert.equal(grade(.9, 'safe'), 'SLOPPY'); assert.equal(grade(0, 'car'), 'PERFECT'); assert.equal(grade(1.2, 'safe'), 'MISS');
+  const a = new Orders().hand('PERFECT', 0, 1), b = new Orders().hand('PERFECT', 0, 1, 'car'); assert.equal(b.pts, a.pts * 2); assert.equal(b.batt, a.batt + 6);
+});
+test('nothing solid stands within 1.2 m of the way to a ring, from 16 m before it to 3 m after', () => {
+  const c = (d, u, hx = .3, hz = .3) => ({ d, u, hx, hz }); assert.equal(clearLine([], 500, 1), true); assert.equal(clearLine([c(490, 1.4)], 500, 1), false); assert.equal(clearLine([c(490, 2.6)], 500, 1), true);
+  assert.equal(clearLine([c(480, 1)], 500, 1), true); assert.equal(clearLine([c(502, 1)], 500, 1), false); assert.equal(clearLine([c(505, 1)], 500, 1), true); assert.equal(clearLine([c(484, 1, .3, 1)], 500, 1), false);
+});
+test('a fall costs 14; the first three of a player\'s first ride 7; a second one within 20 s 22', () => {
+  assert.equal(fallCost({ n: 0, since: 99 }), FALL); assert.equal(fallCost({ n: 1, since: 12 }), 22); assert.equal(fallCost({ n: 1, since: 21 }), FALL);
+  assert.equal(fallCost({ first: true, n: 2, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 3, since: 3 }), 22); assert.equal(fallCost({ first: true, n: 3, since: 60 }), FALL);
 });
