@@ -62,7 +62,7 @@ export function patchShaders() {
 
 /* ================= sky ================= */
 // The stock sky clips to white under filmic tone mapping: fold it through a soft exposure curve so the blue and the
-// horizon gradient survive; the sun's disc keeps its brightness. `alpha` is what the sky writes to the alpha channel:
+// horizon gradient survive; the sun's disc keeps its brightness and its one colour, as much of it as the clouds let through (`disc`). `alpha` is what the sky writes to the alpha channel:
 // 0 marks sky pixels for the light-shaft pass.
 // `zen` is what is left of the light straight overhead: the stock sky is nearly as bright there as at the horizon, a real one is
 // several times darker and bluer, and that falloff is what makes the sky look deep instead of milky. The stock sky also goes
@@ -76,10 +76,10 @@ const SKY_CURVE = `vec3 c = ( 1. - exp( -retColor * gain ) ) * 1.25; c = mix( ve
 				c += glow * ( .3 + .7 * hz3 ) + aft * hz3 * hz3 * pow( max( dot( normalize( direction.xz + 1e-5 ), normalize( vSunDirection.xz + 1e-5 ) ), 0. ), 3. );`;
 export function makeSky() {
   const sky = new Sky(), U = sky.material.uniforms;
-  U.gain = { value: 1 }; U.sat = { value: 1 }; U.alpha = { value: 1 }; U.zen = { value: new THREE.Color(1, 1, 1) }; U.glow = { value: new THREE.Color(0, 0, 0) }; U.aft = { value: new THREE.Color(0, 0, 0) }; Object.assign(U, photoUniforms());
+  U.gain = { value: 1 }; U.sat = { value: 1 }; U.alpha = { value: 1 }; U.disc = { value: 1 }; U.zen = { value: new THREE.Color(1, 1, 1) }; U.glow = { value: new THREE.Color(0, 0, 0) }; U.aft = { value: new THREE.Color(0, 0, 0) }; Object.assign(U, photoUniforms());
   sky.material.fragmentShader = sky.material.fragmentShader
-    .replace('uniform float mieDirectionalG;', SKY_PARS + '\nuniform float alpha;')
-    .replace('gl_FragColor = vec4( retColor, 1.0 );', `{ ${SKY_CURVE} retColor = c + max( retColor - 8., 0. ); }\n\t\t\tgl_FragColor = vec4( retColor, alpha );`);
+    .replace('uniform float mieDirectionalG;', SKY_PARS + '\nuniform float alpha, disc;')
+    .replace('gl_FragColor = vec4( retColor, 1.0 );', `{ ${SKY_CURVE} retColor = c + retColor * max( 0., 1. - 8. / max( dot( retColor, vec3( .3, .59, .11 ) ), 1e-3 ) ) * disc; }\n\t\t\tgl_FragColor = vec4( retColor, alpha );`);
   return sky;
 }
 

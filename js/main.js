@@ -2072,7 +2072,7 @@ function updateLook(dt, rdt) {
   SU.sunPosition.value.copy(sunDir);
   const lowSun = ds.el < 15 ? clamp(1 - ds.el / 15, 0, 1) : 0;
   SU.turbidity.value = lerp(sp ? sp.turb : lerp(1, 1.6, lowSun), 14, cl); SU.rayleigh.value = (sp ? sp.ray : lerp(3, 2.6, lowSun)) * lerp(1, .5, cl);
-  SU.gain.value = lerp(lerp(.45, .52, clamp((ds.el - 20) / 25, 0, 1)), .35, cl); SU.sat.value = lerp(lerp(1.35, 1.6, clamp((ds.el - 12) / 25, 0, 1)), .75, cl); SU.alpha.value = POST.raysOn ? 0 : 1;
+  SU.gain.value = lerp(lerp(.45, .52, clamp((ds.el - 20) / 25, 0, 1)), .35, cl); SU.sat.value = lerp(lerp(1.35, 1.6, clamp((ds.el - 12) / 25, 0, 1)), .75, cl); SU.alpha.value = POST.raysOn ? 0 : 1; SU.disc.value = clamp(1 - cl * 1.15, 0, 1);
   SU.zen.value.setRGB(.13, .35, .92).lerp(tmpC2.setRGB(.42, .5, .72), clamp(1 - ds.el / 25, 0, 1)).lerp(tmpC2.setRGB(.8, .82, .86), cl);   // softer overhead when the sun is low
   // after sunset: twilight blue with an afterglow where the sun went, then the city's own glow on the horizon
   { const tw = clamp(1 - Math.abs(ds.el + 3) / 8, 0, 1), ag = clamp(1 - Math.abs(ds.el + 1) / 7, 0, 1), ng = smooth(clamp((-ds.el - 6) / 8, 0, 1)), k = 1 - cl * .6;
