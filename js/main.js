@@ -1218,8 +1218,8 @@ function rivalStep(dt) {
 function rivalShow(dt) {
   if (!RV.on) { if (rvR) rvR.root.visible = rvR.blob.visible = false; return; } if (!rvR) { rvR = ACT.Rider.another(); rvR.wear?.(...RVC[RV.n % RVC.length]); scene.add(rvR.root, rvR.blob); rvR.root.rotation.order = 'YXZ'; warm(rvR.root); }
   const r = rvR.root, z = dist - RV.d + viewZ * Math.min(1.4, RV.v / Math.max(4, speed)), g = CO.py(RV.d); r.visible = z < 7 && z > -330; rvR.blob.visible = r.visible; if (!r.visible) return;
-  r.position.set(CO.px(RV.d) + RV.x, RV.y, z); r.rotation.set(Math.atan(CO.slopeY(RV.d)) * (RV.air ? 0 : 1) + (RV.air ? clamp(RV.vy * .02, -.2, .25) : 0), RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean);
-  rvR.blob.position.set(r.position.x, g + .022, z); rvR.blob.rotation.set(0, RV.yaw, 0); rvR.blob.scale.set(.8, 1, 1.9); if (z > -90) rvR.pose(dt, { lean: RV.lean, airborne: RV.air, boost: false, crouch: clamp((RV.v - 12) / 40, 0, .26) + (RV.air ? .12 : 0), push: clamp(RV.vx / 7, -1, 1), slide: RV.slide });
+  const bk = RM.bankAt(RV.d, RV.x); r.position.set(CO.px(RV.d) + RV.x, RV.y + bk[0], z); r.rotation.set(Math.atan(CO.slopeY(RV.d)) * (RV.air ? 0 : 1) + (RV.air ? clamp(RV.vy * .02, -.2, .25) : 0), RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean + Math.atan(bk[1]) * .9);
+  rvR.blob.position.set(r.position.x, g + bk[0] + .022, z); rvR.blob.rotation.set(0, RV.yaw, Math.atan(bk[1]) * .9); rvR.blob.scale.set(.8, 1, 1.9); if (z > -90) rvR.pose(dt, { lean: RV.lean, airborne: RV.air, boost: false, crouch: clamp((RV.v - 12) / 40, 0, .26) + (RV.air ? .12 : 0), push: clamp(RV.vx / 7, -1, 1), slide: RV.slide });
 }
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap

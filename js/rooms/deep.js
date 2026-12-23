@@ -83,7 +83,7 @@ float lampAt( vec2 p, float b ){ float s = 0.; for ( int i = 0; i < 3; i ++ ) { 
           .replace('#include <color_fragment>', `#include <color_fragment>
 	float tk = floor( vTx.z + .5 ), kd = floor( tk / 32. ), ly = tk - kd * 32., u0 = uU - vCP.z; vec3 al = diffuseColor.rgb, hd = vCP - uHead.xyz; float aw = awake( u0 );
 	if ( kd > 3.5 ) { al *= texture2D( uArt, vTx.xy ).rgb; kd -= 4.; } else al *= texture( tA, vec3( vTx.xy, ly ) ).rgb * uAvg[ int( ly ) ];
-	{ float hl = length( hd ), sp = smoothstep( .84, .985, dot( hd, uHv ) / hl ), hc = max( 0., .18 - .82 * dot( hd, vN ) / hl ); vec3 li = vLit.rgb * aw + uDay * ( 1. - vColor.a ) + vec3( 1., .95, .85 ) * ( uHead.w * sp * hc / ( 1. + hl * hl * .012 ) * smoothstep( 0., 2., -hd.z ) );
+	{ float hl = length( hd ), sp = pow( smoothstep( .66, 1., dot( hd, uHv ) / hl ), 2.2 ) * smoothstep( 1., 7., hl ), hc = max( 0., .18 - .82 * dot( hd, vN ) / hl ); vec3 li = vLit.rgb * aw + uDay * ( 1. - vColor.a ) + vec3( 1., .95, .85 ) * ( uHead.w * sp * hc / ( 1. + hl * hl * .012 ) * smoothstep( 0., 2., -hd.z ) );
 	diffuseColor.rgb = kd > .5 && kd < 2.5 ? al * ( kd > 1.5 ? 8. * aw : 1. ) : al * li; }
 ${kind === 'floor' ? `	{ float n1 = vn( vec2( vCP.x, u0 ) * .55 ), n2 = vn( vec2( vCP.x, u0 ) * 2.7 + 7. ); vec3 rv = normalize( vFogRay ); float F = .035 + .965 * pow( 1. - clamp( - rv.y, 0., 1. ), 4.6 );
 	float gl = vLit.w < .5 ? vLit.w * 2. * ( .72 + .4 * n1 ) : mix( .22 + .3 * n1, 1., smoothstep( .47, .56, n1 * .7 + n2 * .3 + ( vLit.w - .75 ) * 1.6 ) );   // up to .5: evenly polished; above: puddles on a duller floor
