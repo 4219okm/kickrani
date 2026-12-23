@@ -137,7 +137,7 @@ body.paused #hud{opacity:0}body.paused #count,body.paused #pauseBtn,body.paused 
 #pauseBtn{position:absolute;left:10px;top:12px;z-index:4;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:rgba(var(--night),.62);display:grid;place-items:center}
 #pauseBtn::before{content:"";width:14px;height:16px;border:solid #fff;border-width:0 5px}
 /* the boost button is its own gauge: --g is how full the cup is. It stands in the corner below the rider's wheels, the bell on the other side above the speed: rings stand at the way's right edge, and nothing may lie on the rider there */
-#boostBtn{position:absolute;right:6px;bottom:6px;z-index:4;width:80px;height:80px;min-height:0;border-radius:50%;padding:0;color:#fff;font:400 16px/1 var(--disp);background:radial-gradient(closest-side,rgba(8,12,24,.46) 0 87%,transparent 88%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.3) 0);display:grid;place-content:center;justify-items:center;gap:2px;transition:transform .12s;touch-action:manipulation}
+#boostBtn{position:absolute;right:5px;bottom:5px;z-index:4;width:70px;height:70px;min-height:0;border-radius:50%;padding:0;color:#fff;font:400 16px/1 var(--disp);background:radial-gradient(closest-side,rgba(8,12,24,.46) 0 87%,transparent 88%),conic-gradient(#ffd23f var(--g,0%),rgba(255,255,255,.3) 0);display:grid;place-content:center;justify-items:center;gap:2px;transition:transform .12s;touch-action:manipulation}
 #boostBtn::before{content:"";width:24px;height:26px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linejoin='round' stroke-linecap='round' stroke-width='1.8'%3E%3Cpath d='M7 9.5 8.6 21h6.8L17 9.5z' fill='%23875334' stroke='%23fff'/%3E%3Cpath d='M5.5 9.5h13M7 9.5q5-6 10 0' stroke='%23fff'/%3E%3Cpath d='M12.5 12.5 15.8 1.8' stroke='%23ffd23f'/%3E%3C/svg%3E")}
 #boostBtn small{font:700 11px/1 "Noto Sans KR",sans-serif;opacity:.7}@media(pointer:coarse){#boostBtn small{display:none}}@media(pointer:fine){#boostBtn{width:92px;height:92px;right:16px;bottom:18px}}
 #boostBtn:active,#bellBtn:active,#photoBtn:active,#pauseBtn:active{transform:scale(.9)}
@@ -152,6 +152,7 @@ body.paused #hud{opacity:0}body.paused #count,body.paused #pauseBtn,body.paused 
 #lobbyBtn{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;min-height:44px;padding:0 18px;border-radius:22px;font:900 15px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:var(--lite)}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
+#veil{position:absolute;inset:0;background:radial-gradient(circle at 40% 35%,#fff,#eef4fa 45%,#dfeaf4);opacity:0;pointer-events:none;z-index:3}   /* the cloud the opening fall goes through */
 #hud{transition:opacity .2s}body.over #hud{opacity:0}body.over #bellBtn,body.over #photoBtn{display:none!important}   /* a crash is watched without figures over it */
 body.carded #hud{opacity:0}body.menu #boostBtn,body.menu #bellBtn,body.menu #photoBtn,body.menu #lobbyBtn,body.menu #pauseBtn,body.menu #mClock,body.menu #evBanner,body.menu #evStrip{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 body.diving #pauseBtn,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
@@ -198,7 +199,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <button id="photoBtn" aria-label="사진" data-en="Photo" data-en-label="Photo" hidden>사진</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
 <div id="count" hidden></div>
-<div id="fade"></div>
+<div id="fade"></div><div id="veil"></div>
 <div id="mClock" hidden></div>
 <div id="evBanner" hidden></div>
 <div id="evStrip" hidden><span id="evText"></span><button id="evAgain" data-en="R Again">R 다시</button></div>
