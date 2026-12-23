@@ -114,10 +114,12 @@ test('rideCameraTurn: where the way swings into the store door the rider stays i
   const r = await p.evaluate(() => {
     const K = __K, P = K.P, v = new K.THREE.Vector3(); window.__god = 1; K.seed(2); K.setAuto(true); K.start(0); K.set({ dist: K.CO.LOOP + 482 });
     for (let i = 0; i < 200; i++) K.camStep(1 / 60);
-    let worst = 0, n = 0;
-    for (let i = 0; i < 900 && K.st.dist < K.CO.LOOP + 592; i++) { K.sim(1 / 60); K.camStep(1 / 60); K.cam.updateMatrixWorld(true); v.set(P.x, P.gy + P.y + 1.2, 0).project(K.cam); worst = Math.max(worst, Math.abs(v.x)); if (K.st.seg === 'door') n++; }
-    return { worst: +worst.toFixed(2), n };
+    let worst = 0, n = 0, y0 = null, w0 = null, jolt = 0; const f = new K.THREE.Vector3();
+    for (let i = 0; i < 900 && K.st.dist < K.CO.LOOP + 592; i++) { K.sim(1 / 60); K.camStep(1 / 60); K.cam.updateMatrixWorld(true);
+      K.cam.getWorldDirection(f); const y = Math.atan2(f.x, -f.z); if (y0 !== null) { const w = (y - y0) * 60; if (w0 !== null) jolt = Math.max(jolt, Math.abs(w - w0)); w0 = w; } y0 = y;   // how much the turning speed changes from one picture to the next
+      v.set(P.x, P.gy + P.y + 1.2, 0).project(K.cam); worst = Math.max(worst, Math.abs(v.x)); if (K.st.seg === 'door') n++; }
+    return { worst: +worst.toFixed(2), n, jolt: +jolt.toFixed(2) };
   });
-  assert.ok(r.n > 20, 'rode through the door: ' + r.n);
+  assert.ok(r.n > 20, 'rode through the door: ' + r.n); assert.ok(r.jolt < .4, 'its turning gathers and dies away, it does not stop dead: ' + r.jolt);
   assert.ok(r.worst < .75, `the rider got to ${r.worst} of the way to the edge of the picture`);
 }, { viewport: { width: 390, height: 844 } }));
