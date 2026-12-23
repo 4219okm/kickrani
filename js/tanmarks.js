@@ -14,7 +14,7 @@ export const BOARD_U = -6.75, POST_U = 3.35, RING_U = 3.75;
 export const RINGS = Array.from({ length: Math.floor((TC.LEN - 100) / 200) + 1 }, (_, i) => 100 + 200 * i);
 const mouth = TC.CONF.find(c => c[1] === '운중천')[0];
 function clear(d, u) {
-  const bad = q => { const k = Math.floor((q - RV.OFF) / RV.L), l = q - RV.OFF - k * RV.L; return Math.abs(q - mouth) < 40 || TC.BRIDGES.some(b => q > b[0] - 5 && q < b[1] + 3) || u < 0 && (LAMPS.some(a => Math.abs(l - a) < 2.5) || RV.spots(k).some(s => Math.abs(s[1] - u) < 1.6 && Math.abs(s[2] - l) < 2.4) || !RV.freeAt(u, q, .4)); };
+  const bad = q => { const k = Math.floor((q - RV.OFF) / RV.L), l = q - RV.OFF - k * RV.L; return Math.abs(q - mouth) < 47 || TC.BRIDGES.some(b => q > b[0] - 5 && q < b[1] + 3) || u < 0 && (LAMPS.some(a => Math.abs(l - a) < 2.5) || RV.spots(k).some(s => Math.abs(s[1] - u) < 1.6 && Math.abs(s[2] - l) < 2.4) || !RV.freeAt(u, q, .4)); };
   for (let i = 0; i < 40; i++) for (const e of [1, -1]) if (!bad(d + e * i * 2)) return d + e * i * 2; return d;
 }
 export const list = () => [...POSTS.map(d => ['km', d, d]), ...DIRS.map(d => ['dir', clear(d, BOARD_U), d]), ...RINGS.map(d => ['ring', clear(d, RING_U), d])].filter(q => q[1] < TC.LEN);

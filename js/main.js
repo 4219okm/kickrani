@@ -774,7 +774,7 @@ function autoDrive(cx, hw, vLat, dt) {
     put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, tall(o), !!o.path, false);
   }
   for (const o of scenery) {
-    const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
+    const cs = o.userData.cols, long = o.userData.tan ? o.userData.span : 0; if (!cs || o.userData.ghost || o.position.z - long > 14 || o.position.z + long < -(S[K] + 12)) continue;   // long: the stepping stones reach that far to both sides of their middle
     for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, 0, c.h, true, true);
   }
   // 3. the cheapest sideways route, worked out from the far end back to now (moving sideways costs a little, more the later it is left)
@@ -1876,7 +1876,7 @@ function stepIn(dt) {
   // (still blinking after a fall, the next stretch of open water is water all the same)
   const dry = P.inv <= 0; if ((dry || RD.prot > 0 && !P.fall && !P.walk) && (Math.abs(P.gy - .16) < .5 || P.gy < .1)) {
     for (const o of scenery) {
-      const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -9 || o.position.z > 9) continue;
+      const cs = o.userData.cols; if (!cs || o.userData.ghost || !o.userData.tan && Math.abs(o.position.z) > 9) continue;   // (the stepping stones are one long piece, its three channels up to 38 m from its middle: each is looked at for itself)
       for (const c of cs) {
         if (!dry && (c.why !== 'water' || c === RD.wet)) continue;
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;

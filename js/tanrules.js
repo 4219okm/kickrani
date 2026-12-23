@@ -20,3 +20,7 @@ export const photoOk = (v, far) => v.z < 1 && Math.abs(v.x) < PHOTO.edge && Math
 // the bell asks a walker aside to off (m from the middle, water: +1 or -1, the river's side): not onto the strip of grass between the bike path
 // and the red walk but over it, to the red walk, and not off that on its other side. Toward the river there is no walk: as it was asked
 export const refuge = (off, water) => water * off < -2.3 ? water * Math.max(-5.5, Math.min(-4.2, water * off)) : off;
+// the stepping stones of T4 (m along the trail, from the middle of the 운중천's mouth): half of the crossing, the middles of the three channels of
+// open water that are jumped, how long each is, and how far before its edge a yellow line says so. A hop flies some 25 m at the speed ridden
+// there: the channels once lay 22 m apart, and whoever jumped late came down in the next
+export const STONES = { half: 42, gaps: [-38, 0, 38], L: 3, line: 8 };

@@ -17,7 +17,7 @@ test('boardsNamePublicPlaces: the boards every 300 m name the places ahead with 
   const r = await p.evaluate(async () => { const S = await import('./js/tansigns.js'), K = await import('./js/tanmarks.js'); return { ways: S.DIRS.map(d => [d, S.ways(d)]), list: K.list(), u: [K.BOARD_U, K.POST_U, K.RING_U] }; });
   const ok = ['백현', '수내', '율동공원', '서현', '이매', '운중천', '판교', '야탑', '여수천', '성남'], metres = t => t.endsWith('km') ? parseFloat(t) * 1000 : parseFloat(t);
   for (const [d, l] of r.ways) { assert.ok(l.length >= 1, 'nothing to say at ' + d); for (const [a, n, m] of l) { assert.ok(ok.includes(n), n); assert.ok('↑↗↖'.includes(a)); assert.ok(metres(m) > 0, m); } }
-  const of = w => r.list.filter(q => q[0] === w); assert.equal(of('km').length, 9); assert.ok(of('km').every(q => q[1] === q[2] && q[2] % 500 === 0)); assert.ok(of('dir').length >= 15 && of('ring').length >= 24);
+  const of = w => r.list.filter(q => q[0] === w); assert.equal(of('km').length, 10); assert.ok(of('km').every(q => q[1] === q[2] && q[2] % 500 === 0)); assert.ok(of('dir').length >= 15 && of('ring').length >= 24);
   for (const q of r.list) assert.ok(Math.abs(q[1] - q[2]) <= 80, q.join()); for (const u of r.u) assert.ok(u < -6.2 || u > 3.05, 'in the way: ' + u);
 }));
 test('folkKeepOffTheLanes: those beside the trail stay on the red walk or beyond, are many in the evening and fewer in the morning, and draw no dice of the mission', () => withGame(async (p, errors) => {
@@ -32,6 +32,7 @@ test('folkKeepOffTheLanes: those beside the trail stay on the red walk or beyond
   assert.ok(r.T1.red >= 7, 'on 90 m of red walk in the evening: ' + r.T1.red); assert.ok(r.T5.red < r.T1.red * .8, r.T5.red + ' in the morning'); assert.deepEqual(errors, []);
 }));
 test('bellToTheRedWalk: a walker at the left edge of the bike path goes over the grass to the red walk when the bell rings', () => withGame(async p => {
-  const r = await p.evaluate(() => { __K.startMission('T2'); __K.clearAhead(); __K.P.inv = 0; const w = __K.walker(__K.P.x - 1.8, -46, 1), at = () => w.g.position.x - __K.CO.px(__K.st.dist - w.g.position.z); w.v = 0; __K.ringBell(); const to = w.offT; __K.sim(3.4); return { to, off: +w.off.toFixed(2), warned: !!w.bell }; });
+  const r = await p.evaluate(() => { __K.setAuto(true); __K.startMission('T1'); let w; for (let i = 0; i < 200 && !w; i++) { __K.sim(.25); w = __K.dynList.find(o => o.t === 'pwalk' && !o.dead); } for (const o of __K.dynList) if (o !== w) o.g.position.z = 60; __K.P.inv = 0;
+    w.dead = 0; w.bell = undefined; w.offT = null; w.off = -1.8; w.v = 0; w.g.position.z = -46; w.g.position.x = __K.CO.px(__K.st.dist + 46) - 1.8; __K.P.x = __K.CO.px(__K.st.dist) + .6; __K.set({ speed: 12 }); __K.ringBell(); const to = w.offT; __K.sim(2.8); return { to, off: +w.off.toFixed(2), warned: !!w.bell, z: Math.round(w.g.position.z) }; });
   assert.equal(r.warned, true); assert.equal(r.to, -4.2); assert.ok(r.off < -3.6, JSON.stringify(r));
 }));

@@ -14,6 +14,7 @@ import * as STREET from './street.js';
 import { places } from './tanplaces.js';
 import { Kit, material as signMat } from './tansigns.js';
 import * as BRG from './tanbridges.js';
+import { STONES } from './tanrules.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = TC.WATER, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -59,7 +60,7 @@ export function height(K, u, d) {
   if (u < -6.3) for (const [a, b, c, e1, Y] of K.flat || []) { const q = Math.max(a - u, u - b, c - d, d - e1); if (q < 1.8) y = mix(Y, y, sm(q / 1.8)); }   // levelled for a floor
   if (K.ramp && u < -6.3 && u > -34 && d > K.ramp[0] - 4 && d < K.ramp[1] + 4) { const [ru, ry] = rampAt(K, d), a = Math.abs(u - ru) - 2; y = a < 3.2 ? mix(ry - .1, y, sm(a / 3.2)) : y; }
   // where the stream comes in, its bed cuts the bank
-  const c = chan(K, d); if (c < 9 && u < e + 1) y = mix(riffle(K, u) - .45, y, sm((c + 1.4) / (2.6 + Math.max(0, y) * 1.3)));
+  const c = chan(K, d); if (c < 9 && u < e + 1) y = mix(riffle(K, u) - .45, y, sm((c + 1.4) / (2.6 + Math.max(0, y) * (K.mouth > 20 ? .85 : 1.3))));   // (the wide one leaves 6 m of its length for the bank to come up)
   return y;
 }
 
@@ -132,6 +133,7 @@ function paths(K, out) {
   if (K.ramp) for (let d = K.ramp[0]; d < K.ramp[1]; d += 3) for (const [a, b, k] of [[-1.5, -1.35, KERB], [-1.35, 1.35, [.27, .27, .275]], [1.35, 1.5, KERB]]) strip(d => rampAt(K, d)[0] + a, d => rampAt(K, d)[0] + b, d => rampAt(K, d)[1] + .02, d, Math.min(K.ramp[1], d + 3), k);   // the way down from the road
   if (K.ramp) quad(-12.6, -5.9, K.ramp[1] - 3, K.ramp[1], .2, .06, [.27, .27, .275]);
   if (K.zebra) for (let q = -2.1; q < 2.2; q += .84) quad(q - .22, q + .22, K.zebra - 1.5, K.zebra + 1.5, .036, .036, WHITE);   // where people cross the bike path
+  if (K.mouth > 20) { const m = L / 2 + STONES.gaps[0] - STONES.L / 2 - STONES.line; quad(-2.38, 2.38, m - .5, m + .55, .036, .036, YEL); }   // jump here: the first line lies on the asphalt, the others on the stones (js/tanworld.js)
   if (K.paint) K.paint(quad, strip, { WHITE, YEL, KERB, ASPH, RED });
   add(out, geom(p, n, u, c, I), M.trail);
   const q = new PZ.Build(); for (const [d, x, s] of [[14, 1.22, 1], [30, -1.22, -1], [62, 1.22, 1], [78, -1.22, -1]]) { if (K.mouth && Math.abs(d - L / 2) < K.mouth + 2) continue; const a = .42, b = .95; q.quad([W * x - a * s, .045, -(d - b * s)], [W * x + a * s, .045, -(d - b * s)], [W * x + a * s, .045, -(d + b * s)], [W * x - a * s, .045, -(d + b * s)], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1]); }
@@ -142,7 +144,8 @@ function water(K, out) {
   for (let k = 0; k <= R; k++) { const d = k * step, a = edge(K, d) - .9, b = far(K, d) + .9, m = (a + b) / 2, h = (b - a) / 2, q = K.weir ? (d - K.weir) : 99, cr = K.cross ? Math.max(0, 1 - Math.abs(d - 1.5 - K.cross) / 4) * .45 : 0, fo = q > -7 && q < 1.5 ? 1 - Math.max(0, -q) / 7 : cr, ro = .1 + win(d) * (.1 + .14 * Math.sin(d / 9)) + fo * .7;
     for (const v of U) { p.push(W * (m + v * h), LV, -d - (k === R ? LAP : 0)); n.push(0, 1, 0); u.push(v * h, d); s.push(h - .5, ro, fo * .8); } if (k) for (let j = 0; j < U.length - 1; j++) { const o = (k - 1) * U.length + j; W > 0 ? I.push(o, o + 1, o + U.length + 1, o, o + U.length + 1, o + U.length) : I.push(o, o + U.length + 1, o + 1, o, o + U.length, o + U.length + 1); } }
   if (K.mouth) {   // the stream that comes in: level across the lawn, then down a riffle into the river
-    const h = K.mouth + .4, us = [-70, -40, -24, -14, -6, 0, 3, 4.6, 6, 7.4, 9, 11]; us.forEach((q, k) => { const y = riffle(K, q), f = clamp(1 - Math.abs(q - 6) / 3.4, 0, 1); for (const v of U) { p.push(W * q, y, -(L / 2 + v * h)); n.push(0, 1, 0); u.push(v * h, -q); s.push(h - .6, .22 + f * .75, f * .9); } if (k) for (let j = 0; j < U.length - 1; j++) { const o = p.length / 3 - U.length * 2 + j; W > 0 ? I.push(o, o + U.length + 1, o + 1, o, o + U.length, o + U.length + 1) : I.push(o, o + 1, o + U.length + 1, o, o + U.length + 1, o + U.length); } });
+    const h = K.mouth + .4, wide = K.mouth > 20, V = wide ? [...new Set([-h, -h + 1.2, -h * .72, -h * .35, h * .35, h * .72, h - 1.2, h, ...STONES.gaps.flatMap(q => [-3, -1.7, -.9, 0, .9, 1.7, 3].map(e => q + e))])].filter(q => Math.abs(q) <= h).sort((a, b) => a - b).map(q => q / h) : U,   // wide: the stream shoots through the three channels between the stones, white and quick
+      run = v => wide ? 1 - sm((Math.min(...STONES.gaps.map(q => Math.abs(v * h - q))) - 1.1) / 1.6) : 0, us = [-70, -40, -24, -14, -6, 0, 3, 4.6, 6, 7.4, 9, 11]; us.forEach((q, k) => { const y = riffle(K, q), f = clamp(1 - Math.abs(q - 6) / 3.4, 0, 1); const N = V.length; for (const v of V) { const g = run(v) * sm((q + 9) / 6); p.push(W * q, y, -(L / 2 + v * h)); n.push(0, 1, 0); u.push(v * h, -q); s.push(h - .6, Math.max(.22 + f * .75, g * .8), Math.max(f * .9, g * .62)); } if (k) for (let j = 0; j < N - 1; j++) { const o = p.length / 3 - N * 2 + j; W > 0 ? I.push(o, o + N + 1, o + 1, o, o + N, o + N + 1) : I.push(o, o + 1, o + N + 1, o, o + N + 1, o + N); } });
   }
   // (the water's material looks up along its own two directions, so both waters are one draw)
   add(out, geom(p, n, u, null, I, { aS: [s, 3] }), M.water);

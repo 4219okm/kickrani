@@ -36,7 +36,7 @@ const conf = () => TC.CONF.find(c => c[1] === '운중천');
 const stonesOn = () => !!(def && def.tanStones);
 const EARLY = { T2: .75, T3: .5, T5: .5 };   // how many are out beside the red walk in the mornings (1: a fine evening)
 const HOMES = 420;   // flats are seen from further than the trail
-const CONF_HALF = () => stonesOn() ? 34 : 8;   // how much of the trail the 운중천's mouth takes (wider on the stepping-stone mission)
+const CONF_HALF = () => stonesOn() ? TR.STONES.half : 8;   // how much of the trail the 운중천's mouth takes (wider on the stepping-stone mission)
 
 /* ---------------- pieces along the trail ---------------- */
 // the stepping stones over the 운중천's mouth (T4) with three gaps of open water between them, to be jumped; else a plank bridge
@@ -44,8 +44,8 @@ function confPiece(cd) {
   const g = new THREE.Group(), h = CONF_HALF(), cols = []; g.userData.span = h + 4; g.userData.tan = 1;
   if (!stonesOn()) g.add(RV.planks(h), RV.planks(h, -4.7, 1.32));
   else {   // blocks of granite 1.1 m wide a step apart, their tops where the wheels run; beside the row two more like it, a half step on, since the rider may leave the middle
-    const gaps = [-22, 0, 22], L = 3, l = [];
-    for (const [u, z0] of [[0, 0], [-1.62, .55], [1.62, .55]]) for (let z = -h + .5 + z0; z < h - .3; z += 1.1) if (gaps.every(q => Math.abs(z - q) >= L / 2 + .3)) l.push([CO.px(cd - z) + u, 0, z, 0, u ? .97 : 1.03]);
+    const { gaps, L, line } = TR.STONES, l = [], yellow = z => gaps.some(q => Math.abs(z - q - L / 2 - line) < 1.05);   // (ahead is -z: a line lies on the near side, +z)
+    for (const [u, z0] of [[0, 0], [-1.62, .55], [1.62, .55]]) for (let z = -h + .5 + z0; z < h - .3; z += 1.1) if (gaps.every(q => Math.abs(z - q) >= L / 2 + .3)) l.push([CO.px(cd - z) + u, 0, z, 0, u ? .97 : 1.03, yellow(z)]);
     g.add(stones(l, X.mob, !X.mob));
     for (const q of gaps) cols.push({ x: CO.px(cd - q), z: q, hx: 3.1, hz: L / 2, h: .28, why: 'water' });
   }

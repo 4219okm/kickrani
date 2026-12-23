@@ -89,7 +89,7 @@ const RED = [-4.2, -4.75, -5.3], HAND = .045;   // where on the red walk they go
 const under = TC.BRIDGES.filter(b => b[2] === 'road');
 function people(k) {
   const r = TX.rng((k * 7919 + how.salt * 104729 + 17) % 2147483647 || 1), out = [], d0 = OFF + k * L, g = (u, d) => RV.groundAt(u, d); r(); r(); r();
-  const some = l => { const q = l.filter(n => KIND[n]); return q[Math.floor(r() * q.length)]; }, tint = () => { const b = .84 + r() * .3; return [b * (.95 + r() * .1), b, b * (.95 + r() * .1)]; };
+  const some = (l, not) => { const q = l.filter(n => KIND[n] && n !== not); return q[Math.floor(r() * q.length)]; }, tint = () => { const b = .84 + r() * .3; return [b * (.95 + r() * .1), b, b * (.95 + r() * .1)]; };
   const put = (key, u, d, y, o = {}) => { if (!KIND[key]) return null; const q = { key, u, d, y, yaw: 0, v: 0, ph: r(), s: .95 + r() * .1, c: tint(), side: 0, ...o }; out.push(q); return q; };
   const stand = (u, d, o = {}) => put(r() < .5 ? 's1' : 's2', u, d, g(u, d), { yaw: r() * 6.28, ...o });
   // on the red walk: one, two side by side, a runner, somebody with a dog, a pram
@@ -98,7 +98,7 @@ function people(k) {
     if (t < .16) go(r() < .5 ? 'j1' : 'j2', u, d, 2.6 + r() * .8);
     else if (t < .3) { const v = 1.05 + r() * .25, q = go(some(WALK2), u + (dir > 0 ? 0 : .1), d, v); if (q) go('dog', u - .55 * dir, d + .85 * dir, v).lead = q; }
     else if (t < .36) { const v = 1 + r() * .15, q = go('push', u, d, v); if (q && KIND.pram) { const p = go('pram', u, d + .95 * dir, v); if (p) { p.lead = q; p.s = 1; } } if (q && r() < .6) go(some(WALK2), u + (dir > 0 ? -.68 : .68), d + .1, v); }
-    else if (t < .7) { const v = 1 + r() * .35; go(some(WALK2), u, d, v); go(some(WALK2), u + (dir > 0 ? -.62 : .62), d + .15 - r() * .3, v); }
+    else if (t < .7) { const v = 1 + r() * .35, a = some(WALK2); go(a, u, d, v); go(some(WALK2, a), u + (dir > 0 ? -.62 : .62), d + .15 - r() * .3, v); }   // never two in the same clothes
     else { const key = some(WALK2); go(key, u, d, key === 'w3' || key === 'w4' ? .85 + r() * .25 : 1.15 + r() * .4); }
   }
   // two or three who have stopped to talk, on the lawn beside the walk
@@ -148,12 +148,12 @@ export function tick(dist, t, dt, dyn) {
         if (!o.lead) for (const [e, w] of near) { const z = e - o.d; if (Math.abs(z) < 3.2 && Math.abs(w - o.u - want) < .62) want = w > -4.75 ? w - .75 - o.u : w + .75 - o.u; }
         o.side += Math.max(-1.1 * dt, Math.min(1.1 * dt, want - o.side)); u = Math.min(-3.75, o.u + o.side); }
     } else d = o.d;
-    const a = d - dist; if (a < -14 || a > AHEAD) continue; const K = KIND[o.key]; if (K.n >= K.m.instanceMatrix.count) continue; const x = CO.px(d) + W * u, e = Math.min(1, (AHEAD - a) / 6) * o.s;
+    o.at = u; const a = d - dist; if (a < -14 || a > AHEAD) continue; const K = KIND[o.key]; if (K.n >= K.m.instanceMatrix.count) continue; const x = CO.px(d) + W * u, e = Math.min(1, (AHEAD - a) / 6) * o.s;
     K.m.setMatrixAt(K.n, _m.compose(_p.set(x, y, -a), _q.setFromAxisAngle(Y, yaw), _s.setScalar(e))); if (K.st) { K.st.setXY(K.n, o.ph, K.rate * (o.key[0] === 'w' || o.key === 'push' ? Math.max(.6, sp / PACE.walk / o.s) : o.key[0] === 'j' || o.key === 'kid' ? Math.max(.65, sp / PACE.run / o.s) : 1)); K.m.setColorAt(K.n, _c.setRGB(...o.c)); } K.n++;
     const dog = o.key === 'dog', low = dog ? .3 : o.key === 'pram' ? 1 : 1.68 * o.s; if (a < 44 && a > -8) SHADE.put(x, y - .02, -a, yaw, dog ? .1 : .2, dog ? .26 : .13, low, 0, 2); if (a < 64 && b < 120) { const w = dog ? .55 : 1.05 * o.s; shade.setMatrixAt(b++, _m.makeScale(w, 1, w).setPosition(x, y + .012, -a)); }
   }
   stats.n = 0; for (const k in KIND) { const K = KIND[k]; K.m.count = K.n; K.m.visible = K.n > 0; stats.n += K.n; if (K.n) { K.m.instanceMatrix.needsUpdate = true; if (K.st) K.st.needsUpdate = K.m.instanceColor.needsUpdate = true; } }
   shade.count = b; shade.visible = b > 0; if (b) shade.instanceMatrix.needsUpdate = true;
 }
-// where everybody is now (for the tests): [what, metres ahead, u]
-export const list = dist => tiles.flatMap(([, l]) => l.map(o => [o.key, o.d - dist, o.u + o.side]));
+// where everybody is drawn now (for the tests): [what, metres ahead, u]
+export const list = dist => tiles.flatMap(([, l]) => l.filter(o => o.at !== undefined).map(o => [o.key, o.d - dist, o.at]));

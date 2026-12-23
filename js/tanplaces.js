@@ -27,10 +27,10 @@ export function stoneGeo(mob) {
   const o = P.length / 3; P.push(0, .004, 0); U.push(0, 0); K.push(.58, .575, .56); for (let i = 0; i < n; i++) I.push(o, o - n + (i + 1) % n, o - n + i);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); g.userData.shared = 1; return STONE = g;
 }
-// l: [x, y of its top, z, turn, size]
+// l: [x, y of its top, z, turn, size, painted yellow]
 export function stones(l, mob, cast) {
   const m = new THREE.InstancedMesh(stoneGeo(mob), stoneMat(), l.length), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), t = new THREE.Matrix4(), c = new THREE.Color(), r = TX.rng(l.length * 31 + 7);
-  l.forEach(([x, y, z, a, k = 1], i) => { m.setMatrixAt(i, t.compose(v.set(x, y, z), q.setFromEuler(e.set((r() - .5) * .025, a + (r() - .5) * .07, (r() - .5) * .025)), s.set(k * (.96 + r() * .1), 1, k * (.95 + r() * .12)))); const b = .84 + r() * .3; m.setColorAt(i, c.setRGB(b, b, b * (.96 + r() * .05))); }); m.castShadow = cast; m.receiveShadow = true; m.name = 'stones'; return m;
+  l.forEach(([x, y, z, a, k = 1, paint], i) => { m.setMatrixAt(i, t.compose(v.set(x, y, z), q.setFromEuler(e.set((r() - .5) * .025, a + (r() - .5) * .07, (r() - .5) * .025)), s.set(k * (.96 + r() * .1), 1, k * (.95 + r() * .12)))); const b = .84 + r() * .3, w = .96 + r() * .05; m.setColorAt(i, paint ? c.setRGB(b * 1.7, b * 1.12, b * .08) : c.setRGB(b, b, b * w)); }); m.castShadow = cast; m.receiveShadow = true; m.name = 'stones'; return m;
 }
 
 /* ---------- small things used by several places ---------- */
