@@ -230,7 +230,7 @@ const loads = [
   Promise.all([fetch('assets/tree/zelkova.json.txt').then(r => r.json()), ...['leaf.jpg', 'alpha.png', 'nor.jpg', 'bark.jpg', 'twig.jpg'].map(n => texL.loadAsync('assets/tree/zelkova_' + n))]).then(a => { AS.trees = a; }, e => console.warn('trees', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
-  ...['bench_wood', 'planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
+  ...['planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
   bin('canary_wharf_1k.hdr').then(b => {
     const d = hdrL.parse(b), t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
     t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = true; t.needsUpdate = true; AS.hdr = t;
@@ -449,7 +449,7 @@ function knollAt(s, z, inner = 27) {
   const on = (lx, lz) => CITY.knollH(kn, lx, lz);
   for (let i = 0, n = MOB ? 110 : 160; i < n; i++) {
     const ang = r() * 6.283, q = .25 + r() * .7, lx = Math.cos(ang) * rx * q, lz = Math.sin(ang) * rz * q, y = on(lx, lz), v = .78 + r() * .36, t = r(), cell = r() < .1 ? 6 : r() < .16 ? 4 + Math.floor(r() * 2) : Math.floor(r() * 4), big = cell === 6 ? 1.7 : 1;
-    if (y > .12) F.tuft(X + lx, y, lz, (.6 + r() * .6) * big * .8, (.34 + r() * .44) * big, cell, [v * (.94 + t * .14), v, v * (.8 + r() * .2)], r() * 3.14, (r() - .5) * .2);
+    if (y > .12) F.tuft(X + lx, y, lz, (.6 + r() * .6) * big * .8, (.34 + r() * .44) * big, cell, verdure(cell, v, t, r()), r() * 3.14, (r() - .5) * .2);
   }
   for (let i = 0, n = 2 + Math.floor(r() * 4); i < n; i++) { const ang = r() * 6.283, q = .2 + r() * .6, lx = Math.cos(ang) * rx * q, lz = Math.sin(ang) * rz * q, sc = .22 + r() * .24; F.shrub(X + lx, lz, sc, i % 3, on(lx, lz) - .1); }
   const g = F.done(); if (g) { g.userData.span = rz; place(g, z); }
@@ -568,6 +568,8 @@ const RB = { '1': new Map(), '-1': new Map() };   // real buildings by 16 m stre
 for (const r of REAL) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }
 for (const r of LM.lots()) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
+// the scanned blades are olive, nearly straw in full sun: grass of a watered lawn in June is green, what goes to seed is paler. Flowers and broad leaves keep their own colours
+const verdure = (cell, v, t, b) => cell < 4 ? [v * (.4 + t * .12), v * .9, v * (.28 + b * .1)] : cell === 6 ? [v * (.62 + t * .12), v * .98, v * (.42 + b * .1)] : [v * (.92 + t * .16), v, v * (.8 + b * .2)];
 function floraAt(q) {
   const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);
   for (const s of [-1, 1]) {
@@ -581,15 +583,15 @@ function floraAt(q) {
       return !(k === 'park' && s > 0 && Math.abs(ax - CO.px(d0 + dz)) < 4.2);
     };
     const gy = (ax, dz) => knolls.length ? groundY(s * ax, dist - d0 - dz) : 0;   // on a knoll, plants stand on it
-    const put = (ax, dz, w, h, cell, y = .02) => { const v = .72 + r() * .4, t = r(), b = r(), rot = r() * 3.14, lean = (r() - .5) * .16; if (open(ax, dz)) F.tuft(s * ax, y + gy(ax, dz), -dz, w, h, cell, [v * (.92 + t * .16), v, v * (.8 + b * .2)], rot, lean); };
+    const put = (ax, dz, w, h, cell, y = .02) => { const v = .72 + r() * .4, t = r(), b = r(), rot = r() * 3.14, lean = (r() - .5) * .16; if (open(ax, dz)) F.tuft(s * ax, y + gy(ax, dz), -dz, w, h, cell, verdure(cell, v, t, b), rot, lean); };
     // (a computer grows the verge thicker: its cards cost little, and the grass on them is real blades, fine but thin)
     for (let i = 0, n = MOB ? 13 : 18; i < n; i++) put(edge + .08 + r() * r() * .9, r() * FQ, .34 + r() * .3, .2 + r() * .3, r() < .25 ? 7 : Math.floor(r() * 4));   // weeds along the edge of the pavement
-    for (let i = 0, n = MOB ? 44 : 72; i < n; i++) put(edge + .3 + Math.pow(r(), 1.7) * reach, r() * FQ, .5 + r() * .5, .26 + r() * .4, Math.floor(r() * 4));       // grass gone long, thinning away from the street
+    for (let i = 0, n = MOB ? 44 : 72; i < n; i++) put(edge + .3 + Math.pow(r(), 1.7) * reach, r() * FQ, .4 + r() * .42, .15 + r() * .27, Math.floor(r() * 4));       // grass gone long, thinning away from the street
     for (let p = 0; p < 2; p++) {   // patches in flower
       const cx = edge + .8 + r() * Math.min(reach, 9), cz = r() * FQ, cell = r() < .6 ? 4 : 5, n = 5 + Math.floor(r() * 6), on = r() < .7;
       for (let i = 0; i < n; i++) { const ax = cx + (r() - .5) * 2.4, dz = cz + (r() - .5) * 2.4, w = .5 + r() * .3, h = .42 + r() * .3; if (on) put(ax, dz, w, h, cell); }
     }
-    if (r() < .4) { const cx = edge + 1.5 + r() * Math.min(reach, 8), cz = r() * FQ, n = 6 + Math.floor(r() * 7); for (let i = 0; i < n; i++) put(cx + (r() - .5) * 1.8, cz + (r() - .5) * 1.8, .6 + r() * .4, .9 + r() * .6, 6); }   // a stand of tall dry grass
+    if (r() < .4) { const cx = edge + 1.5 + r() * Math.min(reach, 8), cz = r() * FQ, n = 6 + Math.floor(r() * 7); for (let i = 0; i < n; i++) put(cx + (r() - .5) * 1.8, cz + (r() - .5) * 1.8, .6 + r() * .4, .7 + r() * .5, 6); }   // a stand of tall grass going to seed
     if (reach > 4 && r() < .4) {   // shrubs
       const n = 1 + Math.floor(r() * 3), cx = edge + 2 + r() * 9, cz = r() * FQ;
       for (let i = 0; i < n; i++) { const ax = cx + (r() - .5) * 2.6, dz = cz + (r() - .5) * 2.6, sc = .2 + r() * .2; if (open(ax - 1, dz) && open(ax + 1, dz)) F.shrub(s * ax, -dz, sc, i % 3, gy(ax, dz)); }
@@ -598,8 +600,8 @@ function floraAt(q) {
       if (b.b.length !== 7 || b.rot !== 0 || b.near < edge + 1.2 || b.near > edge + 17) continue;
       for (let dz = .6 + r(); dz < FQ; dz += 1.3 + r() * 1.2) { const off = Math.abs(dw + dz - b.d), sc = .2 + r() * .13, kk = Math.floor(r() * 3), skip = r() < .3; if (off < b.half - .6 && off > 3.2 && !skip) F.shrub(s * (b.near - .75), -dz, sc, kk); }
     }
-    if (r() < .35) for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) F.tuft(s > 0 ? 4.47 : -13.47, .01, -r() * FQ, .26 + r() * .16, .14 + r() * .16, r() < .4 ? 7 : Math.floor(r() * 4), [.8, .8, .7], r() * 3.14, 0);   // in the gutter
-    if (r() < .3) for (let i = 0, n = 1 + Math.floor(r() * 2); i < n; i++) F.tuft(s * (edge - .12 - r() * .3), .16, -r() * FQ, .26 + r() * .16, .14 + r() * .18, Math.floor(r() * 4), [.8, .82, .7], r() * 3.14, 0);   // in the cracks at the back of the pavement
+    if (r() < .35) for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) F.tuft(s > 0 ? 4.47 : -13.47, .01, -r() * FQ, .26 + r() * .16, .14 + r() * .16, r() < .4 ? 7 : Math.floor(r() * 4), [.52, .78, .4], r() * 3.14, 0);   // in the gutter
+    if (r() < .3) for (let i = 0, n = 1 + Math.floor(r() * 2); i < n; i++) F.tuft(s * (edge - .12 - r() * .3), .16, -r() * FQ, .26 + r() * .16, .14 + r() * .18, Math.floor(r() * 4), [.46, .8, .36], r() * 3.14, 0);   // in the cracks at the back of the pavement
     if (r() < .3) F.litter(s > 0 ? 7 + r() * 3.4 : -14.2 - r() * 5.2, .172, -r() * FQ, 2.2 + r() * 1.6, r() * 3.14);   // leaves blown into a drift
     const g = F.done(); if (g) place(g, dist - d0);
   }
@@ -1226,7 +1228,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });   // a key held while the window loses focus never sends its key-up
 const boostEl = $('boostBtn'), bellEl = $('bellBtn'), photoEl = $('photoBtn'), pauseEl = $('pauseBtn'), BELLED = new Set(['pwalk', 'walker', 'waiting', 'jogger', 'shopper', 'ped', 'cyclist', 'dog']); let bellN0 = 0;
-let touch = null;
+let touch = null, glide = null;
 hud.addEventListener('pointerdown', e => { e.preventDefault(); if (diving()) return airSkip(); if (CR.busy) { CR.skip(); return; } if (mode === 'over') { overSkip(); return; }
   if (touch && touch.id !== e.pointerId && mode === 'play') { P.walk ? setWalk(false) : jump(); return; }   // a second finger down: a jump at once, the first one goes on steering
   hud.setPointerCapture(e.pointerId); touch = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), px: P.x - P.cx, moved: 0 }; });
@@ -1243,13 +1245,13 @@ hud.addEventListener('pointermove', e => {
     const fl = nowT > (touch.rest || 0) && flick(q);
     if (fl) { touch.rest = nowT + 230; touch.q = []; touch.moved = touch.jumped = touch.boosted = 1; fl === 'up' ? jump() : trick({ left: 'spinL', right: 'spinR', down: 'flip' }[fl]); touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.steerX = touch.px; return; }
   } else if (touch.q) { touch.q = null; touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.jumped = touch.boosted = 1; }
-  touch.steerX = clamp(touch.px + dx / box.clientWidth * 10, -4.5, 4.5);
+  { const k = 10 / box.clientWidth, lim = CO.phw(dist) + .12, raw = touch.px + dx * k; touch.steerX = clamp(raw, -lim, lim); if (raw !== touch.steerX) touch.x += (raw - touch.steerX) / k; touch.mt = nowT; }
   if (dy < -50 && !touch.jumped) { jump(); touch.jumped = 1; touch.moved = 1; }
   if (dy < 20 && dy > -20 && !P.air && touch.jumped && nowT - touch.t > 200) touch.jumped = 0;   // back at its height: the next swipe up jumps again without lifting the finger
   if (Math.abs(dy) > 40 && !(dy > 2 * Math.abs(dx)) || nowT - touch.t > 350) touch.boosted = 1;   // only one plain quick pull down, from where the finger was set, gets the rider off: steering that sags does not
   if (dy > 110 && !touch.boosted && !P.air && !(RD.landT > 0)) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
-const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); touch = null; };
+const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); if (touch.steerX !== undefined && mode === 'play' && !P.air && !P.walk && performance.now() - (touch.mt || 0) < 90) glide = { x: touch.steerX, t: .6 }; touch = null; };
 hud.addEventListener('pointerup', e => lift(e, true));
 hud.addEventListener('pointercancel', e => lift(e, false));   // the browser took the touch over: let go of the steering, no tap action
 $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
@@ -1460,6 +1462,7 @@ function crash(r, o, last_) {   // last_: the end of the ride, whatever the batt
   lastRide = { score: s, m, lap: RS.lap, falls: RS.falls, today: REC.today, all: REC.all, newToday: nw.today, newAll: nw.all };
   if (nw.today) setTimeout(() => A.SFX.best(), 1300);
   const RR = r === 'bus' && o && o.g && REASON['bus_' + o.g.userData.bus] || REASON[r] || REASON.car;
+  if (r === 'batt') for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len || Math.abs(g.position.z) > u.len / 2 + .9) continue; const e = u.w / 2 + .75 - Math.abs(g.position.x - P.x); if (e > 0) g.position.x += e * (g.position.x < P.x ? -1 : 1); }   // rolled out beside a car while nothing could hurt: beside it, not in it
   $('why').textContent = L(RR[0]); $('why2').textContent = evSays || L(RR[1]);
   overFigures(m, s, nw, had);
   if (r !== 'batt') crashCine();
@@ -1830,6 +1833,7 @@ function stepIn(dt) {
   const fell = !!P.fall, slid = fell ? fallTick(dt) : 0;   // thrown off: js/ride.js has the speed until they ride again
   if (!fell) speed += ((RD.kerb > 0 ? Math.min(target, speed) : target) - speed) * Math.min(1, dt * (target > speed ? (speed < 6 ? 4 : boost > 0 ? 4.6 : RD.kick > 0 ? 3.4 : 1.6) : P.walk ? 2.6 : .9));
   if (RD.prot > 0 && !fell) { RD.prot = Math.max(0, RD.prot - dt); if (!P.walk && !(boost > 0)) { const c = CO.px(dist), w = CO.phw(dist); [P.x, speed] = guardStep(P.x, speed, dt, boxesNear(), c - w, c + w); } }
+  if (RD.scr > 0 && !fell && !P.air) { RD.scr -= dt; for (const b of boxesNear()) { const q = P.x - b.x, r = b.hx + .3; if (Math.abs(b.z) < b.hz + .3 && Math.abs(q) < r) { const a = q < 0 ? -1 : 1; P.x = b.x + a * r; if (P.vx * a < 0) { P.vx = 0; P.ax = 0; } } } }
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
   const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
@@ -1860,9 +1864,10 @@ function stepIn(dt) {
   P.bend = sideG(dist);
   let targetVx = input * vLat * ramp, self = false;
   if (touch && touch.steerX !== undefined) targetVx = steerFor(touch.steerX - (P.x - cx), vLat, P.vx);
+  if (glide) { glide.t -= dt; if (touch || input || fell || P.air || glide.t <= 0 || Math.abs(glide.x - (P.x - cx)) < .06) glide = null; else targetVx = steerFor(glide.x - (P.x - cx), vLat, P.vx); }
   if (auto && !fell && !input && !(touch && touch.steerX !== undefined)) { if (P.walk) setWalk(false); targetVx = autoDrive(cx, hw, vAuto, dt); self = true; } // TEMP(dev)
   if (!self && !P.walk) targetVx *= clamp(speed / 8, .2, 1);   // hardly rolling, hardly steering
-  if (!self && !P.walk && !P.air && !fell) targetVx -= clamp(P.bend * .5, -3.2, 3.2);   // a bend carries the rider outward: it has to be ridden
+  if (!self && !P.walk && !P.air && !fell) targetVx -= clamp(P.bend * .26, -1.6, 1.6);   // a bend carries the rider outward: it has to be ridden
   if (!self && !P.walk && !fell) { const u = P.x - cx, s = u < 0 ? -1 : 1; if (input !== s && !(touch && touch.steerX !== undefined && touch.steerX * s > hw)) targetVx -= s * kerbBack(hw - Math.abs(u)); }   // let go at the kerb, it lets the wheel off again
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
@@ -1875,7 +1880,7 @@ function stepIn(dt) {
   else if (P.x > hi) { if (P.vx > 1) { shake = .15; } P.vx = Math.min(P.vx, 0); P.x = Math.max(hi, P.x - 9 * dt); }
   else if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
-  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
+  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (1 - .65 * clamp(-P.sv * Math.sign(P.bend) / 1.8, 0, 1)) * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
   // tricks, carving, the chain
   for (const e of MV.step(dt, { lat: self || P.walk || P.down > 0 ? 0 : P.vx / vLat * 1.15, ground: !P.air, grind: RD.rail ? dz : 0 })) moveEvent(e);
   if (LN && !TW.active()) railStep(dt, dz);
@@ -2002,11 +2007,11 @@ function stepIn(dt) {
           RD.ey = pa - y1; P.y = y1 - P.gy; if (MV.now) landed(P.vy); P.vy = 9.2; P.jumps = 1; RD.air = 0; RD.big = 0; goal('roof'); const p = MV.add('roof', '지붕 점프', 200); fill(.12); A.SFX.roof(); A.SFX.chain(MV.n); shake = Math.max(shake, .3); o.dip = 1; burst(P.x, y1, .2, 20, 2, 0xfff0d0); pop(withPts('지붕 점프', p), '#ffd23f', 1.3); o.passed = 1; }
         else if (P.inv > 0 && !((RD.prot > 0 || veh) && !P.fall && boost > 0 && launchable(o.t))) {   // the next car in the row is shoved too, not ridden through
           if (isPerson(o.t) && (P.fall || RD.prot > 0)) stepAside(o); }
-        else if (veh && !P.shield && !(boost > 0) && scrape(dx, hxw + .28, oz, hz)) {   // along its side: the rider bounces off it, slower, and rides on. A mission takes a second for it, the ride some battery
-          const s = Math.sign(P.x - ox) || 1; P.vx = s * 6; P.ax = 0; P.x = ox + s * (hxw + .34); speed *= .8; P.inv = .5; o.passed = 1; if (run) MS.scrape(run); else { batt = Math.max(1, batt - 4); pulse.batt = 1; } MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide(run ? '긁힘 +1초' : '긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
+        else if (veh && !P.shield && !(boost > 0) && (scrape(dx, hxw + .28, oz, hz) || hxw + .28 - dx < .26 && Math.abs(oz) < hz + .6)) {   // along its side: the rider bounces off it, slower, and rides on. A mission takes a second for it, the ride some battery
+          const s = Math.sign(P.x - ox) || 1; P.vx = s * 7; P.ax = 0; P.vxWas = P.vx; speed *= .8; P.inv = .5; o.passed = 1; if (run) MS.scrape(run); else { batt = Math.max(1, batt - 4); pulse.batt = 1; } MV.hit(); RD.kick = 0; RD.scr = .5; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide(run ? '긁힘 +1초' : '긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
         }
         else if (veh && (P.shield || boost > 0) && launchable(o.t)) {   // a car gives way: shoved aside and turned, on its wheels
-          if (!(boost > 0)) P.shield = false; P.inv = .8; o.dead = 1; o.lc = 2; o.shove = { ...shove(ox, P.x, g.userData.w, g.userData.len), x0: ox, y0: g.rotation.y }; P.vx = -o.shove.side * 2.4; P.ax = 0;
+          if (!(boost > 0)) P.shield = false; P.inv = .8; o.dead = 1; o.lc = 2; o.shove = { ...shove(ox, P.x, g.userData.w, g.userData.len), x0: ox, y0: g.rotation.y }; P.vx = -o.shove.side * 2.4; P.ax = 0; speed *= .86; camCarry.on = 0; FEEL.z.kick(-.9 * CALM);
           A.SFX.block(); shake = Math.max(shake, .4); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); hitLog.push({ t: o.t, launched: true, fell: false });
         }
         else if ((P.shield || boost > 0) && launchable(o.t)) {
@@ -2019,6 +2024,8 @@ function stepIn(dt) {
           hitLog.push({ t: o.t, launched: false, fell: true }); crash(o.why || o.t, o); return;
         }
       }
+      // about to be passed close by: its tyres and engine swell up at that side before it is beside the rider
+      if (veh && !o.heard && !o.passed && oz < 0 && speed - (o.v || 0) > 6) { const tt = (-oz - hz) / (speed - (o.v || 0)); if (tt < .55 && dx - hxw < 2.6 && !(dx < hxw)) { o.heard = 1; A.SFX.swell(Math.max(.12, tt), Math.sign(ox - P.x) || 1, clamp(1.25 - (dx - hxw) / 2.6, .25, 1), o.t === 'bus'); } }
       // passed it?
       if (prevZ < 0 && oz >= 0 && !o.passed) {
         o.passed = 1;
@@ -2027,7 +2034,7 @@ function stepIn(dt) {
         if (gap < 1.0 && gap > -0.01 && pa < y1 + .6 && pa + 1.7 > y0 && nearMissCounts(o.t) && !P.fall && earned(T, RD.fellT)) {
           const side = Math.sign(ox - P.x) || 1, tier = nearTier(gap) || 1, between = threaded(FEEL.last, T, side); FEEL.last = { t: T, side };
           const pts = MV.add(between ? 'between' : tier > 1 ? 'near2' : 'near', between ? '틈새 돌파' : tier > 1 ? '초근접' : '아슬아슬', 60 * (between ? 3 : tier)); A.SFX.chain(MV.n); fill(.14);
-          slow = between || tier > 1 ? .26 : .16; camPunch = 1; A.SFX.near(between ? 2 : tier, side); popSide(withPts(between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!', pts), between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#fff', side); goal('near'); shake = Math.max(shake, tier > 1 ? .3 : .16); brush(side, between ? 1.9 : tier > 1 ? 1.7 : .9); RD.kick = Math.max(RD.kick, between || tier > 1 ? 3 : 2);
+          slow = between || tier > 1 ? .5 : .24; camPunch = 1; A.SFX.near(between ? 2 : tier, side); popSide(withPts(between ? '틈새 돌파!' : tier > 1 ? '초근접!' : '아슬아슬!', pts), between ? '#ffd23f' : tier > 1 ? '#ff9a5a' : '#fff', side); goal('near'); shake = Math.max(shake, tier > 1 ? .3 : .16); brush(side, between ? 1.9 : tier > 1 ? 1.7 : .9); RD.kick = Math.max(RD.kick, between || tier > 1 ? 3 : 2);
         } else if (o.t === 'car' || o.t === 'taxi' || o.t === 'bus') { const side = Math.sign(ox - P.x) || 1; A.SFX.pass(clamp(1.6 - dx / 4, .2, 1), side); if (gap < 2.6 && gap > 0) brush(side, (o.t === 'bus' ? .55 : .25) * (1.4 - gap * .4)); }
       }
     }
@@ -2255,11 +2262,17 @@ function fallVisual(dt, r) {
   const p = fallPose({ ...s, t }, _fhip.y), up = Math.max(0, p.y - _fhip.y); r.position.y += up; r.position.z += p.z; r.updateMatrixWorld(true); rider.tumble(p, t, up, _fhip, P.gy + P.y); groundShade(r); RD.pit = 0; RD.sq = 0;
   headLight.position.set(P.x + p.sc.x, P.gy + .4, viewZ + p.sc.z); headLight.target.position.set(P.x + Math.sin(p.sc.yaw) * -6, P.gy, viewZ - 9);
 }
+// the rider's own light while nothing can hurt them (k 0 … 1): added at the edges of the body, so that shape and colours stay
+const GLOW = { value: 0 }; let glowOn = null;
+function glowRider(r, k) {
+  if (glowOn !== r) { glowOn = r; const seen = new Set(); r.traverse(o => { for (const m of [].concat(o.isMesh && o.material || [])) if (!seen.has(m) && m.isMeshStandardMaterial) { seen.add(m); const f = m.onBeforeCompile, k0 = m.customProgramCacheKey(); m.onBeforeCompile = function (sh, R) { f.call(this, sh, R); sh.uniforms.uGlow = GLOW; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;').replace('#include <opaque_fragment>', 'outgoingLight += vec3( .75, 1., .5 ) * uGlow * ( .05 + 1.2 * pow( 1. - clamp( dot( normalize( vViewPosition ), normal ), 0., 1. ), 2.2 ) );\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => k0 + 'glow'; m.needsUpdate = true; } }); }
+  GLOW.value = k;
+}
 function updatePlayerVisual(dt, look) {
   wheelFx(dt, look);
   if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root; if (P.fall) return fallVisual(dt, r);
-  r.visible = !(RD.prot > 0 && mode === 'play' && !P.walk && (RD.prot * 7.5) % 1 > .62);   // nothing hurts yet: it blinks
+  r.visible = true; glowRider(r, RD.prot > 0 && mode === 'play' && !P.walk ? Math.min(1, RD.prot * 2) * (.55 - .45 * Math.cos(RD.prot * 15)) : 0);   // nothing hurts yet: a light breathes over the rider
   RD.ey = (RD.ey || 0) * Math.exp(-dt * 26); r.position.set(P.x, P.gy + P.y + Math.min(0, RD.ey), viewZ); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
   const pitch = Math.atan(CO.slopeY(dist)), rise = RD.ramp ? Math.atan(rampRise(RD.ramp.r, RD.ramp.r.len + RD.ramp.z)) : 0;
@@ -2370,7 +2383,7 @@ function nearFade() {
     if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
     const a = g.rotation.y, dx = g.position.x - c.x, dz = g.position.z - c.z, lx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - u.w / 2, lz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - u.len / 2, up = c.y - g.position.y - tall(o);
     const d = Math.hypot(Math.max(0, lx) * (o.shove ? 1 : 4), Math.max(0, lz), Math.max(0, up) * 1.6); let f = dz > u.len / 2 ? 1 : d > 2.5 ? 1 : clamp((d - .7) / 1.8, 0, 1);
-    if (g.position.z + u.len / 2 > .4 && dz < u.len / 2) f = Math.min(f, clamp((sightGap(o, c, P.x, 0) - .1) / .7, .16, 1));   // just passed, and now between the lens and the rider
+    if (g.position.z + u.len / 2 > .4 && dz < u.len / 2) f = Math.min(f, clamp(sightGap(o, c, P.x, 0) / .2, .3, 1));   // just passed, and now between the lens and the rider
     fadeCar(o, f); }
 }
 // the picture at the end (a mission's result, the end of a ride): the camera goes round the rider, and those who stopped behind them stand in its
@@ -2379,6 +2392,17 @@ function sightGap(o, c, rx, rz) {   // how far a car stands clear of the line fr
   const g = o.g, u = g.userData, C = Math.cos(g.rotation.y), S = Math.sin(g.rotation.y); let d = 9;
   for (let i = 0; i < 9; i++) { const t = i * .1, dx = g.position.x - lerp(c.x, rx, t), dz = g.position.z - lerp(c.z, rz, t), up = lerp(c.y, P.gy + 1, t) - g.position.y - tall(o); d = Math.min(d, Math.hypot(Math.max(0, Math.abs(dx * C - dz * S) - u.w / 2), Math.max(0, Math.abs(dx * S + dz * C) - u.len / 2), Math.max(0, up))); }
   return d;
+}
+// from which side the end is seen: the way round on which the fewest posts, trees and walls come between the lens and the rider
+let endA = .5;
+function endSide() {
+  const rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0, L = []; let best = .5, low = 1e9;
+  for (const o of scenery) { const cs = o.userData.cols; if (cs) for (const c of cs) { const x = o.position.x + (c.x || 0) - rx, z = o.position.z + (c.z || 0) - rz; if (Math.abs(x) < 9 + c.hx && Math.abs(z) < 9 + c.hz && c.h > .9 && c.why !== 'water') L.push([x, z, c.hx, c.hz]); } }
+  for (const a0 of [.5, -.5, .85, -.85, 1.25, -1.25, 2.1, -2.1]) {
+    let n = Math.abs(a0) * .3; for (let i = 0; i < 5; i++) { const a = a0 * (1 + i * .3), r = 5 + Math.min(1, i * .5); for (const [x, z, hx, hz] of L) for (let t = .15; t <= 1; t += .17) if (Math.abs(Math.sin(a) * r * t - x) < hx + .35 && Math.abs(Math.cos(a) * r * t - z) < hz + .35) { n += 1 + t; break; } }
+    if (n < low - .01) { low = n; best = a0; }
+  }
+  return best;
 }
 function endFade() {
   const c = cam.position, rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0;
@@ -2391,14 +2415,15 @@ function updateCamera(dt, rdt) {
   camIntro += rdt; camPunch = Math.max(0, camPunch - rdt * 2.2);
   const sp = clamp((speed - 17) / 27, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 5 + .3) : 0, tall = cam.aspect < 1;
   // the lens opens with the pace and shuts again slowly: at a stroll the street is near and heavy, flat out it flies apart
-  let fovT = (tall ? lerp(76, 93, sp) : lerp(60, 74, sp)) + bo * 9 + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
+  const sw = clamp((speed - 17) / 35, 0, 1);   // the lens goes on opening long after the camera has settled
+  let fovT = (tall ? lerp(76, 97, sw) : lerp(60, 78, sw)) + bo * 9 + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
   airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
-  const back = CAM_B + sp * 1.5 + bo * .5 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
+  const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
@@ -2410,6 +2435,7 @@ function updateCamera(dt, rdt) {
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
   { const m = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (back + .2) * .5; want.x = P.x + clamp(want.x - P.x, -m, m); }
+  if (RD.big && airK > .01) look.y -= 3.6 * airK * CALM * smooth(clamp(1 - Math.abs(P.vy) / 9, 0, 1));   // at the top of a big jump the street comes into view below
   // however high the jump, the rider stays below the words over the road's end: the camera goes up with them by what is missing
   if (P.y > .5) { const th = Math.atan2(look.y - want.y, want.z - look.z), top = Math.tan(th + Math.atan((tall ? .5 : .3) * Math.tan(cam.fov * Math.PI / 360))), up = P.gy + P.y + 1.8 - want.y - top * (back + .2); if (up > 0) { want.y += up; look.y += up; } }
   // down with a rider who falls: near the road, tipped to the side they went
@@ -2427,7 +2453,7 @@ function updateCamera(dt, rdt) {
     if (dressing) { const b = 2.5 + Math.sin(T * .4) * .75, r = 3.1; want.set(P.x + Math.sin(b) * r, P.gy + 1.35, Math.cos(b) * r); look.set(P.x - w * 1.1 * Math.cos(b), P.gy + lerp(.05, .95, w), w * 1.1 * Math.sin(b)); fovT = 50; }   // choosing colours: close to the rider, who stands above the panel (beside it on a wide screen)
   }
   if (mode === 'over') { // slow orbit around the crash
-    if (camCrashT < 0) camCrashT = 0; camCrashT += rdt; const a = .5 + camCrashT * .35, r = 4.6 + Math.min(1.4, camCrashT * .7);
+    if (camCrashT < 0) { camCrashT = 0; endA = endSide(); } camCrashT += rdt; const a = endA * (1 + camCrashT * .3), r = 4.6 + Math.min(1.4, camCrashT * .7);
     // follows the rider through the air, and keeps them in the upper half of the picture: the result panel sits in the lower half
     const fx = cine ? cineG.position.x : P.x, fz = cine ? cineG.position.z : 0, fy = (cine ? Math.max(P.gy + .5, cineG.position.y) : P.gy + .8) - (cam.aspect < 1 ? 1.3 : .8);
     want.set(fx + Math.sin(a) * r, P.gy + 1.9 + Math.min(1.2, camCrashT * .5), fz + Math.cos(a) * r); look.set(fx, fy, cine ? cineG.position.z : 0); fovT = 58;
@@ -2759,7 +2785,7 @@ function loop(now) {
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
   if (mode === 'play') LES.real(rdt, P.air && !RD.rail, !!MV.now || MV.done.length > 0);
-  const dt = rdt * Math.min(LES.slow, stop > 0 ? .12 : slow > 0 ? .45 + .55 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
+  const dt = rdt * Math.min(LES.slow, mode === 'play' && RD.big && P.air && !RD.rail && P.y > 3 && CALM > .5 ? lerp(.66, 1, clamp(Math.abs(P.vy) / 3, 0, 1)) : 1, stop > 0 ? .12 : slow > 0 ? .38 + .62 * clamp(1 - slow / .2, 0, 1) : 1); stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
   if (mode === 'play' && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
   else T += rdt;
@@ -2847,14 +2873,14 @@ Promise.all(loads).then(async () => {
   Promise.all(LOBBY_N.map(n => gltfBin(VEH(n) + '.glb', true).then(g => [n, { scene: g.scene, tex: LOBBY_ORM.has(n) ? vehTex(VEH(n)) : modelTex(VEH(n)) }], e => console.warn(n, e))))
     .then(r => LB.setModels(Object.fromEntries(r.filter(Boolean))));
   ACT.initPeople();
-  CITY.setModels({ bench: AS.scan.bench_wood, planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
+  CITY.setModels({ planterBox: AS.scan.planter_box, potted: AS.scan.potted_plant });
   // the shared scooters parked along the walk are the rider's own model (its one mesh), drawn many at once with the furniture
   CITY.setProps({ ...AS.props, ...AS.scooter && { kick: { scene: AS.scooter.gltf.scene, tex: { map: AS.scooter.map, normalMap: AS.scooter.normalMap, roughnessMap: AS.scooter.roughnessMap } } } }, MOB);
   if (AS.tufts) CITY.setTufts(...AS.tufts);
   if (AS.trees) CITY.setTrees(...AS.trees);
   PR.build({ tex: { grass, planks, asphalt, brick, ...cafeTex }, uneven: GFX.uneven });
   CROWD.init({ scene, mob: MOB }); SHADE.init(scene);
-  rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root);
+  rider = new ACT.Rider(); scene.add(rider.root); GFX.stamp(rider.root); glowRider(rider.root, 0);
   { const u = rider.scooter.userData, ex = new Set([...u.wheels, u.tailFlare, u.headFlare, u.screen]); for (const w of u.wheels) bake(w); bake(rider.scooter, ex); initWheels(); }
   seedWorld();
   // the first lap's cast, one of each, set up now behind the loading bar so their shaders and textures are ready before the ride

@@ -63,8 +63,8 @@ export function drive(speed, boost, air, rain, on, o = {}) {
   const f = (90 + speed * 8 + boost * 130) * (air ? 1.34 : 1);   // off the ground the wheel runs away
   motor.frequency.setTargetAtTime(f, t, air ? .16 : .08); motor2.frequency.setTargetAtTime(f * 2.01, t, .08); motorF.frequency.setTargetAtTime(f * 3, t, .1);
   motorG.gain.setTargetAtTime(k * (.045 + boost * .035 + (air ? .02 : 0)), t, .1);
-  const w = Math.min(1, speed / 35);
-  windG.gain.setTargetAtTime(k * (.04 + w * w * .3 + boost * .14 + (air ? .1 : 0)), t, .12); windF.frequency.setTargetAtTime(420 + w * 1500 + boost * 700, t, .2);
+  const w = Math.min(1, speed / 35), W = Math.min(1, speed / 55);   // the tyres are at their loudest early, the wind goes on growing up to 200 km/h
+  windG.gain.setTargetAtTime(k * (.035 + Math.pow(W, 1.7) * .52 + boost * .1 + (air ? .1 : 0)), t, .12); windF.frequency.setTargetAtTime(400 + W * 2300 + boost * 500, t, .2);
   rumbleG.gain.setTargetAtTime(k * (air ? 0 : .1 + w * .2), t, .04); rumbleF.frequency.setTargetAtTime(220 + w * 160, t, .1);
   const hard = air || !on ? 0 : Math.max(0, Math.min(1, o.hard || 0)); scrubG.gain.setTargetAtTime(hard * hard * .34, t, .04); scrubF.frequency.setTargetAtTime(760 + hard * 520, t, .06);
   const j = on && !air && o.joint ? 1 : 0; jointL.frequency.setTargetAtTime(Math.min(60, speed / (o.joint || 1)), t, .05); jointD.gain.setTargetAtTime(j * (o.wood ? .16 : .07), t, .06); jointG.gain.setTargetAtTime(0, t, .06);
@@ -89,13 +89,16 @@ export const SFX = {
   gorani() { tone(760, .25, 'sawtooth', .04, -320, .4); tone(700, .22, 'sawtooth', .035, -300, .7); },
   horn(at = 0) { tone(370, .35, 'square', .04, 0, at); tone(466, .35, 'square', .03, 0, at); },
   pass(v = 1, side = 0) { const p = panned(side * .75); noise(.5, .18 * v, 300, 'bandpass', 0, p, 1.2, 2200); noise(.45, .12 * v, 2500, 'bandpass', .1, p, 1, -2000); },
+  // a car being caught up with, d seconds before it is beside the rider: it swells and rises, then near() or pass() lets it fall away
+  swell(d, side = 0, v = 1, big = false) { if (!ac) return; const t = now(), p = panned(side * .55); for (const [f0, f1, q, a] of big ? [[210, 420, 1.2, .5], [900, 1700, 1, .16]] : [[380, 800, 1.3, .34], [1300, 2400, 1, .14]]) { const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
+    g.gain.setValueAtTime(.002, t); g.gain.exponentialRampToValueAtTime(a * v, t + d); g.gain.exponentialRampToValueAtTime(.0001, t + d + .22); src.connect(f); f.connect(g); g.connect(p || sg); src.start(t, Math.random()); src.stop(t + d + .25); } },
   // a pole, a tree, a parked thing flicking by the ear
   flick(v = 1, side = 0) { noise(.16, .16 * v, 900, 'bandpass', 0, panned(side * .9), 1.3, -620); },
   heart(v = 1) { tone(62, .16, 'sine', .34 * v, -22); tone(54, .2, 'sine', .24 * v, -20, .13); noise(.07, .12 * v, 300, 'bandpass'); noise(.07, .08 * v, 270, 'bandpass', .13); },
   // out of the sky: the wind swells all the way down and drops away as the street is reached
   dive(s) { if (!ac) return; const t = now(), src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(240, t); f.frequency.exponentialRampToValueAtTime(1700, t + s * .74); f.frequency.exponentialRampToValueAtTime(420, t + s);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.42, t + s * .7); g.gain.exponentialRampToValueAtTime(.0001, t + s + .3); src.connect(f); f.connect(g); g.connect(sg); src.start(t); src.stop(t + s + .4); tone(48, s, 'sine', .12, 40); },
-  near(tier = 1, side = 0) { const p = panned(side * .8); noise(tier > 1 ? .5 : .35, tier > 1 ? .4 : .25, 500, 'bandpass', 0, p, 1.5, 3500); if (tier > 1) noise(.3, .22, 160, 'lowpass', 0, p); tone(1760, .12, 'triangle', .05, 0, .05, undefined, .4); tone(2349, .16, 'triangle', .05, 0, .12, undefined, .4); },
+  near(tier = 1, side = 0) { const p = panned(side * .8); noise(tier > 1 ? .5 : .35, tier > 1 ? .46 : .3, 2500, 'bandpass', 0, p, 1.3, -2000); if (tier > 1) noise(.3, .22, 160, 'lowpass', 0, p); tone(1760, .12, 'triangle', .05, 0, .05, undefined, .4); tone(2349, .16, 'triangle', .05, 0, .12, undefined, .4); },
   boost() { noise(1.2, .3, 320, 'bandpass', 0, undefined, 1, 4200, .3); noise(.12, .4, 500, 'bandpass', 0, undefined, .8, -200); tone(110, 1, 'sawtooth', .06, 330); tone(220, 1, 'sawtooth', .04, 660); },
   ramp() { noise(.3, .2, 300, 'lowpass'); tone(90, .3, 'square', .06, 200); },
   // tricks and rails: air cut by a turn, wheels on steel, the chain going up its scale

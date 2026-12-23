@@ -34,8 +34,13 @@ function still(name, clip, keep) {
 function alive(mat, dur) {   // the picture of the figure, its shape blended between the four moments
   const m = new THREE.MeshStandardMaterial({ map: mat.map, roughness: .9, metalness: 0, envMapIntensity: mat.envMapIntensity ?? 1 }), hz = (1 / dur).toFixed(4); m.name = 'crowd';
   m.onBeforeCompile = sh => { sh.uniforms.uStep = U.t;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pose1, pose2, pose3; attribute vec2 iStep; uniform float uStep;').replace('#include <begin_vertex>', `float stepW = fract( iStep.x + uStep * iStep.y * ${hz} ) * 4., stepF = fract( stepW );
-      vec3 transformed = stepW < 1. ? mix( position, pose1, stepF ) : stepW < 2. ? mix( pose1, pose2, stepF ) : stepW < 3. ? mix( pose2, pose3, stepF ) : mix( pose3, position, stepF );`); };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pose1, pose2, pose3; attribute vec2 iStep; uniform float uStep; flat varying float vWho;').replace('#include <begin_vertex>', `vWho = fract( iStep.x * 7.31 ); float stepW = fract( iStep.x + uStep * iStep.y * ${hz} ) * 4., stepF = fract( stepW );
+      vec3 transformed = stepW < 1. ? mix( position, pose1, stepF ) : stepW < 2. ? mix( pose1, pose2, stepF ) : stepW < 3. ? mix( pose2, pose3, stepF ) : mix( pose3, position, stepF );`);
+    // the same figure in other clothes: what is blue or violet on its picture is dyed navy, moss, stone, wine or left as it is
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vWho;').replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) );
+        vec3 dye = vWho < .2 ? vec3( .42, .55, 1.05 ) : vWho < .4 ? vec3( .95, 1.05, .6 ) : vWho < .6 ? vec3( 1.7, 1.62, 1.5 ) : vWho < .75 ? vec3( 1.35, .5, .55 ) : vec3( .75, 1.05, 1.5 );
+        diffuseColor.rgb = mix( c, dye * y * 1.25, .85 * smoothstep( .35, .6, sat ) * step( c.r * 1.1, c.b ) ); }`); };
   m.customProgramCacheKey = () => 'crowd' + hz; return m;
 }
 // [figure, clip, where]: w walks the pavements, s stands about, j runs along the stream
