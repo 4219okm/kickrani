@@ -36,6 +36,7 @@ const conf = () => TC.CONF.find(c => c[1] === '운중천');
 const stonesOn = () => !!(def && def.tanStones);
 const EARLY = { T2: .75, T3: .5, T5: .5 };   // how many are out beside the red walk in the mornings (1: a fine evening)
 const HOMES = 420;   // flats are seen from further than the trail
+const DICE_HALF = () => stonesOn() ? 34 : 8;   // where nobody sets out from: as wide as it always was, or every ride of T4 would throw other dice and meet other people
 const CONF_HALF = () => stonesOn() ? TR.STONES.half : 8;   // how much of the trail the 운중천's mouth takes (wider on the stepping-stone mission)
 
 /* ---------------- pieces along the trail ---------------- */
@@ -167,7 +168,7 @@ const nearBridge = (d, m) => TC.BRIDGES.some(([a, b]) => d > a - m && d < b + m)
 const nearConf = (d, m) => { const c = conf(); return c && Math.abs(d - c[0]) < m; };
 // people: strollers on the footpath both ways, some on the bike path's edge; cyclists both ways in their lanes; a deer now and then
 function spawnFolk(z = X.SP) {
-  const d = X.dist - z; if (nearConf(d, CONF_HALF() + 4)) return;
+  const d = X.dist - z; if (nearConf(d, DICE_HALF() + 4)) return;
   const r = sim.rand();
   if (r < .42) walkerAt(z, W * -(4 + sim.rand() * 1.4), sim.rand() < .5 ? 1 : -1);
   else if (r < .55) walkerAt(z, (sim.rand() < .5 ? 1 : -1) * rnd(1.6, 2.1), sim.rand() < .5 ? 1 : -1);   // walking on the bike path, at its edge
@@ -183,7 +184,7 @@ export function fill(dz) {
   CUR.walk -= dz; if (CUR.walk <= 0) { spawnFolk(); CUR.walk = rnd(26, 46) * (def && def.tanFolk || 1); }
 }
 export function spawnItems() {   // a trail of coffee down one lane now and then
-  const dd = X.dist - X.SP; if (nearConf(dd, CONF_HALF() + 10) || nearBridge(dd, 3)) return false;
+  const dd = X.dist - X.SP; if (nearConf(dd, DICE_HALF() + 10) || nearBridge(dd, 3)) return false;
   const o = pick([-1.2, 0, 1.2]);
   for (let i = 0; i < 6; i++) { const d = dd + i * 3; X.addItem('coffee', CO.px(d) + o, CO.py(d) + .9, X.SP - i * 3); }
   return false;

@@ -38,9 +38,9 @@ const kidHead = b => b.Head.scale.setScalar(1.28);
 const CAST = {
   w1: ['casual_f', 'walk'], w2: ['casual_m2', 'walk'], w3: ['elder_f', 'walk'], w4: ['elder_m', 'walk'], j1: ['jog_f', 'run'], j2: ['jog_m', 'run'], s1: ['casual_m', 'idle'], s2: ['casual_f2', 'idle'],
   sit1: ['casual_f2', 'sit', 1], sit2: ['elder_m', 'sit', 3], twist: ['elder_f', 'idle', 'twist', 2.1], air: ['casual_m2', 'idle', 'air', 1.7], stretch: ['casual_m', 'idle', 'stretch', 4], golf: ['elder_m', 'idle', 'golf', 3.4], push: ['casual_f', 'walk', 'push'], skate: ['jog_f', 'idle', 'skate', 1.5], shoot: ['jog_m', 'idle', 'shoot', 2.6], kid: ['casual_f', 'run', 'kid'], kid2: ['casual_m', 'idle', 'kid'], dog: ['dog'], pram: ['pram'],
-  ...(1 ? { w5: ['casual_m', 'walk', 0, 0, 'pc'], w6: ['casual_f2', 'walk', 0, 0, 'pc'], w7: ['jog_m', 'walk', 0, 0, 'pc'], w8: ['jog_f', 'walk', 0, 0, 'pc'] } : {})
+  ...(1 ? { w5: ['casual_m', 'walk'], w6: ['casual_f2', 'walk'], w7: ['jog_m', 'walk', 0, 0, 'pc'], w8: ['jog_f', 'walk', 0, 0, 'pc'] } : {})
 };
-const WALK = ['w1', 'w2', 'w3', 'w4'], WALK2 = [...WALK, 'w5', 'w6', 'w7', 'w8'], SEATS = ['sit1', 'sit2'];
+const WALK = ['w1', 'w2', 'w3', 'w4'], WALK2 = ['w1', 'w2', 'w5', 'w6', 'w1', 'w2', 'w5', 'w6', 'w3', 'w4', 'w7', 'w8'], SEATS = ['sit1', 'sit2'];   // (the two elders in their bright jackets half as often: one sees at once that they are the same person again)
 const PACE = { walk: 1.28, run: 3 };   // the speed a clip is made for
 
 function darkest(mat, geo) {   // a point of the picture that is dark and plain, for what they carry

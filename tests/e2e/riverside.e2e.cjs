@@ -32,7 +32,7 @@ test('folkKeepOffTheLanes: those beside the trail stay on the red walk or beyond
   assert.ok(r.T1.red >= 7, 'on 90 m of red walk in the evening: ' + r.T1.red); assert.ok(r.T5.red < r.T1.red * .8, r.T5.red + ' in the morning'); assert.deepEqual(errors, []);
 }));
 test('bellToTheRedWalk: a walker at the left edge of the bike path goes over the grass to the red walk when the bell rings', () => withGame(async p => {
-  const r = await p.evaluate(() => { __K.setAuto(true); __K.startMission('T1'); let w; for (let i = 0; i < 200 && !w; i++) { __K.sim(.25); w = __K.dynList.find(o => o.t === 'pwalk' && !o.dead); } for (const o of __K.dynList) if (o !== w) o.g.position.z = 60; __K.P.inv = 0;
+  const r = await p.evaluate(() => { __K.setAuto(true); __K.startMission('T1'); let w; for (let i = 0; i < 200 && !w; i++) { __K.sim(.25); w = __K.dynList.find(o => o.t === 'pwalk' && !o.dead); } for (const o of __K.dynList) if (o !== w) o.g.position.z = 60; __K.setAuto(false); w.g.position.z = -200; __K.sim(.7); __K.P.inv = 0;   // (the auto rider rings too, and a bell is quiet for .6 s after)
     w.dead = 0; w.bell = undefined; w.offT = null; w.off = -1.8; w.v = 0; w.g.position.z = -46; w.g.position.x = __K.CO.px(__K.st.dist + 46) - 1.8; __K.P.x = __K.CO.px(__K.st.dist) + .6; __K.set({ speed: 12 }); __K.ringBell(); const to = w.offT; __K.sim(2.8); return { to, off: +w.off.toFixed(2), warned: !!w.bell, z: Math.round(w.g.position.z) }; });
   assert.equal(r.warned, true); assert.equal(r.to, -4.2); assert.ok(r.off < -3.6, JSON.stringify(r));
 }));
