@@ -33,7 +33,7 @@ import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity, PLACES } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom, learn } from './i18n.js';
-import { Slide, cornerOf, outward } from './slide.js';
+import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './roomruns.js'; import { standable } from './roomplan.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
@@ -1676,12 +1676,12 @@ function beginRun(def) {
 }
 /* ---------- the ride's events (js/events.js): zone 1's missions come up on the loop while riding; after one, the ride goes on ---------- */
 let evSalt = 0, evN = 0;
-const RIDE = EV.createRide({ list: MISSIONS, rec: id => SV.get(id), loop: LOOP, opener: () => EV.opener(tut.rides), help(v) { charge(v); fly.push({ k: 'batt', v, x: HW / 2, y: HH * .42, t: 0 }); A.SFX.batt(); }, get dist() { return dist; }, lang: LANG,
+const RIDE = EV.createRide({ plan: d => CO.roomsOn() ? RR.next(d, LOOP, tut.rides) : null, list: MISSIONS, rec: id => SV.get(id), loop: LOOP, opener: () => EV.opener(tut.rides), help(v) { charge(v); fly.push({ k: 'batt', v, x: HW / 2, y: HH * .42, t: 0 }); A.SFX.batt(); }, get dist() { return dist; }, lang: LANG,
   road: d => L(ZONES[zoneIdx(d)].name),
   el: { banner: $('evBanner'), strip: $('evStrip'), text: $('evText'), again: $('evAgain') },
   prepare(def) {   // the banner is up: the road just ahead cleared, the traffic from the event's own seed (the ride's stream is kept for after)
     evSalt = Math.floor(sim.rand() * 4294967296); sim.seed(def.seed); banner = 0;
-    for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn[i], z = o.g.position.z; if (z > -260 && z < -12 && !((o.line || o.t === 'item') && !EV_BUSY(dist - z))) { dropDyn(o); dyn.splice(i, 1); } }   // its ramps and cups stay
+    for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn[i], z = o.g.position.z; if (z > -260 && z < -12 && !(o.room && !atRing(dist - z, def.handoffs)) && !((o.line || o.t === 'item') && !EV_BUSY(dist - z))) { dropDyn(o); dyn.splice(i, 1); } }   // its ramps and cups stay, and what the rooms hold
   },
   begin(def, retry) {
     endFall(); RD.prot = 0;
@@ -1727,7 +1727,7 @@ $('cGo').onclick = cardGo; $('cBack').onclick = cardBack;
 const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - RS.fell, was: RS.cost });
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
-const orderOk = D => { const s = CO.segAt(D); return !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
+const orderOk = D => { const s = CO.segAt(D); return !(CO.roomsOn() && !standable(D)) && !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
 const RG = createRings({ CO, scene, DIM, warm, spotFree, get dist() { return dist; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
 // a customer ahead of an order: at distance D in a place that is clear; sometimes two rings, a safe one at the kerb and one beside a moving car
 function nextHand() {
@@ -2686,14 +2686,14 @@ const MAP = (() => {
   const M0 = Math.max(490 + 150, 980 + 1200), uv = p => [(p[0] + 150) / M0, (980 - p[1]) / M0], K0 = Math.round(PG.LEN / STEP), K1 = Math.round(CO.S(0) / STEP);
   lay(pts, cum, 0, K0); for (const [w, a, b] of [[WAY.back, K0, K1], [WAY.intro, K1, N]]) { const p = w.map(uv), c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); lay(p, c, a, b); }
   function lay(pts, cum, a, b) { const tot = cum[cum.length - 1]; for (let k = a, j = 0; k <= b; k++) { const L0 = tot * (k - a) / (b - a); while (j < cum.length - 2 && cum[j + 1] < L0) j++; const f = (L0 - cum[j]) / (cum[j + 1] - cum[j] || 1); U[k] = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f; V[k] = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f; } }
-  const col = k => { const s = CO.segAt(k * STEP + 1); return s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
+  const col = k => { const s = CO.segAt(k * STEP + 1), r = CO.roomAt(k * STEP + 1); return r ? r.col : s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
   let layer = null, key = '';
   return {
     box() { if (HW < 560) return { x: HW - 74, y: 48, w: 64, h: 96, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 76, w, h }; },
     draw(r) {
       const dpr = Math.min(2, devicePixelRatio || 1), mini = r.mini, pad = mini ? 5 : 10, iw = r.w - pad * 2, ih = r.h - pad - (mini ? pad : 30), sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
-      if (key !== r.w + 'x' + r.h + '@' + dpr) {   // the parts that never change are drawn once per size
-        key = r.w + 'x' + r.h + '@' + dpr; layer = document.createElement('canvas'); layer.width = Math.round(r.w * dpr); layer.height = Math.round(r.h * dpr);
+      const kk = r.w + 'x' + r.h + '@' + dpr + CO.roomsOn(); if (key !== kk) {   // the parts that never change are drawn once per size
+        key = kk; layer = document.createElement('canvas'); layer.width = Math.round(r.w * dpr); layer.height = Math.round(r.h * dpr);
         const g = layer.getContext('2d'); g.scale(dpr, dpr);
         if (!mini) { g.fillStyle = 'rgba(10,12,18,.5)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill(); }
         g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = r.w < 140 ? 3 : 4;

@@ -80,3 +80,9 @@ export function cutIn(segs, rooms = ROOMS) {
 }
 // what a lap's corners are with the rooms in: the loop's own where the road is still there, and theirs
 export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => (r.corners || []).map(([a, b, q]) => [r.d0 + a, r.d0 + b, q]))].sort((p, q) => p[0] - q[0]);
+// can a customer stand at d (metres along the ride): on level ground, clear of gaps and ledges, not in the bend of a corner
+export function standable(d, loop = 7788, rooms = ROOMS) {
+  const w = ((d % loop) + loop) % loop, r = rooms.find(q => w >= q.d0 && w < q.d1); if (!r) return !rooms.some(q => Math.abs(w - q.d0) < 6 || Math.abs(w - q.d1) < 6); const u = w - r.d0, L = r.d1 - r.d0; if (u < 6 || u > L - 6) return false;
+  if ((r.corners || []).some(([a, b]) => u > a - 5 && u < b + 7) || (r.leaps || []).some(([a, b]) => u > a - 9 && u < b + 16) || r.keys.some(k => k[4] === 'j' && u > k[0] - 9 && u < k[0] + 24)) return false;
+  return Math.abs(lineAt(r, u + 2)[1] - lineAt(r, u - 2)[1]) < .3;
+}
