@@ -13,7 +13,7 @@ const RUB = { base: hex('#b08e62'), way: hex('#a2503d'), org: hex('#c67a35'), bl
 /* ---------- what is written here ---------- */
 const { board, paint, sheet } = H;
 const S = sheet([
-  ['gate', 640, 150, paint('백현마을', '#efe7d6', { worn: 0, big: .92 })], ['gate2', 200, 64, paint('3단지', '#e9d9b4', { worn: 0 })],
+  ['gate', 640, 150, paint('백현마을', '#efe7d6', { worn: 0, big: .92 })],
   ['301', 220, 130, paint('301', '#2b2622', { worn: 12 })], ['302', 220, 130, paint('302', '#2b2622', { worn: 0 })], ['304', 220, 130, paint('304', '#2b2622', { worn: 0 })], ['305', 220, 130, paint('305', '#2b2622', { worn: 0 })],
   ['301w', 220, 110, paint('301동', '#e9e4d8', { worn: 6 })], ['slow', 180, 300, paint(['천', '천', '히'], '#dcd8cc', { worn: 120 })], ['ten', 150, 150, (g, w) => { g.fillStyle = '#e8e6df'; g.beginPath(); g.arc(w / 2, w / 2, w / 2 - 2, 0, 7); g.fill(); g.strokeStyle = '#b3261e'; g.lineWidth = w * .12; g.beginPath(); g.arc(w / 2, w / 2, w * .42, 0, 7); g.stroke(); g.fillStyle = '#1c1c1e'; H.word(g, '10', 0, 0, w, w, .56, 900); }],
   ['way', 300, 150, board(['↖ 관리사무소', '↑ 301 302동', '↱ 놀이터'], '#3d4a42', '#f1eee4', { round: 10, big: .7 })], ['park', 420, 104, board('지하주차장', '#1f4f8f', '#f4f4f0', { round: 8, big: .74 })], ['P', 104, 104, board('P', '#1f4f8f', '#f4f4f0', { round: 12, big: .92, wt: 900 })],
@@ -48,7 +48,7 @@ function gate(P) {
   // two pylons of stone, of unequal height, and a roof slab with timber under it that runs far out to the left
   P.box(B, 6.9, u, .8, 1.5, 0, 7.4, W.STONE, C.stone, 'FBRL'); P.box(B, 6.9, u, .86, 1.56, 7.4, 7.52, W.PLAIN, C.brown, 'FBRLTD'); P.box(B, -6.7, u, .65, 1.2, 0, 5.9, W.STONE, C.stone, 'FBRL'); P.hard(6.9, u, .8, 1.5, 0, 7, 'pole'); P.hard(-6.7, u, .65, 1.2, 0, 6, 'pole');
   P.box(B, -1.6, u, 9.3, 1.7, 5.9, 6.95, W.SEAM, hex('#54463c'), 'FBRLT'); P.box(B, -1.6, u, 9.3, 1.7, 5.84, 5.9, W.WOOD, C.wood, 'D'); P.box(B, -1.6, u, 9.36, 1.76, 6.95, 7.02, W.PLAIN, C.cream, 'FBRLT');
-  H.sign(P, S, 'gate', f, -.7, 6.02, 4.6, .82, .74); H.sign(P, S, 'gate2', f, 2.9, 6.1, 1.35, .46, .74); for (let i = 0; i < 6; i++) P.box(D, -5.4 + i * 2.1, u + (i % 2 ? .5 : -.5), .09, .09, 5.8, 5.835, LAMP, C.lamp, 'D');
+  H.sign(P, S, 'gate', f, 0, 6.02, 4.6, .82, .74); for (let i = 0; i < 6; i++) P.box(D, -5.4 + i * 2.1, u + (i % 2 ? .5 : -.5), .09, .09, 5.8, 5.835, LAMP, C.lamp, 'D');
   for (let i = 0; i < 9; i++) P.box(B, -9.9 + i * .22, u, .05, 1.5, 0, 5.84, W.WOOD, C.wood, 'FBRL');   // a screen of battens beside it
   // the porter's lodge, the arm that lifts for cars
   { const x = -7.3, v = 20.4; P.box(B, x, v, 1.15, 1.7, 0, .9, W.STONE, C.stone, 'FBRL'); P.box(B, x, v, 1.1, 1.65, 2.5, 2.62, W.PLAIN, C.brown, 'D'); P.box(B, x, v, 1.4, 1.95, 2.6, 2.85, W.PLAIN, C.brown, 'FBRLT'); const g = [.006, .49, .244, .49, .244, .01, .006, .01]; const F = P.frame(0, x, v - 1.66); P.on(F, () => { B.quad([-1.05, .9, 0], [1.05, .9, 0], [1.05, 2.5, 0], [-1.05, 2.5, 0], PANE, WHITE, g); for (const q of [-1.1, 0, 1.1]) D.box(q - .05, q + .05, .9, 2.5, 0, .04, W.PLAIN, C.dark, 'FRL'); }); const E = P.frame(-1, x + 1.11, v); P.on(E, () => { B.quad([-1.6, .9, 0], [1.6, .9, 0], [1.6, 2.5, 0], [-1.6, 2.5, 0], PANE, WHITE, g); for (const q of [-1.65, -.5, .6, 1.65]) D.box(q - .05, q + .05, .9, 2.5, 0, .04, W.PLAIN, C.dark, 'FRL'); }); H.sign(P, S, 'noent', E, 0, 2.62, .8, .22, .36); P.hard(x, v, 1.2, 1.75, 0, 2.8, 'furn'); }
@@ -239,4 +239,4 @@ export function rows(r) {
     out.push([214, any(r, ['posts', 'cone', 'trolley']), any(r, [-2.2, 0, 2.2])], [226, 'cups', 0, { n: 5 }]); }
   return out;
 }
-export const en = { '백현마을': 'Baekhyeon Village', '3단지': 'Block 3', '301동': 'No. 301', '천천히': 'Slow', '관리사무소': 'Office', '놀이터': 'Playground', '지하주차장': 'Underground parking', '높이 제한 2.3m': 'Max height 2.3 m', '출차 주의': 'Cars coming out', '자전거 보관소': 'Bicycles', '분리수거장': 'Recycling', '어린이 놀이터': 'Playground', '경비실': 'Porter', '방문 차량': 'Visitors', '주민공동시설': 'Residents\' hall', '어린이집': 'Nursery', '전기차 충전': 'EV charging', '경사로 난간': 'Ramp rail' };
+export const en = { '백현마을': 'Baekhyeon Village', '301동': 'No. 301', '천천히': 'Slow', '관리사무소': 'Office', '놀이터': 'Playground', '지하주차장': 'Underground parking', '높이 제한 2.3m': 'Max height 2.3 m', '출차 주의': 'Cars coming out', '자전거 보관소': 'Bicycles', '분리수거장': 'Recycling', '어린이 놀이터': 'Playground', '경비실': 'Porter', '방문 차량': 'Visitors', '주민공동시설': 'Residents\' hall', '어린이집': 'Nursery', '전기차 충전': 'EV charging', '경사로 난간': 'Ramp rail' };
