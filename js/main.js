@@ -1825,10 +1825,10 @@ function roomFloor(was, dt) {
   const q = RM.leap(dist); if (q) {
     if (P.air) P.y += was - P.gy; else P.y = was - P.gy;
     const t = (q.left + 1.2) / Math.max(10, speed), need = Math.min(15, (.15 - P.y) / t + GRAV() * t / 2);
-    if (RD.gap !== q.id) { RD.gap = q.id; RD.big = 0; if (!P.air) { P.air = true; RD.air = 0; RD.lip = 0; A.SFX.jump(); } P.jumps = 0; P.vy = Math.max(P.vy, need, q.lift); }
+    if (RD.gap !== q.id) { RD.gap = q.id; RD.big = 0; slow = Math.max(slow, .3); camPunch = Math.max(camPunch, .7); A.SFX.whoosh(1.3); if (!P.air) { P.air = true; RD.air = 0; RD.lip = 0; A.SFX.jump(); } P.jumps = 0; P.vy = Math.max(P.vy, need, q.lift); }
     else if (P.air && q.left > 1 && P.vy < need) P.vy = need; return;
   }
-  RD.gap = 0; if (P.air) { P.y += was - P.gy; return; }
+  if (RD.gap) { const pts = MV.add('leap', '건너뛰기!', 150); A.SFX.chain(MV.n); pop(withPts(MV.last, pts), '#7ff0ff', 1.15); } RD.gap = 0; if (P.air) { P.y += was - P.gy; return; }
   if (up - v > Math.max(1.2, 1.1 * GRAV() / Math.max(8, speed))) { P.air = true; P.jumps = 0; P.vy = Math.min(up, 9); P.y = was + P.vy * dt - P.gy; RD.air = 0; RD.big = 0; RD.lip = 0; }
 }
 // someone who has been bumped into steps out of the way, a stumble over about half a second: never thrown, never in one leap
@@ -2612,7 +2612,7 @@ function updateCamera(dt, rdt) {
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
-  airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
+  airK += ((P.air && !RD.rail && (RD.big || RD.gap || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += AIRC.v[2] + airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
   { const a = CO.roomsOn() ? RA.at(CO.roomAt(dist)) : RA.OPEN, f = k(2.6); for (let i = 0; i < 3; i++) AIRC.v[i] += (a.cam[i] - AIRC.v[i]) * f; }   // each place has its own way of being looked at
   slideK += (SL.on - slideK) * k(7); const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5 - slideK * .55 + AIRC.v[0];
