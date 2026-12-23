@@ -165,9 +165,9 @@ function pieces() {
     const cs = def.tanCups || [];
     while (CUR.cup < cs.length && cs[CUR.cup][0] < ahead) { const [d, off, y] = cs[CUR.cup++]; if (d > dist) cupAt(d, off, y || 1); }
     const ps = def.tanPeloton || [];
-    while (CUR.pel < ps.length && ps[CUR.pel] < ahead) {   // a bunch of cyclists riding together in the right lane, two abreast
+    while (CUR.pel < ps.length && ps[CUR.pel] < ahead) {   // a bunch of cyclists riding together, two abreast from the middle of the way to its right edge: past them on the left, never straight on
       const d = ps[CUR.pel++]; if (d < dist) continue;
-      for (let i = 0; i < 6; i++) cyclistAt(dist - d - Math.floor(i / 2) * 3.2, (i % 2 ? 1.75 : .75), def.tanPelotonV || 8.5);
+      for (let i = 0; i < 6; i++) cyclistAt(dist - d - Math.floor(i / 2) * 3.2, (i % 2 ? 1.6 : .5), def.tanPelotonV || 8.5);
     }
   }
 }
@@ -176,11 +176,11 @@ const nearConf = (d, m) => { const c = conf(); return c && Math.abs(d - c[0]) < 
 // people: strollers on the footpath both ways, some on the bike path's edge; cyclists both ways in their lanes; a deer now and then
 function spawnFolk(z = X.SP) {
   const d = X.dist - z; if (nearConf(d, DICE_HALF() + 4)) return;
-  const r = sim.rand();
-  if (r < .42) walkerAt(z, W * -(4 + sim.rand() * 1.4), sim.rand() < .5 ? 1 : -1);
-  else if (r < .55) walkerAt(z, (sim.rand() < .5 ? 1 : -1) * rnd(1.6, 2.1), sim.rand() < .5 ? 1 : -1);   // walking on the bike path, at its edge
-  else if (r < .78) cyclistAt(z, rnd(.9, 1.4), rnd(5, 7.5));
-  else if (r < .97) cyclistAt(z, -rnd(.9, 1.4), -rnd(5, 7));
+  let r = sim.rand(); if (r >= .22 && [1.3, -1.3, r < .42 ? 1.3 : r < .7 ? 6.2 : -6].some(v => X.nearRing?.(d, v))) r = 0;   // nobody on the bike path just where a customer's ring is ridden through: on the footpath instead
+  if (r < .22) walkerAt(z, W * -(4 + sim.rand() * 1.4), sim.rand() < .5 ? 1 : -1);
+  else if (r < .42) walkerAt(z, (sim.rand() < .5 ? 1 : -1) * rnd(1, 2), sim.rand() < .5 ? 1 : -1);   // walking on the bike path, at its edge
+  else if (r < .7) cyclistAt(z, rnd(.6, 1.4), rnd(5, 7.5));
+  else if (r < .97) cyclistAt(z, -rnd(.6, 1.4), -rnd(5, 7));
   else if (!def || !def.tanDeer) {   // a water deer that bolts across the trail from the reeds
     const g = ACT.gorani(), sd = W, cx = CO.px(d); g.position.set(cx + sd * 9, RV.groundAt(9, d), z); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1;
     X.addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: 0 });
@@ -188,7 +188,7 @@ function spawnFolk(z = X.SP) {
 }
 export function fill(dz) {
   pieces();
-  CUR.walk -= dz; if (CUR.walk <= 0) { spawnFolk(); CUR.walk = rnd(26, 46) * (def && def.tanFolk || 1); }
+  CUR.walk -= dz; if (CUR.walk <= 0) { spawnFolk(); CUR.walk = rnd(22, 40) / (def && def.tanFolk || 1); }
 }
 export function spawnItems() {   // a trail of coffee down one lane now and then
   const dd = X.dist - X.SP; if (nearConf(dd, DICE_HALF() + 10) || nearBridge(dd, 3)) return false;

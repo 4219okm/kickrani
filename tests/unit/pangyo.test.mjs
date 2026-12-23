@@ -18,9 +18,9 @@ test('trickTakesTwoSeconds: a trick in a cup ring takes 2 s off (instead of the 
   const r = createRun(DEF); tick(r, 40); trick(r);
   assert.equal(r.cups, 1); assert.equal(r.tricks, 1); assert.equal(finish(r).time, 38);
 });
-test('cupsNeeded: reaching the end with fewer cups than needed is a failure, no medal', () => {
-  const r = createRun(CUPS); tick(r, 40); cup(r); cup(r); const f = finish(r);
-  assert.equal(f.failed, 'cups'); assert.equal(f.medal, null);
+test('cupsNeeded: reaching the end with fewer cups than needed is a failure, no medal; with two of the three it is finished, without one', () => {
+  const r = createRun(CUPS); tick(r, 40); cup(r); const f = finish(r); assert.equal(f.failed, 'cups'); assert.equal(f.medal, null);
+  const q = createRun(CUPS); tick(q, 40); cup(q); cup(q); const g = finish(q); assert.equal(g.failed, undefined); assert.equal(g.medal, null); assert.deepEqual(g.part, { what: 'cups', got: 2, of: 3 });
 });
 test('cupsBadge: three cups complete the mission, five earn the badge', () => {
   const r3 = createRun(CUPS); tick(r3, 40); for (let i = 0; i < 3; i++) cup(r3); const f3 = finish(r3);
@@ -32,7 +32,7 @@ test('clockFailResult: a run whose clock ran out finishes as a failure with no m
   const f = finish(r); assert.equal(f.failed, 'clock'); assert.equal(f.medal, null);
 });
 test('rushClock: PERFECT +5 s, GOOD +3 s on 1-5', () => {
-  const r = createRun(byId('1-5')); handoff(r, 'PERFECT'); handoff(r, 'GOOD'); assert.equal(r.clock, 38);
+  const r = createRun(byId('1-5')); handoff(r, 'PERFECT'); handoff(r, 'GOOD'); assert.equal(r.clock, 44);
 });
 test('unlockChain: a mission opens when the one before it in its zone is done; the first is always open; dev opens all', () => {
   const list = MISSIONS.filter(m => m.zone === 'pangyo'), done = new Set(['1-1']);
@@ -68,7 +68,7 @@ test('pangyoMissionsDefs: 1-1..1-6 and the boss, own seeds, sky presets, clock o
   for (const m of MISSIONS) if (m.sky) assert.ok(SKY.includes(m.sky), m.id + ' sky');
   assert.equal(byId('1-6').sky, 'winter-sunset'); assert.ok(byId('1-6').tod > .55 && byId('1-6').tod < .66, '1-6 sunset tod');
   assert.equal(byId('1-2').handoffs.length, 6);
-  assert.deepEqual(byId('1-5').clock, { start: 30, perfect: 5, good: 3 });
+  assert.deepEqual(byId('1-5').clock, { start: 36, perfect: 5, good: 3 });
   for (const m of MISSIONS) if (m.id !== '1-5') assert.equal(m.clock, null, m.id);
   assert.equal(byId('1-4').cups.at.length, 5); assert.equal(byId('1-4').cups.need, 3); assert.equal(byId('1-4').cups.badge, 5);
   assert.ok(byId('1-3').ramps.length >= 2); assert.ok(byId('boss').shuttle);

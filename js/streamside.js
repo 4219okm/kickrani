@@ -88,7 +88,7 @@ function materials() {
   const willow = C.leaves[1].clone(); willow.onBeforeCompile = C.leaves[1].onBeforeCompile; willow.customProgramCacheKey = C.leaves[1].customProgramCacheKey; willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
   return {
     cherry: () => leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7470']], 0xfff0e8, 1.02),   // made when it is asked for
-    ground, trail, willow, blossom: leaf([['color', '#cc7f95'], ['color-dodge', '#9c9698'], ['screen', '#3c2c33']], 0xffe2e6, .96), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
+    ground, trail, willow, blossom: leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xfff4f6, 1.02), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: .85 }), water: waterMat(T.pebble), peb: T.pebble, bird: birdMat(), sign: signMat(), mist: mistMat()
   };
 }

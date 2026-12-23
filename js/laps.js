@@ -1,6 +1,6 @@
 /* 킥라니 — what is new the further a ride comes: each lap of the loop has more on the road and something of its own; and the best rides
    of today (the day's street is the same for everyone) beside the best of all time. Pure: no drawing (tests/unit/laps.test.mjs). */
-export const LAP_PTS = 5000;
+export const lapPts = n => 5000 * n;   // for the nth time round
 export const lapAt = (dist, from, loop) => Math.max(1, Math.floor((dist - from) / loop) + 1);
 // traffic: how much more is on the road; weather: what it turns to; swerve: not only taxis but cars too change lanes without warning; ko/en: the
 // lap's own line

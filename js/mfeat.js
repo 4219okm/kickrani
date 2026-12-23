@@ -85,7 +85,8 @@ export function createFeatures(c) {
         const z = dist - p.D, h = p.hoop; h.position.z = z; h.visible = !p.got && z > -400 && z < 30; h.userData.cup.rotation.y += dt * 2.4;
         if (!p.got && p.z < 0 && z >= 0 && Math.abs(P.x - h.position.x) < 1.3 && Math.abs(P.gy + P.y + 1.05 - h.position.y) < 1.4) {
           p.got = true;
-          if (P.jumps >= 2) { MS.trick(run); c.sfx.near(); c.pop('묘기! -2초', '#ffc83a', 1.3); c.slowmo(); }
+          if (def.free) c.free('hoop', run, P.jumps >= 2);
+          else if (P.jumps >= 2) { MS.trick(run); c.sfx.near(); c.pop('묘기! -2초', '#ffc83a', 1.3); c.slowmo(); }
           else { MS.cup(run); c.sfx.coffee(); c.pop('황금 컵 -1초', '#ffc83a', 1.15); }
           c.burst(h.position.x, h.position.y, 0, 30, 2, GOLD);
         }
@@ -94,7 +95,7 @@ export function createFeatures(c) {
         const z = dist - p.D; p.cup.position.z = z; p.cup.visible = !p.got && z > -400 && z < 30; p.cup.rotation.y += dt * 2.4; p.cup.position.y = CO.py(p.D) + 1 + Math.sin(T * 3 + p.D) * .1;
         if (!p.got && Math.abs(z) < 1.1 && Math.abs(p.x - P.x) < .9 && Math.abs(p.cup.position.y - (P.gy + P.y + 1)) < 1.2) {
           p.got = true; MS.cup(run); c.sfx.coffee(); c.burst(p.x, p.cup.position.y, 0, 24, 1.6, GOLD);
-          c.pop(LANG === 'en' ? `Golden cup ${run.cups}/${def.cups.at.length} · -1 s` : `황금 컵 ${run.cups}/${def.cups.at.length} · -1초`, '#ffc83a', 1.15);
+          if (def.free) c.free('cup', run); else c.pop(LANG === 'en' ? `Golden cup ${run.cups}/${def.cups.at.length} · -1 s` : `황금 컵 ${run.cups}/${def.cups.at.length} · -1초`, '#ffc83a', 1.15);
         }
       } else if (p.k === 'shuttle') {   // boss: the shuttle drives on whether it is in view or not
         if (alive(p.o)) { p.D = dist - p.o.g.position.z; p.x = p.o.g.position.x; p.o.v = p.v; }
@@ -142,8 +143,10 @@ export function createFeatures(c) {
       if (zb < 2) mark(kb, p.x - CX[kb] - .45, p.x - CX[kb] + .45, -60, 0);
     }
   }
+  // the same pieces on the free ride (js/acts.js), where they are worth points and battery: def with free: how many times it has come. null: gone again
+  function free(d, n) { if (!d) { if (def && def.free) end(); return; } const f = { handoffs: [], free: n, ...d }; begin(f, MS.createRun(f)); run.hs = []; }
   const traffic = () => (def && def.traffic) || 1;
   // the ramps near the rider, for the wheels to climb (main.js rampStep)
   const ramps = (out, dist) => { for (const p of pieces) if (p.k === 'ramp' && Math.abs(dist - p.D) < 14) out.push({ o: p, r: RAMPS.bus, z: dist - p.D, x: p.ramp.position.x, sl: 0 }); };
-  return { begin, end, ramps, step, track, miss, auto, traffic, get pieces() { return pieces; }, get def() { return def; } };
+  return { begin, end, free, ramps, step, track, miss, auto, traffic, get pieces() { return pieces; }, get def() { return def; } };
 }

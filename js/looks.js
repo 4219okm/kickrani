@@ -2,9 +2,9 @@
 // (kept on this device). Pure: no drawing. need: [what is counted, how much]; best = the highest value of one ride counts, not the sum
 export const BEST = new Set(['perfect', 'chain', 'score', 'streak']);
 export const LOOKS = {
-  hood: [['회색', 'Grey', null], ['남색', 'Navy', '#2f4f8f', ['order', 15]], ['숲 초록', 'Forest', '#3f7a4c', ['km', 30]], ['벽돌', 'Brick', '#b5523c', ['near', 200]], ['겨자', 'Mustard', '#d9a02c', ['flip', 60]], ['보라', 'Violet', '#7a5cc0', ['chain', 18]], ['먹색', 'Ink', '#2b2f38', ['streak', 7]], ['바다', 'Sea', '#1f9d98', ['ride', 1]]],   // the last one: given after the first ride
-  helm: [['흰색', 'White', null], ['노랑', 'Yellow', '#ffd23f', ['near', 50]], ['하늘', 'Sky', '#58b8f0', ['order', 60]], ['산호', 'Coral', '#ff7a66', ['roof', 25]], ['민트', 'Mint', '#5fd9b0', ['grind', 2500]], ['금빛', 'Gold', '#e0b040', ['score', 200000]]],
-  light: [['연두', 'Lime', '#9eff14'], ['파랑', 'Blue', '#2f8cff', ['km', 10]], ['주황', 'Orange', '#ff7a1a', ['flip', 20]], ['분홍', 'Pink', '#ff4fa0', ['perfect', 7]], ['얼음', 'Ice', '#9fe8ff', ['grind', 1000]], ['무지개', 'Rainbow', 'rainbow', ['order', 200]]],
+  hood: [['회색', 'Grey', null], ['남색', 'Navy', '#2f4f8f', ['order', 15]], ['숲 초록', 'Forest', '#3f7a4c', ['km', 60]], ['벽돌', 'Brick', '#b5523c', ['near', 400]], ['겨자', 'Mustard', '#d9a02c', ['flip', 120]], ['보라', 'Violet', '#7a5cc0', ['chain', 24]], ['먹색', 'Ink', '#2b2f38', ['streak', 7]], ['바다', 'Sea', '#1f9d98', ['ride', 1]]],   // the last one: given after the first ride
+  helm: [['흰색', 'White', null], ['노랑', 'Yellow', '#ffd23f', ['near', 50]], ['하늘', 'Sky', '#58b8f0', ['order', 120]], ['산호', 'Coral', '#ff7a66', ['roof', 50]], ['민트', 'Mint', '#5fd9b0', ['grind', 5000]], ['금빛', 'Gold', '#e0b040', ['score', 400000]]],
+  light: [['연두', 'Lime', '#9eff14'], ['파랑', 'Blue', '#2f8cff', ['km', 10]], ['주황', 'Orange', '#ff7a1a', ['flip', 40]], ['분홍', 'Pink', '#ff4fa0', ['perfect', 10]], ['얼음', 'Ice', '#9fe8ff', ['grind', 2000]], ['무지개', 'Rainbow', 'rainbow', ['order', 400]]],
 };
 const NEED = {
   ride: [() => '첫 라이딩 마치기', () => 'Finish a first ride'],
