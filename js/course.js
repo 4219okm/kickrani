@@ -10,6 +10,7 @@ import { TURN } from './station.js';
 import * as WAY from './streamway.js';
 import * as TC from './tancheon.js';
 import * as MAL from './mall.js';
+import { ROOMS, cutIn } from './roomplan.js';
 
 // one lap = the real loop drawn from OpenStreetMap (tools/map): 판교역로 -> 카페거리 -> 동판교로 -> 운중천 -> 테크노밸리
 // Before it comes the way the ride starts on (js/station.js): from 판교역 exit 1 across the station square, over the 운중천 and the
@@ -118,6 +119,7 @@ function tables(segs, N, xAt) {
   const AX = new Float32Array(N + 2), AY = new Float32Array(N + 2), AH0 = new Float32Array(N + 2), AH = new Float32Array(N + 2), AI = new Uint8Array(N + 2);
   segs.forEach((s, k) => {
     for (let i = s.d0; i < s.d1; i++) {
+      if (s.line) { const l = s.line(i); AX[i] = l[0]; AY[i] = l[1]; AH0[i] = l[2]; AI[i] = k; continue; }
       const t = (i - s.d0) / (s.d1 - s.d0), e = smooth(t);
       let x = s.x0 + (s.x1 - s.x0) * e;
       if (s.wig) { const q = i - s.d0, env = Math.min(1, q / 80, (s.d1 - i) / 80); x += (7 * Math.sin(q / 42) + 2.5 * Math.sin(q / 17 + 1)) * env; }
@@ -131,6 +133,8 @@ function tables(segs, N, xAt) {
   return { N, AX, AY, AH, AI, segs };
 }
 const PT = tables(SEGS, LOOP); let T = PT;
+// the free ride's lap: the same loop with rooms where only road was (js/roomplan.js). A mission rides the loop as it is
+let RT = null, roomy = false;
 export const wrap = d => ((d % T.N) + T.N) % T.N;
 const sampler = k => d => { const A = T[k], m = wrap(d), i = Math.floor(m), f = m - i; return A[i] + (A[i + 1] - A[i]) * f; };
 export const px = sampler('AX'), py = sampler('AY'), phw = sampler('AH');
@@ -161,8 +165,21 @@ export function setCourse(k) {
   if (k === COURSE) return;
   COURSE = k;
   if (k === 'tancheon') { T = TT || (TT = tanTables()); ZONES.length = 0; ZONES.push(...TZONES); }
-  else { T = PT; ZONES.length = 0; ZONES.push(...PZ); }
+  else { T = roomy ? RT : PT; ZONES.length = 0; ZONES.push(...(roomy ? RZ : PZ)); }
 }
+const RZ = (() => {   // a room is a zone of its own; the road behind it is what it was
+  const z = PZ.slice(), at = d => { let k = PZ[0]; for (const q of PZ) if (q.at <= d) k = q; return k; };
+  for (const r of ROOMS) z.push({ name: r.name, sub: r.sub, at: r.d0, kind: 'room', room: r.id });
+  for (const r of ROOMS) if (!ROOMS.some(q => q.d0 === r.d1) && !PZ.some(q => q.at === r.d1)) z.push({ ...at(r.d1), at: r.d1, gantry: 0 });
+  return z.filter(q => q.room || !ROOMS.some(r => q.at >= r.d0 && q.at < r.d1)).sort((a, b) => a.at - b.at);
+})();
+export const roomsOn = () => COURSE === 'pangyo' && T === RT;
+export function setRooms(on) {
+  if (on === roomy) return false; roomy = on; if (on && !RT) RT = tables(cutIn(SEGS), LOOP); if (COURSE !== 'pangyo') return true;
+  T = on ? RT : PT; ZONES.length = 0; ZONES.push(...(on ? RZ : PZ)); return true;
+}
+// the room at d, or within m metres of it (null: none, or the loop is ridden without them)
+export function roomAt(d, m = 0) { if (T !== RT || !RT) return null; const w = wrap(d); for (const r of ROOMS) if (w >= r.d0 - m && w < r.d1 + m) return r; return null; }
 export const slopeX = d => (px(d + 1.5) - px(d - 1.5)) / 3;
 export const slopeY = d => (py(d + 1.5) - py(d - 1.5)) / 3;
 export function vmaxAhead(d, span = 40) { let v = 99; for (let k = 0; k <= span; k += 6) v = Math.min(v, segAt(d + k).vmax); return v; }

@@ -274,13 +274,13 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
       return () => { for (const o of gone) { if (!o.isSprite) o.geometry.dispose(); if (o.material !== bm) { o.material.map?.dispose(); o.material.dispose(); } } }; },
     // eye: the camera on the first screen, where the names are read; beside: its text covers the left half of a wide screen, no names under it
     // d: distance on the lap; sky: 0 on the ride .. 1 up in the air; far: the haze's far end; k: how much of the marks (route, names) shows
-    update({ d, head, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
+    update({ deep, d, head, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
       root.visible = show; if (!show) return;
       poseAt(d, pose); if (head !== undefined) pose[2] = head; const c = Math.cos(pose[2]), s = Math.sin(pose[2]); root.rotation.y = pose[2];
       // the map point under the rider comes to the origin: x' = x cos + z sin, z' = -x sin + z cos, with z = -n
       root.position.set(-(pose[0] * c - pose[1] * s), 0, -(-pose[0] * s - pose[1] * c));
       for (const m of blocks) { const q = m.geometry.boundingSphere, x = q.center.x * c + q.center.z * s + root.position.x, z = -q.center.x * s + q.center.z * c + root.position.z; m.visible = sky > 0 || z < q.radius && x * x + z * z < (2050 + q.radius) ** 2; }
-      stand.visible = sky > 0 && high; base.visible = !sky; U.uRide.value = sky > 0 ? 0 : 1; U.uNight.value = night; U.uCap.value = sky > 0 ? 1 / 7000 : 680 / Math.max(80, fogFar) / 2100;
+      stand.visible = sky > 0 && high; base.visible = !sky && !deep; U.uRide.value = sky > 0 ? 0 : 1; U.uNight.value = night; U.uCap.value = sky > 0 ? 1 / 7000 : 680 / Math.max(80, fogFar) / 2100;
       air.visible = sky > 0; if (!parts || sky <= 0) return;
       T.value += dt; parts.route.material.uniforms.k.value = parts.ring.material.uniforms.k.value = marks; parts.route.visible = parts.ring.visible = marks > .01; for (const o of parts.names) {   // a name slides along its place's pin to stay whole on a narrow screen; its place out of sight, it goes
         const x = eye ? o.getWorldPosition(v).project(eye).x : 0, w = eye ? o.scale.x * eye.projectionMatrix.elements[0] : 1, k = marks * (eye ? smooth(clamp((1.02 - Math.abs(x)) / .1, 0, 1)) : 1) * (beside ? smooth(clamp(x / .14 + .1, 0, 1)) : 1); o.material.opacity = k; o.visible = k > .01; if (eye) o.center.x = clamp(.5, 1 - (.97 - x) / w, (x + .97) / w);

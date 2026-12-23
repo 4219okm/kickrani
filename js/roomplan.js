@@ -1,0 +1,81 @@
+/* 킥라니 — the free ride leaves the road. Where the loop only ran down a broad street it now goes through rooms: back alleys, housing estates,
+   underground car parks, roofs, lobbies, the station's concourse. A room is a stretch of the course with a line of its own; it stands where a
+   stretch of road was, so a lap stays as long as it is and every other place keeps its distance. Pure (no three.js): the plan, and what
+   js/course.js makes its tables from. What a room looks like is in js/rooms/<id>.js, what they share in js/rooms.js.
+
+   A room: { id, d0, d1, name, sub, vmax, keys, corners, ... }
+   keys: [u, x, y, hw, how] in metres from d0: where the way runs, how high it lies, half its width. Between two keys it eases over ('s', the usual)
+         or runs straight ('l'); 'j': it breaks off at the first key's height and lies at the second key's from there on (a ledge: the rider flies)
+   corners: [u0, u1, rad] a turn of the drawn way, right positive (js/bend.js); 90° over 26-34 m is a street corner
+   leaps: [[u0, u1], ...]: a gap: the rider leaves at u0 (a ledge, 'j', at the same place) and is carried over at any pace, down beyond u1
+   indoor: all of it has walls and a roof; deep: [u0, u1] where it lies below the street (no town is drawn under it); wall: its sides are walls
+   The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
+const Q = Math.PI / 2;
+export const ROOMS = [
+  /* ---- 판교역로: a lane, a housing estate, the car park under it; up again onto the cafe street ---- */
+  { id: 'alley', d0: 1000, d1: 1240, name: '먹자골목 뒷길', sub: '좁은 골목 · 직각 모퉁이', vmax: 31, wall: 1, col: '#e2803a',
+    keys: [[0, 0, 0, 4], [14, 0, 0, 3.3], [40, .3, 0, 3], [62, 0, 0, 3.3], [94, 0, 0, 3.3], [120, -.4, 0, 2.9], [150, .4, 0, 3], [170, 0, 0, 3.3], [202, 0, 0, 3.3], [226, 0, 0, 3.4], [240, 0, 0, 4]],
+    corners: [[62, 92, Q], [170, 200, -Q]] },
+
+  { id: 'estate', d0: 1240, d1: 1480, name: '아파트 단지', sub: '필로티 · 놀이터 · 주차장', vmax: 31, col: '#6fae5b',
+    keys: [[0, 0, 0, 4], [30, 0, 0, 4], [140, 0, 0, 4.5], [170, 0, 0, 4], [240, 0, 0, 3.6]],
+    corners: [[140, 170, -Q]] },
+
+  { id: 'garage', d0: 1480, d1: 1768, name: '지하주차장', sub: '전조등을 켜고 · 천장 조심', vmax: 31, wall: 1, deep: [6, 284], col: '#7c8fa3',
+    keys: [[0, 0, 0, 3.6], [10, 0, 0, 3.4], [48, 0, -4.2, 3.4, 'l'], [60, 0, -4.2, 3.6], [84, 0, -4.2, 3.6], [228, 0, -4.2, 3.6], [282, 0, 0, 3.6, 'l'], [288, 0, 0, 4]],
+    corners: [[84, 112, -Q], [150, 178, Q], [196, 222, -Q]] },
+
+  /* ---- 동판교로: up a hill of houses, over their roofs, down into the park; an underpass, a building site ---- */
+  { id: 'hill', d0: 2390, d1: 2610, name: '언덕 주택가', sub: '담장 골목 · 오르막 · 계단', vmax: 30, wall: 1, col: '#c98f5a',
+    keys: [[0, 0, 0, 4], [16, 0, 0, 3.4], [70, 0, 2.4, 3.2], [100, 0, 3, 3.3], [150, 0, 5.6, 3.1], [180, 0, 6, 3.3], [220, 0, 7, 3.6]],
+    corners: [[70, 98, Q], [150, 176, -Q]] },
+
+  { id: 'roofs', d0: 2610, d1: 2900, name: '옥상 길', sub: '건물 사이를 뛰어넘기', vmax: 32, col: '#d9b23a',
+    keys: [[0, 0, 7, 3.6], [44, 0, 12, 3.6], [290, 0, 12, 4]], leaps: [] },
+
+  { id: 'park', d0: 2900, d1: 3350, name: '화랑공원', sub: '언덕 · 벤치 · 연못 다리', vmax: 33, col: '#4f9b57',
+    keys: [[0, 0, 12, 4], [6, 0, 6, 5, 'j'], [50, 0, .4, 5], [130, 0, 0, 5], [450, 0, 0, 4]],
+    corners: [[130, 230, -Q]] },
+
+  { id: 'under', d0: 3480, d1: 3700, name: '토끼굴', sub: '고가 밑 굴다리', vmax: 32, wall: 1, deep: [6, 214], col: '#8d6fb0',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [50, 0, -3.6, 3.4], [170, 0, -3.6, 3.4], [212, 0, 0, 3.6], [220, 0, 0, 4]],
+    corners: [[78, 106, Q], [138, 166, -Q]] },
+
+  { id: 'site', d0: 3700, d1: 4060, name: '공사장', sub: '널빤지 · 배관 · 흙더미', vmax: 31, col: '#e0a030',
+    keys: [[0, 0, 0, 4], [360, 0, 0, 4]], corners: [], leaps: [] },
+
+  /* ---- 테크노밸리: through a lobby, over a glass bridge, a sunken square, a wood, the station below ground ---- */
+  { id: 'campus', d0: 5030, d1: 5310, name: '사옥 필로티', sub: '기둥 사이 · 로비 통과', vmax: 31, col: '#5b93c9',
+    keys: [[0, 0, 0, 4], [280, 0, 0, 4]], corners: [[70, 98, -Q]] },
+
+  { id: 'sky', d0: 5310, d1: 5650, name: '공중 정원', sub: '유리 다리 · 지상 9m', vmax: 32, col: '#58b7c9',
+    keys: [[0, 0, 0, 4], [60, 0, 9, 3.4], [330, 0, 9, 3.6], [336, 0, 0, 4, 'j'], [340, 0, 0, 4]], corners: [], leaps: [] },
+
+  { id: 'sunken', d0: 5800, d1: 6060, name: '선큰 광장', sub: '계단 아래 · 분수 · 식당가', vmax: 31, deep: [6, 254], col: '#c9695b',
+    keys: [[0, 0, 0, 4], [20, 0, 0, 4], [60, 0, -4.5, 4], [200, 0, -4.5, 4], [250, 0, 0, 4], [260, 0, 0, 4]], corners: [] },
+
+  { id: 'grove', d0: 6180, d1: 6500, name: '뒷산 숲길', sub: '흙길 · 뿌리 · 통나무', vmax: 32, col: '#3f7f46',
+    keys: [[0, 0, 0, 4], [320, 0, 0, 4]], corners: [] },
+
+  { id: 'metro', d0: 6500, d1: 6808, name: '판교역 지하통로', sub: '개찰구 · 무빙워크 · 1번 출구', vmax: 31, wall: 1, deep: [6, 302], col: '#d4447c',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [50, 0, -4.5, 3.6], [262, 0, -4.5, 3.8], [300, 0, 0, 3.6], [308, 0, 0, 4]],
+    corners: [[86, 114, -Q], [176, 204, -Q]] }
+];
+const ss = t => t * t * (3 - 2 * t);
+// the way of a room u metres in: [x, y, half width]
+export function lineAt(r, u, out = []) {
+  const K = r.keys; let i = 0; while (i < K.length - 2 && K[i + 1][0] <= u) i++;
+  const a = K[i], b = K[i + 1], t = Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0]))), h = b[4] || 's', e = h === 'l' ? t : ss(t);
+  out[0] = a[1] + (b[1] - a[1]) * ss(t); out[1] = h === 'j' ? (u >= b[0] - 1 ? b[2] : a[2]) : a[2] + (b[2] - a[2]) * e; out[2] = a[3] + (b[3] - a[3]) * ss(t); return out;
+}
+// the loop's stretches with the rooms cut in. What is left of a stretch keeps its line: a room may only take the place of level road in the middle
+export function cutIn(segs, rooms = ROOMS) {
+  const out = []; for (const s of segs) {
+    let a = s.d0; for (const r of rooms) { if (r.d1 <= s.d0 || r.d0 >= s.d1) continue; if (r.d0 > a) out.push({ ...s, d0: a, d1: r.d0 }); a = Math.max(a, Math.min(s.d1, r.d1)); }
+    if (a < s.d1) out.push(a === s.d0 ? s : { ...s, d0: a });
+  }
+  for (const r of rooms) { const [x0, y0] = lineAt(r, 0), [x1, y1] = lineAt(r, r.d1 - r.d0); out.push({ d0: r.d0, d1: r.d1, kind: 'room', room: r.id, x0, y0, x1, y1, hw: r.keys[0][3], vmax: r.vmax, bR: 1, bL: 1, indoor: r.indoor, wall: r.wall, col: r.col, hint: r.hint, line: d => lineAt(r, d - r.d0) }); }
+  return out.sort((p, q) => p.d0 - q.d0);
+}
+// what a lap's corners are with the rooms in: the loop's own where the road is still there, and theirs
+export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => (r.corners || []).map(([a, b, q]) => [r.d0 + a, r.d0 + b, q]))].sort((p, q) => p[0] - q[0]);

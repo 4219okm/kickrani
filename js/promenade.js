@@ -636,6 +636,8 @@ export function init({ mob }) {   // which stretches there are; their making wai
 export function build({ tex, uneven }) {
   if (CO.COURSE !== 'pangyo' || CK) return; materials(tex, uneven); LIST = rows(); CK = CH.slice(0, -1).map((_, i) => chunk(i)); furniture();
 }
+// lent to the rooms (js/rooms.js): the way a street is put together here, its materials (once they are made) and its houses
+export const KIT = { Kit, Leaves, G, GT, W, WT, ROOM, PANE, LAMP, SIGN, GLOW, CLOTH, HC, DESIGNS, SIGNS, TRADE_OF, hex, mul, house: (...a) => house(...a), endWall: (...a) => endWall(...a), get M() { return M; } };
 export const stats = () => CK && CK.map(c => { const o = {}, n = m => Math.round((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3); for (const m of c.g.children) if (m.isLOD) m.levels.forEach((l, k) => { o[k ? 'far' : 'near'] = l.object.children.map(n); }); else (o.always = o.always || []).push(n(m)); return o; });
 
 /* ================= what stands loose on it: terraces, people sitting, trees, the doors ================= */

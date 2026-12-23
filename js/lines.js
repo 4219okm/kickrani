@@ -60,7 +60,7 @@ export function createLines(ctx) {
     for (let i = 1; i <= m; i++) { const t = T * i / (m + 1), dd = d + sp * t; addItem('coffee', CO.wasX(dd) + f.off * (1 - t / T), CO.py(dd) + 1 + arcY(r, t), ctx.dist - dd); }
   };
   return {
-    L, near: () => near, flight: d => flight(d, L.filter(f => f.big).map(f => f.d), CO.LOOP),
+    L, near: () => ctx.more ? near.concat(ctx.more()) : near, flight: d => flight(d, L.filter(f => f.big).map(f => f.d), CO.LOOP),
     // the ride begins at distance d: what lies from there to the horizon is put down at once
     reset(d) { near = []; lap = Math.floor(d / CO.LOOP); n = 0; while (n < L.length && L[n].d + lap * CO.LOOP < d + 40) n++; if (n >= L.length) { n = 0; lap++; } },
     step() {   // up to the horizon, but not where a mission's own pieces stand

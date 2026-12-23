@@ -67,6 +67,10 @@ function people(i, env) {
   const group = (x, y, n) => { const dd = d0 + r() * CELL, a0 = r() * 6.28; for (let q = 0; q < n; q++) { const a = a0 + q / n * 6.28 + r() * .4, gx = x + Math.cos(a) * .62, gd = dd - Math.sin(a) * .62; put(some(r, 's'), gx, gd, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, y); } };
   // someone who goes to and fro across, between x = a and b, clear of the riders' way
   const across = (a, b, y) => { const lo = Math.min(a, b), hi = Math.max(a, b), dd = d0 + r() * CELL, k = some(r, 'w'), dir = r() < .5 ? 1 : -1; for (let x = lo; x <= hi; x += 1.5) if (!env.clear(x, dd, .42)) return; const n = out.length; put(k, lerp(lo, hi, r()), dd, dir * Math.PI / 2, 0, y); if (out.length > n) Object.assign(out[n], { vx: dir * (1.15 + r() * .3), lo, hi }); };
+  if (s.room) {   // a room of the free ride says itself who is about (js/rooms.js folk)
+    for (const f of env.room(d0, d0 + CELL)) { if (r() > (f.p ?? 1) * day) continue; const k = some(r, f.at || (f.v || f.hi !== undefined ? 'w' : 's')), n = out.length; put(k, f.x + (r() - .5) * .3, f.d, f.yaw ?? (f.v ? f.v > 0 ? Math.PI : 0 : r() * 6.28), f.v || 0, f.y); if (f.hi !== undefined && out.length > n) { const dir = r() < .5 ? 1 : -1; Object.assign(out[n], { x: lerp(f.lo, f.hi, r()), yaw: dir * Math.PI / 2, vx: dir * (1.1 + r() * .3), lo: f.lo, hi: f.hi }); } }
+    return out;
+  }
   if (s.indoor || s.kind === 'door' || s.bridge) return out;
   if (s.pl) {   // the square and the pond park: people cross it on both sides of the riders' way
     if (s.deck) return out;

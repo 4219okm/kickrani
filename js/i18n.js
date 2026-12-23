@@ -134,6 +134,7 @@ const RULES = [
   [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
 ];
 const cache = new Map();
+export const learn = m => Object.assign(EN, m);   // the texts of the rooms (js/rooms.js) come with them
 export function L(s) {
   if (LANG === 'ko' || typeof s !== 'string' || !/[가-힣]/.test(s)) return s;
   let r = cache.get(s); if (r !== undefined) return r;

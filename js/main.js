@@ -32,7 +32,7 @@ import { makeSkyFx } from './skyfx.js';
 import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity, PLACES } from './skycity.js';
 import { Governor } from './qual.js';
-import { L, LANG, setLang, applyDom } from './i18n.js';
+import { L, LANG, setLang, applyDom, learn } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
@@ -50,6 +50,9 @@ import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
+import * as RM from './rooms.js';
+import { cornersOf } from './roomplan.js';
+import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
 import * as NM from './names.js';
 import { WAY } from './station.js';
@@ -93,9 +96,11 @@ const LOOP = CO.LOOP;
 // 테크노밸리 and back to the station, and out of the square past the pond to the offices; between them the roads sway
 const TURNS = [[1320, 1760, -Math.PI], [2400, 2660, 1.25], [2780, 3090, -1.25], [3930, 4195, -Math.PI / 2], [4885, 5125, Math.PI / 2], [5265, 5485, -Math.PI / 2], [5600, 5830, -Math.PI / 2], [CO.S(-460), CO.S(-50), -Math.PI], [CO.S(440), CO.S(815), -Math.PI]];
 const ROADS = new BEND.Way([[860, 1380], [3080, 3960], [5840, CO.S(-440)]], LOOP, { turns: TURNS, at0: Math.PI, turn: .3, wave: 420, grade: .04 });
+// the same way with the rooms in it (js/roomplan.js): their square corners
+const ROOMWAY = new BEND.Way([], LOOP, { turns: cornersOf(TURNS), at0: Math.PI }); learn(RM.EN);
 // the 탄천 runs as it does on the map: its real bearing by the metre, smoothed, with a slight sway where it is straight
 const TANWAY = new BEND.Way([], 6400, { head: TW.bearing, climb: d => .007 * Math.sin(d / 97) + .004 * Math.sin(d / 41 + 1) });
-const bends = () => AIR.k ? null : CO.COURSE === 'pangyo' ? ROADS : TANWAY;
+const bends = () => AIR.k ? null : CO.COURSE === 'pangyo' ? CO.roomsOn() ? ROOMWAY : ROADS : TANWAY;
 // the list starts where the ride does (판교역 exit 1), its distances counted from there
 const wayAt = z => { if (CO.COURSE !== 'pangyo') return z.at; const v = (z.at + CO.INTRO) % LOOP; return v > LOOP - 200 ? 0 : v; };
 const renderRoute = () => { $('route').innerHTML = ZONES.map((z, i) => [wayAt(z), i, z]).sort((a, b) => a[0] - b[0]).map(([d, i, z]) => `<li id="z${i}"><b>${L(z.name)}</b>${(d / 1000).toFixed(1)}km</li>`).join(''); }; renderRoute();
@@ -395,7 +400,7 @@ function firstStep() {
     else if (AS.rig) { const g = ACT.person('office', 'walk'); g.position.set(x, gy, z); g.rotation.y = Math.PI; addDyn({ g, t: 'pwalk', why: 'pwalk', v: 1.3, x, off: u, face: Math.PI, path: 1 }); }
   }
 }
-function place(o, z, cols) { if (!o.userData.prom && PR.shut(o, dist - z) || early(dist - z, 700) && onPath(o, dist - z, cols || o.userData.cols)) return o; if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); if (CO.COURSE === 'pangyo') along(o); o.position.z = z; if (cols) o.userData.cols = cols; ROAD.keepOut(o, dist - z); scene.add(o); scenery.push(o); warm(o); return o; }
+function place(o, z, cols) { if (RM.shut(o, dist - z) || !o.userData.prom && PR.shut(o, dist - z) || early(dist - z, 700) && onPath(o, dist - z, cols || o.userData.cols)) return o; if (o.isLOD) { for (const l of o.levels) bake(l.object); o.userData.own = 1; } bake(o); if (CO.COURSE === 'pangyo') along(o); o.position.z = z; if (cols) o.userData.cols = cols; ROAD.keepOut(o, dist - z); scene.add(o); scenery.push(o); warm(o); return o; }
 // static colliders (local to the object): hx/hz half extents, h = height (jumpable if low), why = crash reason
 const COL = {
   tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .3, hz: .3, h: 99, why: 'pole' }],
@@ -524,7 +529,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페'); g.userData.lobby = { side: 1, d, name: '카페', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.push(...PZ.init({ mob: MOB, tex: { asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
-  PIECES.push(...PR.init({ mob: MOB }));   // the cafe street
+  PIECES.push(...PR.init({ mob: MOB }), ...RM.init({ mob: MOB }));   // the cafe street, the rooms of the free ride
   STREET.init(MOB);
   PIECES.sort((a, b) => a.d - b.d);
 }
@@ -533,6 +538,7 @@ function spawnPieces(back = 0) {
   for (let n = 0; n < 60; n++) {
     const p = PIECES[pieceK], abs = p.d + pieceLoop * LOOP;
     if (abs > dist - SP + 40) break;
+    if (p.room && !CO.roomsOn()) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } continue; }
     const o = p.make(); const g = o.g;
     if (abs + (g.userData.span || 0) + 30 >= dist - back) {
       if (!g.userData.baked) { const keep = new Set(g.userData.keep || []); bake(g, keep.size ? keep : null); g.userData.own = 1; if (g.userData.reuse) g.userData.baked = 1; }
@@ -569,7 +575,7 @@ for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r
 const realBusy = (side, d0, d1) => { for (let q = Math.floor(CO.wrap(d0) / 20), e = q + Math.ceil((d1 - d0) / 20); q <= e; q++) if (BUSY[side].has(q % Math.ceil(LOOP / 20))) return true; return false; };
 const hsh = i => ((i * 2654435761) >>> 0) / 4294967296;
 function makeReal(r, lp) {
-  if (ROAD.hits(r)) return;
+  if (ROAD.hits(r) || RM.near(r.d - r.half, r.d + r.half)) return;
   const b = r.b;
   const back = PR.back(r); if (back === null) return;
   const g = STREET.make(r, r.near < LOTX[r.side] + 24); g.position.x = r.x;
@@ -595,7 +601,7 @@ const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 166452
 // the scanned blades are olive, nearly straw in full sun: grass of a watered lawn in June is green, what goes to seed is paler. Flowers and broad leaves keep their own colours
 const verdure = (cell, v, t, b) => cell < 4 ? [v * (.4 + t * .12), v * .9, v * (.28 + b * .1)] : cell === 6 ? [v * (.62 + t * .12), v * .98, v * (.42 + b * .1)] : [v * (.92 + t * .16), v, v * (.8 + b * .2)];
 function floraAt(q) {
-  const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2);
+  const d0 = q * FQ, dw = CO.wrap(d0), qw = Math.floor(dw / FQ), k = kindAt(d0 + FQ / 2); if (RM.near(d0, d0 + FQ)) return;
   for (const s of [-1, 1]) {
     if (PR.near(d0 + FQ / 2, FQ / 2) || !CO.lotFree(s, d0, d0 + FQ) || !clearOfSets(d0 + FQ / 2, 20) || CO.blocked(s, d0) || CO.blocked(s, d0 + FQ) || k === 'stream' && s < 0 || s > 0 && VALLEY.inValley(dw + FQ / 2, FQ / 2)) continue;
     const r = lcg((qw * 2 + (s > 0 ? 1 : 0)) * 7919 + 101), F = ROAD.tidy(CITY.flora(), d0); r(); r();
@@ -694,14 +700,14 @@ const AD = { DT: .075, K: 40, CELL: .115, S: new Float32Array(41), V: new Float3
   R: new Uint8Array(41), C: new Float32Array(41 * 128), G: new Float32Array(41 * 128), NX: new Uint8Array(41 * 128), J: [] };
 const jumpY = t => t <= 0 || t >= .76 ? 0 : 7.6 * t - 10 * t * t;   // height above the ground t seconds after a jump
 function autoDrive(cx, hw, vLat, dt) {
-  const { DT, K, CELL, S, V, CX, HWK, GY, Y, U, R, C, G, NX, J } = AD; autoN++;
+  const { DT, K, CELL, S, V, CX, HWK, GY, Y, U, R, C, G, NX, J } = AD, rooms = !!CO.roomAt(dist); autoN++;
   // 1. the rider's own next 3 s: distance covered, speed (boost ending, slow sections), where the course centre and edges will be, height while in the air,
   //    and how many sideways cells per time step the scooter can really hold there (narrow sections steer slower, so does rain)
   const rq = RD.ramp, grav = rq ? rq.r.G : GRAV(), t0 = rq ? -rq.z / Math.max(3, speed) : 0, y0 = rq ? rq.r.h : P.y, v0 = rq ? rq.r.up : P.vy, fly = P.air || !!rq, landT = fly ? t0 + (v0 + Math.sqrt(v0 * v0 + 2 * grav * Math.max(0, y0))) / grav : 0;   // in the air, or about to be: up a ramp
   let v = speed, s = 0, W = hw;
   for (let k = 0; k <= K; k++) {
     const t = k * DT, d = dist + s;
-    S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = !fly ? 0 : t < t0 ? rq.y : Math.max(0, y0 + v0 * (t - t0) - grav / 2 * (t - t0) * (t - t0));
+    S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = !fly ? 0 : t < t0 ? rq.y : Math.max(0, y0 + v0 * (t - t0) - grav / 2 * (t - t0) * (t - t0) + (rooms ? P.gy - GY[k] : 0));
     W = Math.max(W, HWK[k]); R[k] = Math.max(1, Math.floor(clamp(2.2 + HWK[k] * .9, 3.6, 5.8) * (wet > .5 ? .7 : .85) * DT / CELL + .05));
     const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : .9)); s += v * DT;
   }
@@ -802,7 +808,7 @@ function autoDrive(cx, hw, vLat, dt) {
   }
   for (const o of scenery) {
     const cs = o.userData.cols, long = o.userData.tan && o.userData.span || 0; if (!cs || o.userData.ghost || o.position.z - long > 14 || o.position.z + long < -(S[K] + 12)) continue;   // long: the stepping stones reach that far to both sides of their middle
-    for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, 0, c.h, true, true);
+    for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, c.fl || 0, c.h, c.fl === undefined, c.fl === undefined);   // fl: it stands on a floor of its own, that high (js/rooms.js)
   }
   // 3. the cheapest sideways route, worked out from the far end back to now (moving sideways costs a little, more the later it is left)
   for (let i = 0; i < M; i++) G[K * M + i] = C[K * M + i];
@@ -861,7 +867,7 @@ function sunShades(look) {
   for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
 }
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
-const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d), greens: BR.greens,
+const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d), greens: BR.greens, room: RM.folk,
   clear(x, d, r) {
     const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
     if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1) && !PZ.inRound(x, at, r + .1);
@@ -876,7 +882,7 @@ const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   if (TW.active() || CR.busy) return null;
-  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170)) return null;   // no road there, or it ends just ahead
+  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170) || CO.roomAt(dist - z, 24)) return null;   // no road there, or it ends just ahead
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const calm = early(dist - z), bu = calm ? 9 : sim.rand() / .14, isBus = bu < 1, isTaxi = !isBus && !calm && sim.rand() < .25;
@@ -896,7 +902,7 @@ function spawnTraffic(ours, z = SP, lane) {
 }
 // the road ends at the station square and at the pond park: cars going there turn off to their right into the street across (js/plaza.js)
 function leaveRoad(o, dt) {
-  const g = o.g, on = o.t === 'oncoming', at = CO.S(PZ.TURN_S[on ? 1 : 0]), left = on ? CO.wrap(dist - g.position.z) - at : at - CO.wrap(dist - g.position.z);
+  const g = o.g, on = o.t === 'oncoming', w = CO.wrap(dist - g.position.z); let left = 1e9; for (const at of [CO.S(PZ.TURN_S[on ? 1 : 0]), ...RM.ends(on)]) { const l = on ? w - at : at - w; if (l > -30 && l < left) left = l; }   // or in front of a room, and behind it
   if (o.off === undefined) { const b = g.userData.blink; if (left < 60 && left > -8 && b && b[1]) b[1].visible = Math.floor(T * 3) % 2 === 0; if (left > 7 || left < -30) return; o.off = 0; o.v0 = 6; }
   o.off = Math.min(Math.PI / 2, o.off + dt * .95); const s = on ? -1 : 1;
   g.rotation.y = (on ? Math.PI : 0) - o.off; o.v = s * o.v0 * Math.cos(o.off); g.position.x += s * o.v0 * Math.sin(o.off) * dt; o.x = o.tx = g.position.x;
@@ -905,7 +911,7 @@ function leaveRoad(o, dt) {
 function spawnWalker(z) {
   if (!AS.rig) return;
   const s = sim.rand() < .5 ? 1 : -1, d = dist - z, k = kindAt(d);
-  if (CO.inPlaza(d, 30) || CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25) || early(d) && CO.riding(s, d)) return;
+  if (CO.inPlaza(d, 30) || CO.roomAt(d, 40) || CO.blocked(s, d) || CO.blocked(s, d - 25) || CO.blocked(s, d + 25) || early(d) && CO.riding(s, d)) return;
   if (CO.riding(s, d) && sim.rand() < .45) return;
   const x = walkBand(s), dir = sim.rand() < .5 ? 1 : -1;
   // now and then a delivery robot in the office streets instead; and some walkers take a dog out
@@ -952,7 +958,7 @@ let sz = SP;   // where the spawners put things: the far end, or nearer while a 
 const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return TW.active() ? TW.footing(x, dist - z) : CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
-  if (ringNear(dd)) return;
+  if (ringNear(dd) || CO.roomAt(dd, 14)) return;   // (a room has rows of its own: roomRows)
   if (s.bridge && sim.rand() < .6 || s.kind === 'curb' || s.cross || s.kind === 'door') return;
   if (s.indoor) return;   // the department store has its rows (hallRows)
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
@@ -983,6 +989,23 @@ function hallRows(dz) {
     for (let i = -1; i < 2; i++) addItem('coffee', X(r.clear), y + .9, z + i * 3);
   }
 }
+// what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
+let roomSeed = 1;
+function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) roomThing(d, k, off, o || {}); }
+function roomThing(d, k, off, o) {
+  const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
+  if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
+  if (ringNear(d)) return;
+  if (k === 'walk') { if (!AS.rig) return; const f = o.to || 1, jog = o.jog, g = ACT.person(jog ? 'jog' : o.who || 'any', o.stand ? 'idle' : jog ? 'run' : 'walk'), face = o.face ?? (f > 0 ? 0 : Math.PI); g.position.set(x, y, z); g.rotation.y = face; addDyn({ g, t: 'pwalk', why: jog ? 'jogger' : 'pwalk', v: o.stand ? 0 : -f * (jog ? 3 : 1.25), x, off, face, path: 1 }); return; }
+  if (k === 'pbike') { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(x, y, z); addDyn({ g, t: 'bike', why: 'pbike', v: -(o.v || 5), x, off, face: Math.PI, path: 1, warned: 0, wtxt: '골목 배달 오토바이!' }); return; }
+  if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(x, y, z); addDyn({ g, t: 'robot', v: -1, x, off, face: 0, path: 1 }); } return; }
+  if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ g, t: 'cone', v: 0, x }); return; }
+  if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
+  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(x, y, z); addDyn({ v: 0, x, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
+  if (k === 'car') { const g = ACT.car({}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
+  const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ g, t: k, v: 0, x });
+}
+const h01 = d => { const q = Math.sin(d * 12.9898) * 43758.5453; return q - Math.floor(q); };
 function spawnWaiting(z) {
   if (!AS.rig) return;
   for (let i = 0; i < 1 + Math.floor(sim.rand() * 3); i++) {
@@ -1020,8 +1043,8 @@ function clearSoon() { for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn
 const ringNear = d => atRing(d, [hand && !hand.judged ? hand.D : Infinity, ...(run ? run.hs.slice(run.next) : [])]);   // nothing that stands still, crosses or comes at the rider right at a ring
 function spawnObstacle() {
   if (TW.active() || CR.busy || early(dist - sz) || AC.busy(dist - sz)) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js); and none in a surprise's way
-  if (!CO.onRoad(dist - sz)) { spawnPathObstacle(dist - sz); return; }
-  const kd = kindAt(dist), k = kd === 'plaza' ? 'tech' : kd;   // riding on the square with the horizon already on 판교역로
+  if (!CO.onRoad(dist - sz) || CO.roomAt(dist - sz, 14)) { spawnPathObstacle(dist - sz); return; }
+  const kd = kindAt(dist), k = kd === 'plaza' || kd === 'room' ? 'tech' : kd;   // riding on the square with the horizon already on 판교역로
   const pool = {
     station: ['car', 'car', 'car', 'taxi', 'bus', 'cone', 'fence', 'ped', 'jersey'],
     tech: ['car', 'car', 'car', 'taxi', 'taxi', 'bus', 'bike', 'fence', 'ped', 'jersey', 'cone'],
@@ -1054,14 +1077,15 @@ function gateAt(z, a) {
 const bikeAt = (z, l) => { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(l, 0, z); return addDyn({ g, t: 'bike', v: -rnd(8, 12), x: l, warned: 0 }); };
 // a water deer beside the road, on the right (s 1) or the left. The modelled one looks to its left: mirrored when it comes from the left, so that it always looks at the rider
 function deerAt(z, s) { const g = ACT.gorani(); g.position.set(s > 0 ? 12 : -16, 0, z); g.rotation.y = s > 0 ? Math.PI : 0; if (g.userData.mirror && s < 0) g.scale.z = -1; return addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -s, go: 0, a: 0, off: rnd(-.25, .25) }); }
+const needBatt = () => batt < (run && !run.ev ? 40 : lowAt(RS.m)) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
 // returns true when a battery was due but there was no room for it here, so the caller tries again a little further on
 function spawnItems() {
   if (CR.busy || early(dist - sz, FR.SAFE)) return false;
   if (TW.active()) return TW.spawnItems();
-  const dd = dist - sz;
+  const dd = dist - sz; if (CO.roomAt(dd, 14)) return needBatt();
   // getting low with no battery on its way: the next pick-up is a battery, so a run never ends just because none happened to turn up
   // (lowAt: enough to get to it, up to where the ride is meant to end; js/orders.js)
-  const need = batt < (run && !run.ev ? 40 : lowAt(RS.m)) && !dyn.some(o => o.t === 'item' && o.kind === 'batt' && !o.got && o.g.position.z < 0);
+  const need = needBatt();
   if (!CO.onRoad(dd)) { // coffee trail following the course (on the bridge, through the mall, along the park path)
     const s = CO.segAt(dd), hw = CO.wasHw(dd); let o = pick([-hw * .5, 0, hw * .5]);
     if (s.kind === 'curb' || s.kind === 'door' || s.indoor) return need;   // (the hall's cups: hallRows)
@@ -1332,7 +1356,7 @@ function jump() {
   if (mode !== 'play' || P.fall || CT.held) return; if (!auto) tut.tap = true;
   if (RD.rail) { railOff(8.4); A.SFX.jump(); return; }
   if (RD.ramp && !P.walk) { leap(RD.ramp, clamp((RD.ramp.r.len + RD.ramp.z) / RD.ramp.r.len, 0, 1)); return; }   // on a ramp: off it here, the higher up the higher
-  if (!P.air) { P.vy = 7.6; P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); goal('jump'); }
+  if (!P.air) { P.vy = 7.6 + clamp(RD.gv || 0, -3, 6); P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); goal('jump'); }
   else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; RD.lip = 0; A.SFX.jump2(); }
   else trick('grab');
 }
@@ -1449,12 +1473,13 @@ function start(d0) {
   // a player's first one has a street of its own (js/firstride.js)
   if (tut.rides === 1 && !tut.served) tut.rides = 0;
   const free = d0 === CO.START && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0;
+  if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
   Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; banner = 0; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
-  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); hurry = 0; warnT = 0; } freePending = null;
+  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (free) { nextObs = nextItem = 20; if (first) { OR.next = d0 + FR.RING; firstStep(); } else { prefill(); clearSoon(); } }
   mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
@@ -1476,6 +1501,7 @@ const REASON = {
   cyclist: ['자전거와 충돌', '탄천 자전거길은 벨을 울리고 넉넉히 비켜 가세요.'], water: ['물에 빠짐', '징검다리 사이는 점프로 건너요.'],
   dog: ['산책하던 강아지', '목줄 맨 강아지 앞에서 급정거. 인도에서는 천천히.'], charger: ['전기차 충전기 충돌', '건물 앞 충전기는 피해서 달리세요.']
 };
+teach({ DIM, REASON, CAUSE: HK.CAUSE, solid: [STATIC_T, WSOLID, MEET] });
 let lastHit = null;
 const hitLog = [];   // dev only (#dev): each hit on a moving thing, {t, launched, fell}
 const spawnLog = location.hash === '#dev' ? [] : null;   // dev only: each moving thing as it is set out, [t, x*10, dist]
@@ -1738,14 +1764,24 @@ function setHand(D) {
 }
 // what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way. Water is no wall: one falls into it and comes out beyond
 const _bx = [];
+// is the rider on the street's own level, and can what stands there (c) be run into from where they are: a thing of a room has a floor of its own
+const street = () => Math.abs(P.gy - .16) < .5 || P.gy < .1, meets = (c, st) => c.fl === undefined ? st && P.y <= c.h : P.gy + P.y <= c.fl + c.h && P.gy + P.y + 1.6 >= c.fl;
 function boxesNear(dz = 0) {
   _bx.length = 0; const add = (x, z, hx, hz, v) => { if (z > -26 && z < 14) _bx.push({ x, z, hx, hz, v }); };
   for (const o of dyn) {
     const g = o.g, u = g.userData, D = DIM[o.t]; if (o.dead || o.hid) continue; if (o.r && (!RD.ramp || RD.ramp.o !== o)) { add(o.x, g.position.z + dz + o.r.len / 2, o.r.half, o.r.len / 2 - .4, 0); continue; }
     if (D && g.position.y < P.gy + P.y + 1.4) add(g.position.x, g.position.z + dz, u.len ? u.w / 2 : D[0], u.len ? u.len / 2 : D[1], o.v || 0);
   }
-  if (Math.abs(P.gy - .16) < .5 || P.gy < .1) for (const o of scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost && o.position.z > -40 && o.position.z < 30) for (const c of cs) if (P.y < c.h && c.why !== 'water') add(o.position.x + (c.x || 0), o.position.z + dz + (c.z || 0), c.hx, c.hz, 0); }
+  { const st = street(); for (const o of scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost && o.position.z > -40 && o.position.z < 30) for (const c of cs) if (meets(c, st) && c.why !== 'water') add(o.position.x + (c.x || 0), o.position.z + dz + (c.z || 0), c.hx, c.hz, 0); } }
   return _bx;
+}
+// In a room the rider's height is their own, not the way's: over an edge or a crest taken fast the ground falls away under them and they fly.
+// (Elsewhere P.y is measured from the way and goes up and down with it.) RD.gv: how fast the ground under them rises
+function roomFloor(was, dt) {
+  const v = (P.gy - was) / dt, up = RD.gv || 0; RD.gv = v;
+  if (P.walk || RD.rail || P.fall) return;
+  if (P.air) { P.y += was - P.gy; return; }
+  if (up - v > Math.max(1.2, 1.1 * GRAV() / Math.max(8, speed))) { const need = RM.leapAt(dist, speed, GRAV()); P.air = true; P.jumps = 0; P.vy = Math.max(Math.min(up, 9), need ?? -9); if (need !== null) { RD.leapt = 1; A.SFX.jump(); } P.y = was + P.vy * dt - P.gy; RD.air = 0; RD.big = 0; RD.lip = 0; }
 }
 // someone who has been bumped into steps out of the way, a stumble over about half a second: never thrown, never in one leap
 function stepAside(o) { if (o.step) return; const s = Math.sign(o.g.position.x - P.x) || 1; o.step = { t: 0, d: s * Math.max(.7, DIM[o.t][0] + .95 - Math.abs(o.g.position.x - P.x)) }; o.passed = 1; }
@@ -1939,7 +1975,7 @@ function stepIn(dt) {
   if (weatherNext <= 0 && !run) { weather = pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
   // steering within the course: carry the rider along the path's lateral shifts, clamp to its width
   const cx = CO.px(dist), hw = CO.phw(dist);
-  P.x += cx - P.cx; P.cx = cx; P.gy = CO.py(dist);
+  P.x += cx - P.cx; P.cx = cx; { const was = P.gy; P.gy = CO.py(dist); if (CO.roomAt(dist)) roomFloor(was, dt); else RD.gv = 0; }
   const sg = CO.segAt(dist); P.indoor = !!sg.indoor || (!!sg.mall && P.x < CO.MALL_FRONT - .3);
   let input = fell ? 0 : (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   // eased steering: input ramps in (a tap is a small nudge, holding builds up), releases quickly,
@@ -1958,7 +1994,7 @@ function stepIn(dt) {
   self ? autoTo(targetVx, dt) : steerTo(targetVx, dt);
   P.x += P.vx * dt;
   if (P.walk && sg.kind === 'road' && (P.x > 5.25 || P.x < -14.35)) P.gy = .16; // on foot up on the kerb
-  const wall = sg.bridge || sg.indoor;
+  const wall = sg.bridge || sg.indoor || sg.wall;
   let lo = cx - hw, hi = cx + hw;
   if (P.walk && ['road', 'walk', 'curb', 'cross'].includes(sg.kind) && !sg.deck) { lo = Math.min(lo, -19.4); hi = Math.max(hi, 10.2); if (sg.cafe) [lo, hi] = PR.foot(dist); }
   if (fell) P.x = clamp(P.x, Math.min(P.x + 9 * dt, lo), Math.max(P.x - 9 * dt, hi));
@@ -1974,8 +2010,9 @@ function stepIn(dt) {
   // vertical (P.y is the height above the course surface)
   if (P.air) RD.air += dt;
   if (!RD.rail) { P.vy -= GRAV() * dt; P.y += P.vy * dt; }
+  if (P.y > 0) { const top = RM.roofAt(dist); if (top !== undefined && P.y > top - 1.75) { P.y = Math.max(0, top - 1.75); if (P.vy > 0) P.vy = 0; } }
   rampStep(dt, dz);
-  if (P.y <= (RD.ramp ? RD.ramp.y : 0) && !RD.rail) { if (P.air) { landed(P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = RD.ramp ? RD.ramp.y : 0; P.vy = 0; P.air = false; P.jumps = 0; RD.lip = 0; }
+  if (P.y <= (RD.ramp ? RD.ramp.y : 0) && !RD.rail && !(P.air && P.vy > 0 && CO.roomAt(dist) && P.vy > (RD.gv || 0) && !RD.ramp)) { if (P.air) { if (RD.gv && !RD.ramp) P.vy -= RD.gv; landed(P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = RD.ramp ? RD.ramp.y : 0; P.vy = 0; P.air = false; P.jumps = 0; RD.lip = 0; }
   P.inv = Math.max(0, P.inv - dt);
   // ground scroll
   for (const s of scrollers) s.t.offset.y = dist * s.per % 1;   // by the metre: what stands still (js/roads.js) meets it
@@ -1993,12 +2030,12 @@ function stepIn(dt) {
   }
   // static colliders: trees, lamp posts, signal poles, benches, bollards
   // (still blinking after a fall, the next stretch of open water is water all the same)
-  const dry = P.inv <= 0; if ((dry || RD.prot > 0 && !P.fall && !P.walk) && (Math.abs(P.gy - .16) < .5 || P.gy < .1)) {
+  const dry = P.inv <= 0, st = street(); if ((dry || RD.prot > 0 && !P.fall && !P.walk) && (st || CO.roomsOn())) {
     for (const o of scenery) {
       const cs = o.userData.cols; if (!cs || o.userData.ghost || !o.userData.tan && Math.abs(o.position.z) > 9) continue;   // (the stepping stones are one long piece, its three channels up to 38 m from its middle: each is looked at for itself)
       for (const c of cs) {
         if (!dry && (c.why !== 'water' || c === RD.wet)) continue;
-        if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
+        if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || !meets(c, st)) continue;
         if ((P.shield || boost > 0) && c.why !== 'water') { if (!(boost > 0)) P.shield = false; P.inv = .8; A.SFX.block(); shake = .5; flash = .2; burst(P.x, P.gy + 1, -.4, 30, 2.5); pop(boost > 0 ? '부스트 돌파!' : '헬멧 방어!', '#ffd23f'); break; }
         if (P.walk) { speed = Math.min(speed, .3); P.inv = .3; break; }
         crash(c.why, { col: c, at: o }); return;
@@ -2007,7 +2044,7 @@ function stepIn(dt) {
   }
   // spawning
   if (first) firstStep();
-  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic) * (CO.inCafe(dist - SP) ? .55 : 1); } hallRows(dz);   // the cafe street has no cars: more on foot and on wheels there
+  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic) * (CO.inCafe(dist - SP) ? .55 : 1); } hallRows(dz); roomRows(dist - SP - dz, dist - SP);   // the cafe street has no cars: more on foot and on wheels there
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(2.4, 5); }   // the rest of the stream is drawn (ROAD.flow)
   // dynamic actors
@@ -2018,6 +2055,7 @@ function stepIn(dt) {
     const o = dyn[i], g = o.g;
     const prevZ = g.position.z;
     g.position.z += dz - o.v * dt;
+    if (o.mv && !o.dead) o.mv(o, -g.position.z, dt);
     if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d) + (o.hop ? o.hop(d) : 0); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
     if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
@@ -2025,9 +2063,9 @@ function stepIn(dt) {
       const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2));
       if (opts.length) { o.tx = pick(opts); o.lc = 1; o.blinkT = 0; if (!o.hid) A.tone(880, .05, 'square', .015); } else o.lc = 2;
     }
-    if (!o.dead && PR.isCar(o)) PR.turnOff(o, dist - g.position.z, -g.position.z, P.x);
+    if (!o.dead && !o.still && PR.isCar(o)) PR.turnOff(o, dist - g.position.z, -g.position.z, P.x);
     if (o.lane && !o.dead) PR.stroll(o, dist - g.position.z);
-    if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus' || o.t === 'oncoming') && !o.dead && CO.COURSE === 'pangyo') leaveRoad(o, dt);
+    if ((o.t === 'car' || o.t === 'taxi' || o.t === 'bus' || o.t === 'oncoming') && !o.dead && !o.still && CO.COURSE === 'pangyo') leaveRoad(o, dt);
     if (o.lc === 1 && !o.off) {
       o.blinkT += dt; const on = Math.floor(o.blinkT * 3) % 2 === 0;
       for (const b of g.userData.blink) b.visible = false; const bi = o.tx > o.x ? 1 : 0; if (g.userData.blink[bi]) g.userData.blink[bi].visible = on;
@@ -2170,6 +2208,9 @@ function addReflections(g) {
   if (u.tailF) for (const f of u.tailF) add(f, M_REFL.r);
 }
 let envTex = null, weatherK = { rain: 0, cloud: .15 }, indoorK = 0, probeT = 0;
+// the light of the rooms (js/rooms.js mood): dimK how much of the day is shut out where the rider is, eyeK how far their eyes have got used to it. The eyes come
+// after: dark at first on the way in, and out again into a day that is all white for a moment
+let dimK = 0, eyeK = 0, MOOD = null;
 const _c3 = new THREE.Color(), AMBK = .5, RAYK = .45;   // AMBK: mean sky radiance as a share of the horizon colour
 // the store's ceiling lights. They are never hidden, only dimmed to nothing outdoors: three.js builds every material's shader for a
 // given number of lights, so showing a light when the store came into view rebuilt the shader of everything on screen at once (a
@@ -2223,16 +2264,28 @@ function updateLook(dt, rdt) {
   { const hz = GFX.HAZE, k = clamp(sunDir.y * 5 + .35, 0, 1) * (1 - cl * .85) * (1 - nightK);
     hz.sun[0] = sunDir.x; hz.sun[1] = sunDir.y; hz.sun[2] = sunDir.z; hz.sun[3] = k;
     tmpC2.setHex(ds.sunCol).multiplyScalar(lerp(.42, .12, clamp(ds.el / 40, 0, 1))); hz.glow[0] = tmpC2.r; hz.glow[1] = tmpC2.g; hz.glow[2] = tmpC2.b; }
-  indoorK += ((P.indoor ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
+  indoorK += ((P.indoor && !CO.roomAt(dist) ? 1 : 0) - indoorK) * Math.min(1, rdt * 3);
   if (indoorK > .01) { scene.fog.color.lerp(tmpC2.set(0x6f665c), indoorK); scene.fog.near = lerp(scene.fog.near, 140, indoorK); scene.fog.far = lerp(scene.fog.far, 900, indoorK); }
+  const md = CO.roomsOn() && !AIR.k ? RM.moodAt(dist + 3) : null; if (md) MOOD = md; dimK = md ? lerp(dimK, md.k, Math.min(1, rdt * 14)) : Math.max(0, dimK - rdt * 7); eyeK += ((md ? md.k : 0) - eyeK) * Math.min(1, rdt * (md && md.k > eyeK ? 2.6 : 1.9));
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  if (dimK > .004 || eyeK > .004) {
+    const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity *= lerp(1, m.hemi ?? .3, dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
+    hemi.color.lerp(tmpC2.set(m.tint ?? 0xdfe6ea), dimK * .7); R.toneMappingExposure *= lerp(1, m.expo ?? 2, eyeK);
+    // what is outside is seen as a glare at the way out (m.out: metres to it); where that is out of sight the far end lies in the dark
+    if (m.out !== undefined) { scene.fog.color.lerp(tmpC2.set(m.glare ?? 0xfff4de).multiplyScalar(lerp(.12, 1.1, day)), dimK); scene.fog.near = lerp(scene.fog.near, Math.max(3, m.out), dimK); scene.fog.far = lerp(scene.fog.far, Math.max(3, m.out) + (m.reach ?? 60), dimK); }
+    else { scene.fog.color.lerp(tmpC2.set(m.fog ?? 0x14171a), dimK); scene.fog.near = lerp(scene.fog.near, m.near ?? 30, dimK); scene.fog.far = lerp(scene.fog.far, m.far ?? 170, dimK); }
+  }
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
   // two lamps that light what is near the rider: the ceiling's indoors, after dark the two street lamps they are passing, so the light comes over them and goes
-  if (indoorK > .02) for (const [i, l] of inLights.entries()) { l.color.setHex(0xfff0dc); l.distance = 60; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
+  if (dimK > .02 && MOOD.lamp) {   // the ceiling's lamps, every gap metres: the next one, and the one before or after it, whichever is nearer
+    const L = MOOD.lamp, G = L.gap || 12, q = dist / G, b = Math.floor(q), f = q - b;
+    inLights.forEach((l, i) => { const n = i ? f < .5 ? b : b + 2 : b + 1, w = i ? Math.abs(1 - 2 * f) : 1; l.color.set(L.col ?? 0xeaf2ff); l.distance = L.far || 26; l.intensity = dimK * w * (L.k || 14); l.position.set(CO.px(n * G) + (L.x || 0), CO.py(n * G) + (L.y || 2.7), dist - n * G + viewZ); });
+  }
+  else if (indoorK > .02) for (const [i, l] of inLights.entries()) { l.color.setHex(0xfff0dc); l.distance = 60; l.intensity = indoorK * 26; l.position.set(CO.px(dist + 6 + i * 24), 10, -6 - i * 24); }
   else {
     let n = 0; const Q = _near; Q[0].z = Q[1].z = 99;
     if (lampOn > .02 && !AIR.k) for (const o of scenery) { const L = lightsOf(o); for (const l of L) { const z = o.position.z + viewZ + l[2]; if (Math.abs(z) > 34 || Math.abs(z) >= Math.abs(Q[1].z)) continue; const q = Q[1]; q.x = o.position.x + l[0]; q.y = o.position.y + l[1]; q.z = z; q.k = l[1] > 6 ? 46 : 13; if (Math.abs(q.z) < Math.abs(Q[0].z)) { Q[1] = Q[0]; Q[0] = q; } } }
@@ -2283,7 +2336,7 @@ function updateLook(dt, rdt) {
   // the photographed sky, once its pictures are here: the drawn clouds stay for fog only
   const photo = SKYP.update(ds.el, sp ? ds.az < 180 : ds.t < .4 || ds.t > .85, cl, nightK, fogCol, (1 - .22 * smooth(clamp((22 - ds.el) / 10, 0, 1)) * (1 - nightK)) / R.toneMappingExposure ** .6, sp && sp.pic);   // a low sun's sky held back a little: the street under it is what counts
   // the hills on the horizon, the two cloud layers and the preset's moon (js/skyfx.js); the classic ride's clouds follow its weather
-  if (CITYSKY) CITYSKY.update({ d: dist + viewZ, head: bends() ? bends().heading(dist + viewZ) : undefined, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, eye: AIR.t < 0 ? cam : null, beside: innerWidth > 700, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
+  if (CITYSKY) CITYSKY.update({ deep: RM.deep(dist), d: dist + viewZ, head: bends() ? bends().heading(dist + viewZ) : undefined, sky: AIR.k, high: AIR.high !== false, night: lampOn, fogFar: scene.fog.far, dt: rdt, marks: AIR.t < 0 ? 1 : clamp(1 - AIR.t / 1.6, 0, 1), show: !TW.active() && indoorK < .9, cam: cam.position, eye: AIR.t < 0 ? cam : null, beside: innerWidth > 700, sunCol: AIR.k ? tmpC2.copy(sun.color).lerp(_c3.set(0xffffff), .5) : null });
   SKYFX.update(cam, dist, bends() ? bends().heading(dist) * 57.2958 : SKY.headingAt(dist, CO.COURSE), sunDir, { fog: fogCol, sunCol: ds.sunCol, el: ds.el, nightK, cl, low: photo || !SKYP.failed ? 0 : sp ? sp.low : lerp(.22, .9, cl), high: photo || !SKYP.failed ? 0 : sp ? sp.high : .3 * (1 - cl), fogFar: scene.fog.far, moon: sp ? ds.moon : null, dt: rdt });
   // thunder in heavy rain
   if (rainAmt > .8 && mode === 'play') { thunderT -= rdt; if (thunderT <= 0) { thunderT = fxRnd(9, 20); flash = .3; A.SFX.thunder(); } }
@@ -2303,7 +2356,7 @@ function updateParticles(dt) {
   }
   speedLines.instanceMatrix.needsUpdate = true; speedLines.visible = sl > .01;
   // rain: streaks fall and slant toward the camera with speed
-  rain.visible = rainAmt > .02 && indoorK < .9; rain.material.opacity = rainAmt * .75 * (1 - indoorK);
+  const inK = Math.max(indoorK, MOOD && MOOD.dry !== 0 ? dimK : 0); rain.visible = rainAmt > .02 && inK < .9; rain.material.opacity = rainAmt * .75 * (1 - inK);
   if (rain.visible) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(speed * .6, 16), 0, 0));
     const s = new THREE.Vector3(1, 1 + speed * .02, 1);
@@ -2504,14 +2557,14 @@ function updateCamera(dt, rdt) {
   const sp = clamp((speed - 17) / 27, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 5 + .3) : 0, tall = cam.aspect < 1;
   // the lens opens with the pace and shuts again slowly: at a stroll the street is near and heavy, flat out it flies apart
   const sw = clamp((speed - 17) / 35, 0, 1);   // the lens goes on opening long after the camera has settled
-  let fovT = (tall ? lerp(76, 97, sw) : lerp(60, 78, sw)) + bo * 9 + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
+  const CV = window.__cv || [76, 97, 2.1, 3.6, 9]; let fovT = (tall ? lerp(CV[0], CV[1], sw) : lerp(60, 78, sw)) + bo * CV[4] + (FEEL.go * FEEL.go * 9 - camPunch * 6 - FEEL.dan * 4) * CALM;
   // lateral spring: camera trails the rider when steering so the rider swings across the frame
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
   airK += ((P.air && !RD.rail && (RD.big || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
-  const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
+  const CAM_H = CV[2], CAM_B = CV[3], back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5;
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
   camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
@@ -2555,6 +2608,7 @@ function updateCamera(dt, rdt) {
   const snap = mode === 'play' && camIntro < CAM_IN;
   camPos.x += (want.x - camPos.x) * (snap ? 1 : k(9)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.fall ? 16 : P.air ? 7 : 11)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
   if (mode === 'play' && !snap) camPos.x = camAside(camPos.x, camPos.y, camPos.z + viewZ);
+  if (mode === 'play' && CO.roomsOn()) { const top = RM.roofAt(dist - camPos.z); if (top !== undefined) camPos.y = Math.min(camPos.y, CO.py(dist - camPos.z) + top - .35); }
   // handheld drift + road vibration + impact shake
   const play = mode === 'play';
   const vib = (play && !P.air ? .0025 + speed * .00017 + sp * sp * .009 + bo * .008 : 0) * CALM, sh = shake * shake * .3, dr = play ? .03 + sp * .03 : .02;   // close to the road a little goes a long way
@@ -2950,7 +3004,7 @@ const n0G = scene.children.length; buildGround(); ROAD.init({ scene, from: n0G, 
 CO.initCourse({ pavers: blocks });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
-LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d) || AC.busy(d) || early(d, FR.SAFE)),
+LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d) || AC.busy(d) || early(d, FR.SAFE) || CO.roomAt(d, 62)), more: () => RM.rails(dist),
   mat: { steel: new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: .52, metalness: .55, envMapIntensity: .7 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
@@ -3007,6 +3061,7 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   goal, WR, openLooks, LES, AC, HALL, get actLog() { return AC.log; }, get sideWord() { return sideWord; }, get warning() { return warnT > 0 ? { t: warnTxt, s: warnS } : null; }, spawnTraffic, bikeAt, deerAt,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
+  get lastHit() { return lastHit; }, get mood() { return [dimK, eyeK, MOOD]; }, RM, get speed() { return speed; }, get dist() { return dist; }, get coffee() { return coffee; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
   // run the game logic for a while without drawing; returns how it ended, with the last second of the rider's track and what was around
   sim(sec, dt = 1 / 60) {

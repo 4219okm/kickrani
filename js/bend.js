@@ -5,8 +5,8 @@
    Near the rider nothing moves: at z = 0 the drawing and the course are the same.
    Pure part first (tests/unit/bend.test.mjs), then the hook into three.js. */
 export const REACH = 340;   // the horizon of the street; beyond it the way runs straight on
-export const CELL = 8, BACK = 40, NODES = (REACH + 20 + BACK) / CELL;
-const STEP = 5, TAU = Math.PI * 2, ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+export const CELL = 4, BACK = 40, NODES = (REACH + 20 + BACK) / CELL;
+const STEP = 2, TAU = Math.PI * 2, ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 // a corner: the heading goes from 0 to 1 over the stretch, its curvature growing over the first quarter, steady, and dying away over the last
 const EASE = .28, corner = t => { t = Math.max(0, Math.min(1, t)); const e = EASE, A = 1 - e, f = u => e * (u * u * u - u * u * u * u / 2); return (t < e ? f(t / e) : t > 1 - e ? A - f((1 - t) / e) : e / 2 + t - e) / A; };
 // parts: [d0, d1, lateral, vertical]: where the way may sway and how strongly (1: the full swing); loop: the length of a lap

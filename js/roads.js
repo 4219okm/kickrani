@@ -15,6 +15,10 @@ import * as CO from './course.js';
 import { layout } from './lines.js';
 import { JUNCTIONS, HS, R, GAP, junctionAt } from './junctions.js';
 export { JUNCTIONS };
+import { ROOMS } from './roomplan.js';
+const crossings = () => CO.roomsOn() ? JUNCTIONS.filter(j => !CO.roomAt(j.d)) : JUNCTIONS;
+// where the ground is open for the rooms of the free ride, as [near, far] z
+function roomHoles(dist, back, ahead) { const out = [], lap = CO.LOOP; if (CO.roomsOn()) for (let k = Math.floor((dist - back) / lap); k <= Math.floor((dist + ahead) / lap); k++) for (const r of ROOMS) { const a = r.d0 + k * lap, b = r.d1 + k * lap; if (b > dist - back && a < dist + ahead) out.push([dist - a, dist - b]); } return out; }
 
 const XR = 4.48, XL = -13.48, BACK = { '1': 6.32, '-1': 6.52 }, LAWN = { '1': 65.5, '-1': 46.5 };   // the kerbs' faces; how deep the pavements are, how far the lawns go (from the kerb)
 const PAVE = 2.4, ASPH = 6, PHASE = 40;   // metres a tile of paving and of asphalt covers; a texture's v is (D + PHASE) / tile everywhere, so what stands still meets what scrolls
@@ -115,6 +119,7 @@ class Geo {
 /* ---------- the long planes: rows of vertices, and holes ---------- */
 const NEAR = 40, FAR = -860, BASE = (() => { const a = []; for (let z = NEAR; z > -360; z -= 8) a.push(z); for (let z = -360; z > FAR; z -= 50) a.push(z); a.push(FAR); return a; })(), MAXR = BASE.length + 14;
 const V = z => .5 - (z + 410) / 900;   // the planes' v (main.js groundPlane)
+let WHOLE = null, holed = false;
 const RUN = [];                        // {g, prof}: a profile across the way ([x, y, u] points) carried along the rows
 function runGeo(prof) {
   const n = prof.length - 1, g = new THREE.BufferGeometry(), N = MAXR * n * 4, p = new Float32Array(N * 3), no = new Float32Array(N * 3), t = new Float32Array(N * 2), ix = [];
@@ -146,7 +151,7 @@ export function init(o) {
   M.paint = new THREE.MeshStandardMaterial({ map: worn(), vertexColors: true, transparent: true, roughness: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   M.lamp = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   // the ground's planes: the road whole, all else with holes
-  const whole = runGeo(PLANE), cut = runGeo(PLANE), kerb = runGeo(KERB); setRows(whole, []); RUN.push(cut, kerb);
+  const whole = runGeo(PLANE), cut = runGeo(PLANE), kerb = runGeo(KERB); setRows(whole, []); WHOLE = whole; RUN.push(cut, kerb);
   for (const m of scene.children.slice(o.from)) {
     if (!m.isMesh) continue; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, w = b.max.x - b.min.x, x = m.position.x; m.geometry.dispose(); m.position.z = 0;
     if (w < .3) { m.geometry = kerb; m.material = M.kerbRun; m.position.set(x > 0 ? XR : XL, 0, 0); m.scale.x = x > 0 ? 1 : -1; }   // the kerb: its face to the road
@@ -161,8 +166,8 @@ export function init(o) {
 /* ---------- every frame ---------- */
 export function frame(dist) {
   if (!O || !on()) return;
-  const lap = CO.LOOP, gaps = [];
-  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 880) / lap); k++) for (const j of JUNCTIONS) { const z = dist - j.d - k * lap; if (z > FAR - GAP && z < NEAR + GAP) gaps.push([z + GAP - .03, z - GAP + .03]); }   // (3 cm over the piece's edge: no light through the joint)
+  const lap = CO.LOOP, holes = roomHoles(dist, 60, 880), gaps = [...holes]; if (holes.length || holed) { setRows(WHOLE, holes.sort((a, b) => b[0] - a[0])); holed = holes.length > 0; }   // no road where a room is
+  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 880) / lap); k++) for (const j of crossings()) { const z = dist - j.d - k * lap; if (z > FAR - GAP && z < NEAR + GAP) gaps.push([z + GAP - .03, z - GAP + .03]); }   // (3 cm over the piece's edge: no light through the joint)
   gaps.sort((a, b) => b[0] - a[0]); for (const g of RUN) setRows(g, gaps);
   M.kerbRun.map.offset.y = dist * .5 % 1;
   // what stands still wears the same wet look as what scrolls
@@ -450,11 +455,11 @@ export function step(dist, dyn, place) {
     if (b & 16) add('guide', 7.15, TOP + .006, d); if (b & 32) add('guide', -17.5, TOP + .006, d); if (b & 64) add('cab', 10.3, 0, d);
   }
   const lap = CO.LOOP; for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) JUNCTIONS.forEach((j, i) => {
-    const d = j.d + k * lap, a = d - dist; if (a < -50 || a > 330) return;
+    const d = j.d + k * lap, a = d - dist; if (a < -50 || a > 330 || CO.roomAt(j.d)) return;
     for (const [x, z, t] of MASTS) add(P.mast && a < (O.mob ? 75 : 130) ? 'mast' : 'mastF', x, TOP, d - z, t);
     for (const [c, x, z, t] of j.cars || (j.cars = carsAt(j, i))) { if (a > 150 && Math.abs(x) > 34 || x < 0 && z > 0 && OUT.has(j.d)) continue; add('under', x, .025, d - z, t, 1, CARS[c].len + .35); add((a < (O.mob ? 60 : 90) && Math.abs(x) < 45 ? 'carN' : 'carF') + c, x, 0, d - z, t); }
   });
-  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) for (const l of PARKED) { const a = l.d + k * lap - dist; if (a > -40 && a < (O.mob ? 150 : 210)) if (CARS.length) for (const [q, x, d, t] of l.cars) { const c = q % CARS.length; const e = d + k * lap; add('under', x, .1, e, t, 1, CARS[c].len + .35); if (Math.hypot(x, e - dist) > (O.mob ? 44 : 120)) lotCar(x, e, t, CARS[c].len, d * 3 + x); else add('carF' + c, x, .09, e, t); } }
+  for (let k = Math.floor((dist - 60) / lap); k <= Math.floor((dist + 420) / lap); k++) for (const l of PARKED) { const a = l.d + k * lap - dist; if (!CO.roomAt(l.d, 12) && a > -40 && a < (O.mob ? 150 : 210)) if (CARS.length) for (const [q, x, d, t] of l.cars) { const c = q % CARS.length; const e = d + k * lap; add('under', x, .1, e, t, 1, CARS[c].len + .35); if (Math.hypot(x, e - dist) > (O.mob ? 44 : 120)) lotCar(x, e, t, CARS[c].len, d * 3 + x); else add('carF' + c, x, .09, e, t); } }
   for (const k in P) { const p = P[k]; p.m.count = p.n; p.m.visible = p.n > 0; if (p.n) { p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
 }
 
@@ -478,7 +483,10 @@ function flowBuild() {
 }
 const fput = (p, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { if (p.n >= p.m.instanceMatrix.count) return; p.m.setMatrixAt(p.n++, im.compose(iv.set(x, y, z), iq.setFromAxisAngle(Y1, ry), it.set(sx, sy, sz))); };
 // how far along its stretch a place is, and the stretch's length (null between stretches)
-function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of STRETCH) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
+// (where a room stands the stream turns off before it, and comes out of the street behind it)
+let ROOMED = null;
+const stretches = () => { if (!CO.roomsOn()) return STRETCH; if (!ROOMED) { ROOMED = STRETCH; for (const q of ROOMS) ROOMED = ROOMED.flatMap(([a, b]) => q.d1 <= a || q.d0 >= b ? [[a, b]] : [[a, q.d0 + 6], [q.d1 - 6, b]].filter(([x, y]) => y - x > 60)); } return ROOMED; };
+function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of stretches()) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
 export function flow(dist, dt, busy, shade) {
   if (!O || !on()) { if (FP) for (const p of [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]) { p.n = p.m.count = 0; p.m.visible = false; } return; }   // off the loop (the river zone): the last picture's cars must not ride along on the lawn
   if (!built || !SHAPES.length) return; if (!FP) flowBuild(); ft += dt; const list = [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]; for (const p of list) p.n = 0;
