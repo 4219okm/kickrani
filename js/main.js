@@ -283,7 +283,7 @@ function buildGround() {
 }
 
 /* ================= world streaming ================= */
-let scenery = [], far = [], dyn = [], SKYFX = null;
+let scenery = [], dyn = [], SKYFX = null;
 const SP = -340; // spawn distance
 // bake: merge all static meshes of a scenery group by material (+shadow flags) -> a handful of draw calls per object
 const _bm = new THREE.Matrix4(), _bi = new THREE.Matrix4();
@@ -650,7 +650,6 @@ function seedWorld() {
     place(ROAD.sign('판교역', '분당', '서울', 57), -95, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]);
   }
   decoNext = 230;
-  for (const f of far) { scene.remove(f); f.geometry.dispose(); } far = [];   // each tower has its own box (its material is shared)
   for (let z = -900; z < 0; z += rnd(25, 60));   // towers stood here once (now js/skycity.js): the dice are still thrown, so the traffic of every seed, which the medals were set by, stays what it was
   for (let i = 0; i < 6; i++) { spawnTraffic(true, -i * 45 - (CO.wrap(dist) < 60 ? 90 : 30)); }
   for (let i = 0; i < 16; i++) spawnWalker(-i * 18 - 6);
@@ -1861,7 +1860,6 @@ function stepIn(dt) {
   GFX.GROUND.scroll.value = (GFX.GROUND.scroll.value + dz) % 96;
   for (const o of scenery) o.position.z += dz;
   for (let i = scenery.length - 1; i >= 0; i--) if (scenery[i].position.z - (scenery[i].userData.span || 0) > 60) { dispose(scenery[i]); scenery.splice(i, 1); }
-  for (const f of far) { f.position.z += dz * .3; if (f.position.z > 80) f.position.z -= 980; }
   fillScenery(dz);
   for (const o of scenery) if (o.userData.tick) o.userData.tick(dist);
   // on foot, street furniture and standing obstacles are solid: slide around the side, stop at the front
@@ -2493,12 +2491,12 @@ function chainHud(sm) {
   if (mode !== 'play') return; const [x, y] = wordsAt();
   if (MV.n !== chN) { if (MV.n > chN) chP = 1; chN = MV.n; } chP = Math.max(0, chP - 1 / 60 * 5); chS += (MV.pot - chS) * .25; if (!MV.n) chS = 0;
   hx.save();
-  if (MV.n > 0) {   // the multiplier and, beside it, the points it will multiply; under them the time left to go on
-    const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 5 ? '#ffd23f' : MV.n >= 3 ? '#c8f25a' : '#fff', s0 = sm ? 34 : 46, s = s0 * (1 + chP * .25), pts = Math.round(chS).toLocaleString();
-    hx.font = `900 ${sm ? 17 : 21}px "Noto Sans KR",sans-serif`; const wp = hx.measureText(pts).width; hx.font = `400 ${s0}px ${BHS}`; const wn = hx.measureText(`×${MV.n}`).width, w = Math.max(sm ? 104 : 150, wn + 9 + wp), x0 = x - (wn + 9 + wp) / 2;
-    otx(`×${MV.n}`, x0 + wn / 2, y, s, hot, 'center', 400, BHS); otx(pts, x0 + wn + 9, y, sm ? 17 : 21, '#fff');
+  if (MV.n > 1 || MV.pot > 0) {   // the multiplier and, beside it, the points it will multiply; under them the time left to go on. Carried on from a delivery: no points yet
+    const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 5 ? '#ffd23f' : MV.n >= 3 ? '#c8f25a' : '#fff', s0 = sm ? 34 : 46, s = s0 * (1 + chP * .25), pts = MV.pot > 0 ? Math.round(chS).toLocaleString() : '', gap = pts ? 9 : 0;
+    hx.font = `900 ${sm ? 17 : 21}px "Noto Sans KR",sans-serif`; const wp = hx.measureText(pts).width; hx.font = `400 ${s0}px ${BHS}`; const wn = hx.measureText(`×${MV.n}`).width, w = Math.max(sm ? 104 : 150, wn + gap + wp), x0 = x - (wn + gap + wp) / 2;
+    otx(`×${MV.n}`, x0 + wn / 2, y, s, hot, 'center', 400, BHS); if (pts) otx(pts, x0 + wn + 9, y, sm ? 17 : 21, '#fff');
     hx.fillStyle = OUTL; rr(x - w / 2 - 1.5, y + 8.5, w + 3, 8, 4); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + 10, Math.max(5, w * (P.air ? 1 : u)), 5, 2.5); hx.fill();
-    wordB = [x - w / 2, x + w / 2, y + 16]; hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + 9 + wp, y0: y - s * .78, y1: y + 16, y });
+    wordB = [x - w / 2, x + w / 2, y + 16]; hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + gap + wp, y0: y - s * .78, y1: y + 16, y });
   } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(`+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 12, sm ? 30 : 40, '#c8f25a', 'center', 400, BHS); hx.globalAlpha = 1; }
   if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = x, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); }
   hx.restore();
@@ -2766,11 +2764,11 @@ CO.initCourse({ pavers: blocks });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
 LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d)),
-  mat: { steel: new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .32, metalness: .85 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
+  mat: { steel: new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: .52, metalness: .55, envMapIntensity: .7 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
   pangyoGround: v => { for (const o of pgGround) o.visible = v; },
-  get dist() { return dist; }, get viewDist() { return dist + viewZ; }, get dyn() { return dyn; }, get far() { return far; }, mob: MOB,
+  get dist() { return dist; }, get viewDist() { return dist + viewZ; }, get dyn() { return dyn; }, mob: MOB,
   get gauge() { return gauge; }, set gauge(v) { gauge = v; }, bonus: t => { if (run) run.bonus += t; }, photo: () => { if (run) MS.photo(run); }, flash: v => { flash = Math.max(flash, v); } });
 scene.add(CITY.batchLayer);   // the street's trees and lights, drawn in batches (CITY.drawBatched)
 setQ(QG.level);
@@ -2816,7 +2814,7 @@ Promise.all(loads).then(async () => {
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, popSide, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); seeded = true; },
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
-  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get far() { return far; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
+  loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, retryMission, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
   goal, WR, openLooks, LES,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },

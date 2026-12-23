@@ -129,7 +129,6 @@ export function seed() {
   CUR.conf = false; CUR.deer = 0; CUR.cup = 0; CUR.pel = 0;
   pieces(); for (let i = 0; i < 9; i++) { const z = -i * 30 - 12; spawnFolk(z); }
   for (let z = -900; z < 0; z += rnd(22, 48)) { rnd(0, 1); rnd(0, 1); }   // (the dice the far blocks used to take: a mission's people come as they always did)
-  const far = X.far; for (const f of far) { X.scene.remove(f); f.geometry.dispose(); } far.length = 0;
 }
 // everything that comes into range ahead (SP m), as the rider rides on
 function pieces() {
