@@ -36,7 +36,7 @@ import { L, LANG, setLang, applyDom } from './i18n.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, PICK, drain, low as lowAt, fallCost, grade } from './orders.js';
+import { Orders, PICK, drain, low as lowAt, fallCost, grade, inWay } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, LAP_PTS, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -1505,11 +1505,11 @@ function retryMission() {
   retryBusy = true; startMission(runId); camIntro = CAM_IN;   // a retry skips the opening swoop
 }
 // on the free ride a crash is a fall as on a mission, paid for in battery
-const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - RS.fell });
+const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - RS.fell, was: RS.cost });
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)); };
-const RG = createRings({ CO, scene, DIM, warm, get dist() { return dist; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
+const RG = createRings({ CO, scene, DIM, warm, spotFree, get dist() { return dist; }, get dyn() { return dyn; }, get scenery() { return scenery; } });
 // a customer ahead of an order: at distance D in a place that is clear; sometimes two rings, a safe one at the kerb and one beside a moving car
 function nextHand() {
   if (OR.pair && dist > OR.next - 330) {
@@ -1518,11 +1518,11 @@ function nextHand() {
   }
   const D = OR.plan(dist, 320, D => orderOk(D) && RG.free(D).length > 0); return D === null ? null : RG.put(D, OR.place(RG.free(D)));
 }
-// cars that would stand in the ring's lane just when the rider gets there move over in time, blinking
-function clearLane(h) {
+// cars that would stand in the ring's lane just when the rider gets there move over in time, blinking; one with no room beside it drives on faster
+function clearLane(h, dt) {
   if (h.judged || !CO.onRoad(h.D)) return;
   for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz;
-    if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } } }
+    if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } else if (o.v > 0 && inWay({ d: oD, D: h.D, gap: h.D - dist, v: speed, cv: o.v })) o.v = Math.min(17, o.v + 4 * dt); } }
 }
 // handed over: the battery, the chain banked, a push (kind: 'safe' or 'car' where there were two rings)
 function deliver(gr, x, D, kind) {
@@ -1538,7 +1538,7 @@ function orderStep(dt) {
   if (hand && !hand.free) return;   // a mission's own rings: missionStep
   if (!hand) { if (run && !(run.ev && !run.hs.length) || RIDE.phase === 'notice') return; hand = nextHand(); if (!hand) return; hand.free = true; }   // an event with no customers has the ride's
   const z = dist - hand.D, c = hand.car; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
-  clearLane(hand); let miss = false;
+  clearLane(hand, dt); let miss = false;
   if (c && !c.judged) { RG.follow(c); c.ring.userData.pulse(T); if (c.gone || z > 200) { c.judged = true; miss = hand.judged; } else if (c.z >= 0) { c.judged = true; const gr = grade(P.x - c.x, 'car'); if (gr !== 'MISS') { hand.judged = true; deliver(gr, c.x, Math.max(dist, hand.D), 'car'); } else miss = hand.judged; } }
   if (!hand.judged && z >= 0) { hand.judged = true; const gr = grade(P.x - hand.x, hand.kind); if (gr !== 'MISS') { if (c) c.judged = true; deliver(gr, hand.x, hand.D, hand.kind); } else miss = !c || c.judged; }
   if (miss) { deliver('MISS', 0, Math.max(dist - 60, hand.D)); A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); }
@@ -1554,7 +1554,7 @@ function setHand(D) {
 function doFall() {
   // where it happened: the rider is not taken back to the middle of the path. They are thrown back just clear of what they hit
   // and stop there, get up (P.down) and ride on from a standstill: what stands in the way still has to be steered around
-  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { batt = Math.max(1, batt - cost); pulse.batt = 1; RS.falls++; RS.fell = T; }   // before anything else: what it costs
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { batt = Math.max(1, batt - cost); pulse.batt = 1; RS.falls++; RS.fell = T; RS.cost = cost; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell();
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   let k = 0;   // how far back to be clear of it, and a little more
@@ -1670,7 +1670,7 @@ function missionStep(dt) {
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + 400) setHand(run.hs[run.next]);
   if (hand && !hand.free) {
-    if (!run.def.bay && !run.def.shuttle) clearLane(hand);
+    if (!run.def.bay && !run.def.shuttle) clearLane(hand, dt);
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {
