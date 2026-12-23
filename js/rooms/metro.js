@@ -10,7 +10,7 @@ const { G, W, HC, hex, mul } = KIT, R = ROOMS.find(r => r.id === 'metro'), len =
 const DOWN = [12, 29.6], IN = 8, LID = 27, UP = [252, 274.5], OUT = 295, SHED = 3.5, HIGH = 5.2;   // the stairs, where the glass roof begins, where the hall's ceiling begins; the ramp up, the end of its roof; how high those roofs are
 const HA = 3.9, HB = 3.45, HD = 3.7;   // the hall, the tunnel of light, the platform
 const C = {
-  stone: hex('#92948f'), stoneD: hex('#575b60'), stoneL: hex('#b4b4b0'), ink: hex('#3d434a'), wall: hex('#d3d6d4'), warm: hex('#cdb38c'), wood: hex('#b98d5c'), steel: hex('#a9b0b4'), steelD: hex('#5a6166'), black: hex('#1a1c1f'), yel: hex('#e3b530'), ceil: hex('#b4babc'), white: hex('#eceae3'), teal: hex('#2f8f8a'), plum: hex('#7b5a94'), ochre: hex('#c98f2e'), red: hex('#b8392c')
+  stone: hex('#92948f'), stoneD: hex('#575b60'), stoneL: hex('#a0a29f'), ink: hex('#3d434a'), wall: hex('#d3d6d4'), warm: hex('#cdb38c'), wood: hex('#b98d5c'), steel: hex('#a9b0b4'), steelD: hex('#5a6166'), black: hex('#1a1c1f'), yel: hex('#e3b530'), ceil: hex('#b4babc'), white: hex('#eceae3'), teal: hex('#2f8f8a'), plum: hex('#7b5a94'), ochre: hex('#c98f2e'), red: hex('#b8392c')
 };
 const TEAL = '#2f8f8a', PLUM = '#7b5a94';   // the two lines' colours here
 
@@ -57,7 +57,7 @@ const art = [
 /* ---------- its light ---------- */
 const HUE = [[.05, .62, .5], [.06, .42, .88], [.5, .16, .86], [.95, .2, .3], [1, .42, .08]], hue = u => { const t = clamp((u - 116) / 58, 0, .999) * (HUE.length - 1), i = Math.floor(t); return HUE[i].map((v, k) => lerp(v, HUE[i + 1][k], smooth(t - i))); };   // the tunnel of light, by u
 const S = new Space({ id: 'metro', art: { size: 2048, list: art }, ground: base, head: .5, reach: 10, rows: [[0, 4.4, 4, .05, 33], [-3.95, .06, 2, 1], [3.95, .06, 2, 1]], rowH: 3.7, rowK: 2.6, rowCut: 116, rowCol: [1, .98, .92], shiny: () => true,
-  dayAt: u => u > 150 ? [2.3, 1.75, 1.2] : [.1, .12, .2],
+  dayAt: u => u > 150 ? [1.9, 1.5, 1.12] : [.1, .12, .2],
   amb(x, yr, u, nx, ny, nz, o) { const a = Math.abs(ny) < .7 ? 1 - .3 * Math.exp(-yr * 2.2) : 1, k = (ny > .5 ? .26 : ny < -.5 ? .34 : .3) * a * (u < 12 ? .3 : u < 27 ? .6 : 1), c = u > 114 && u < 176 ? hue(u).map(v => .12 + v * .9) : [.95, .98, 1]; for (let i = 0; i < 3; i++) o[i] = c[i] * k * .72; },
   day(x, yr, u, nx, ny, nz) { const k = u > 250 ? smooth((u - 250) / 26) : 0; return u > 230 ? (ny > .5 ? .34 : ny < -.5 ? .3 : .34) * (k * .8 + .2 * smooth((u - 230) / 40)) : u < 14 ? .4 : 0; } });
 const BARS = []; {
@@ -73,17 +73,17 @@ const BARS = []; {
 const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n)), P0 = W.PLAIN;
 const flat = () => Y0;
 // a floor of polished slabs from x0 to x1; a dark band across it every so often
-function floor(d, a, b, x0, x1, n, col, o = {}) { d.F.wet = o.wet ?? .49; d.F.run(a, b, span(x0, x1, n).map(x => [x, 0]), o.layer ?? G.GRAIN, col || ((j, i) => mul(C.stone, .95 + ((i * 7 + j * 3) % 4) * .03)), { step: o.step || 1.2, Y: o.Y || base }); }
+function floor(d, a, b, x0, x1, n, col, o = {}) { d.F.wet = o.wet ?? .49; d.F.run(a, b, span(x0, x1, n).map(x => [x, 0]), o.layer ?? G.GRAIN + GLOSS, col || ((j, i) => mul(C.stone, .95 + ((i * 7 + j * 3) % 4) * .03)), { step: o.step || 1.2, Y: o.Y || base }); }
 const paint = (d, x0, x1, a, b, c, wet = .46) => { d.F.wet = wet; d.F.run(a, b, [[x0, .005], [x1, .005]], G.GRAIN, c, { step: 1.2, Y: base }); };
 function tactile(d, x, a, b) { d.F.wet = .1; const p = S.pic('tac'), q = S.pic('dots'), n = Math.round((b - a) / 1.2); for (let i = 0; i < n; i++) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n); for (let k = 0; k < 2; k++) { const v0 = lerp(u0, u1, k / 2), v1 = lerp(u0, u1, (k + 1) / 2); d.F.floorPic(x - .16, x + .16, v0, v1, () => Y0 + .008, i === 0 || i === n - 1 ? q : p); } } }
 // a wall along the way in bands from its foot: [[height, colour, layer], ...]
 function bands(d, s, x, a, b, list, o = {}) { let h = 0; for (const [q, c, L] of list) { const m = Math.max(1, Math.round((q - h) / 1.1)); for (let i = 0; i < m; i++) { const p = [[x, lerp(h, q, i / m)], [x, lerp(h, q, (i + 1) / m)]]; d.S.run(a, b, s > 0 ? p : p.reverse(), L ?? W.STONE, c, { step: o.step || 1.6, Y: o.Y || flat }); } h = q; } }
 function facing(d, x0, x1, u, y, list) { const n = Math.max(1, Math.ceil((x1 - x0) / 2)), z = d.S.dc - u; let h = 0; for (const [q, c, L] of list) { for (let i = 0; i < n; i++) d.S.quad([lerp(x0, x1, i / n), y + h, z], [lerp(x0, x1, (i + 1) / n), y + h, z], [lerp(x0, x1, (i + 1) / n), y + q, z], [lerp(x0, x1, i / n), y + q, z], L ?? W.STONE, c); h = q; } }
-const ceiling = (d, a, b, x0, x1, y, c = C.ceil, step = 2, L = P0) => d.S.run(a, b, span(x1, x0, Math.max(2, Math.round((x1 - x0) / 2))).map(x => [x, y]), L, (j, i) => mul(c, .95 + ((i + j) % 2) * .05), { step });
+const ceiling = (d, a, b, x0, x1, y, c = C.ceil, step = 2, L = W.SEAM) => d.S.run(a, b, span(x1, x0, Math.max(2, Math.round((x1 - x0) / 2))).map(x => [x, y]), L, (j, i) => mul(c, .95 + ((i + j) % 2) * .05), { step });
 const WALL = [[.16, C.steelD, P0], [1.15, C.warm], [1.2, C.steel, P0], [HA, C.wall]];
 function bars(d, a, b, w0 = -4.4, w1 = 4.4) { const { S: K } = d; for (const u of BARS) if (u >= a && u < b) { const x0 = u > 88 ? -2.6 : w0, x1 = u > 88 ? 2.8 : w1, y = Y0 + HA; for (let i = 0; i < 3; i++) K.box(lerp(x0, x1, i / 3), lerp(x0, x1, (i + 1) / 3), y - .1, y, K.dc - u - .07, K.dc - u + .07, TUBE, [.62, .6, .54], 'FDB'); } }
 // the ceiling's metal slats between the bars
-function slats(d, a, b, x0, x1, y) { for (let u = a + 1; u < b; u += 2) d.N.box(x0, x1, y - .05, y, d.N.dc - u - .025, d.N.dc - u + .025, P0, C.steel, 'FD'); }
+function slats(d, a, b, x0, x1, y) { for (let u = Math.ceil(a); u < b; u += 1) if (!BARS.some(v => Math.abs(v - u) < .3)) for (let i = 0, n = Math.max(1, Math.round((x1 - x0) / 3)); i < n; i++) d.S.box(lerp(x0, x1, i / n), lerp(x0, x1, (i + 1) / n), y - .24, y - .02, d.S.dc - u - .035, d.S.dc - u + .035, P0, mul(C.wood, .62 + ((u * 7 + i * 3) % 5) * .09), 'FD'); }
 // a round column clad in glass mosaic, a steel foot and a lamp ring at its head
 function column(d, x, u, c, h = HA, r = .36) { const { S: K } = d, z = K.dc - u, y = Y0; const cyl = (y0, y1, q, L, col, m) => K.rod([x, y0, z], [x, y1, z], q, L, col, m || 12); cyl(y, y + .22, r + .03, GLOSS, C.steelD); for (let i = 0; i < 3; i++) cyl(y + .22 + i * 1.1, y + Math.min(h - .3, .22 + (i + 1) * 1.1), r, GLOSS + W.BRICK, c); cyl(y + h - .3, y + h - .22, r + .05, LIT, [.95, .9, .78]); cyl(y + h - .22, y + h, r + .02, GLOSS, C.steel); }
 // a box with a picture that shines: on the wall of side s
@@ -108,7 +108,7 @@ export const pieces = [
   [88, 116, P => S.dig(P, d => corner(P, d, 88, 116, ['pan0', 'pan2'], 0))],
   // the tunnel of light and its moving walks
   [116, 175, P => S.dig(P, d => {
-    const { S: K } = d, a = 116, b = 175, X = 6.9; floor(d, a, b, -X, X, 10, (j, i) => mul(C.ink, .8 + ((i * 7 + j * 3 + i * j) % 5) * .1)); ceiling(d, a, b, -X, X, Y0 + HB, hex('#c9cdd0'));
+    const { S: K } = d, a = 116, b = 175, X = 6.9; floor(d, a, b, -X, X, 10, (j, i) => mul(C.ink, .8 + ((i * 7 + j * 3 + i * j) % 5) * .1)); ceiling(d, a, b, -X, X, Y0 + HB, hex('#c9cdd0'), 2, P0);
     for (const s of [-1, 1]) { bands(d, s, s * X, a, b, [[.3, C.steelD, P0]]); for (let u = a; u < b - .1; u += 2.95) { const c = hue(u + 1.4), q = (u0, u1, y0, y1, k) => { const A = [s * X, Y0 + y0, K.dc - u0], B = [s * X, Y0 + y0, K.dc - u1], E = [s * X, Y0 + y1, K.dc - u1], F = [s * X, Y0 + y1, K.dc - u0], v = c.map(t => Math.min(1, t * k)); s > 0 ? K.quad(B, A, F, E, LIT, v) : K.quad(A, B, E, F, LIT, v); }; const w = (Math.round(u / 2.95) * 7) % 5; for (const v of [u, u + 1.46]) { q(v, v + 1.46, .3, 1.28, .62 + (w === 1 ? .25 : 0)); q(v, v + 1.46, 1.31, 2.36, .95 + (w === 3 ? .3 : 0)); q(v, v + 1.46, 2.39, HB, 1.15); } K.box(s * X - .03, s * X + .03, Y0 + .3, Y0 + HB, K.dc - u - 2.95, K.dc - u - 2.92, P0, C.steel, s > 0 ? 'FL' : 'FR'); } for (const h of [1.3, 2.38]) K.run(a, b, s > 0 ? [[X - .01, h - .02], [X - .01, h + .02]] : [[-X + .01, h + .02], [-X + .01, h - .02]], P0, C.steel, { step: 4, Y: flat }); }
     for (let u = 118; u < 174; u += 4) K.box(-.09, .09, Y0 + HB - .07, Y0 + HB, K.dc - u - 1.7, K.dc - u + 1.7, TUBE, [.6, .6, .58], 'DRLF'); for (let u = a + 2; u < b; u += 4) K.box(-X, X, Y0 + HB - .22, Y0 + HB, K.dc - u - .06, K.dc - u + .06, P0, C.white, 'FD');
     walk(P, d, 4.0, 5.7, WALKS[0], WALKS[1], flat, .75, 1); walk(P, d, -5.7, -4.0, WALKS[0], WALKS[1], flat, -.75, -1); tactile(d, -2.9, 120, 172);
@@ -123,7 +123,7 @@ const GATE = 58, WALKS = [119, 172];
 
 /* ---------- the hall between the columns ---------- */
 function hall(d, a, b) {
-  const X = 11; floor(d, a, b, -X, X, 14, (j, i) => mul((Math.round((a + i * 1.2) / 1.2) % 7) < 1 || j === 4 || j === 9 ? C.ink : j > 4 && j < 9 ? C.stoneL : C.stone, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05)); ceiling(d, a, b, -X, X, Y0 + HA); bars(d, a, b); slats(d, a, b, -X, X, Y0 + HA); tactile(d, 2.9, Math.max(a, 32), b);
+  const X = 11; floor(d, a, b, -X, X, 14, (j, i) => mul((Math.round((a + i * 1.2) / 1.2) % 7) < 1 || j === 4 || j === 9 ? C.ink : j > 4 && j < 9 ? C.stoneL : C.stone, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05)); ceiling(d, a, b, -X, X, Y0 + HA); bars(d, a, b); slats(d, a, b, -4.4, 4.4, Y0 + HA); tactile(d, 2.9, Math.max(a, 32), b);
   for (const s of [-1, 1]) bands(d, s, s * X, a, b, WALL); for (let u = 36; u < 90; u += 8) if (u >= a && u < b) for (const s of [-1, 1]) column(d, s * 5.4, u, (u / 8) % 2 ? hex('#6fa9a4') : hex('#c9a562')); for (let u = 34; u < b; u += 4) if (u >= a) for (const x of [-8.4, 8.4]) d.S.box(x - .16, x + .16, Y0 + HA - .05, Y0 + HA - .01, d.S.dc - u - .16, d.S.dc - u + .16, TUBE, [.6, .55, .45], 'D');
 }
 // what stands along the hall's walls
@@ -132,7 +132,13 @@ function side(P, d, a, b) {
   if (on(40)) { for (const u of [37.2, 38.6, 40]) cab(-1, u, 1.15, .7, 2.1, 'tick'); K.wallPic(-1, -10.97, 42.2, 45.2, Y0 + .7, Y0 + 2.9, S.pic('map'), [.95, .95, .95], LIT); for (const u of [36.4, 39.4, 42.4]) cab(1, u, 2.8, .55, 2.15, 'lock', 0); hung(d, -2.4, 2.4, 2.75, 3.28, 40, 'way1'); }
   if (on(50)) { cab(1, 49.4, 1.2, .8, 2, 'vend'); cab(1, 50.8, 1.2, .8, 2, 'vend'); box(d, -1, -11, 48.8, 54.6, .9, 2.6, 'pan2'); hung(d, -2.4, 2.4, 2.75, 3.28, 66, 'way1'); K.signPic(6.6, 8.2, Y0 + 2.5, Y0 + 3.1, 73.6, S.pic('toilet'), [1, 1, 1], LIT); hung(d, 6.8, 8.0, 2.5, 2.95, 50, 'exit');
     { const x0 = -11, x1 = -7.6, u0 = 68, u1 = 74.5, h = 2.75; K.box(x0, x1, Y0, Y0 + h, z(u1), z(u0), W.WOOD, C.wood, 'FRT'); K.wallPic(-1, x1 + .02, u0 + .5, u1 - .5, Y0 + .1, Y0 + 2.1, S.pic('shutter')); K.wallPic(-1, x1 + .03, u0, u1, Y0 + 2.15, Y0 + h, S.pic('kiosk'), [1, 1, 1], LIT); K.signPic(x0 + .3, x1 - .2, Y0 + 2.15, Y0 + h, u0 - .02, S.pic('kiosk'), [1, 1, 1], LIT); for (let i = 0; i < 4; i++) N.box(x1 + .1, x1 + .5, Y0 + i * .11, Y0 + i * .11 + .1, z(u0 + 1.5) - .28, z(u0 + 1.5) + .28, P0, i % 2 ? hex('#b9b3a2') : hex('#cfcabb'), 'FRLT'); }
-    box(d, 1, 11, 64, 70, .9, 2.6, 'pan3'); for (const [x, u] of [[8.2, 78], [-8.4, 80]]) bench(d, x, u); }
+    glassLift(P, d, 8.9, 84.4); box(d, 1, 11, 64, 70, .9, 2.6, 'pan3'); for (const [x, u] of [[8.2, 78], [-8.4, 80]]) bench(d, x, u); }
+}
+// the glass lift: its cabin comes down and goes up again through the ceiling
+function glassLift(P, d, x, u) {
+  const { S: K } = d, z = K.dc - u, w = 1.05; for (const a of [-w, w]) for (const b of [-w, w]) K.box(x + a - .06, x + a + .06, Y0, Y0 + HA, z + b - .06, z + b + .06, GLOSS, C.steel, 'FRL'); for (const y of [2.3, HA - .08]) for (const [x0, x1, z0, z1] of [[-w, w, w - .04, w + .04], [-w - .04, -w + .04, -w, w]]) K.box(x + x0, x + x1, Y0 + y - .05, Y0 + y + .05, z + z0, z + z1, GLOSS, C.steel, 'FLD');
+  for (let i = 0; i < 2; i++) { d.X.quad([x - w, Y0 + .05, z + w], [x + w, Y0 + .05, z + w], [x + w, Y0 + HA, z + w], [x - w, Y0 + HA, z + w], 0, [.02, .028, .028]); d.X.quad([x - w, Y0 + .05, z - w], [x - w, Y0 + .05, z + w], [x - w, Y0 + HA, z + w], [x - w, Y0 + HA, z - w], 0, [.02, .028, .028]); } K.signPic(x - .7, x + .7, Y0 + 2.4, Y0 + 3.1, u - w - .07, S.pic('lift'), [1, 1, 1], LIT);
+  const m = S.loose(k => { const q = w - .12; k.box(-q, q, 0, .1, -q, q, GLOSS, C.steelD, 'FRLT'); k.box(-q, q, 2.2, 2.32, -q, q, GLOSS, C.steelD, 'FRLD'); k.quad([-q, .1, -q], [q, .1, -q], [q, 2.2, -q], [-q, 2.2, -q], LIT, [.8, .74, .6]); k.quad([q, .1, -q], [q, .1, q], [q, 2.2, q], [q, 2.2, -q], LIT, [.62, .58, .48]); for (const s of [-1, 1]) k.box(s * q - .03, s * q + .03, .1, 2.2, q - .06, q, GLOSS, C.steel, 'FRL'); }); P.stand(m, x, Y0, u); let t = 0; P.tick((v, dt) => { t += dt; m.position.y = Y0 + .04 + 3.8 * smooth(.5 + .75 * Math.sin(t * .42 + 1.9)); });
 }
 function bench(d, x, u) { const { S: K } = d, z = K.dc - u; for (let i = 0; i < 4; i++) K.box(x - .3 + i * .16, x - .18 + i * .16, Y0 + .42, Y0 + .47, z - 1.1, z + 1.1, W.WOOD, C.wood, 'FRLT'); for (const q of [-.8, .8]) K.box(x - .26, x + .26, Y0, Y0 + .42, z + q - .04, z + q + .04, GLOSS, C.steelD, 'FRL'); }
 // the ticket gates: a row of cabinets across the hall. Those of the three middle lanes are things in the way (see rows)
@@ -150,13 +156,13 @@ function corner(P, d, a, b, pans, lift) {
 }
 
 /* ---------- the way in: a glass house over the stairs, before dawn ---------- */
-function steps(d, x0, x1, c) { const { S: K } = d, T = .4; for (const [a, b] of [[12, 19.2], [22.4, 29.6]]) { const n = Math.round((b - a) / T); for (let i = 0; i < n; i++) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), y = base(u1), z0 = K.dc - u0, z1 = K.dc - u1; d.F.wet = .3; d.F.quad([x0, y + .02, z0], [x1, y + .02, z0], [x1, y + .02, z1], [x0, y + .02, z1], G.SLAB, mul(c, .92 + (i * 5 % 3) * .05)); d.F.wet = .1; d.F.quad([x0, y + .024, z1 + .07], [x1, y + .024, z1 + .07], [x1, y + .024, z1], [x0, y + .024, z1], G.GRAIN, i % 2 ? C.black : hex('#4b4e50')); } } }
+function steps(d, x0, x1, c) { const { S: K } = d, T = .4; for (const [a, b] of [[12, 19.2], [22.4, 29.6]]) { const n = Math.round((b - a) / T); for (let i = 0; i < n; i++) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), y = base(u1), z0 = K.dc - u0, z1 = K.dc - u1; d.F.wet = .3; d.F.quad([x0, y + .02, z0], [x1, y + .02, z0], [x1, y + .02, z1], [x0, y + .02, z1], G.GRAIN, mul(c, .92 + (i * 5 % 3) * .05)); d.F.wet = .1; d.F.quad([x0, y + .024, z1 + .07], [x1, y + .024, z1 + .07], [x1, y + .024, z1], [x0, y + .024, z1], G.GRAIN, i % 2 ? C.black : hex('#4b4e50')); } } }
 function entry(P, d) {
   const { S: K } = d, { H, L, r } = P, z = u => P.z(u), X = 5.9, st = hex('#8f979b');
   P.floor(-.05, 12, -46, 46, .02, G.SLAB, hex('#8d8a84'), 4); for (const s of [-1, 1]) { P.floor(12, 60, s > 0 ? X + .2 : -46, s > 0 ? 46 : -X - .2, .02, G.SLAB, hex('#85827c'), 8); } P.floor(LID + .8, 60, -X - .2, X + .2, .02, G.SLAB, hex('#85827c'), 8);
   for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, x = s * (8.5 + r() * 16), u = 6 + r() * 40, h = 4.4 + r() * 2.4; H.rod([x, 0, z(u)], [x, h * .6, z(u)], .12, P0, hex('#5a4a3c'), 6, .07); L.dome(x, h * .72, z(u), h * .36, h * .34, h * .36, 26, 1, 1, r, { base: -.7 }); } for (const s of [-1, 1]) for (let u = 10; u < 26; u += 1.7 + r()) L.dome(s * (X + 1 + r() * .3), .05, z(u), .6, .5 + r() * .2, 1, 12, 1, .42, r);
   // the pit: stairs, a moving ramp beside them, walls
-  paint(d, -X, X, 9, 12, C.stoneL, .3); d.F.wet = .25; d.F.run(IN, 12, span(-X, X, 6).map(x => [x, .022]), G.SLAB, C.stone, { step: 1, Y: () => 0 }); steps(d, -4.2, 3.0, C.stoneL); d.F.wet = .4; d.F.run(19.2, 22.4, span(-4.2, 3, 4).map(x => [x, .02]), G.SLAB, C.stone, { step: 1, Y: base });
+  paint(d, -X, X, 9, 12, C.stoneL, .3); d.F.wet = .25; d.F.run(IN, 12, span(-X, X, 6).map(x => [x, .022]), G.SLAB, C.stone, { step: 1, Y: () => 0 }); steps(d, -4.2, 3.0, C.stoneL); d.F.wet = .4; d.F.run(19.2, 22.4, span(-4.2, 3, 4).map(x => [x, .02]), G.GRAIN + GLOSS, C.stone, { step: 1, Y: base });
   const slant = u => u < 12 ? 0 : u > 29.6 ? Y0 : lerp(0, Y0, (u - 12) / 17.6); walk(P, d, 3.35, 5.3, 12, 29.6, slant, -.65, 1); for (const [s, x] of [[-1, -4.2], [1, 5.6]]) for (let u = 12; u < 30; u += 1.1) { const u1 = Math.min(30, u + 1.1), y = v => (s > 0 ? slant : base)(v), q = (v, h) => [x, h, K.dc - v]; for (const [k0, k1, c] of [[0, .5, C.warm], [.5, 1, C.wall]]) { const lo = v => lerp(y(v) - .2, .1, k0), hi = v => lerp(y(v) - .2, .1, k1); s > 0 ? K.quad(q(u1, lo(u1)), q(u, lo(u)), q(u, hi(u)), q(u1, hi(u1)), W.STONE, c) : K.quad(q(u, lo(u)), q(u1, lo(u1)), q(u1, hi(u1)), q(u, hi(u)), W.STONE, c); } }
   // rails of the stairs: the right one is there to be ridden
   for (const x of [-4.05, RAILS[0].x]) for (let u = 12.4; u < 29.6; u += 1.2) { const u1 = Math.min(29.6, u + 1.2), h = RAILS[0].h - .045; K.rod([x, base(u) + h, K.dc - u], [x, base(u1) + h, K.dc - u1], .045, GLOSS, hex('#d5dadb'), 7); if (x > 0) K.rod([x, base(u) - .1, K.dc - u], [x, base(u) + h, K.dc - u], .028, GLOSS, C.steel, 5); }
@@ -178,7 +184,7 @@ function carriage(K, s, x, u0, c, open) {
 }
 function platform(P, d, a, b) {
   const { S: K } = d, X = 5.3, z = u => K.dc - u; floor(d, a, b, -X, X, 9, (j, i) => mul(j === 0 || j === 8 ? C.stoneD : C.stoneL, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05)); ceiling(d, a, b, -X, X, Y0 + HD); for (const s of [-1, 1]) { K.box(s * 3.95 - .07, s * 3.95 + .07, Y0 + HD - .06, Y0 + HD, z(b), z(a), TUBE, [.56, .56, .54], 'DRL'); tactile(d, s * 4.55, a, b); }
-  slats(d, a, b, -3.8, 3.8, Y0 + HD);
+  for (const [x, c] of [[-2.2, C.plum], [2.2, C.teal]]) d.S.run(a, b, [[x + .22, HD - .012], [x - .22, HD - .012]], P0, c, { step: 4, Y: flat }); slats(d, a, b, -1.1, 1.1, Y0 + HD);
   for (const s of [-1, 1]) {
     // the screen with its doors: posts, glass, a header that says where the train goes
     for (const [x0, x1, y0, y1, c, L] of [[X, X + .5, 2.42, HD, C.white, GLOSS], [X, X + .02, 0, .14, C.steelD, GLOSS]]) { const p = [[s * x0, y0], [s * x0, y1]]; K.run(a, b, s > 0 ? p : p.reverse(), L, c, { step: 2, Y: flat }); } K.run(a, b, s > 0 ? [[X, 2.42], [X + .5, 2.42]].reverse() : [[-X - .5, 2.42], [-X, 2.42]].reverse(), P0, C.steelD, { step: 4, Y: flat });
@@ -197,7 +203,7 @@ function platform(P, d, a, b) {
 /* ---------- up between the moving ramps and out of exit 1 ---------- */
 function leave(P, d) {
   const { S: K } = d, { L, r } = P, a = 252, X = 6.1, z = u => K.dc - u, [u0, u1] = UP, st = C.steel;
-  floor(d, a, OUT, -3.7, 3.7, 6, (j, i) => mul(j === 0 || j === 5 ? C.stoneD : C.stoneL, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05), { wet: .47 }); for (let u = u0 + .5; u < u1; u += 1) paint(d, -3.4, 3.4, u, u + .09, C.stoneD, .1); d.F.wet = .4; d.F.run(u1, OUT, [[3.7, .002], [X, .002]], G.SLAB, C.stone, { step: 2, Y: base }); d.F.run(u1, OUT, [[-X, .002], [-3.7, .002]], G.SLAB, C.stone, { step: 2, Y: base });
+  floor(d, a, OUT, -3.7, 3.7, 6, (j, i) => mul(j === 0 || j === 5 ? C.stoneD : C.stoneL, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05), { wet: .47 }); for (let u = u0 + .5; u < u1; u += 1) paint(d, -3.4, 3.4, u, u + .09, C.stoneD, .1); d.F.wet = .4; d.F.run(u1, OUT, [[3.7, .002], [X, .002]], G.GRAIN + GLOSS, C.stone, { step: 2, Y: base }); d.F.run(u1, OUT, [[-X, .002], [-3.7, .002]], G.GRAIN + GLOSS, C.stone, { step: 2, Y: base });
   walk(P, d, 3.95, 5.75, u0 + .6, u1 - .4, base, .65, 1); walk(P, d, -5.75, -3.95, u0 + .6, u1 - .4, base, -.65, -1);
   for (const s of [-1, 1]) { // stone to street height, then panes full of morning
     const lo = u => base(u) - .1, q = (u, h) => [s * X, h, K.dc - u]; for (let u = a; u < 276; u += 1.5) { const v = Math.min(276, u + 1.5); for (const [k0, k1, c] of [[0, .4, C.warm], [.4, 1, C.wall]]) { const p = (w, k) => lerp(lo(w), .6, k); s > 0 ? K.quad(q(v, p(v, k0)), q(u, p(u, k0)), q(u, p(u, k1)), q(v, p(v, k1)), W.STONE, c) : K.quad(q(u, p(u, k0)), q(v, p(v, k0)), q(v, p(v, k1)), q(u, p(u, k1)), W.STONE, c); } } bands(d, s, s * X, 276, OUT, [[.6, C.wall]], { Y: () => 0 });
@@ -209,12 +215,12 @@ function leave(P, d) {
   hung(d, -2.4, 2.4, 2.9, 3.42, 262, 'way3', base(262), 5); { const Y = 3.1; K.signPic(-3.1, 3.1, Y, Y + .68, OUT - 8, S.pic('way3'), [1, 1, 1], LIT); K.box(-3.2, 3.2, Y - .05, Y + .74, z(OUT - 7.85), z(OUT - 7.98), P0, C.black, 'TRLD'); for (const x of [-2.6, 2.6]) K.rod([x, Y + .7, z(OUT - 7.9)], [x, HIGH, z(OUT - 7.9)], .025, GLOSS, st, 5); }
   // the square: paving, the street across, trees
   P.floor(OUT - .1, len - 11.4, -4, 4, .02, G.SLAB, hex('#a19d94'), 4); P.floor(len - 11.4, len + .05, -72, 62, .008, G.ASPH, hex('#77777a'), 4); for (const s of [-1, 1]) { P.floor(OUT - 22, len - 11.4, s > 0 ? X + .15 : -72, s > 0 ? 62 : -X - .15, .03, G.SLAB, hex('#a19d94'), 6); P.floor(OUT - .1, len - 11.4, s > 0 ? 4 : -X - .2, s > 0 ? X + .2 : -4, .02, G.SLAB, hex('#a19d94'), 6); for (const [x, u] of [[9, 292], [16, 290], [24, 293]]) { const h = 4.6 + r(); P.H.rod([s * x, 0, z(u)], [s * x, h * .62, z(u)], .13, P0, hex('#5d4a3a'), 6, .08); L.dome(s * x, h * .74, z(u), h * .38, h * .36, h * .38, 30, 1, 1, r, { base: -.7 }); } }
-  S.veil(P, -X, X, -.1, HIGH - .1, OUT + .3, [.8, .62, .38], 44, 8);
+  S.veil(P, -X, X, -.1, HIGH - .1, OUT + .3, [.42, .31, .17], 44, 14);
 }
 
 /* ---------- light, ceilings, edges to slide along ---------- */
 export const roof = u => u > IN && u < OUT ? u < LID ? SHED - base(u) : u < 116 || u > 174 && u < 205 ? HA : u < 174 ? HB : u < 252 ? HD : (u < 262 ? lerp(Y0 + HD, HIGH, smooth((u - 252) / 10)) : HIGH) - base(u) : undefined;
-export const mood = u => u > IN - 1 && u < OUT ? { k: 1, abs: 1, expo: 1.2, env: .3, hemi: 1.45, tint: u > 116 && u < 174 ? 0xeef2f6 : 0xf6f7f4, lamp: { gap: 4, y: 3.4, k: 5, far: 12, col: 0xf6f6ee }, ...(u > 246 ? { out: OUT - u, reach: 46 } : { fog: 0xb4babd, near: 70, far: 330 }) } : null;
+export const mood = u => u > IN - 1 && u < OUT ? { k: 1, abs: 1, expo: lerp(1.2, .98, smooth((u - 254) / 18)), env: .3, hemi: 1.45, tint: u > 116 && u < 174 ? 0xeef2f6 : 0xf6f7f4, lamp: { gap: 4, y: 3.4, k: 5, far: 12, col: 0xf6f6ee }, ...(u > 246 ? { out: OUT - u, reach: 46 } : { fog: 0xb4babd, near: 70, far: 330 }) } : null;
 const RAILS = [{ u: 13, len: 16, x: 2.75, h: .95, name: '계단 난간', kind: 'steel' }, { u: 119.5, len: 52, x: 4.0, h: .99, name: '무빙워크 손잡이', kind: 'steel' }, { u: 119.5, len: 52, x: -4.0, h: .99, name: '무빙워크 손잡이', kind: 'steel' }];
 export const rails = RAILS;
 export const en = { '계단 난간': 'Stair rail', '무빙워크 손잡이': 'Walkway handrail' };
@@ -222,7 +228,7 @@ export const en = { '계단 난간': 'Stair rail', '무빙워크 손잡이': 'Wa
 /* ---------- what is in the way ---------- */
 export const things = {
   turnstile: { dim: [.14, .88, 1], n: 1, say: '개찰구에 부딪힘', why: ['개찰구 충돌', '초록 화살표가 켜진 통로로 지나가세요.'], en: ['Hit a ticket gate', 'Hit a ticket gate', 'Take a lane with a green arrow.'], make(K) { K.box(-.13, .13, 0, .92, -.85, .85, P0, C.steel, 'FBRL'); K.box(-.15, .15, .92, 1, -.9, .9, P0, C.black, 'FBRLT'); K.box(-.05, .05, .5, .8, .85, .86, P0, C.black, 'F'); } },
-  flaps: { dim: [.98, .08, .98], n: 1, say: '닫힌 개찰구에 부딪힘', why: ['닫힌 개찰구 충돌', '빨간 표시가 켜진 통로는 닫혀 있어요. 뛰어넘거나 옆으로 가세요.'], en: ['Hit a closed gate', 'Hit a closed gate', 'A lane with a red cross is shut: jump it, or take the next one.'], make() { } },
+  flaps: { dim: [.98, .08, .98], n: 1, say: '닫힌 개찰구에 부딪힘', why: ['닫힌 개찰구 충돌', '빨간 표시가 켜진 통로는 닫혀 있어요. 초록 화살표 쪽으로 가세요.'], en: ['Hit a closed gate', 'Hit a closed gate', 'A lane with a red cross is shut. Head for a green arrow.'], make() { } },
   case: { dim: [.26, .18, .72], n: 3, say: '여행 가방에 부딪힘', why: ['여행 가방 충돌', '세워 둔 가방은 뛰어넘을 수 있어요.'], en: ['Hit a suitcase', 'Hit a suitcase', 'A suitcase standing about can be jumped.'], make(K, r) { const c = [hex('#3f7f8c'), hex('#b8573f'), hex('#d0a83e')][Math.floor(r() * 3)]; K.box(-.24, .24, .07, .68, -.13, .13, P0, c, 'FBRLT'); for (let i = 0; i < 4; i++) K.box(-.19 + i * .11, -.15 + i * .11, .1, .65, -.142, .142, P0, mul(c, .7), 'FBRL'); for (const x of [-.18, .18]) for (const z of [-.09, .09]) K.rod([x, .04, z], [x + .03, .04, z], .04, 0, C.black, 7); for (const x of [-.09, .09]) K.rod([x, .68, .08], [x, 1.02, .1], .012, 0, C.steel, 4); K.box(-.11, .11, 1.0, 1.04, .085, .115, 0, C.black, 'FBTD'); } },
   sweeper: { dim: [.42, .75, 1.1], n: 1, say: '청소 수레에 부딪힘', why: ['청소 수레 충돌', '청소 수레는 넉넉히 비켜 가세요.'], en: ['Hit a cleaning cart', 'Hit a cleaning cart', 'Give the cleaning cart plenty of room.'], make(K) { K.box(-.36, .36, .14, .24, -.7, .7, 0, hex('#4a5358'), 'FBRLT'); K.box(-.33, .33, .24, .92, -.1, .62, 0, hex('#e0b838'), 'FBRLT'); K.box(-.3, .3, .24, .6, -.66, -.16, 0, hex('#2f8f8a'), 'FBRLT'); for (const x of [-.3, .3]) for (const z of [-.56, .56]) K.rod([x - .03, .09, z], [x + .03, .09, z], .09, 0, C.black, 8); K.rod([-.2, .6, -.4], [-.26, 1.5, -.5], .016, 0, hex('#c9b48a'), 5); K.rod([.12, .6, -.45], [.2, 1.42, -.3], .016, 0, hex('#c9b48a'), 5); K.box(-.4, -.14, 1.42, 1.62, -.56, -.44, 0, hex('#7fa9b8'), 'FBRLT'); K.rod([-.33, .92, .7], [.33, .92, .7], .022, 0, C.steel, 5); for (const x of [-.33, .33]) K.rod([x, .7, .6], [x, .92, .7], .018, 0, C.steel, 5); } }
 };
