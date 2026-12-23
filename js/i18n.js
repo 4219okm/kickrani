@@ -1,5 +1,6 @@
 // 킥라니 — language support. Source strings are Korean; L() returns the English text when the
 // player's language is not Korean (override with ?lang=ko / ?lang=en, remembered in localStorage).
+import { UI, UI_RULES } from './i18n-ui.js';
 let saved = null; try { saved = localStorage.getItem('kickrani-lang'); } catch (e) { }
 const q = new URLSearchParams(location.search).get('lang');
 export const LANG = (q === 'ko' || q === 'en') ? q : saved || ((navigator.language || 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en');
@@ -7,6 +8,7 @@ if (q === 'ko' || q === 'en') { try { localStorage.setItem('kickrani-lang', q); 
 export function setLang(l) { try { localStorage.setItem('kickrani-lang', l); } catch (e) { } const u = new URL(location.href); u.searchParams.set('lang', l); location.href = u.href; }
 
 const EN = {
+  ...UI,
   // missions: the list and the result
   '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
   '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '아슬': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
@@ -100,7 +102,7 @@ const EN = {
   '물에 빠짐': 'Splash!', '징검다리 사이는 점프로 건너요.': 'Jump the gaps between the stepping stones.', '벨': 'Bell', '사진': 'Photo',
   '백플립': 'Backflip', '더블 백플립': 'Double backflip', '트리플 백플립': 'Triple backflip', '슈퍼맨': 'Superman', '더블 슈퍼맨': 'Double Superman', '트리플 슈퍼맨': 'Triple Superman',
   '카빙': 'Carve', '딥 카빙': 'Deep carve', '풀 카빙': 'Full carve', '점프': 'Jump', '대점프': 'Big air', '지붕 점프': 'Roof bounce', '슬립스트림': 'Slipstream', '아슬아슬': 'Close call', '초근접': 'So close', '틈새 돌파': 'Threaded the gap',
-  '벨 매너!': 'Good manners!', '좌우로 끌기': 'Drag to steer', '← → 로 피하기': '← → to steer', '탭하면 점프': 'Tap to jump', '스페이스로 점프': 'Space to jump', '초록 고리로!': 'Green ring!', '튕기면 회전': 'Flick to spin', '← → 로 회전': '← → to spin', '좋아요!': 'Nice!',
+  '초록 고리로!': 'Green ring!', '좋아요!': 'Nice!',
   // what a fall was
   '자동차와 부딪힘': 'Hit a car', '택시와 부딪힘': 'Hit a taxi', '버스와 부딪힘': 'Hit a bus', '오토바이와 부딪힘': 'Hit a motorbike', '맞은편 차와 부딪힘': 'Hit an oncoming car', '고라니와 부딪힘': 'Hit a water deer', '보행자와 부딪힘': 'Hit a pedestrian', '자전거와 부딪힘': 'Hit a cyclist', '강아지 앞에서 넘어짐': 'Fell for a dog', '배달 로봇과 부딪힘': 'Hit a robot',
   '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '벤치에 부딪힘': 'Hit a bench', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
@@ -114,6 +116,7 @@ const RULES = [
   [/^버스 넘기 \+([\d,]+)$/, (m, a) => `Over the bus +${a}`], [/^황금 컵 모두! \+([\d,]+)$/, (m, a) => `All the golden cups! +${a}`], [/^황금 컵 (\d+)\/(\d+) \+([\d,]+)$/, (m, a, b, c) => `Golden cup ${a}/${b} +${c}`], [/^무사 통과! \+([\d,]+)$/, (m, a) => `Safe and sound! +${a}`],
   [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`],
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],
+  ...UI_RULES,
   [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} ${a === '1' ? 'pt' : 'pts'} to your best`],
   [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
   [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],

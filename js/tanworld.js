@@ -214,7 +214,7 @@ export function step(dt, dz) {
     // slipstream: tucked in a few metres behind a cyclist going the same way, the gauge fills
     let slip = false;
     for (const o of X.dyn) if (o.t === 'cyclist' && o.v > 0 && !o.dead) { const z = o.g.position.z; if (z < -2.2 && z > -11 && Math.abs(o.g.position.x - P.x) < .9) { slip = true; break; } }
-    if (slip) { X.gauge = Math.min(1, X.gauge + dt * .22); if (!st.slip) X.pop('슬립스트림', '#c8f25a', .9); st.slip = 1; } else st.slip = 0;
+    if (slip) { X.gauge = Math.min(1, X.gauge + dt * .22); if (!st.slip) X.pop('뒤따라 달리기', '#c8f25a', .9); st.slip = 1; } else st.slip = 0;
   }
   petalStep(dt, dz);
 }

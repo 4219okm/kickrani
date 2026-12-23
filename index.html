@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>킥라니</title>
 <link rel="icon" type="image/png" href="assets/img/icon-48.png">
 <link rel="apple-touch-icon" href="assets/img/icon-180.png">
@@ -33,7 +33,7 @@ main{padding:0 16px 40px;margin-top:-56px}
 #hud{touch-action:none;cursor:pointer}
 @media(max-width:600px){.box{aspect-ratio:3/4;border-width:3px;border-radius:14px}}
 body.fill{overflow:hidden;background:#000}body.fill header,body.fill .route,body.fill .help,body.fill .note{display:none}body.fill main{padding:0;margin:0}body.fill .wrap{max-width:none}
-body.fill .box{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;aspect-ratio:auto;border:0;border-radius:0}
+body.fill .box{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);position:fixed;top:var(--t);left:var(--l);width:calc(100% - var(--l) - var(--r));height:calc(100dvh - var(--t) - var(--b));max-height:none;aspect-ratio:auto;border:0;border-radius:0}   /* clear of a phone's notch and home bar */
 [hidden]{display:none!important}
 .box,.box button{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 
@@ -50,8 +50,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(pointer:co
 .ov{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;color:#fff;text-align:center;padding:16px;overflow:hidden auto;overscroll-behavior:contain}
 .ov h2{font:400 30px/1.1 var(--disp);margin:0;letter-spacing:.01em}.ov p{margin:0}
 .pn{width:min(420px,100%);display:grid;gap:10px}
-.page{background:rgba(9,12,18,.74)}.page .pn{width:min(520px,100%);margin:auto}
-.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}.top button{justify-self:start}
+.page{background:linear-gradient(#1a2332,#0e141e 260px);padding-top:0}.page .pn{width:min(520px,100%);margin:0 auto;gap:12px}
+.top{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:0 -16px;padding:12px 16px 10px;background:#182130}.top span{justify-self:end;font-size:14px;font-weight:700;color:#c3ccd8;font-variant-numeric:tabular-nums}.back{justify-self:start;width:44px;min-height:44px;padding:0;border-radius:50%;background:rgba(255,255,255,.12)}.back::before{content:'';display:block;width:11px;height:11px;margin:0 auto;border:solid #fff;border-width:0 0 3px 3px;transform:translateX(2px) rotate(45deg)}.back:active{background:rgba(255,255,255,.28)}
 
 /* the first screen: the name in the sky, the town left alone in the middle, one thing to press */
 #start{justify-content:space-between;padding:clamp(44px,8.5vh,76px) 16px 12px;background:radial-gradient(120% 90% at 50% 40%,#1d2129,#0c0e13 70%)}
@@ -64,42 +64,53 @@ html[lang=en] #start h2{font-size:clamp(38px,12vw,48px)}
 .tag{font-weight:700;font-size:16px;margin-top:8px!important;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 #langBtn{position:absolute;top:10px;right:10px}
 #loading{padding-bottom:40px;font-size:15px}
-.bar{height:8px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin:0 auto 10px;width:100%}.bar i{display:block;height:100%;width:0;background:var(--lime);transition:width .2s}
+.bar{height:10px;background:rgba(255,255,255,.16);border-radius:10px;overflow:hidden;margin:0 auto 12px;width:100%}.bar i{display:block;height:100%;width:0;border-radius:10px;background:var(--lime)}#ltxt{font-weight:700;font-variant-numeric:tabular-nums}
+/* three ways to ride, one after another, while it loads: moved by the browser alone, so that they go on while the street is being set up */
+.tips{position:relative;height:150px;margin-bottom:26px}.tips div{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;gap:12px;font-size:18px;font-weight:700;opacity:0;animation:tip 7.5s infinite}.tips div:nth-child(2){animation-delay:2.5s}.tips div:nth-child(3){animation-delay:5s}.tips svg{width:96px;height:96px}
+@keyframes tip{0%{opacity:0;transform:translateY(10px)}4%,30%{opacity:1;transform:none}33.4%,100%{opacity:0;transform:none}}.tips .mv{animation:mv 1.25s ease-in-out infinite alternate}.tips .tp{animation:tp 1.25s ease-in-out infinite;transform-origin:48px 62px}.tips .up{animation:up 1.25s ease-out infinite}.tips .fl{animation:fl 1.25s ease-in infinite;transform-origin:50% 100%;transform-box:fill-box}
+@keyframes mv{from{transform:translateX(-17px)}to{transform:translateX(17px)}}@keyframes tp{0%,40%,100%{transform:none}15%{transform:scale(.86)}}@keyframes up{0%,15%{transform:none;opacity:0}45%{transform:translateY(-12px);opacity:1}100%{transform:translateY(-16px);opacity:0}}@keyframes fl{from{transform:scaleY(.06)}80%,to{transform:scaleY(1)}}
 #startPanel{display:grid;gap:8px}.credit{font-size:11px;line-height:1.3;opacity:.72}.keys{font-size:14px;opacity:.85}
+.gBox{background:rgba(var(--night),.78);border-radius:18px;padding:10px 10px 10px;display:grid;gap:8px}.gBox .gHead{padding:0 4px}
 .gHead{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
 .goals{list-style:none;margin:0;padding:0;display:grid;gap:4px;text-align:left}
-.goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:5px 12px;border-radius:9px;background:rgba(var(--night),.62);font-size:14px;line-height:1.4}
+.goals li{position:relative;display:flex;justify-content:space-between;gap:12px;overflow:hidden;padding:5px 12px;border-radius:9px;background:rgba(255,255,255,.1);font-size:14px;line-height:1.4}
 .goals i{position:absolute;left:0;top:0;bottom:0;background:rgba(166,214,8,.34)}.goals b,.goals span{position:relative;font-weight:700}.goals b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.goals span{font-variant-numeric:tabular-nums;opacity:.85;flex:none}
 .goals .met b,.goals .met span{color:var(--lite);opacity:1}
 
 /* the end of a ride, of a mission: a sheet on the lower part, the picture free above it */
-#over,#result{justify-content:flex-end;padding-bottom:14px;background:linear-gradient(to top,rgba(9,12,18,.86) 290px,rgba(9,12,18,0) 390px)}
+#over,#result,#card{justify-content:flex-end;padding-bottom:14px}#over .pn,#result .pn,#card .pn{position:relative;margin-top:auto}
+#over .pn::before,#result .pn::before,#card .pn::before{content:'';position:absolute;z-index:-1;inset:-84px -60px -14px;background:linear-gradient(rgba(14,20,30,0),rgba(14,20,30,.93) 84px)}   /* as high as what stands on it */
 #over .pn,#result .pn{gap:7px}#over h2,#result h2{font-size:23px}.score{font:400 54px/1 var(--disp);font-variant-numeric:tabular-nums}
 #why2,.sub{font-size:14px;opacity:.85}#best{font-size:15px;font-weight:700;color:var(--amber)}#best:empty,#moment:empty,#rNext:empty{display:none}
-.nums{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0;gap:8px}.nums div{border-top:2px solid rgba(255,255,255,.22);padding-top:4px}.nums dt{font-size:12px;line-height:1.3;opacity:.75}.nums dd{margin:0;font-weight:900;font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums}
 #moment{font-size:15px;font-weight:700}#moment span{opacity:.75;font-weight:400;margin-right:8px}
 #lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85;text-wrap:balance}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:var(--amber);font-weight:700;font-size:15px}
 #over .alt,#result .alt{background:rgba(255,255,255,.14)}
-@media(max-height:760px),(orientation:portrait){#why2,#goalsOver{display:none}}
+@media(max-height:760px){#why2{display:none}}#did{font-size:14px;opacity:.85}#rGoal{font-size:15px;font-weight:700;color:var(--lite)}#rGoal:empty{display:none}.next{min-height:54px;font-size:18px}
 #result.fail #rTitle{color:#ff7a8a}#rMedal{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:18px}#rMedal .med{width:20px;height:20px}
 #rGrades{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap;font-size:14px;opacity:.9;font-variant-numeric:tabular-nums}
 .share{display:flex;gap:8px;justify-content:center}.share .chip{background:none;opacity:.85;text-decoration:underline;text-underline-offset:4px;color:#fff}
 
-/* pause: three ways on, the switches small below */
-#pauseOv{background:rgba(9,12,18,.74)}#pauseOv .pn{width:min(320px,100%);margin:auto}#pauseOv h2{margin-bottom:8px}#pauseOv .alt{background:rgba(255,255,255,.14);min-height:56px;font-size:19px}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}.ctl button{min-height:44px;padding:0 14px;font-size:14px;background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}.ctl button[aria-pressed=false]{color:#a3a6b0}#autoBtn{padding:0 10px;font-size:12px;box-shadow:none}
-.perf{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
-body.paused #hud{opacity:0}body.paused #pauseBtn,body.paused #boostBtn,body.paused #bellBtn,body.paused #photoBtn,body.paused #lobbyBtn,body.paused #mClock,body.paused #evBanner,body.paused #evStrip{display:none!important}
+/* a mission's card: the town standing still above it */
+#cName{font-size:36px!important}#card .pn{gap:10px;text-align:left}.cTop{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700}#cId{font:400 18px/1 var(--disp);background:var(--lime);color:#14180a;border-radius:8px;padding:5px 9px}#cBest{color:var(--amber)}
+#cLine{font-size:17px;line-height:1.45;word-break:keep-all;text-wrap:pretty}#cMed{list-style:none;margin:2px 0 6px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#cMed li{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:12px;background:rgba(255,255,255,.1);font-variant-numeric:tabular-nums}#cMed li.aim{box-shadow:inset 0 0 0 2px var(--lime);background:rgba(166,214,8,.16)}#cBack{justify-self:center;background:none;min-height:44px;font-size:15px}
 
-/* the zones, the missions: calm and dark, every name readable */
-#zMap svg{display:block;width:100%;height:auto;max-height:min(46vh,330px)}#zMap .zb{cursor:pointer}#zMap .zb:focus{outline:none}#zMap .zb:focus-visible .halo,#zMap .zb:hover .halo{stroke:var(--lime);stroke-width:4}
-.zcards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.zcards button{min-height:68px;font:400 22px/1.2 var(--disp);background:rgba(255,255,255,.13);color:#fff}.zcards button:first-child{background:var(--lime);color:#14180a}.zcards small{display:block;font:700 13px/1.4 "Noto Sans KR",sans-serif;opacity:.8}
-.mapc{font-size:11px;opacity:.7;margin-top:6px!important}
-#mList{display:grid;gap:6px;text-align:left}.zone{display:none}
-.mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.13);color:#fff;text-align:left;white-space:normal}
-.mrow .id{font:400 17px/1 var(--disp);min-width:34px;color:var(--lite)}.mrow .nm{flex:1;font-size:18px;line-height:1.25}.mrow .bt{font-size:15px;line-height:1.3;font-variant-numeric:tabular-nums;text-align:right}.mrow .bt small{display:block;font-size:12px;font-weight:400;opacity:.8}
-.mrow:hover,.mrow:focus-visible{background:rgba(166,214,8,.28)}
-.mrow.lock{background:rgba(255,255,255,.05);cursor:default}.mrow.lock .id,.mrow.lock .nm{color:rgba(255,255,255,.66)}.mrow.lock .bt{color:rgba(255,255,255,.55)}
+/* pause: three ways on, the switches small below */
+#pauseOv{background:rgba(9,12,18,.82)}#pauseOv .pn{width:min(320px,100%);margin:auto}#pauseOv h2{margin-bottom:8px}#pauseOv .alt{background:rgba(255,255,255,.14);min-height:56px;font-size:19px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}.ctl button{min-height:44px;padding:0 14px;font-size:14px;background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}.ctl button[aria-pressed=false]{color:#a3a6b0}#autoBtn{justify-self:center;margin-top:6px;min-height:44px;padding:0 14px;font-size:13px;font-weight:400;background:none;color:#a9b1bd}#autoBtn[aria-pressed=true]{color:var(--lite)}
+.perf{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+body.paused #hud{opacity:0}body.paused #count,body.paused #pauseBtn,body.paused #boostBtn,body.paused #bellBtn,body.paused #photoBtn,body.paused #lobbyBtn,body.paused #mClock,body.paused #evBanner,body.paused #evStrip{display:none!important}
+
+/* the zones, the missions: pages of their own, every row a picture of its place */
+.map{position:relative;height:clamp(190px,calc(100dvh - 356px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),460px);border-radius:20px;overflow:hidden;background:#141b27;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.map canvas{display:block;width:100%;height:100%;cursor:pointer}
+.zcards{display:grid;gap:10px;margin-top:12px}.zcards button,.mrow{display:flex;align-items:center;gap:14px;width:100%;min-height:96px;padding:12px;border-radius:20px;background:#212c3d;color:#fff;text-align:left;white-space:normal}.zcards button:active,.mrow:active{background:#2f3d53}
+.pic{position:relative;flex:none;width:72px;height:72px;border-radius:14px;overflow:hidden}.pic canvas{display:block;width:100%;height:100%}.tx{flex:1;display:grid;gap:3px}.nm{font-size:19px;font-weight:900;line-height:1.25;word-break:keep-all}.sub{font-size:14px;font-weight:400;line-height:1.35;opacity:1;color:#b9c4d2;font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:5px;margin-top:4px}.dots i{width:12px;height:12px;border-radius:50%;background:#3b495e}.dots .bronze{background:#d08a4a}.dots .silver{background:#d7dde6}.dots .gold{background:#ffd23f}.dots .dev{background:#9dff3a}
+.mapc{font-size:11px;color:#8f9bab;margin-top:10px!important}
+#mList{display:grid;gap:10px;text-align:left;padding-bottom:12px}
+.mrow .id{position:absolute;left:0;top:0;padding:4px 8px 4px 7px;border-radius:0 0 10px 0;font:400 14px/1 var(--disp);background:#0e141e;color:var(--lite)}
+@media(hover:hover){.mrow:hover,.zcards button:hover{background:#2b3950}}
+.mrow.lock{background:#182130}.mrow.lock .pic canvas{filter:saturate(.45) brightness(.6)}.mrow.lock .nm{color:#a9b4c2}.mrow.lock .sub{color:#8f9bab}.mrow.lock .id{color:#a9b4c2}.mrow.no{animation:no .3s}.mrow.no .sub{color:var(--amber);font-weight:700}
+.pic .lockI{position:absolute;inset:0;width:auto;height:auto;background:#fff;-webkit-mask-size:24px;mask-size:24px}
 .mrow .badge{color:#ffc83a;font-size:17px}
 .med{flex:none;display:inline-block;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
 .med.bronze{background:#c9874a;box-shadow:inset 0 0 0 3px #a4652d}.med.silver{background:#d7dde6;box-shadow:inset 0 0 0 3px #a5afbd}.med.gold{background:#ffd23f;box-shadow:inset 0 0 0 3px #d6a000}.med.dev{background:#9dff3a;box-shadow:inset 0 0 0 3px #5fae10}
@@ -116,10 +127,10 @@ body.paused #hud{opacity:0}body.paused #pauseBtn,body.paused #boostBtn,body.paus
 /* ---- on a wide screen the panels stand on the left, the picture free on the right ---- */
 @media(min-width:700px) and (orientation:landscape){
 #start{align-items:flex-start;text-align:left;padding:clamp(14px,6vh,56px) clamp(16px,5vw,72px) clamp(10px,4vh,36px)}#start.ready{background:linear-gradient(90deg,rgba(9,12,18,.78),rgba(9,12,18,.5) 32%,rgba(9,12,18,0) 56%)}#start .pn{width:min(400px,48vw)}#start h2,html[lang=en] #start h2{font-size:clamp(46px,11vh,84px)}#start.ready .credit{text-align:left}
-#over,#result,#looks{align-items:flex-start;justify-content:safe center;padding-left:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(9,12,18,.86) 34%,rgba(9,12,18,.6) 44%,rgba(9,12,18,0) 58%)}#over .pn,#result .pn,#looks .pn{width:min(400px,41vw)}#looks h2{display:block;text-align:left;margin-bottom:4px}
-.page .pn{width:min(760px,100%)}#mList{grid-template-columns:1fr 1fr}
-#zones .pn{width:min(640px,100%)}}
-@media(max-height:460px) and (orientation:landscape){.ov{padding-top:8px;padding-bottom:8px}.cta{min-height:50px;font-size:23px;border-radius:16px}button{min-height:44px}.gHead{font-size:13px}.goals li{padding:2px 10px;font-size:13px}#startPanel{gap:6px}.tag{font-size:14px;margin-top:4px!important}.keys{display:none}#start h2,html[lang=en] #start h2{font-size:44px}#pauseOv h2{display:none}#pauseOv .pn{gap:7px;width:min(420px,100%)}#pauseOv .alt{min-height:46px}.ctl{margin-top:4px}#zMap{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:center}.zcards{grid-template-columns:1fr;margin:0}#zMap svg{max-height:62vh}.mapc{grid-column:1/-1;margin:0!important}.mrow{min-height:50px}.score{font-size:42px}#over .pn,#result .pn{gap:5px}#lookNew{font-size:12px!important}#lookRows{gap:6px}.sw{margin-top:3px}.sw button{max-width:38px}#looks h2{display:none}}
+#over,#result,#card,#looks{align-items:flex-start;justify-content:safe center;padding-left:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(14,20,30,.93) 34%,rgba(14,20,30,.66) 44%,rgba(14,20,30,0) 58%)}#over .pn,#result .pn,#card .pn{margin-top:0}#over .pn::before,#result .pn::before,#card .pn::before{display:none}#over .pn,#result .pn,#card .pn,#looks .pn{width:min(400px,41vw)}#looks h2{display:block;text-align:left;margin-bottom:4px}
+.page .pn{width:min(760px,100%)}#mList{grid-template-columns:1fr 1fr}#zones .pn{width:min(860px,100%)}#zMap{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.map{height:min(66vh,520px)}.zcards{margin:0}.mapc{grid-column:1/-1;margin:0!important}}
+@media(max-height:460px) and (orientation:landscape){.ov{padding-top:8px;padding-bottom:8px}.cta{min-height:50px;font-size:23px;border-radius:16px}button{min-height:44px}.gHead{font-size:13px}.goals li{padding:2px 10px;font-size:13px}#startPanel{gap:6px}.tag{font-size:14px;margin-top:4px!important}.keys{display:none}#start h2,html[lang=en] #start h2{font-size:44px}#pauseOv h2{display:none}#pauseOv .pn{gap:7px;width:min(420px,100%)}#pauseOv .alt{min-height:46px}.ctl{margin-top:4px}.map{height:58vh}.top{padding:6px 16px}.score{font-size:42px}#over .pn,#result .pn,#card .pn{gap:5px}.gBox{padding:6px 8px;gap:4px}.next{min-height:46px}#over{background:linear-gradient(90deg,rgba(14,20,30,.94) 62%,rgba(14,20,30,.5))}#over .pn{width:min(720px,100%);grid-template-columns:1fr 1fr;column-gap:20px;align-items:center}#over .gBox{grid-column:2;grid-row:1/span 4}#over #lookNew,#overNext{grid-column:2}#over .row{grid-column:1/-1}#moment{display:none}#cName{font-size:28px!important}#cLine{font-size:15px}#cMed li{min-height:36px}#lookNew{font-size:12px!important}#lookRows{gap:6px}.sw{margin-top:3px}.sw button{max-width:38px}#looks h2{display:none}}
+@media(max-height:350px) and (orientation:landscape){#start{padding-top:8px;padding-bottom:6px}#startPanel{gap:4px}#result .pn{gap:2px}#result .score{font-size:36px}#result .cta{min-height:46px}#result .next{min-height:42px}}
 
 /* ---- on the picture while riding ---- */
 #pauseBtn{position:absolute;left:10px;top:12px;z-index:4;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:rgba(var(--night),.62);display:grid;place-items:center}
@@ -136,14 +147,17 @@ body.paused #hud{opacity:0}body.paused #pauseBtn,body.paused #boostBtn,body.paus
 @keyframes no{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 @media(prefers-reduced-motion:reduce){#boostBtn.full,#boostBtn.no{animation:none}}
 #bellBtn,#photoBtn{position:absolute;left:12px;bottom:74px;z-index:4;width:58px;height:58px;min-height:0;border-radius:50%;padding:0;font:400 16px var(--disp);background:rgba(8,12,24,.8);color:#fff;box-shadow:inset 0 0 0 2px var(--lite);touch-action:manipulation}
-#photoBtn{bottom:140px}
+#photoBtn{bottom:140px}#bellBtn{display:grid;place-items:center}#bellBtn svg{width:34px;height:34px;pointer-events:none}
 #lobbyBtn{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:4;min-height:44px;padding:0 18px;border-radius:22px;font:900 15px "Noto Sans KR",sans-serif;background:rgba(166,214,8,.95);color:#16210a}
 #lobbyBtn.in{left:auto;right:12px;bottom:60px;transform:none;background:rgba(10,12,18,.7);color:var(--lite)}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:5}
 #hud{transition:opacity .2s}body.over #hud{opacity:0}body.over #bellBtn,body.over #photoBtn{display:none!important}   /* a crash is watched without figures over it */
-body.menu #pauseBtn,body.menu #mClock,body.menu #evBanner,body.menu #evStrip{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
+body.carded #hud{opacity:0}body.menu #boostBtn,body.menu #bellBtn,body.menu #photoBtn,body.menu #lobbyBtn,body.menu #pauseBtn,body.menu #mClock,body.menu #evBanner,body.menu #evStrip{display:none}   /* the list and the result stand alone: the corner buttons would cover them on a phone */
 body.diving #pauseBtn,body.diving #boostBtn,body.diving #bellBtn,body.diving #photoBtn,body.diving #lobbyBtn{display:none!important}   /* the fall out of the sky: the picture alone */
 body.cine #pauseBtn,body.cine #boostBtn,body.cine #bellBtn,body.cine #photoBtn,body.cine #lobbyBtn,body.cine #mClock{display:none!important}   /* the coffee run's cinematic: the picture alone */
+#count{position:absolute;left:0;right:0;top:15%;text-align:center;font:400 128px/1 var(--disp);color:#fff;-webkit-text-stroke:10px rgba(var(--night),.9);paint-order:stroke fill;z-index:5;pointer-events:none}#count.hit{animation:hit .4s ease-out both}
+#count.off{animation:off .6s ease-out both}
+@keyframes hit{0%{transform:scale(1.5);opacity:0}25%,100%{transform:none;opacity:1}}@keyframes off{0%{transform:scale(1.4);opacity:0}20%,55%{transform:none;opacity:1}100%{transform:scale(1.08);opacity:0}}
 #mClock{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:10px;background:rgba(var(--night),.62);color:#fff;font:400 30px/1.2 var(--disp);font-variant-numeric:tabular-nums;z-index:5;pointer-events:none}#mClock.low{color:#ff7a8a}
 #evBanner{position:absolute;top:74px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 24px));padding:9px 18px;border-radius:9px;background:#17357e;color:#fff;font:400 19px/1.3 var(--disp);text-align:center;text-wrap:balance;word-break:keep-all;box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 0 0 3px #17357e,inset 0 0 0 4.5px rgba(255,255,255,.85);z-index:5;pointer-events:none;animation:evIn .35s ease-out}
 /* an event's result: in the lower left corner over the speed, clear of the rider and next to the thumb */
@@ -178,9 +192,10 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <canvas id="gl"></canvas>
 <canvas id="hud" aria-label="킥라니 3D 게임 화면" data-en-label="Kickrani 3D game view"></canvas>
 <button id="boostBtn" aria-label="부스트" data-en="Boost<small>Shift</small>" data-en-label="Boost" hidden>부스트<small>Shift</small></button>
-<button id="bellBtn" aria-label="벨" data-en="Bell" data-en-label="Bell" hidden>벨</button>
+<button id="bellBtn" aria-label="벨" data-en-label="Bell" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 16.5c1.5-1.5 1.8-3.2 1.8-6a4.7 4.7 0 0 1 9.4 0c0 2.8.3 4.5 1.8 6z" fill="#8a6a1c"/><path d="M12 5.8V4M10 19.3a2.1 2.1 0 0 0 4 0"/><path d="M3.6 11.5c0-2.6.9-4.6 2.5-6.2M20.4 11.5c0-2.6-.9-4.6-2.5-6.2" stroke="#ffd23f"/></svg></button>
 <button id="photoBtn" aria-label="사진" data-en="Photo" data-en-label="Photo" hidden>사진</button>
 <button id="lobbyBtn" hidden>로비 들어가기</button>
+<div id="count" hidden></div>
 <div id="fade"></div>
 <div id="mClock" hidden></div>
 <div id="evBanner" hidden></div>
@@ -191,10 +206,16 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div class="brand"><h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
 <p class="tag" data-en="Weave through traffic, deliver the coffee">차 사이를 누비며 커피를 배달하세요</p></div>
 <div class="pn">
-<div id="loading"><div class="bar"><i id="lbar"></i></div><p id="ltxt">에셋 불러오는 중 0%</p></div>
+<div id="loading">
+<div class="tips" aria-hidden="true">
+<div><svg viewBox="0 0 96 96" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M34 26 48 12l14 14" stroke="#a6d608" stroke-width="6"/><g class="tp"><path d="M42 62V41a6 6 0 0 1 12 0v17l13 4a7 7 0 0 1 5 8l-3 16H46L33 71a5 5 0 0 1 8-6z" fill="#1d2634"/></g></svg><span class="hTouch" data-en="Tap to jump">톡 치면 점프해요</span><span class="hKey" data-en="Space to jump">스페이스를 누르면 점프해요</span></div>
+<div><svg viewBox="0 0 96 96" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14 10 24l10 10M76 14l10 10-10 10M12 24h72" stroke="#a6d608" stroke-width="5"/><g class="mv"><path d="M42 62V41a6 6 0 0 1 12 0v17l13 4a7 7 0 0 1 5 8l-3 16H46L33 71a5 5 0 0 1 8-6z" fill="#1d2634"/></g></svg><span class="hTouch" data-en="Slide to steer">손가락을 좌우로 밀면 방향이 바뀌어요</span><span class="hKey" data-en="← → to steer">← → 로 방향을 바꿔요</span></div>
+<div><svg viewBox="0 0 96 96" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><clipPath id="cupC"><path d="M27 34h42l-6 48H33z"/></clipPath><g clip-path="url(#cupC)"><path class="fl" d="M20 36h56v48H20z" fill="#ffd23f" stroke="none"/></g><path d="M27 34h42l-6 48H33zM22 34h52M28 34q20-22 40 0M52 24 60 6"/></svg><span class="hTouch" data-en="Cup full? Boost!">컵이 가득 차면 부스트!</span><span class="hKey" data-en="Cup full? Shift to boost!">컵이 가득 차면 Shift로 부스트!</span></div>
+</div>
+<div class="bar"><i id="lbar"></i></div><p id="ltxt">판교를 불러오고 있어요 0%</p></div>
 <div id="startPanel" hidden>
-<p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
-<ul class="goals" id="goalsStart"></ul>
+<div class="gBox"><p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
+<ul class="goals" id="goalsStart"></ul></div>
 <button id="go" class="cta" data-en="Ride">출발</button>
 <div class="row"><button id="missionsBtn" class="alt" data-en="Missions">임무</button><button id="looksBtn" class="alt" data-en="Style">꾸미기</button></div>
 <p class="keys hKey" data-en="← → steer · Space jump · Shift boost">← → 피하기 · 스페이스 점프 · Shift 부스트</p>
@@ -208,12 +229,20 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <button id="lookBack" class="cta" data-en="Done">완료</button>
 </div></div>
 <div class="ov page" id="zones" hidden><div class="pn">
-<div class="top"><button id="zBack" class="chip" data-en="‹ Back">‹ 뒤로</button><h2 data-en="Missions">임무</h2></div>
+<div class="top"><button id="zBack" class="back" aria-label="뒤로" data-en-label="Back"></button><h2 data-en="Missions">임무</h2></div>
 <div id="zMap"></div>
 </div></div>
 <div class="ov page" id="missions" hidden><div class="pn">
-<div class="top"><button id="mBack" class="chip" data-en="‹ Back">‹ 뒤로</button><h2 id="mTitle">임무</h2></div>
+<div class="top"><button id="mBack" class="back" aria-label="뒤로" data-en-label="Back"></button><h2 id="mTitle">임무</h2><span id="mGot"></span></div>
 <div id="mList"></div>
+</div></div>
+<div class="ov" id="card" hidden><div class="pn">
+<p class="cTop"><b id="cId"></b><span id="cBest"></span></p>
+<h2 id="cName"></h2>
+<p id="cLine"></p>
+<ul id="cMed"></ul>
+<button id="cGo" class="cta" data-en="Start">시작</button>
+<button id="cBack" class="chip" data-en="‹ Back">‹ 뒤로</button>
 </div></div>
 <div class="ov" id="result" hidden><div class="pn">
 <h2 id="rTitle" data-en="Delivered!">배달 완료!</h2>
@@ -221,16 +250,18 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p id="rMedal"></p>
 <p id="rNext" class="sub"></p>
 <p id="rGrades"></p>
+<p id="rGoal"></p>
 <button id="rAgain" class="cta" data-en="Again (R)">다시 (R)</button>
-<div class="row"><button id="rNextMission" class="alt" data-en="Next (N)">다음 임무 (N)</button><button id="rList" class="alt" data-en="List (Esc)">목록 (Esc)</button></div>
-<p class="share"><button id="rShare" class="chip" data-en="Share">공유하기</button> <a id="rFeedback" class="chip" target="_blank" rel="noopener" hidden data-en="Leave feedback">의견 남기기</a></p>
+<button id="rNextMission" class="alt next"></button>
+<p class="share"><button id="rList" class="chip" data-en="List (Esc)">목록 (Esc)</button> <button id="rShare" class="chip" data-en="Share">공유하기</button> <a id="rFeedback" class="chip" target="_blank" rel="noopener" hidden data-en="Leave feedback">의견 남기기</a></p>
 </div></div>
 <div class="ov" id="pauseOv" hidden><div class="pn">
 <h2 data-en="Paused">일시정지</h2>
 <button id="resume" class="cta" data-en="Resume">계속</button>
 <button id="restart" class="alt" data-en="Start over">다시 시작</button>
 <button id="quit" class="alt" data-en="Quit">그만하기</button>
-<div class="ctl"><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-en="Fullscreen">전체화면</button><button id="autoBtn" aria-pressed="false" data-en="Auto off">자동 끔</button></div>
+<div class="ctl"><button id="bm" aria-pressed="true">음악 켬</button><button id="bs" aria-pressed="true">효과음 켬</button><button id="fsBtn" data-en="Fullscreen">전체화면</button></div>
+<button id="autoBtn" aria-pressed="false" data-en="Auto off">자동 끔</button>
 <p class="perf" id="perfLine" hidden></p>
 </div></div>
 <div class="ov" id="over" hidden><div class="pn">
@@ -238,11 +269,13 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p id="why2"></p>
 <div class="score" id="res">0</div>
 <p id="best"></p>
-<dl class="nums"><div><dt data-en="Distance">거리</dt><dd id="nKm"></dd></div><div id="nDayBox" hidden><dt data-en="Best today">오늘 최고</dt><dd id="nDay"></dd></div><div><dt data-en="Best ever">최고 기록</dt><dd id="nBest"></dd></div></dl>
+<p id="did"></p>
 <p id="moment"></p>
-<ul class="goals" id="goalsOver"></ul>
+<div class="gBox"><p class="gHead"><span data-en="Today's goals">오늘의 목표</span></p>
+<ul class="goals" id="goalsOver"></ul></div>
 <p id="lookNew" hidden></p>
-<button id="again" class="cta" data-en="Ride again">다시</button>
+<button id="again" class="cta" data-en="Ride again">다시 달리기</button>
+<button id="overNext" class="alt next" hidden></button>
 <div class="row"><button id="overMissions" class="alt" data-en="Missions">임무</button><button id="overLooks" class="alt" data-en="Style">꾸미기</button><button id="overHome" class="alt" data-en="Title">처음으로</button></div>
 </div></div>
 </div>

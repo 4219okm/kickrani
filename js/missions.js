@@ -6,7 +6,7 @@ export const MISSIONS = [
     name: { ko: '노트북 배달', en: 'Laptop Run' },
     brief: { ko: '동판교로 정류장 손님 세 명에게 노트북을 건네세요. 고리 한가운데를 지나면 완벽!', en: 'Hand laptops to three customers at the Dongpangyo-ro stops. Ride through the middle of the ring for a perfect!' },
     d0: 2280, d1: 4080, handoffs: [2700, 3200, 3700], cargo: 'laptop',   // 동판교로: the long straight road between the cafe street and the stream trail
-    tod: .12, weather: 'clear', traffic: 1, clock: null,
+    tod: .12, weather: 'clear', traffic: .5, vmax: 25, clock: null,   // the first one of all: half the traffic, no faster than 90 km/h without a boost
     medals: { dev: 40.7, gold: 43.5, silver: 52, bronze: 63 }, sky: 'oct-clear' },
   // 1-2 .. boss (zone 1). Stretches of the loop (6308 m): road 865-1780, the cafe street walk 1780-2233, 동판교로 2233-4218,
   // the stream trail 4218-4867, the Techno Valley road to the end. A ring stands at the kerb lane on a road; on the stream trail
@@ -57,13 +57,13 @@ export const MISSIONS = [
   // water), tanStones (the 운중천 mouth by stepping stones), tanCherry (cherry blossom and petals), tanCups ([d, x, y]: golden cups)
   { id: 'T1', zone: 'tancheon', seed: 2101,
     name: { ko: '합류', en: 'Confluence' },
-    brief: { ko: '운중천이 탄천으로 드는 곳에서 출발해 강변 손님 둘에게 건네세요. 다리 밑을 지날 때마다 부스트가 차요.', en: 'Start where Unjung Stream meets the Tancheon and hand over to two customers by the river. Every bridge you ride under fills the boost.' },
+    brief: { ko: '강변 손님 두 명에게 커피를 건네세요. 다리 밑을 지나면 부스트가 차요.', en: 'Hand coffee to two customers by the river. Riding under a bridge fills the boost.' },
     d0: 2930, d1: 4900, handoffs: [3400, 4300],
     tod: .56, weather: 'clear', traffic: 1, clock: null, sky: 'equinox-gold',
     medals: { dev: 43.6, gold: 46, silver: 51, bronze: 61 } },
   { id: 'T2', zone: 'tancheon', seed: 2102,
     name: { ko: '펠로톤', en: 'Peloton' },
-    brief: { ko: '자전거 무리 뒤에 붙어 슬립스트림을 타고, 벨(Q)을 울려 넉넉히 추월하세요. 앞이 비었을 때만!', en: 'Tuck in behind the bunch for the slipstream, ring the bell (Q) and pass with room to spare. Only when the way ahead is clear!' },
+    brief: { ko: '자전거 무리를 뒤따라 달리다가, 벨(Q)을 울리고 넉넉히 비켜 앞지르세요. 앞이 비었을 때만!', en: 'Tuck in behind the bunch for the slipstream, ring the bell (Q) and pass with room to spare. Only when the way ahead is clear!' },
     d0: 420, d1: 2350, handoffs: [], tanPeloton: [700, 1250, 1800], tanPelotonV: 8.5, tanFolk: 1.3,
     tod: .3, weather: 'clear', traffic: 1, clock: null, sky: 'oct-clear',
     medals: { dev: 54.5, gold: 58, silver: 62, bronze: 71 } },   // bronze: well under the 82 s of holding the middle

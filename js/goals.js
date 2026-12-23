@@ -10,11 +10,12 @@ export const KINDS = {
   flip:    { ns: [2, 4, 6], ko: n => `한 판에 공중에서 ${n}바퀴 돌기`, en: n => `Spin ${n} times in one ride` },
   km:      { ns: [3, 5, 8], ko: n => `한 판에 ${n}km 달리기`, en: n => `Ride ${n} km in one go` },
   roof:    { ns: [1, 2, 3], ko: n => `한 판에 차 지붕 ${n}번 밟고 뛰기`, en: n => n === 1 ? 'Bounce off a car roof' : `Bounce off ${n} car roofs in one ride` },
-  dry:     { ns: [1, 1.5, 2], best: 1, ko: n => `부스트 없이 ${n}km 달리기`, en: n => `Ride ${n} km without a boost` },
+  dry:     { ns: [2, 3, 4], best: 1, ko: n => `부스트 없이 ${n}km 달리기`, en: n => `Ride ${n} km without a boost` },
   score:   { ns: [15000, 40000, 90000], best: 1, ko: n => `한 판에 ${n.toLocaleString('en-US')}점 넘기`, en: n => `Score ${n.toLocaleString('en-US')} in one ride` },
 };
-const SIMPLE = { order: [n => `배달 ${n}번`, n => `${n} deliveries`], jump: [n => `점프 ${n}번`, n => `${n} jumps`], km: [n => `${n}km 달리기`, n => `Ride ${n} km`] };
-export const FIRST_DAY = [{ k: 'order', lv: 0, n: 3, sum: 1 }, { k: 'jump', lv: 0, n: 5, sum: 1 }, { k: 'km', lv: 0, n: 1, sum: 1 }];
+const SIMPLE = { order: [n => `배달 ${n}번`, n => `${n} deliveries`], trick: [n => `묘기 ${n}번`, n => `${n} tricks`], mission: [n => `임무 ${n}개 끝내기`, n => `Finish ${n === 1 ? 'a mission' : n + ' missions'}`] };
+// a first day's three: more than a first minute gives, and the third one leads to the missions
+export const FIRST_DAY = [{ k: 'order', lv: 0, n: 8, sum: 1 }, { k: 'trick', lv: 0, n: 3, sum: 1 }, { k: 'mission', lv: 0, n: 1, sum: 1 }];
 export const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return (h ^ h >>> 13) >>> 0; };
 // three different kinds, one easy, one middling, one hard

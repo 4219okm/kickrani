@@ -1,36 +1,35 @@
 /* 킥라니 — the words on the picture: the first rides' prompts, what a fall and a mission's end say, and where each line stands so that
    none is cut off or lies on another. Plain numbers and words, no drawing (tests/unit/hudkit.test.mjs); main.js draws what it says. */
 export const SHOW = 4;   // seconds a prompt stands at the most
-const REST = 2.5, ASK = 3, OK = .7, SLOW = .8, EASE = .3, FLICK = 2.4;
+const REST = 2.5, ASKS = 2, RINGS = 3, OK = .7, SLOW = .8, EASE = .3, FLICK = 2.4, STEPS = ['jump', 'steer', 'ring', 'boost'];
 
-/* The first two rides teach one thing at a time: steer, jump, ride through the ring; then, on the first big ramp, a turn in the air, with time
-   slowed for a moment. In the very first ride warnings wait until the jump is done (or has been asked for ASK times), so that nothing talks over it. */
+/* A player's first ride teaches one thing at a time, in the order its street has them (js/firstride.js): a jump (by a tap of their own: a ramp
+   ridden over is none), steering, the ring, the boost. The turn in the air, with time slowed for a moment, comes on a first big ramp of the
+   second ride, or of the first one once the rest is done. */
 export class Lesson {
   constructor() { this.begin(9); }
-  begin(ride) { this.step = ride <= 2 ? 0 : 3; this.t = 0; this.ok = 0; this.asked = 0; this.jumped = false; this.hush = ride === 1; this.ramps = ride <= 2 ? 1 : 0; this.air = -1; this.on = 0; }
+  begin(ride) { this.step = ride === 1 ? 0 : 4; this.did = {}; this.t = 0; this.ok = 0; this.asked = 0; this.held = false; this.ramps = ride <= 2 ? 1 : 0; this.air = -1; this.on = 0; }
   end() { this.begin(9); }
-  // moved, jumped, ring: near enough to speak of it, done: through a ring
-  tick(dt, { moved, jumped, ring, done } = {}) {
-    if (jumped) { this.jumped = true; this.hush = false; }
-    if (this.step > 2) return; this.on = 1;
+  // jumped, steered, done (through a ring), boosted: just now, asked for or not; ring: one near enough to speak of; gauge: a boost to be had;
+  // wait: no time for words (in the air, the ramp still to come)
+  tick(dt, { jumped, steered, done, boosted, ring, gauge, wait } = {}) {
+    const d = this.did; d.jump ||= jumped; d.steer ||= steered; d.ring ||= done; d.boost ||= boosted;
+    if (this.over) return; this.on = 1; this.held = false; const k = STEPS[this.step];
     if (this.ok > 0) { if ((this.ok -= dt) <= 0) this.go(); return; }
-    if (done) { this.step = 3; this.hush = false; return; }
-    if (this.step === 1 && this.jumped && !this.t) { this.go(); return; }
-    if (this.step === 2 && !ring) { this.t = 0; return; }   // passed by while it was being spoken of: said again at the next one
-    this.t += dt;
-    if (this.step === 0 && moved && this.t > .5 || this.step === 1 && this.jumped) { this.ok = OK; return; }
-    if (this.t <= SHOW) return;
-    if (this.step === 1 && ++this.asked < ASK) { this.t = -REST; return; }   // not done: asked once more after a rest
-    if (this.step === 1) this.hush = false; this.go();
+    if (d[k]) { if (this.t > 0 && this.step < 2) this.ok = OK; else this.go(); return; }   // a ring and a boost have words of their own
+    if (wait) { this.held = true; return; }
+    if (k === 'ring' && !ring || k === 'boost' && !gauge) { if (k === 'ring' && this.t > 0 && ++this.asked >= RINGS) this.go(); this.t = 0; return; }   // a ring passed by: said again at the next one
+    this.t += dt; if (this.t <= SHOW || k === 'ring') return;
+    if (++this.asked < ASKS) this.t = -REST; else this.go();   // not done: asked once more after a rest
   }
-  go() { this.step++; this.t = 0; this.ok = 0; }
-  // what stands at the top now: 'steer', 'jump', 'ring', 'ok' (done, well done) or null
-  get tip() { return this.step > 2 || !this.on ? null : this.ok > 0 ? 'ok' : this.t > 0 ? ['steer', 'jump', 'ring'][this.step] : null; }
-  get quiet() { return this.hush; }
+  go() { this.step++; this.t = 0; this.ok = 0; this.asked = 0; }
+  get over() { return this.step > 3; }
+  // what stands at the top now: 'jump', 'steer', 'ring', 'boost', 'ok' (done, well done) or null
+  get tip() { return this.over || !this.on ? null : this.ok > 0 ? 'ok' : !this.held && this.t > 0 && this.t <= SHOW ? STEPS[this.step] : null; }
   // the green ring has not been spoken of yet: a customer passed now is no mistake of theirs
   get early() { return this.step < 2 || this.step === 2 && !this.t; }
   // off a big ramp: the first one of a ride stops the clock for a moment and shows the flick
-  ramp() { if (!this.ramps) return false; this.ramps = 0; this.air = 0; return true; }
+  ramp() { if (!this.ramps || !this.over) return false; this.ramps = 0; this.air = 0; return true; }
   // in real time, not the slowed one. air: still up there, trick: a turn has begun
   real(dt, air, trick) { if (this.air < 0) return; this.air += dt; if (!air || trick || this.air > FLICK) this.air = -1; }
   get slow() { return this.air < 0 || this.air > SLOW + EASE ? 1 : this.air <= SLOW ? .4 : .4 + .6 * (this.air - SLOW) / EASE; }

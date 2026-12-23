@@ -19,3 +19,9 @@ test('the first colour of each part comes soon, the later ones ask for a good ma
   const need = {}; for (const p in LOOKS) LOOKS[p].forEach(l => { if (l[3]) (need[l[3][0]] ||= []).push(l[3][1]); }); assert.deepEqual(need.order, [15, 120, 400]); assert.deepEqual(need.near, [400, 50]); assert.deepEqual(need.km, [60, 10]); assert.deepEqual(need.flip, [120, 40]); assert.deepEqual(need.grind, [5000, 2000]); assert.deepEqual(need.roof, [50]);
 });
 test('next names the closed colour nearest to opening', () => { const l = new Locker(mem()); l.add('near', 40); const n = l.next(); assert.equal(n[0], 'helm'); assert.equal(n[1], 1); assert.ok(Math.abs(n[2] - .8) < 1e-9); });
+// what comes next is what a player can get soonest, not what happens to be furthest along
+test('a colour is given after the first ride; next is always the open task with the least left to do', () => {
+  const l = new Locker(mem()); assert.deepEqual(l.add('ride'), [['hood', 7]]); assert.equal(l.wear('hood', 7), true); assert.deepEqual(l.add('ride'), [], 'once');
+  assert.deepEqual(l.next().slice(0, 2), ['hood', 1], 'fifteen deliveries'); l.add('chain', 15); assert.deepEqual(l.next().slice(0, 2), ['hood', 1], 'nearly a chain is still a whole chain to do'); l.add('order', 15); for (const k of ['flip', 'perfect', 'grind']) l.add(k, 1e5); const n = l.next(); assert.deepEqual(LOOKS[n[0]][n[1]][3], ['near', 50]);
+  for (const k of ['near', 'km', 'flip', 'perfect']) l.add(k, 1e4); assert.notEqual(LOOKS[l.next()[0]][l.next()[1]][3][0], 'streak', 'a week comes last');
+});

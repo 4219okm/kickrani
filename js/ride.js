@@ -7,6 +7,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3
    foot; up: the vertical speed the lip gives (m/s); G: the gravity of that flight. The lip stands at the ramp's own distance, its foot len before it */
 export const RAMPS = {
   big: { len: 9, h: 1.7, half: 1.05, hit: 1.28, ease: 1.1, up: 12, G: 15 },
+  wide: { len: 9, h: 1.7, half: 3.3, hit: 3.6, ease: 1.1, up: 12, G: 15 },   // the first one of a player's first ride, across the whole way (js/firstride.js)
   line: { len: 4.8, h: .9, half: .75, hit: .98, ease: .6, up: 10.4, G: 20 },
   bus: { len: 9, h: 1.7, half: 1.3, hit: 1.4, ease: 1.1, up: 11.5, G: 20 }   // the one before a standing bus (mission 1-3)
 };
