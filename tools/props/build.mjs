@@ -46,7 +46,7 @@
 //                    ":z" presses along that axis (a badge on a grille, whose slats face every way)
 //   TINT=1           a car in plain light paint: mark where the paint is (red channel of _orm.jpg) so the game can colour it;
 //                    KEEP="x,y,z,r;..." leaves more out of it (balls or eggs as in PAINT, mirrored across the middle)
-//                    LAMPR=.16: the ball round each lamp left out of it
+//                    LAMPR=.16: the ball round each headlamp left out of it
 //   ORIGIN="x,z"     move the model so this point (after the steps above) is at x = 0, z = 0 (a pole's axis)
 //   ERR=.02          how far simplifying may move the surface, as a share of the model's size (thin parts, a bike's spokes,
 //                    stop it short of the triangles asked for: a larger share lets it go further)
@@ -392,10 +392,11 @@ if (UVPAINT.length) {
 let tintMask = null;
 if (TINT && VEH && img.base && img.orm) {
   const base = await sharp(img.base).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width: W, height: H } = base.info;
-  // a ball round each lamp (LAMPR metres; its lens can be as light as the paint). The plates' places need none: the game lays a
+  // a ball round each headlamp (LAMPR metres; its lens can be as light as the paint). Not round the tail lamps and the indicators: they are red
+  // and orange, so their colour tells them from the paint, and a ball left a white ring round them on every dark car. The plates' places need none: the game lays a
   // plate over each, and the recess round it is the body's colour
   const keep = new Uint8Array(W * H), near = [], LAMPR = +(process.env.LAMPR || .16);
-  for (const k of ['head', 'tail', 'blink']) if (meta[k]) for (const s of [-1, 1]) near.push([s * meta[k][0], meta[k][1], meta[k][2], LAMPR]);
+  for (const k of ['head']) if (meta[k]) for (const s of [-1, 1]) near.push([s * meta[k][0], meta[k][1], meta[k][2], LAMPR]);
   // KEEP="x,y,z,r;x,y,z,rx,ry,rz": more of the model to leave as it is (a light bar across the nose), each a ball or an egg as in
   // PAINT, and its mirror image across the middle
   const KEEP = (process.env.KEEP || '').split(';').filter(Boolean).map(s => { const n = s.split(',').map(Number); return { c: n.slice(0, 3), r: n.length >= 6 ? n.slice(3, 6) : [n[3], n[3], n[3]] }; });
