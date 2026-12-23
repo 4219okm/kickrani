@@ -436,7 +436,7 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
       col /= float( SMEARB );
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
       col = vec3( 0. ); float w = 0., j = ign( gl_FragCoord.xy ) - .5;
-      for ( int i = 0; i < SMEAR; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / ( float( SMEAR ) - 1. ) * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += s4.rgb * q; w += q; }
+      for ( int i = 0; i < SMEAR; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / ( float( SMEAR ) - 1. ) * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += min( s4.rgb, vec3( 2.4 ) ) * q; w += q; }   // (a glint on water ran out into a hard white dash)
       col /= w;
     } else col = sharp > .01 ? crisp( uv0, sharp * ( 1. - len * r / .0012 ) ) : texture2D( tScene, uv0 ).rgb;
     // soaked ground mirrors the street: the ray thrown back off the road is followed to where it would meet something some way on, and the
