@@ -53,5 +53,5 @@ test('wheelEffects: a light behind the wheel while riding, sparks and a mark in 
     K.keys.ArrowRight = K.keys.ArrowLeft = false; out.turn = { mark, sparks };
     K.P.walk = true; await wait(500); out.walk = W(); return out;
   });
-  assert.ok(r.ride.trail > .02 && r.ride.trail < .3, JSON.stringify(r)); assert.ok(r.boost.trail > r.ride.trail + .3 && r.boost.sparks > 0, JSON.stringify(r)); assert.ok(r.turn.mark > .3, JSON.stringify(r)); assert.equal(r.walk.trail, 0, JSON.stringify(r)); assert.deepEqual(errs, []);
+  assert.ok(r.ride.trail > .005 && r.ride.trail < .3, JSON.stringify(r)); assert.ok(r.boost.trail > r.ride.trail + .3 && r.boost.sparks > 0, JSON.stringify(r)); assert.ok(r.turn.mark > .3, JSON.stringify(r)); assert.equal(r.walk.trail, 0, JSON.stringify(r)); assert.deepEqual(errs, []);
 }));

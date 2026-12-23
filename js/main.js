@@ -50,6 +50,8 @@ import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
+import * as BR from './backrow.js';
+import * as NM from './names.js';
 import { WAY } from './station.js';
 import * as VALLEY from './streamway.js';
 import * as STREAM from './streamside.js';
@@ -241,10 +243,10 @@ const pavers = { map: TL('interlocking_concrete_pavers_diff.jpg'), normalMap: TL
 const blocks = ROAD.blocks(MOB);   // the pavements' pale grey blocks
 const grass = { map: TL('grass_004_diff.jpg'), normalMap: TL('grass_004_nor.jpg') };   // a mown lawn
 const brick = { map: TL('brick_wall_001_diff.jpg'), normalMap: TL('brick_wall_001_nor.jpg'), roughnessMap: TL('brick_wall_001_rough.jpg') };
-const plaza = { map: TL('plaza_diff.jpg'), normalMap: TL('plaza_nor.jpg'), roughnessMap: TL('plaza_rough.jpg') }, front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the square's paving and its towers' windows by day and by night: the user's own pictures
+const front = [TL('front_day.jpg'), TL('front_night.jpg')];   // the windows of the square's towers by day and by night: the user's own pictures
 const cafeTex = { grain: { map: TL('granite_tile_03_diff.jpg') }, stucco: { map: TL('white_stucco_02_diff.jpg') } };   // for the cafe street's paving and walls (js/promenade.js)
 const planks = { map: TL('brown_planks_03_diff.jpg'), normalMap: TL('brown_planks_03_nor.jpg'), roughnessMap: TL('brown_planks_03_rough.jpg') };
-for (const s of [asphalt, pavers, grass, brick, planks, plaza]) s.map.colorSpace = THREE.SRGBColorSpace;
+for (const s of [asphalt, pavers, grass, brick, planks]) s.map.colorSpace = THREE.SRGBColorSpace;
 for (const t of front) t.colorSpace = THREE.SRGBColorSpace;
 
 /* ================= static ground with scrolling textures ================= */
@@ -318,7 +320,7 @@ function bake(o, ex) {
       if (!g.index) { const n = g.attributes.position.count, idx = []; for (let i = 0; i < n; i++) idx.push(i); g.setIndex(idx); }
       g.morphAttributes = {}; g.clearGroups();
       g.applyMatrix4(_bm.multiplyMatrices(_bi, c.matrixWorld));
-      const key = mat.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '');
+      const key = mat.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '') + c.renderOrder;
       if (!buckets.has(key)) buckets.set(key, { m: c, mat, gs: [] });
       buckets.get(key).gs.push(g);
     }
@@ -331,7 +333,7 @@ function bake(o, ex) {
     if (!g) continue;
     g.userData.own = 1;   // made for this object only: freed with it
     if (gs.length > 1) for (const x of gs) x.dispose();
-    const mm = new THREE.Mesh(g, mat); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow;
+    const mm = new THREE.Mesh(g, mat); mm.castShadow = m.castShadow; mm.receiveShadow = m.receiveShadow; mm.renderOrder = m.renderOrder;   // (grass drawn before the road took the occlusion and the smear of speed from everything drawn after it: gfx.js holdDepth)
     if (m.customDepthMaterial) mm.customDepthMaterial = m.customDepthMaterial;
     o.add(mm);
   }
@@ -385,14 +387,13 @@ function clearOfSets(d, r = 45) { for (let k = -r; k <= r; k += 10) { const s = 
 function sideFree(s, z) { return !CO.blocked(s, dist - z); }
 function dispose(o) { scene.remove(o); if (o.userData.reuse) return; if (o.userData.knoll) { const i = knolls.indexOf(o); if (i >= 0) knolls.splice(i, 1); } if (o.userData.own) o.traverse(c => { if (c.isMesh && c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
 const side = { '-1': 0, '1': 0 }; let propNext = 0, lampFlip = 0, decoNext = 0, farNext = 0, treeNext = 0;
-const COMPANIES = ['R&D센터', '게임 스튜디오', 'IT 캠퍼스', 'AI 연구소', '스타트업 허브', '업무동', '클라우드센터', '모빌리티랩', '핀테크센터', '반도체연구소'];
 const SHOPMIX = ['cafe', 'cafe', 'cafe', 'bakery', 'bakery', 'books', 'flowers', 'store', 'ramen', 'ramen'], lastShop = { '-1': '', '1': '' };
 function sceneryAt(s, z) {
   const d = dist - z, k = kindAt(d);
   if (!CO.lotFree(s, d, d + 24)) return 12;
   if (k === 'station' || k === 'tech') { // the real buildings come from the map (spawnReal); street trees and hedges fill the open lots
     if (realBusy(s, d, d + 16)) return 8;
-    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2); if (!LM.free(x, dist - tz)) continue; const t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
+    for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2); if (!LM.free(x, dist - tz) || !BR.free(x, dist - tz)) continue; const t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
     if (sim.rand() < .3 && sideFree(s, z - 8) && LM.free(s > 0 ? 11.6 : -19.6, d + 8) && LM.free(s > 0 ? 12.6 : -21.6, d + 4) && LM.free(s > 0 ? 12.6 : -21.6, d + 12)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
     return 16;
   }
@@ -500,7 +501,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페'); g.userData.lobby = { side: 1, d, name: '카페', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
-  PIECES.push(...PZ.init({ mob: MOB, tex: { plaza, asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
+  PIECES.push(...PZ.init({ mob: MOB, tex: { asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
   PIECES.push(...PR.init({ mob: MOB }));   // the cafe street
   STREET.init(MOB);
@@ -540,6 +541,7 @@ const REAL = [...PG.BUILDINGS, ...PG.BUILDINGS.filter(b => b[0] < 430).map(b => 
   if (k === 'park' && r.near < LOTX[r.side] + 30) return false;
   return true;
 }).sort((a, b) => (a.d - a.half) - (b.d - b.half));
+PIECES.push(...BR.init({ mob: MOB, real: REAL.filter(r => !ROAD.hits(r)) })); PIECES.sort((a, b) => a.d - b.d); ROAD.lots(BR.cars());   // the back row, where the map knows no building near the road
 // which 20 m stretches of each side already have a real building near the street (trees fill the rest)
 const BUSY = { '1': new Set(), '-1': new Set() };
 for (const r of REAL) if (r.near < LOTX[r.side] + 14) for (let q = Math.floor((r.d - r.half) / 20); q <= Math.floor((r.d + r.half) / 20); q++) BUSY[r.side].add(q);
@@ -551,22 +553,23 @@ function makeReal(r, lp) {
   const back = PR.back(r); if (back === null) return;
   const g = STREET.make(r, r.near < LOTX[r.side] + 24); g.position.x = r.x;
   if (b.length === 7) {
-    const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? COMPANIES[r.i % COMPANIES.length] : null;
+    const front = r.near < LOTX[r.side] + 4 && r.rot === 0, lbl = front && r.t === 'o' && hsh(r.i + 7) < .55 ? NM.of(r.i) : null;
     g.rotation.y = r.rot;
     if (lbl) { const w = Math.min(Math.round(b[6] * 1.2) / 2, 9), m = CITY.labelMesh(lbl, w, w / 6, '#1d232e', '#ffffff', null, true); m.position.set(-r.side * (b[5] / 2 + .62), 5.4, 0); m.rotation.y = -r.side * Math.PI / 2; g.add(m); }   // over the way in
-    if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: lbl || COMPANIES[(r.i + 3) % COMPANIES.length], kind: 'office' };
+    if (front && (r.t === 'o' || r.t === 'r')) g.userData.lobby = { side: r.side, d: b[6], name: NM.of(r.i), kind: 'office' };
   }
+  if (r.t === 'o' && (r.near < LOTX[r.side] + 24 || r.h > 40) && hsh(r.i + 21) < .8) { const q = r.rot || 0, c = Math.cos(q), n = Math.sin(q); NM.put(g, b.length === 7 ? [-b[5] / 2, -b[6] / 2, b[5] / 2, -b[6] / 2, b[5] / 2, b[6] / 2, -b[5] / 2, b[6] / 2] : b[5], r.h, NM.of(r.i), { road: [-r.side * c, -r.side * n], rider: [-n, c], mob: MOB }); }   // its number, high on the wall (js/names.js)
   g.userData.span = r.half + r.keep; g.userData.real = r.i;
   place(g, -(r.d + lp * LOOP - dist) + back);
 }
-let realK = 0, realLoop = 0;
+NM.count(REAL.filter(r => r.t === 'o' && r.d < PG.LEN)); let realK = 0, realLoop = 0;
 // ---- verge plants: long grass, weeds in flower, shrubs, leaves on the pavement. Looks only (nothing here can be hit).
 // Every plant's place comes from where its stretch is, not from the game's dice: the same stretch always grows the
 // same plants, and gameplay randomness is untouched.
 const FSP = -170, FQ = 16; let floraQ = 0;
 const RB = { '1': new Map(), '-1': new Map() };   // real buildings by 16 m stretch of their side
 for (const r of REAL) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }
-for (const r of LM.lots()) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
+for (const r of [...LM.lots(), ...BR.hard()]) for (let q = Math.floor((r.d - r.half) / FQ); q <= Math.floor((r.d + r.half) / FQ); q++) { const m = RB[r.side]; m.has(q) ? m.get(q).push(r) : m.set(q, [r]); }   // the forecourts and shops at the towers' feet are no lawn either
 const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
 // the scanned blades are olive, nearly straw in full sun: grass of a watered lawn in June is green, what goes to seed is paler. Flowers and broad leaves keep their own colours
 const verdure = (cell, v, t, b) => cell < 4 ? [v * (.4 + t * .12), v * .9, v * (.28 + b * .1)] : cell === 6 ? [v * (.62 + t * .12), v * .98, v * (.42 + b * .1)] : [v * (.92 + t * .16), v, v * (.8 + b * .2)];
@@ -777,7 +780,7 @@ function autoDrive(cx, hw, vLat, dt) {
     put(o, o.t, z0, vz, veh ? g.userData.len / 2 : D[1], (veh ? g.userData.w / 2 : D[0]) + slack, xAt, off, g.position.y, tall(o), !!o.path, false);
   }
   for (const o of scenery) {
-    const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z > 14 || o.position.z < -(S[K] + 12)) continue;
+    const cs = o.userData.cols, long = o.userData.tan && o.userData.span || 0; if (!cs || o.userData.ghost || o.position.z - long > 14 || o.position.z + long < -(S[K] + 12)) continue;   // long: the stepping stones reach that far to both sides of their middle
     for (const c of cs) put(c, c.why, o.position.z + (c.z || 0), 0, c.hz - .1, c.hx, o.position.x + (c.x || 0), null, 0, c.h, true, true);
   }
   // 3. the cheapest sideways route, worked out from the far end back to now (moving sideways costs a little, more the later it is left)
@@ -837,10 +840,10 @@ function sunShades(look) {
   for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
 }
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
-const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d),
+const CROWDENV = { on: true, night: 0, shade: SHADE.put, kind: d => kindAt(d), foot: PR.foot, promY: (x, d) => PR.groundAt(x, d), floor: d => CO.py(d), greens: BR.greens,
   clear(x, d, r) {
     const z = dist - d; for (const o of scenery) { const cs = o.userData.cols; if (!cs || Math.abs(o.position.z - z) > 30) continue; for (const c of cs) if (Math.abs(o.position.x + (c.x || 0) - x) < c.hx + r && Math.abs(o.position.z + (c.z || 0) - z) < c.hz + r) return false; }
-    if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1);
+    if (!CO.inPlaza(d)) return true; const q = CO.wrap(d) - CO.S(0), at = q < -CO.LOOP / 2 ? q + CO.LOOP : q; return LM.clear(x, at, 1.2) && !PZ.streetAt(at) && !PZ.inBed(x, at, r + .1) && !PZ.inRound(x, at, r + .1);
   } };
 function thinTick() {
   if (THINJ.length) { const [g, mat, r] = THINJ.shift(), b = r.t && tinted(g, mat, [[.25, .012], [.11, .04]]); r.t = !!b; r.f = b ? [g, ...b] : [g, thin(g, .25, .015), thin(g, .11, .04)]; }
@@ -1921,7 +1924,7 @@ function stepIn(dt) {
   // (still blinking after a fall, the next stretch of open water is water all the same)
   const dry = P.inv <= 0; if ((dry || RD.prot > 0 && !P.fall && !P.walk) && (Math.abs(P.gy - .16) < .5 || P.gy < .1)) {
     for (const o of scenery) {
-      const cs = o.userData.cols; if (!cs || o.userData.ghost || o.position.z < -9 || o.position.z > 9) continue;
+      const cs = o.userData.cols; if (!cs || o.userData.ghost || !o.userData.tan && Math.abs(o.position.z) > 9) continue;   // (the stepping stones are one long piece, its three channels up to 38 m from its middle: each is looked at for itself)
       for (const c of cs) {
         if (!dry && (c.why !== 'water' || c === RD.wet)) continue;
         if (Math.abs(o.position.z + (c.z || 0)) > c.hz + .45 || Math.abs(o.position.x + (c.x || 0) - P.x) > c.hx + .28 || P.y > c.h) continue;
@@ -1943,7 +1946,7 @@ function stepIn(dt) {
     const o = dyn[i], g = o.g;
     const prevZ = g.position.z;
     g.position.z += dz - o.v * dt;
-    if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
+    if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d) + (o.hop ? o.hop(d) : 0); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
     if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
     if ((o.t === 'taxi' || o.t === 'car' && !run && !o.cups && (lapInfo(RS.lap).swerve || AC.cut)) && !o.lc && cutIn(-g.position.z, g.userData.len / 2, speed - o.v) && sim.rand() < dt * 2) { // a lane change, blinking first: early enough to be read
@@ -2822,7 +2825,7 @@ function loop(now) {
 // what the film shows of the speed: the smear of what goes by (gfx.js), the boost's split colours, the specks in the air
 const _foe = new THREE.Vector3(), _fl = new THREE.Color();
 function speedFilm(look, rdt) {
-  const U = FX.uniforms, on = mode === 'play' && !CR.busy && !AIR.k && !cine && !window.__camO, sx = CO.slopeX(dist), sy = CO.slopeY(dist), v = on ? speed * (slow > 0 ? .4 : 1) : 0, open = (P.walk ? 0 : clamp((speed - 9) / 16, 0, 1)) * (boost > 0 ? 1 / 52 : 1 / 82) * CALM;
+  const U = FX.uniforms, on = mode === 'play' && !CR.busy && !AIR.k && !cine && !window.__camO, sx = CO.slopeX(dist), sy = CO.slopeY(dist), v = on ? speed * (slow > 0 ? .4 : 1) : 0, open = (P.walk ? 0 : clamp((speed - 9) / 16, 0, 1)) * (boost > 0 ? 1 / 60 : 1 / 104) * CALM;
   U.mb.value.set(v * open, Math.max(.6, cam.position.y - CO.py(dist)), boost > 0 ? .2 : .15); U.ca.value = boost > 0 ? .35 + FEEL.go * .5 : 0; U.amt.value = 0; U.foe.value.set(.5, .56);
   if (AIR.k && AIR.t >= 0) { U.amt.value = clamp((AIR.v || 0) * .85, 0, .9) * CALM; U.foe.value.set(.5, .5); }
   if (U.mb.value.x > .001) {
@@ -2856,7 +2859,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play' }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);

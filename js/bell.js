@@ -10,7 +10,7 @@ export function ring(list, riderX) {
     if (!HEARS.has(o.t) || o.dead || o.bell) continue;
     const z = o.g.position.z; if (z > -NEAR || z < -REACH) continue;
     const s = (o.path ? o.g.position.x : o.x) >= riderX ? 1 : -1;
-    if (o.path) o.offT = o.off + s * STEP; else o.x += s * STEP;
+    if (o.path) { const to = o.off + s * STEP; o.offT = o.refuge ? o.refuge(to) : to; } else o.x += s * STEP;   // refuge: where on this way one may stand (js/tanworld.js)
     o.bell = r; r.n++;
   }
   return r;

@@ -10,11 +10,11 @@ import * as TX from './tex.js';
 import { thin } from './thin.js';
 import { M } from './actors.js';
 
-const POSES = 4, CELL = 8, U = { t: { value: 0 } }, CAP = 40;
+const lerp = THREE.MathUtils.lerp, POSES = 4, CELL = 8, U = { t: { value: 0 } }, CAP = 40;
 let KIND = null, shade = null, MOB = false, cells = [], next = 0, built = false;
 export const stats = { n: 0, kinds: 0 };
-// a figure in the moments of a clip, as one shape with four positions a point
-function still(name, clip, keep) {
+// a figure in the moments of a clip, as one shape with four positions a point. fix(f, k, g): bends its bones further at moment k (js/tanfolk.js)
+export function still(name, clip, keep, fix) {
   const f = PPL.folkFigure(name); if (!f) return null;
   const c = PPL.clip(clip), g = new THREE.Group(); f.root.scale.setScalar(f.tall); g.add(f.root);
   const mix = new THREE.AnimationMixer(f.root), act = mix.clipAction(c); act.play();
@@ -22,7 +22,7 @@ function still(name, clip, keep) {
   for (let i = 0; i < src.length; i++) { let j = used.get(src[i]); if (j === undefined) { j = from.length; used.set(src[i], j); from.push(src[i]); } idx[i] = j; }
   const geo = new THREE.BufferGeometry(), P = G0.attributes.position, v = new THREE.Vector3(), n = from.length;
   for (let k = 0; k < POSES; k++) {
-    act.time = k / POSES * c.duration; mix.update(0); g.updateMatrixWorld(true); f.mesh.skeleton.update(); f.mesh.updateMatrixWorld(true);
+    act.time = k / POSES * c.duration; mix.update(0); if (fix) { g.updateMatrixWorld(true); fix(f, k, g); } g.updateMatrixWorld(true); f.mesh.skeleton.update(); f.mesh.updateMatrixWorld(true);
     const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, from[i]); f.mesh.applyBoneTransform(from[i], v); v.applyMatrix4(f.mesh.matrixWorld).toArray(p, i * 3); }
     if (clip !== 'idle') { let x = 0, z = 0; for (let i = 0; i < n; i++) { x += p[i * 3]; z += p[i * 3 + 2]; } x /= n; z /= n; for (let i = 0; i < n; i++) { p[i * 3] -= x; p[i * 3 + 2] -= z; } }   // on the spot: the walk itself is the instance's
     geo.setAttribute(k ? 'pose' + k : 'position', new THREE.BufferAttribute(p, 3));
@@ -31,7 +31,7 @@ function still(name, clip, keep) {
   geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals(); f.mesh.skeleton.dispose();
   return { geo, mat: f.mesh.material, dur: c.duration };
 }
-function alive(mat, dur) {   // the picture of the figure, its shape blended between the four moments
+export function alive(mat, dur) {   // the picture of the figure, its shape blended between the four moments
   const m = new THREE.MeshStandardMaterial({ map: mat.map, roughness: .9, metalness: 0, envMapIntensity: mat.envMapIntensity ?? 1 }), hz = (1 / dur).toFixed(4); m.name = 'crowd';
   m.onBeforeCompile = sh => { sh.uniforms.uStep = U.t;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pose1, pose2, pose3; attribute vec2 iStep; uniform float uStep; flat varying float vWho;').replace('#include <begin_vertex>', `vWho = fract( iStep.x * 7.31 ); float stepW = fract( iStep.x + uStep * iStep.y * ${hz} ) * 4., stepF = fract( stepW );
@@ -65,10 +65,15 @@ function people(i, env) {
     const b = .86 + r() * .28; out.push({ k, x, d: dd, y, yaw, v, ph: r(), s: .95 + r() * .1, c: [b * (.96 + r() * .08), b, b * (.96 + r() * .08)] }); };
   const walk = (x, at, y, sp = 1) => { const k = some(r, at), dir = r() < .5 ? 1 : -1, v = dir * (k && k.at === 'j' ? 2.9 + r() * .7 : k && k.at === 'e' ? .8 + r() * .2 : 1.15 + r() * .35) * sp; put(k, x, d0 + r() * CELL, dir > 0 ? Math.PI : 0, v, y); if (r() < .3) { const q = some(r, at); if (q && q.at === k.at) put(q, x + (x > px ? .62 : -.62), out.length ? out[out.length - 1].d + .2 : d, dir > 0 ? Math.PI : 0, v, y); } };
   const group = (x, y, n) => { const dd = d0 + r() * CELL, a0 = r() * 6.28; for (let q = 0; q < n; q++) { const a = a0 + q / n * 6.28 + r() * .4, gx = x + Math.cos(a) * .62, gd = dd - Math.sin(a) * .62; put(some(r, 's'), gx, gd, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, y); } };
+  // someone who goes to and fro across, between x = a and b, clear of the riders' way
+  const across = (a, b, y) => { const lo = Math.min(a, b), hi = Math.max(a, b), dd = d0 + r() * CELL, k = some(r, 'w'), dir = r() < .5 ? 1 : -1; for (let x = lo; x <= hi; x += 1.5) if (!env.clear(x, dd, .42)) return; const n = out.length; put(k, lerp(lo, hi, r()), dd, dir * Math.PI / 2, 0, y); if (out.length > n) Object.assign(out[n], { vx: dir * (1.15 + r() * .3), lo, hi }); };
   if (s.indoor || s.kind === 'door' || s.bridge) return out;
   if (s.pl) {   // the square and the pond park: people cross it on both sides of the riders' way
     if (s.deck) return out;
-    for (const e of [-1, 1]) { const x0 = px + e * (hw + 1.4), n = (MOB ? 1.1 : 1.7) * day; for (let q = 0; q < 2; q++) if (r() < n / 2) walk(x0 + e * r() * 17, 'wwe', env.floor(d)); if (r() < .3 * day) group(x0 + e * (2 + r() * 14), env.floor(d), 2 + Math.floor(r() * 3)); }
+    const at = w - CO.S(0), sq = at > -140 && at < 320, y = env.floor(d);   // on the square itself they come and go in numbers, the thickest by the way down to the trains
+    for (const e of [-1, 1]) { const x0 = px + e * (hw + 1.4), n = (sq ? (MOB ? 1.9 : 3) * (at > -70 && at < 60 ? 1.35 : 1) : MOB ? 1.1 : 1.7) * day; for (let q = 0; q < (sq ? 4 : 2); q++) if (r() < n / (sq ? 4 : 2)) walk(x0 + e * r() * r() * 24, 'wwe', y); if (r() < (sq ? .42 : .3) * day) group(x0 + e * (2 + r() * 14), y, 2 + Math.floor(r() * 3));
+      if (sq && r() < (MOB ? .35 : .6) * day) across(x0 + e * 1.2, x0 + e * (12 + r() * 14), y);   // over the square, to and from the towers at its sides
+      if ([93, 111, 297, 316].some(q => Math.abs(at - q) < CELL / 2)) for (let q = 0; q < 2; q++) if (r() < .8 * day) { const dir = at < 102 || at > 200 && at < 306 ? 1 : -1; put(some(r, 's'), x0 + e * (.6 + q * 1.1 + r() * .5), d, dir > 0 ? Math.PI : 0, 0, y); } }   // waiting to cross
     return out;
   }
   if (CO.inCafe(d, 4)) {   // the cafe street is thick with people, on both banks
@@ -82,6 +87,7 @@ function people(i, env) {
   for (const e of [1, -1]) { if (CO.blocked(e, d) || CO.riding(e, d) || CO.blocked(e, d + 16) || CO.blocked(e, d - 16)) continue;
     for (let q = 0; q < 2; q++) if (r() < n * day * (MOB ? .42 : .55)) walk(e > 0 ? (r() < .4 ? 6.2 + r() * .6 : 8.05 + r() * .4) : -17.2 + r() * 2.1, kd === 'park' || kd === 'stream' ? 'jew' : 'wwwe', .16);
     if (e > 0 && r() < .12 * n * day) group(8.2, .16, 2); }
+  if (env.greens) for (const g of env.greens(d)) { if (r() < .45 * day) walk(g.x + (r() - .5) * 1.2, 'jewe', .07); if (r() < .16 * day) group(g.x + g.side * (3 + r() * 5), .03, 2 + Math.floor(r() * 2)); }   // in the parks beside the way (js/backrow.js)
   return out;
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
@@ -94,9 +100,9 @@ export function tick(dist, t, dt, env) {
   while (cells.length && cells[0][0] < first) cells.shift();
   for (const k of KIND) k.n = 0; let b = 0;
   if (on) for (const [, l] of cells) for (const o of l) {
-    if (o.v) o.d += o.v * dt; const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
+    if (o.v) o.d += o.v * dt; if (o.vx) { o.x += o.vx * dt; if (o.x < o.lo && o.vx < 0 || o.x > o.hi && o.vx > 0) { o.vx = -o.vx; o.yaw = -o.yaw; } } const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
     const e = Math.min(1, (AHEAD - a) / 6);   // the furthest grow in: no one stands there all at once
-    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v ? Math.max(.8, Math.abs(o.v) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
+    k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v || o.vx ? Math.max(.8, Math.abs(o.v || o.vx) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
     if (a < 42 && env.shade) env.shade(o.x, o.y, -a, o.yaw, .2, .12, 1.68, 0, 2);
     if (a < 60 && b < shade.instanceMatrix.count) shade.setMatrixAt(b++, _m.makeScale(1.05, 1, 1.05).setPosition(o.x, o.y + .02, -a));
   }
