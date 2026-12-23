@@ -164,7 +164,7 @@ function toRoofs(P) { const y = 5.7; P.floor(203, 220, -14, 14, y - .05, G.GRASS
 
 export const pieces = [
   [0, 28, P => { street(P); H.carsUp(P); }], [28, 58, P => { climb(P); H.carsUp(P); }], [58, 94, P => { lookout(P); below(P); }], [94, 144, terrace], [144, 174, corner], [174, 220, P => { canyon(P); toRoofs(P); }]
-];
+].map(([a, b, f]) => [a, b, H.tidy(f)]);
 export const rails = [{ u: 92, len: 48, x: -3.65, h: .95, name: '전망 길 난간', kind: 'steel', rise: 1 }, { u: 176, len: 26, x: 3.6, h: .95, name: '담장 위', kind: 'steel', rise: 1 }];
 export const folk = [
   { u: 10.8, x: -7, y: .13, at: 's', yaw: 3 }, { u: 12, x: 9, y: .13, lo: 5, hi: 20 }, { u: 11.6, x: -15, y: .13, v: 1 }, { u: 72, x: -4.1, at: 'e', lo: -5, hi: -4 }, { u: 76, x: -6.8, at: 's', yaw: 2.4 }, { u: 66, x: -6.4, at: 's', yaw: -2.6 }, { u: 87, x: -5, at: 's', yaw: -1.6 }, { u: 151, x: 6.4, at: 's', yaw: 2.6 }, { u: 156, x: 7, at: 's', yaw: -.6 }
