@@ -37,7 +37,7 @@ import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './ro
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt } from './orders.js';
+import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -1793,6 +1793,12 @@ function clearLane(h, dt) {
   for (const o of dyn) { if (o.dead || o.lc === 1 || o.cups && !own || o.gate || o.mf || h.car && o === h.car.o || !(o.t === 'car' || o.t === 'taxi' || o.t === 'bus') || Math.abs(o.x - h.x) > 1.9) continue; const oz = o.g.position.z, oD = dist - oz, hid = own && seeRing(o);
     if (oD > h.D - 110 && oD < h.D + 15 && oD > dist + 12 || hid && oD > dist + 12) { const l = LANES.find(q => Math.abs(q - o.x) <= 3.1 && Math.abs(q - h.x) > 1.9 && spotFree(q, oz - 7, oz + 7, 1.2, 'solid')); if (l !== undefined) { o.tx = l; o.lc = 1; o.blinkT = 0; } else if (o.v > 0 && inWay({ d: oD, D: h.D, gap: h.D - dist, v: speed, cv: o.v })) o.v = Math.min(17, o.v + 4 * dt); else if (hid && o.v > 6 && spotFree(o.x, oz + 7, oz + 20, .8, 'solid')) o.v -= 3 * dt; } }
 }
+// people, robots and riders on the way itself change their pace a little so as not to stand in the ring just then (their own pace: vw), and nothing steps out into it
+const FOOT = new Set(['pwalk', 'robot', 'bike']), shutAt = z => !!hand && !hand.judged && ownRide() && Math.abs(dist - z - hand.D) < 6;
+function clearFoot(h) {
+  const own = ownRide() && !h.judged; for (const o of dyn) { if (!o.path || o.dead || !FOOT.has(o.t) || !o.v) continue; const d = dist - o.g.position.z; if (o.vw === undefined) { if (!own || Math.abs(d - h.D) > 60) continue; o.vw = o.v; }
+    o.v = own && Math.abs(o.g.position.x - h.x) < 1.8 ? keepOff({ d, v: o.vw, D: h.D, from: dist, speed: Math.max(20, speed) }) : o.vw; }
+}
 // handed over: the battery, the chain banked, a push (kind: 'safe' or 'car' where there were two rings)
 function deliver(gr, x, D, kind) {
   const e = OR.hand(gr, D, OR.gap(), kind), good = gr !== 'MISS'; if (!good) return;
@@ -1809,7 +1815,7 @@ function orderStep(dt) {
   if (hand && !hand.free) return;   // a mission's own rings: missionStep
   if (!hand) { if (run && !(run.ev && !run.hs.length) || RIDE.phase === 'notice') return; hand = nextHand(); if (!hand) return; hand.free = true; if (hurry && !hand.car) { hand.rush = (hand.D - dist) / (cruise(dist, speed) + 4 + 2 * hurry); hurry = 0; tell(LANG === 'en' ? ACTS.rush.en : ACTS.rush.ko, 2); A.SFX.zone(); } }   // an event with no customers has the ride's
   const z = dist - hand.D, c = hand.car; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
-  clearLane(hand, dt); let miss = false; if (hand.rush > 0) hand.rush -= dt;
+  clearLane(hand, dt); clearFoot(hand); let miss = false; if (hand.rush > 0) hand.rush -= dt;
   if (c && !c.judged) { RG.follow(c); c.ring.userData.pulse(T); if (c.gone || z > 200) { c.judged = true; miss = hand.judged; } else if (c.z >= 0) { c.judged = true; const gr = handGrade(P.x - c.x, 'car'); if (gr !== 'MISS') { hand.judged = true; deliver(gr, c.x, Math.max(dist, hand.D), 'car'); } else miss = hand.judged; } }
   if (!hand.judged && z >= 0) { hand.judged = true; const gr = handGrade(P.x - hand.x, hand.kind); if (gr !== 'MISS') { if (c) c.judged = true; if (hand.rush > 0) pop('제때 도착! 두 배', '#ffc83a', 1.15); deliver(gr, hand.x, hand.D, hand.rush > 0 ? 'car' : hand.kind); } else miss = !c || c.judged; }
   if (miss) { deliver('MISS', 0, Math.max(dist - 60, hand.D)); if (!LES.early) { A.SFX.low(); pop('손님을 지나쳤어요', '#ff8a6a', 1.05); } }
@@ -2160,14 +2166,14 @@ function stepIn(dt) {
     }
     if (o.t === 'gorani') {
       const legs = g.userData.legs; if (o.by !== undefined) g.position.y = o.by = deerFoot(g.position.x, g.position.z, o.by);
-      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warn('고라니 출몰!', -o.dir); }
+      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25) && !shutAt(g.position.z)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warn('고라니 출몰!', -o.dir); }
       if (o.go) { o.a += dt * 11; g.position.x += o.dir * 7.5 * dt; g.position.y = (o.by || 0) + Math.abs(Math.sin(o.a * .9)) * .45;
         if (g.userData.run) g.userData.run(o.a); else { legs.forEach((l, k) => l.rotation.z = Math.sin(o.a * 1.8 + k * 1.3) * .7); g.userData.head.rotation.z = Math.sin(o.a) * .1; } }
       else if (g.userData.idle) g.userData.idle(o.idle = (o.idle || 0) + dt);
       o.x = g.position.x;
     }
     if (o.t === 'ped') {
-      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x) / 1.6 * .55 + .2) - 6) o.go = 1;
+      if (!o.go && g.position.z > -speed * (Math.abs(g.position.x) / 1.6 * .55 + .2) - 6 && !shutAt(g.position.z)) o.go = 1;
       if (o.go) g.position.x += o.dir * o.walk * dt; g.userData.play?.(o.go ? 'walk' : 'idle');
       o.x = g.position.x;
       if (o.go && !o.honk && !o.hid && !o.dead && warnDue(-g.position.z, speed) && crosses(o.x, o.dir * o.walk, -g.position.z, speed, P.cx - CO.phw(dist), P.cx + CO.phw(dist))) { o.honk = 1; A.SFX.warn(); warn('무단횡단 주의!', -o.dir, 1.4); }
