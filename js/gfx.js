@@ -49,6 +49,12 @@ export function patchShaders() {
 	vec3 hazeCol = fogColor + uHazeGlow * ( hazeS * hazeS * 0.4 + pow( hazeS, 12.0 ) * 0.6 ) * uHazeSun.w;
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeCol, fogFactor );
 #endif`;
+  // looked along toward a low sun even dull ground shines: the worn stones all lie flat to so shallow a look. Only what lies level, only toward a low sun
+  C.lights_physical_fragment += `
+#ifdef USE_FOG
+	{ float gzUp = smoothstep( .84, .97, dot( normal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ), gz = 1. - saturate( dot( normal, normalize( vViewPosition ) ) );
+	float gzK = uHazeSun.w * smoothstep( .42, .12, uHazeSun.y ) * gzUp * gz * gz * gz; material.roughness = mix( material.roughness, min( material.roughness, .4 ), gzK ); }
+#endif`;
   for (const k in THREE.ShaderLib) {
     const u = THREE.ShaderLib[k].uniforms;
     if (u && u.fogColor) { u.uHazeSun = { value: HAZE.sun }; u.uHazeGlow = { value: HAZE.glow }; u.uHazeH = { value: HAZE.h }; }
