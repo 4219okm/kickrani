@@ -43,7 +43,8 @@ float wv( vec2 p ) { return wn( p * vec2( .55, 1.1 ) + uT * vec2( .22, .13 ) ) *
   m.customProgramCacheKey = () => 'pzwater'; return m;
 }
 // the light the glass answers to, set each frame: day 0..1, night 0..1, the sky at the horizon and overhead
-export function light(day, night, haze, zen, sun) { if (sun) U.uSun.value.copy(sun); U.uDay.value = day; U.uNight.value = night; U.uHaze.value.copy(haze); U.uZen.value.copy(zen); }
+export function light(day, night, haze, zen, sun) { if (M && M.pave) { const k = 1 - .42 * night; M.pave.color.setScalar(k); M.paveDark.color.set(0xa3a09a).multiplyScalar(k); }   // pale stone: by the lamps at night it must not outshine the shop fronts
+  if (sun) U.uSun.value.copy(sun); U.uDay.value = day; U.uNight.value = night; U.uHaze.value.copy(haze); U.uZen.value.copy(zen); }
 /* ---------- the towers round the square (js/facade.js) ---------- */
 function tower(t, k, fam, rich, split) {
   const [s, x, h, f] = t; let half = 0; for (let i = 1; i < f.length; i += 2) half = Math.max(half, Math.abs(f[i]));
@@ -225,7 +226,7 @@ function waterPiece() {
   // look through; on the lawn between river and pond tall grass and flowers
   for (let s = 329; s < 495; s += MOB ? .42 : .22) for (const e of [-1, 1]) {
     const x = e * (3.42 + q9() * q9() * 3.8), wet = s < 370 || inside(x, s), n = Math.sin(s * .19 + e * 1.7) + .7 * Math.sin(s * .073 + e * 2.9), v = .62 + q9() * .4, up = deck.y(s) + 1.02; if (onView(x, s, .5)) continue;
-    if (wet && n > -.8) { const y = WATER - .1, h = (up - y) * (1.02 + q9() * .56) * (.9 + .16 * Math.min(1, n)), dry = q9() < .2; F.tuft(x, y, z(s), .75 + q9() * .5, h, dry ? 6 : Math.floor(q9() * 4), dry ? [v, v * .96, v * .74] : [v * .62, v * .86, v * .42], q9() * 3.14, (q9() - .5) * .22); if (n > .1 && q9() < (MOB ? .3 : .42)) cat.push([x + (q9() - .5) * .8, y, z(s) + (q9() - .5) * .5, (up - y) * (.95 + q9() * .32), q9() * .2]); }
+    if (wet && n > -1.2) { const y = WATER - .1, h = (up - y) * (1.02 + q9() * .56) * (.9 + .16 * Math.min(1, n)), dry = q9() < .2; F.tuft(x, y, z(s), .75 + q9() * .5, h, dry ? 6 : Math.floor(q9() * 4), dry ? [v, v * .96, v * .74] : [v * .62, v * .86, v * .42], q9() * 3.14, (q9() - .5) * .22); if (n > .1 && q9() < (MOB ? .3 : .42)) cat.push([x + (q9() - .5) * .8, y, z(s) + (q9() - .5) * .5, (up - y) * (.95 + q9() * .32), q9() * .2]); }
     else if (!wet && q9() < .8) F.tuft(x, LAWN - .02, z(s), .55 + q9() * .4, .4 + q9() * .7, q9() < .3 ? 4 + Math.floor(q9() * 2) : Math.floor(q9() * 4), [v * .95, v, v * .72], q9() * 3.14, (q9() - .5) * .2);
   }
   deck.T.wood.tint('#ffffff'); KIT.cattails(deck.T.wood, cat.filter(c => Math.abs(c[0]) > 3.35), q9); for (const [x, s, yaw, k, up] of [[9.6, 421, 2.2, 1.05, 1], [-6.4, 446, .7, 1, 0], [-10.5, 478, -1.2, 1.1, 1], [12.4, 452, -2.4, 1, 1], [7.2, 347, 1.4, 1, 0]]) KIT.heron(deck.T.wood, x, WATER - .16, z(s), yaw, k, up);
