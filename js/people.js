@@ -64,13 +64,18 @@ function dressable(F) {
   for (let i = 0; i < n; i++) { let b = 0, h = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k), j = si.getComponent(i, k); if (body[j]) b += j === top ? w * .5 : w; if (head[j]) h += w; }
     part[i * 2] = b; if (h > .6) { F.src.getVertexPosition(i, v).applyMatrix4(F.src.matrixWorld); part[i * 2 + 1] = sst(ear - .01, ear + .015, v.y); } }
   g.setAttribute('part', new THREE.BufferAttribute(part, 2));
-  F.mat.onBeforeCompile = sh => { sh.uniforms.wHood = WEAR.hood; sh.uniforms.wHelm = WEAR.helm; sh.uniforms.wOn = WEAR.on;
+  F.mat.onBeforeCompile = dyed(WEAR); F.mat.customProgramCacheKey = () => 'rider';
+}
+const dyed = W => sh => { sh.uniforms.wHood = W.hood; sh.uniforms.wHelm = W.helm; sh.uniforms.wOn = W.on;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 part; varying vec2 vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPart = part;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wHood, wHelm; uniform vec2 wOn; varying vec2 vPart;').replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 c = diffuseColor.rgb; float l = dot( c, vec3( .3, .59, .11 ) ), hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), grey = 1. - smoothstep( .28, .5, sat );
         float a = wOn.x * smoothstep( .35, .65, vPart.x ) * smoothstep( .035, .1, l ) * grey, b = wOn.y * vPart.y * smoothstep( .16, .34, l ) * grey;
         c = mix( c, wHood * pow( l * 3.2, .8 ), a ); c = mix( c, wHelm * min( 1.25, l * 1.5 ), b ); diffuseColor.rgb = c; }`); };
-  F.mat.customProgramCacheKey = () => 'rider';
+// the same person in clothes of their own: {mat, wear(hood, helmet)}. Nothing where the rider's model is missing
+export function another() {
+  if (!HERO) return null; const W = { hood: { value: new THREE.Color() }, helm: { value: new THREE.Color() }, on: { value: new THREE.Vector2(1, 1) } }, mat = HERO.mat.clone(); mat.onBeforeCompile = dyed(W); mat.customProgramCacheKey = () => 'rider';
+  return { mat, wear(a, b) { W.hood.value.set(a); W.helm.value.set(b); } };
 }
 function modelFigure(F, tall) {
   const b = {}, rec = o => { if (o.isMesh) return null; const c = o.clone(false); for (const ch of o.children) { const cc = rec(ch); if (cc) c.add(cc); } if (c.isBone) b[c.name.slice(PRE.length)] = c; return c; };
