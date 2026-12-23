@@ -65,7 +65,7 @@ export const MISSIONS = [
     brief: { ko: '자전거 무리 뒤에 붙어 슬립스트림을 타고, 벨(Q)을 울려 넉넉히 추월하세요. 앞이 비었을 때만!', en: 'Tuck in behind the bunch for the slipstream, ring the bell (Q) and pass with room to spare. Only when the way ahead is clear!' },
     d0: 420, d1: 2350, handoffs: [], tanPeloton: [700, 1250, 1800], tanPelotonV: 8.5, tanFolk: 1.3,
     tod: .3, weather: 'clear', traffic: 1, clock: null, sky: 'oct-clear',
-    medals: { dev: 61.3, gold: 64.3, silver: 73.5, bronze: 85.7 } },   // node tools/medals.cjs T2 (bot 61.23 s)
+    medals: { dev: 61.3, gold: 64.3, silver: 73.5, bronze: 77 } },   // node tools/medals.cjs T2 (bot 61.23 s); bronze: under the 78.2 s of holding the middle
   { id: 'T3', zone: 'tancheon', seed: 2103,
     name: { ko: '고라니 인증샷', en: 'Water Deer Snapshot' },
     brief: { ko: '둔치에서 풀을 뜯는 고라니가 화면에 들어오면 사진(C)! 다가가거나 뛰어넘어서는 점수가 없어요.', en: 'When a water deer grazing on the riverbank is in the picture, take a photo (C)! Getting close or jumping over gives nothing.' },
@@ -83,6 +83,6 @@ export const MISSIONS = [
     brief: { ko: '벚꽃잎이 날리는 봄 아침, 꽃잎 속 황금 컵 여섯 개. 하나마다 -1초.', en: 'A spring morning in falling cherry petals, six golden cups among them. Each one takes off 1 s.' },
     d0: 3300, d1: 4980, handoffs: [], tanCherry: true, tanCups: [[3560, 1.2], [3850, -1.2], [4050, 1.2], [4180, 0, 2.2], [4420, -1.2], [4640, 1.2]],
     tod: .08, weather: 'clear', traffic: 1, clock: null, sky: 'cherry-morning',
-    medals: { dev: 34.9, gold: 36.6, silver: 41.8, bronze: 48.8 } }   // node tools/medals.cjs T5 (bot 34.83 s)
+    medals: { dev: 34.9, gold: 36.6, silver: 41.8, bronze: 44 } }   // node tools/medals.cjs T5 (bot 34.83 s); bronze: under the 44.5 s of holding the middle
 ];
 export const byId = id => MISSIONS.find(m => m.id === id);

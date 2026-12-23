@@ -1623,7 +1623,7 @@ function setHand(D) {
   const d = run.def, f = d.bay || d.shuttle ? [2] : RG.free(D).filter(k => k !== 1); hand = RG.put(D, f.length ? OR.place(f, run.rand) : 2);
   if (d.bay || d.shuttle) { hand.x = CO.px(D) + CO.phw(D) - .8; hand.ring.position.x = hand.x; }
 }
-// what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way
+// what stands or drives near the rider, as js/ride.js wants it for a fall: x, z, half width, half length, speed along the way. Water is no wall: one falls into it and comes out beyond
 const _bx = [];
 function boxesNear(dz = 0) {
   _bx.length = 0; const add = (x, z, hx, hz, v) => { if (z > -26 && z < 14) _bx.push({ x, z, hx, hz, v }); };
@@ -1631,7 +1631,7 @@ function boxesNear(dz = 0) {
     const g = o.g, u = g.userData, D = DIM[o.t]; if (o.dead || o.hid) continue; if (o.r && (!RD.ramp || RD.ramp.o !== o)) { add(o.x, g.position.z + dz + o.r.len / 2, o.r.half, o.r.len / 2 - .4, 0); continue; }
     if (D && g.position.y < P.gy + P.y + 1.4) add(g.position.x, g.position.z + dz, u.len ? u.w / 2 : D[0], u.len ? u.len / 2 : D[1], o.v || 0);
   }
-  if (Math.abs(P.gy - .16) < .5 || P.gy < .1) for (const o of scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost && o.position.z > -40 && o.position.z < 30) for (const c of cs) if (P.y < c.h) add(o.position.x + (c.x || 0), o.position.z + dz + (c.z || 0), c.hx, c.hz, 0); }
+  if (Math.abs(P.gy - .16) < .5 || P.gy < .1) for (const o of scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost && o.position.z > -40 && o.position.z < 30) for (const c of cs) if (P.y < c.h && c.why !== 'water') add(o.position.x + (c.x || 0), o.position.z + dz + (c.z || 0), c.hx, c.hz, 0); }
   return _bx;
 }
 // someone who has been bumped into steps out of the way, a stumble over about half a second: never thrown, never in one leap
