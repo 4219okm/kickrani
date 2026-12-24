@@ -9,6 +9,7 @@ const { withGame } = require('./lib.cjs');
 const until = (p, cond, sec = 200) => p.evaluate(([c, sec]) => { const f = new Function('return ' + c); for (let t = 0; t < sec && !f(); t += .5) __K.sim(.5); return f(); }, [cond, sec]);
 // 출발 on a player's third ride: on the very first one no event comes before metre 2390 (firstRideQuiet)
 const third = async p => { await p.evaluate(() => { __K.tut.rides = 2; __K.tut.served = true; }); await p.click('#go'); };
+const CAFE = [1700, 2300];   // the cafe street's metres on the first lap (KEEP in js/events.js): the start of an event counts, not its banner
 const vis = (p, id) => p.evaluate(id => !document.getElementById(id).hidden, id);
 
 test('rideEvent: 출발 offers the run over the roofs as an event, the bot finishes it and the ride goes on', () => withGame(async (p, errors) => {
@@ -18,8 +19,8 @@ test('rideEvent: 출발 offers the run over the roofs as an event, the bot finis
   assert.ok(await until(p, "(__K.run || __K.setBatt(50), __K.RIDE.phase !== 'idle')", 60), 'no event came up');
   assert.equal(await vis(p, 'evBanner'), true);
   assert.match(await p.textContent('#evBanner'), /^옥상 컵 줍기 · 황금 컵 5개$/);
-  const s = await p.evaluate(() => ({ d: __K.st.dist, id: __K.RIDE.cur.id }));
-  assert.equal(s.id, 'R4'); assert.ok(s.d >= 2240, 'lap 1: after the cafe street ' + s.d);
+  const s = await p.evaluate(() => ({ d: __K.st.dist, id: __K.RIDE.cur.id, d0: __K.RIDE.cur.d0 }));
+  assert.equal(s.id, 'R4'); assert.ok(s.d0 >= CAFE[1] && s.d >= s.d0 - 151, `lap 1: it starts after the cafe street, its banner no more than 150 m before that ${s.d} ${s.d0}`);
   assert.ok(await until(p, '!!__K.run', 20));
   const b0 = await p.evaluate(() => ({ batt: __K.batt, def: __K.run.def.id, ev: __K.run.ev }));
   assert.equal(b0.def, 'R4'); assert.equal(b0.ev, true); assert.ok(b0.batt > 57, 'an event begins with help for the battery ' + b0.batt);
@@ -41,7 +42,7 @@ test('rideEventRetry: R on the strip runs the event again from its start, with n
   await p.keyboard.press('KeyR');
   const r = await p.evaluate(() => ({ retry: __K.isRetry, d: __K.st.dist, run: __K.run && __K.run.def.id, t: __K.run && __K.run.t, state: __K.run && __K.run.state, phase: __K.RIDE.phase, mode: __K.st.mode }));
   assert.equal(r.retry, true); assert.equal(r.run, 'R4'); assert.equal(r.state, 'run'); assert.equal(r.phase, 'run'); assert.equal(r.mode, 'play');
-  assert.ok(r.d >= 2390 && r.d < 2450 && d1 > 3000, JSON.stringify(r));   // the page's own frames go on riding
+  assert.ok(r.d >= 2340 && r.d < 2400 && d1 > 3000, JSON.stringify(r));   // the page's own frames go on riding
   assert.equal(await vis(p, 'evBanner'), false); assert.equal(await vis(p, 'evStrip'), false);
   await p.waitForTimeout(300);
   assert.equal(await p.evaluate(() => __K.cam.fov > 0 && __K.st.mode), 'play');
@@ -66,17 +67,17 @@ test('rideLap1KeepsCafeStreet: on lap 1 no event starts in or spans the cafe str
   await third(p);
   const ev = await p.evaluate(() => {
     window.__god = 1; __K.setAuto(true); const seen = []; let cur = null;   // each event as it comes up: where the rider is then
-    for (let t = 0; t < 560 && __K.st.dist < __K.CO.LOOP + 1200; t += .25) { __K.sim(.25); const c = __K.RIDE.cur; if (c && c !== cur) seen.push({ id: c.id, at: Math.min(Math.round(__K.st.dist), c.d0), d1: c.d1 }); cur = c; }
+    for (let t = 0; t < 560 && __K.st.dist < __K.CO.LOOP + 1200; t += .25) { __K.sim(.25); const c = __K.RIDE.cur; if (c && c !== cur) seen.push({ id: c.id, at: Math.min(Math.round(__K.st.dist), c.d0), d0: c.d0, d1: c.d1 }); cur = c; }
     return seen;
   });
   assert.ok(ev.length >= 2, JSON.stringify(ev));
-  for (const e of ev) if (e.at < 7788) assert.ok(e.at >= 2240 || e.d1 <= 1700, JSON.stringify(e));
+  for (const e of ev) if (e.at < 7788) assert.ok(e.d0 >= CAFE[1] || e.d1 <= CAFE[0], JSON.stringify(e));
   assert.deepEqual(ev.map(e => e.id).slice(0, 6), ['R1', 'R4', 'R5', 'R8', 'R9', 'R2'], JSON.stringify(ev)); assert.ok(ev[5].at > 7788);
 }, { init: () => {} }));
 test('rideNextAfterOne: whatever missions are done, the ride has the runs of its own places', () => withGame(async p => {
   await third(p);
-  const r = await p.evaluate(() => { __K.set({ dist: 1700 }); __K.sim(.1); const n = __K.RIDE.next; return n && { id: n.def.id, at: n.at, lap: n.lap }; });
-  assert.equal(r.id, 'R4'); assert.equal(r.lap, 0); assert.ok(r.at >= 2240, JSON.stringify(r));
+  const r = await p.evaluate(() => { __K.set({ dist: 1700 }); __K.sim(.1); const n = __K.RIDE.next; return n && { id: n.def.id, at: n.at, d0: n.def.d0, lap: n.lap }; });
+  assert.equal(r.id, 'R4'); assert.equal(r.lap, 0); assert.ok(r.d0 >= CAFE[1], JSON.stringify(r));
 }, { init: () => localStorage.setItem('kickrani-save1', JSON.stringify({ v: 1, m: { '1-1': { best: 44, medal: 'gold' } } })) }));
 // an event is a present: soon, with battery, on a street that keeps its ramps, and never cut off without a word
 test('firstEventSoon: the first event comes after 50 to 90 s, gives battery as it begins, and the ramps, the flow and the chain stay', () => withGame(async p => {
