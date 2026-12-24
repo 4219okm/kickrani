@@ -1,0 +1,9 @@
+/* 킥라니 — the line a race with another rider goes to (js/rival.js): chequers over the way and a chequered flag at each end of them. One mesh, one draw */
+import * as THREE from 'three';
+export function make(hw) {
+  const p = [], c = [], q = (a, b, d, e, k) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(k, k, k); } }, box = (x0, x1, y0, y1, z0, z1, k) => { q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], k); q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], k); q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], k); q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], k); };
+  const n = Math.round(hw * 2 / .7), w = hw * 2 / n; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const x = -hw + i * w, z = -1.05 + j * .7, k = (i + j) % 2 ? .95 : .03; q([x, .035, z + .7], [x + w, .035, z + .7], [x + w, .035, z], [x, .035, z], k); }
+  for (const s of [-1, 1]) { const x = s * (hw + .35); box(x - .035, x + .035, 0, 3.1, -.035, .035, .8); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const a = x - s * i * .27, b = a - s * .27, y = 2.15 + j * .3, l = Math.min(a, b), r = Math.max(a, b), z = Math.sin(i * 1.1) * .1, z1 = Math.sin((i + 1) * 1.1) * .1, k = (i + j) % 2 ? .95 : .03, zl = a < b ? z : z1, zr = a < b ? z1 : z; q([l, y, zl], [r, y, zr], [r, y + .3, zr], [l, y + .3, zl], k); q([r, y, zr - .01], [l, y, zl - .01], [l, y + .3, zl - .01], [r, y + .3, zr - .01], k); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); m.receiveShadow = true; m.frustumCulled = false; return m;
+}

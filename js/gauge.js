@@ -8,6 +8,11 @@ export const LOW = 20;
 // metres a battery of b % lasts, `ridden` metres into the ride: the drain grows by the metre (js/orders.js), so it is less than b / drain
 export function range(b, ridden = 0) { const a = drain(ridden), g = drain(ridden + 1) - a; return b <= 0 ? 0 : (Math.sqrt(a * a + 2 * g * b) - a) / g; }
 export const far = m => m >= 995 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
+// what is to be said about it, once each time it comes to that: 1 it is low, 2 the next fall would be the last (next: what that costs). A fall may take it there in one step
+export class Warn {
+  constructor() { this.said = 0; }
+  step(b, next) { const k = b <= next ? 2 : b < LOW ? 1 : 0, was = this.said; this.said = k; return k > was ? k : 0; }
+}
 export class Gauge {
   constructor() { this.reset(); }
   reset() { this.s = 100; this.t = 0; }

@@ -229,6 +229,7 @@ export function createCoffeeRun(ctx) {
     },
     get busy() { return !!st; },
     get cine() { return !!st && (st.mode === 'cine' || !!st.skipped); },
+    get stage() { return st && st.D && !st.jumped ? -st.D.z : null; },   // how far ahead of the ride the door lies while the shots are on: nobody else walks there
     get inside() { return !!st && st.mode === 'cine' && CP.inside(st.tl, st.t); },
     // dev (#dev): the state, a way to get there, the device's flag
     dev: {

@@ -294,7 +294,7 @@ export const en = { '차가 후진해요!': 'Car backing out!', '차단기!': 'B
 export function rows(r) {
   const out = [], X = [-2.1, 0, 2.1], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]); let s = sd();
   out.push([60, 'cups', -s * 1.9, { n: 5 }], [92, 'trolley', s * (1.1 + r() * .6)], [92, 'cups', -s * 1.7, { n: 4 }]);   // nothing on the way down, where nobody sees it: the first thing to go round stands in the corner
-  out.push([REV.u, 'own', REV.from, { make: back, told: '차가 후진해요!' }], [75, 'cups', -2.3, { n: 5 }]);
+  out.push([REV.u, 'own', REV.from, { make: back, told: '차가 후진해요!', show: 1 }], [75, 'cups', -2.3, { n: 5 }]);
   s = sd(); out.push([122, 'cups', -s * 1.6, { n: 4 }], [134, 'cups', 0, { n: 4, hop: 1 }]);
   { const c = any([0, 2]); out.push([147.5, any(['wetsign', 'trolley']), X[2 - c]], [147, 'cups', X[c], { n: 4 }]); }
   out.push([160, 'cups', -2, { n: 5, gap: 3 }], [181, 'cups', 2, { n: 5, gap: 3 }]);
