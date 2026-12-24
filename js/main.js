@@ -839,7 +839,7 @@ function autoDrive(cx, hw, vLat, dt) {
     if (on && j.tj < tj) { tj = j.tj; air = j.air; }
   }
   if (tj <= dt * .5 && !P.walk && !rq && (air ? P.air && P.jumps < 2 : !P.air)) jump();
-  if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99 && (run || !dyn.some(o => isPerson(o.t) && !o.hid && o.g.position.z < 0 && o.g.position.z > -90 && Math.abs(o.g.position.x - P.x) < 2.6)))) useBoost();   // also as a way out when nothing else is left
+  if (gauge >= 1 && boost <= 0 && !P.air && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99) && (run || !dyn.some(o => isPerson(o.t) && !o.hid && o.g.position.z < 0 && o.g.position.z > -90 && Math.abs(o.g.position.x - P.x) < 2.6))) useBoost();   // also as a way out when nothing else is left, but never towards people, nor in the air, where it would carry them past the place they jumped for
   if (autoX) { autoX.u0 = +u0.toFixed(2); autoX.cost = Math.round(G[i0]); autoX.worst = Math.round(worst); autoX.tj = +tj.toFixed(2); autoX.cell = R[0]; autoX.path = Array.from(U.subarray(0, K + 1)).filter((_, k) => k % 4 === 0).map(x => +x.toFixed(2)); }
   // steer at the pace of the planned route (its first step), easing the rider onto the centre of its cell meanwhile.
   // Sideways speed follows the stick with a lag (longer in the rain): ask for as much more as cancels it, so the rider is where the plan expects
