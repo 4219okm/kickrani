@@ -1729,7 +1729,6 @@ function beginRun(def) {
 /* ---------- the ride's events (js/events.js): zone 1's missions come up on the loop while riding; after one, the ride goes on ---------- */
 let evSalt = 0, evN = 0;
 const RIDE = EV.createRide({ plan: d => CO.roomsOn() ? RR.next(d, LOOP, tut.rides) : null, list: MISSIONS, rec: id => SV.get(id), loop: LOOP, opener: () => EV.opener(tut.rides), help(v) { charge(v); fly.push({ k: 'batt', v, x: HW / 2, y: HH * .42, t: 0 }); A.SFX.batt(); }, get dist() { return dist; }, lang: LANG,
-  road: d => L(ZONES[zoneIdx(d)].name),
   el: { banner: $('evBanner'), strip: $('evStrip'), text: $('evText'), again: $('evAgain') },
   prepare(def) {   // the banner is up: the road just ahead cleared, the traffic from the event's own seed (the ride's stream is kept for after)
     evSalt = Math.floor(sim.rand() * 4294967296); sim.seed(def.seed); banner = 0;
@@ -2202,7 +2201,8 @@ function stepIn(dt) {
     if (o.t === 'item') {
       if (o.by && !o.by.dead && !o.by.off) { o.v = o.by.v; o.x = g.position.x = o.by.g.position.x + o.dx; }   // the cups of a car go where it goes
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
-      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
+      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5));
+        const c = cam.position, q = mode === 'play' && g.position.z > 0 ? clamp((Math.hypot(g.position.x - c.x, g.position.y - c.y, g.position.z - c.z) - .35) / 2.4, 0, 1) : 1; g.scale.setScalar(q || 1e-3); f.ring.visible = q > .98; }   // one that was missed gets no bigger in the picture as it comes to the lens: it never stands before the rider
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
@@ -2845,7 +2845,7 @@ function tanHud(r) {
   hx.restore();
 }
 // the chain: what it holds and its multiplier over the road's end, with the time left to add to it; then what it was banked for
-const evB = { on: 0, w: 0, y: 0 };   // the event's banner: how far down it reaches, measured once as it comes up
+const evB = { on: 0, w: 0, y: 0, r: 0 };   // the event's banner: how far down it reaches, measured once as it comes up
 let chN = 0, chP = 0, chS = 0, scP = 0, scS = 0;
 const boostAt = () => { const b = boostEl; return b.offsetWidth ? [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2] : [HW - 60, HH - 60]; };
 // where the words of what just happened stand: over the road's end, clear of it and of the rider; on a phone held sideways there is no room there: to the left
@@ -2905,7 +2905,7 @@ function drawHud(look) {
     otx(Math.ceil(batt) + '%', bx + bw, by + 12, 15, low ? '#ff8a6a' : '#fff', 'right');
   }
   hudT.batt = [bx + bw / 2, by + 13]; hudT.helmet = [bx - 20, by + 13]; if (P.shield) icon('helmet', bx - 36, by - 3, 30);
-  const mapR = MAP.box(); const evOn = !$('evBanner').hidden, wide = sm && (evOn || say && !(warnT > 0));   // a line right across a phone's top: the little map makes room for it
+  const mapR = MAP.box(); const evOn = !$('evBanner').hidden, wide = sm && (evOn && (TW.active() || !evB.on || evB.r > mapR.x - 2) || say && !(warnT > 0));   // a line right across a phone's top: the little map makes room for it
   if (TW.active()) { if (!wide) tanHud(mapR.mini ? { x: HW - 124, y: 48, w: 110, h: 100 } : mapR); } else if (!wide) MAP.draw(mapR);
   // bottom left: the speed, a plain number
   if ($('evStrip').hidden) { const bo = boost > 0, y = HH - (sm ? 26 : 30); otx(String(Math.round(speed * 3.6)), 18, y, sm ? 38 : 50, bo ? '#ffd23f' : '#fff', 'left', 400, BHS); const w = hx.measureText(String(Math.round(speed * 3.6))).width; otx('km/h', 18 + w + 6, y, 14, '#fff', 'left', 700); }
@@ -2913,7 +2913,7 @@ function drawHud(look) {
   if (mode === 'pause') return;   // the pause screen stands alone: no messages behind it
   // the message place under the top edge: one thing at a time. A warning, else a first ride's prompt, else what a mission asks, else the
   // place just reached, else the next customer (how far, which side), else what comes on the way
-  const my = sm ? 80 : 78, free = mode === 'play' && !evOn, tip = !run && LES.tip; let low1 = 0; if (evOn) { if (!evB.on || evB.w !== HW) { evB.on = 1; evB.w = HW; evB.y = $('evBanner').offsetTop + $('evBanner').offsetHeight; } low1 = evB.y; } else evB.on = 0;   // low1: how far down it reaches now
+  const my = sm ? 80 : 78, free = mode === 'play' && !evOn, tip = !run && LES.tip; let low1 = 0; if (evOn) { if (!evB.on || evB.w !== HW) { evB.on = 1; evB.w = HW; evB.y = $('evBanner').offsetTop + $('evBanner').offsetHeight; evB.r = HW / 2 + $('evBanner').offsetWidth / 2; } low1 = evB.y; } else evB.on = 0;   // low1: how far down it reaches now
   const avail = HW - (sm ? 2 * 82 : 2 * 180);
   const plate = (t, bg, fg, fs = 17, k = 1, more = 0) => { t = L(t); hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; const w = Math.min(Math.max(avail, 200), hx.measureText(t).width + 34 + more), h = fs + 21; hx.globalAlpha = k; hx.fillStyle = bg; rr(mid - w / 2, my, w, h, h / 2); hx.fill(); low1 = my + h; hudText?.push(t); hx.fillStyle = fg; hx.textAlign = 'center'; hx.fillText(t, mid, my + h / 2 + fs * .36, w - 20 - more); hx.globalAlpha = 1; return w; };
   const cup = run && !run.hs.length && (run.def.cups?.at || run.def.tanCups || []).find(c => c[0] > dist + 2), order = hand && !hand.judged && !hand.gone ? hand : cup && cup[0] < dist + 330 ? { D: cup[0], x: CO.px(cup[0]) + cup[1], gold: 1 } : null, hint = CO.hintAt(dist);   // golden cups are shown the same way
