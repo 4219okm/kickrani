@@ -12,8 +12,8 @@ export const PLACES = {
 const FREE = new Set(['cups', 'ramp']), FIXED = new Set(['own', 'car', 'bollard', 'turnstile', 'flap', 'pbike']), FIRST = new Set(['hurdle', 'dam']);   // the building's; what is laid out for the first set alone
 const HALF = .28, SIDEWAYS = 4, OPEN = 1.5, NEAR = 5, L = [], hwAt = (r, u) => lineAt(r, u, L)[2];   // half a rider; m/s they get across the way; m: the least a way through is wide; what belongs together
 const aside = q => !!(q[3] && q[3].stand) && Math.abs(q[2]) > 4.5, loose = q => !FREE.has(q[1]) && !FIXED.has(q[1]) && !(q[3] && q[3].told) && !aside(q);
-// i: which room of the ride it is; ride: its seed; lap: 0, 1, ...
-export const setOf = (i, ride, lap) => (((ride + i * 2 + lap) % 3) + 3) % 3;
+// i: which room of the ride it is; ride: its seed; lap: -1 (from the start line to the end of the first round), 0, 1, ...; first: a player's first ride has the rooms as they were laid out by hand, whatever their number
+export const setOf = (i, ride, lap, first) => first ? Math.max(0, lap) % 3 : (((ride + i * 2 + lap) % 3) + 3) % 3;
 // what lies about in a room: the kinds its own rows use, as often as they do. draws: some of its rows
 export const harvest = draws => draws.flatMap(list => list.filter(q => loose(q) && !FIRST.has(q[1]) && !(q[3] && q[3].stand)).map(q => [q[1], q[3] || {}]));
 // the widest way past these things at u: [from, to]

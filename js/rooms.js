@@ -152,11 +152,11 @@ const LAID = new Map(), ceil = d => { const h = roofAt(d); return h === undefine
 // how big each kind is (js/main.js DIM, for what is not in js/rooms/things.js)
 export const SIZE = { cone: [.25, .25, .8], walk: [.3, .3, 1.8], pbike: [.4, 1, 1.7], robot: [.3, .38, .9], car: [.95, 2.4, 1.5], own: [.8, .8, 1.3], ...Object.fromEntries(Object.entries(THINGS).map(([k, t]) => [k, t.dim])) };
 const KINDS = new Map(), kindsOf = r => { if (!KINDS.has(r.id)) KINDS.set(r.id, harvest(Array.from({ length: 12 }, (_, s) => MAKERS[r.id].rows(TX.rng(s * 97 + 5), s % 3)))); return KINDS.get(r.id); };
-export function rows(a, b, seed) {
+export function rows(a, b, seed, first = false) {
   const out = []; if (!CO.roomsOn()) return out; const lap = CO.LOOP;
   for (let k = Math.floor(a / lap); k <= Math.floor(b / lap); k++) for (const r of ROOMS) {
     const d0 = r.d0 + k * lap; if (d0 > b || r.d1 + k * lap < a || !MAKERS[r.id].rows) continue;
-    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const i = ROOMS.indexOf(r), dice = TX.rng(seed * 71 + k * 389 + r.d0), on = isOn(i, seed, k), own = stage(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), on, dice() < .5 ? 1 : -1).map(q => q[1] === 'own' && q[3].show && !q[3].make ? [q[0], q[1], q[2], { ...q[3], make: c => show(c, q[3]) }] : q), all = fewer(r, vary(r, own, setOf(i, seed, k), { kinds: kindsOf(r), places: MAKERS[r.id].places, dims: SIZE, ceil, rnd: dice, clear: on && SHOWS[r.id]?.clear }), { kinds: kindsOf(r), dims: SIZE, ceil, rnd: TX.rng(seed * 101 + k * 37 + r.d0) }), l = lay(r, on ? sweep(r.id, all) : all, SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
+    const key = r.id + k + '/' + seed + (first ? 'f' : ''); if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const i = ROOMS.indexOf(r), dice = TX.rng(seed * 71 + k * 389 + r.d0), on = isOn(i, seed, k), own = stage(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), on, dice() < .5 ? 1 : -1).map(q => q[1] === 'own' && q[3].show && !q[3].make ? [q[0], q[1], q[2], { ...q[3], make: c => show(c, q[3]) }] : q), all = fewer(r, vary(r, own, setOf(i, seed, k, first), { kinds: kindsOf(r), places: MAKERS[r.id].places, dims: SIZE, ceil, rnd: dice, clear: on && SHOWS[r.id]?.clear }), { kinds: kindsOf(r), dims: SIZE, ceil, rnd: TX.rng(seed * 101 + k * 37 + r.d0) }), l = lay(r, on ? sweep(r.id, all) : all, SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
     for (const [u, ...x] of LAID.get(key)) { const d = d0 + u; if (d > a && d <= b) out.push([d, ...x]); }
   }
   return out;

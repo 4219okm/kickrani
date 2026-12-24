@@ -36,3 +36,6 @@ test('people in the rider\'s line are few: about one every 250 m, a thing of the
     for (const q of f) if (!l.includes(q)) { const row = f.filter(p => hard(p) && Math.abs(p[0] - q[0]) < 4.5), w = T.through(r, q[0], row, DIM); assert.ok(w[1] - w[0] > 1.3, `${r.id} at ${q[0]}: ${(w[1] - w[0]).toFixed(2)}`); assert.ok(RS.inTime(r, q, DIM, ceil)); } }
   assert.ok(m / n > 230, `one every ${(m / n).toFixed(0)} m, it was ${(m / was).toFixed(0)}`); assert.ok(things > before * .85, `${things} things of ${before}`);
 });
+test('a player\'s first ride has every room as it was laid out by hand on its first lap, however many rooms there are; the next laps bring the other sets', () => {
+  for (let i = 0; i < 24; i++) for (const ride of [1, 1124, 9973]) assert.deepEqual([-1, 0, 1, 2].map(lap => T.setOf(i, ride, lap, true)), [0, 0, 1, 2]);
+});
