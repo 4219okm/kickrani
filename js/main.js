@@ -1717,7 +1717,7 @@ function cruise(d, v) {
 let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false, zoneNext = null, zoneRide = false, freePending = null;
 let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
 // zone 1's set pieces (js/mfeat.js): stop buses, ramps over a bus, golden cups, the shuttle and its moving ring, the rush clock
-const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; },
+const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, clearX: (D, x) => RM.clearX(D, x, roomSeed), get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; },
   free(k, r, trick) {   // the same pieces as a surprise on the free ride: points, battery and boost
     if (k === 'hoop') { gain(trick ? 3000 : 1500); charge(10); A.SFX.near(); pop(trick ? '묘기! +3,000' : '버스 넘기 +1,500', '#ffc83a', 1.3); slow = .25; camPunch = 1; return; }
     const all = r.cups === r.def.cups.at.length, v = 300 * r.def.free; gain(all ? v + 2000 : v); charge(3); fill(.25); A.SFX.coffee(); if (all) { gauge = 1; A.SFX.best(); } pop(all ? `황금 컵 모두! +${(v + 2000).toLocaleString('en-US')}` : `황금 컵 ${r.cups}/${r.def.cups.at.length} +${v}`, '#ffc83a', all ? 1.3 : 1.05); } });
