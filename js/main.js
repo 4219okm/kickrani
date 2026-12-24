@@ -1264,7 +1264,7 @@ function rivalShow(dt) {
   const bk = RM.bankAt(RV.d, RV.x); r.position.set(CO.px(RV.d) + RV.x, RV.y + bk[0], z); RV.pit = (RV.pit || 0) + ((RV.air ? clamp(RV.vy * .02, -.2, .25) : Math.atan(bedSlope(CO.py, RV.d))) - (RV.pit || 0)) * Math.min(1, dt * 14); r.rotation.set(RV.pit, RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean + Math.atan(bk[1]) * .9);
   rivalFade(r.position.x, z); rvR.blob.position.set(r.position.x, g + bk[0] + .022, z); rvR.blob.rotation.set(0, RV.yaw, Math.atan(bk[1]) * .9); rvR.blob.scale.set(.8, 1, 1.9); if (z > -90) rvR.pose(dt, { am: rivalMoves(dt), wheels: !RV.air, lean: RV.lean, airborne: RV.air, boost: false, crouch: clamp((RV.v - 12) / 46, 0, .3) * (1 - .45 * Math.abs(RV.slide)) + (RV.air ? .12 : 0), push: clamp(RV.vx / 7, -1, 1), slide: RV.slide, low: tuckAt(RV.v) * (1 - Math.abs(RV.slide)), sway: Math.sin(T * 1.3 + 2) * .016 });
 }
-const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0, sent: 0, sentBefore: 0 };
+const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0, sent: 0 };
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
 const RS = { m: 0, eco: 0, dry: 0, falls: 0, lap: 1 }, FC = new Falls();
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
@@ -1360,12 +1360,12 @@ function overhead() {
   if (!CO.roomAt(dist)) return 9; const g = P.air && !RD.rail ? GRAV() : 0, y = P.gy + P.y; let m = headroom(RM.roofAt, CO.py, dist) - P.y;
   for (let t = .04; t < .21; t += .04) { const d = dist + speed * t, top = RM.roofAt(d); if (top !== undefined) m = Math.min(m, CO.py(d) + top - (y + P.vy * t * (g ? 1 : 0) - g / 2 * t * t) + t * 2.4); } return m - 1.75;
 }
-const steady = lean => Math.abs(P.lean) < lean && Math.abs(P.sv) < 4.2 && !(SL.on > .1), show = pool => window.__nomoves ? null : AM.begin(pool, { left: airLeft(), side: 0 });
+const steady = lean => Math.abs(P.lean) < lean && Math.abs(P.sv) < 4.2 && !(SL.on > .1), show = pool => { const o = { left: airLeft() }; return window.__nomoves ? null : AM.begin(pool, o) || AM.begin('tweak', o); };
 const due = (k, after = .1) => { BM.due = k; BM.at = -after; };   // to be shown as soon as the wheels are down and the hands are free; forgotten after a second and a half
 function bodyMoves(dt) {
   if (mode === 'pause') return AM.out; if (mode !== 'play' || window.__nomoves) { AM.rest(); return AM.out; }
   const left = airLeft(), on = !P.air && !P.walk && !RD.rail && !RD.ramp, m = AM.now && BODY[AM.now], tag = MV.now ? MV.now + MV.done.length : ''; BM.quiet = AM.busy ? 0 : BM.quiet + dt; BM.arm += dt; BM.acc += (clamp((speed - BM.v) / Math.max(dt, .001), -20, 20) - BM.acc) * Math.min(1, dt * 6); BM.v = speed;
-  if (tag !== BM.trick) { BM.trick = tag; const k = { send: 'send', grab: 'superman' }[MV.now]; if (k) { if (k !== 'send' || AM.now !== 'send') AM.play(k, { left, side: k === 'send' ? airSide : 0 }); } else if (MV.now) AM.gather(); }   // to the side the camera has gone to, where the gap between the two is seen
+  if (tag !== BM.trick) { BM.trick = tag; const k = { send: ['send', 'third'], grab: ['third'] }[MV.now]; if (k) { if (k.length < 2 || AM.now !== 'send') AM.after(k, { left, side: k.length > 1 ? airSide : 0 }); } else if (MV.now) AM.gather(); }   // to the side the camera has gone to, where the gap between the two is seen
   if (P.air && !RD.rail) { if (m && !m.air && AM.now !== 'mount') AM.gather(); else if (!m && !BM.done && !MV.now && RD.air > .22 && RD.air + left > 1.05) { BM.done = 1; show('leap'); } }
   else {
     BM.done = 0; if (m && !m.air && AM.now !== 'mount' && !(on && steady(.3))) AM.gather();
@@ -1501,8 +1501,8 @@ function jump() {
   if (mode !== 'play' || P.fall || CT.held) return; if (!auto) tut.tap = true;
   if (RD.rail) { railOff(8.4); A.SFX.jump(); return; }
   if (RD.ramp && !P.walk) { leap(RD.ramp, clamp((RD.ramp.r.len + RD.ramp.z) / RD.ramp.r.len, 0, 1)); return; }   // on a ramp: off it here, the higher up the higher
-  if (!P.air) { P.vy = 7.6 + clamp(RD.gv || 0, -3, 6); SAD.jumped(); P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); goal('jump'); if (steady(.42)) show('hop'); }
-  else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; RD.lip = 0; A.SFX.jump2(); if (!MV.now) { RD.sent = !!RD.far && !RD.sentBefore && !noSend(); if (RD.far) RD.sentBefore = RD.sent; if (!RD.sent || window.__nomoves || !AM.play('send', { left: airLeft(), side: airSide })) show('second'); } }   // over a gap with a clear way down after it the scooter goes on ahead, every other time
+  if (!P.air) { P.vy = 7.6 + clamp(RD.gv || 0, -3, 6); SAD.jumped(); P.air = true; P.jumps = 1; RD.air = 0; RD.big = 0; RD.lip = 0; A.SFX.jump(); goal('jump'); show(steady(.55) ? 'hop' : 'tweak'); }
+  else if (P.jumps < 2 && !(RD.big && P.vy > 2)) { P.vy = Math.max(P.vy, 6.8); P.jumps = 2; RD.lip = 0; A.SFX.jump2(); if (!MV.now) { RD.sent = !!RD.far && !noSend(); if (!RD.sent || window.__nomoves || !AM.play('send', { left: airLeft(), side: airSide })) show('second'); } }   // over a gap with a clear way down after it the scooter goes on ahead
   else if (!(!MV.now && (RD.sent || !noSend()) && trick('send')) && !trick('grab')) RD.soon = .12;   // too near the ground for anything: it is kept until the wheels are down
 }
 // get off and push the scooter by hand (down key), get back on (down again / jump)
@@ -2202,7 +2202,7 @@ function stepIn(dt) {
   if (!RD.rail) { P.vy -= GRAV() * dt; P.y += P.vy * dt; }
   if (P.y > 0) { const top = headroom(RM.roofAt, CO.py, dist); if (P.y > top - 1.75) { P.y = underTop(P.y, P.y - Math.max(0, P.vy) * dt, Math.max(0, top - 1.75), dt); if (P.vy > 0) P.vy = 0; } }
   rampStep(dt, dz);
-  if (P.y <= (RD.ramp ? RD.ramp.y : 0) && !RD.rail && !(P.air && P.vy > 0 && CO.roomAt(dist) && P.vy > (RD.gv || 0) && !RD.ramp)) { if (P.air) { if (RD.gv && !RD.ramp) P.vy -= RD.gv; landed(P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = RD.ramp ? RD.ramp.y : 0; P.vy = 0; P.air = false; P.jumps = 0; RD.lip = 0; if (RD.soon > 0) { RD.soon = 0; jump(); } }
+  if (P.y <= (RD.ramp ? RD.ramp.y : 0) && !RD.rail && !(P.air && P.vy > 0 && CO.roomAt(dist) && P.vy > (RD.gv || 0) && !RD.ramp)) { if (P.air) { if (RD.gv && !RD.ramp) P.vy -= RD.gv; landed(P.vy); SAD.landed(-P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = RD.ramp ? RD.ramp.y : 0; P.vy = 0; P.air = false; P.jumps = 0; RD.lip = 0; if (RD.soon > 0) { RD.soon = 0; jump(); } }
   RD.soon = Math.max(0, (RD.soon || 0) - dt); P.inv = Math.max(0, P.inv - dt);
   // ground scroll
   for (const s of scrollers) s.t.offset.y = dist * s.per % 1;   // by the metre: what stands still (js/roads.js) meets it
@@ -2792,7 +2792,7 @@ function updateCamera(dt, rdt) {
   airK += ((P.air && !RD.rail && (RD.big || RD.gap || up0 > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += AIRC.v[2] + airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
   { const a = CO.roomsOn() ? RA.at(CO.roomAt(dist)) : RA.OPEN, f = k(2.6); for (let i = 0; i < 3; i++) AIRC.v[i] += (a.cam[i] - AIRC.v[i]) * f; }   // each place has its own way of being looked at
-  slideK += (SL.on - slideK) * k(7); const back = CAM_B + sp * (tall ? .5 - .85 * sw : .5) + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, up0 * .42) + railK * .5 - slideK * .55 + AIRC.v[0];
+  slideK += (SL.on - slideK) * k(7); const near = 1 - .15 * airK * (tall ? 1 : .6), back = (CAM_B + sp * (tall ? .5 - .85 * sw : .5) + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, up0 * .42) + railK * .5 - slideK * .55 + AIRC.v[0]) * near;   // near: in big air it comes closer: the moves are to be seen
   const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = EYE.step(CO.py(dist + 24), dist - eyeD, rdt); eyeD = dist;
   camGY += ((fl * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
