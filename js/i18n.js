@@ -51,7 +51,7 @@ const EN = {
   '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 보행로 진입': 'Into the cafe street',
   // HUD
   '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '헬멧 ON': 'Helmet ON', '부스트!': 'BOOST!', '부스트 게이지': 'Boost gauge',
-  '골목 배달 오토바이!': 'Delivery bike in the alley!', '건너뛰기!': 'Gap cleared!', '코너 슬라이드!': 'Corner slide!', '코너 슬라이드': 'Corner slide', '부스트 준비!': 'Boost ready!', '앞 라이더를 따라가 봐요': 'Follow the rider ahead', '추월! 부스트 +': 'Overtaken! Boost +',
+  '골목 배달 오토바이!': 'Delivery bike in the alley!', '건너뛰기!': 'Gap cleared!', '코너 슬라이드!': 'Corner slide!', '코너 슬라이드': 'Corner slide', '부스트 준비!': 'Boost ready!', '체크무늬 줄까지 경주!': 'Race to the chequers!', '라이벌이 먼저!': 'The rival was first!',
   '카페 구경 중': 'Inside the cafe', '로비 구경 중': 'Inside the lobby', '킥보드는 손으로 끌고': 'pushing the scooter by hand',
   '화면을 끌어 걷기': 'Drag to walk', '입구로 나가면 다시 거리로': 'walk out the door to leave',
   '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',
@@ -123,7 +123,7 @@ const EN = {
 const RULES = [
   [/^찾은 장소 ([\d/]+)$/, (m, a) => `Places found ${a}`], [/^다음 장소까지 ([\d.]+)(k?m)?$/, (m, a, u) => `${a} ${u} to the next place`],
   [/^버스 넘기 \+([\d,]+)$/, (m, a) => `Over the bus +${a}`], [/^황금 컵 모두! \+([\d,]+)$/, (m, a) => `All the golden cups! +${a}`], [/^황금 컵 (\d+)\/(\d+) \+([\d,]+)$/, (m, a, b, c) => `Golden cup ${a}/${b} +${c}`], [/^무사 통과! \+([\d,]+)$/, (m, a) => `Safe and sound! +${a}`],
-  [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`], [/^컵 (\d+)\/(\d+)$/, (m, a, b) => `Cups ${a}/${b}`], [/^공 차기! \+(\d+)$/, (m, a) => `Kick! +${a}`], [/^빛 길 완주! \+(\d+)$/, (m, a) => `All the lights! +${a}`], [/^딸기 라떼 3잔! \+(\d+)$/, (m, a) => `3 berry lattes! +${a}`],
+  [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`], [/^컵 (\d+)\/(\d+)$/, (m, a, b) => `Cups ${a}/${b}`], [/^내가 먼저! \+([\d,]+)$/, (m, a) => `First! +${a}`], [/^공 차기! \+(\d+)$/, (m, a) => `Kick! +${a}`], [/^빛 길 완주! \+(\d+)$/, (m, a) => `All the lights! +${a}`], [/^딸기 라떼 3잔! \+(\d+)$/, (m, a) => `3 berry lattes! +${a}`],
   [/^가운데 = 배터리 \+(\d+)$/, (m, a) => `Middle = battery +${a}`],
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],
   ...UI_RULES,

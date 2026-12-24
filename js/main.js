@@ -37,7 +37,7 @@ import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity, PLACES } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom, learn } from './i18n.js';
-import { Slide, Push, Corners, cornerOf, outward, cornerSteer, glance, within } from './slide.js'; import { Saddle, tuckAt } from './saddle.js'; import { Scatter, isLight } from './scatter.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { Rival, meets as rivalMeets } from './rival.js'; import { standable, hourAt } from './roomplan.js';
+import { Slide, Push, Corners, cornerOf, outward, cornerSteer, glance, within } from './slide.js'; import { Saddle, tuckAt } from './saddle.js'; import { Scatter, isLight } from './scatter.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { Rival, meets as rivalMeets } from './rival.js'; import { make as raceLine } from './raceline.js'; import { standable, hourAt } from './roomplan.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
@@ -1213,7 +1213,7 @@ function airNow(dt) {
   const k = on ? SMALLS.step(dt, r && r.id) : null; if (k) A.SFX.small(k, Math.random() < .5 ? -1 : 1); return shut;
 }
 // another rider on the way through the rooms (js/rival.js): shows the way for a while, then can be passed
-const RV = new Rival(), RVC = [['#b8452c', '#20242c'], ['#2f56a0', '#f2c230'], ['#d49a22', '#e9ecef'], ['#3d7d50', '#ff7a66'], ['#6d4fb8', '#58b8f0']]; let rvR = null, rvN = 0, rvSaid = false, rvAt = -1e9, rvBox = [];
+const RV = new Rival(), RVC = [['#b8452c', '#20242c'], ['#2f56a0', '#f2c230'], ['#d49a22', '#e9ecef'], ['#3d7d50', '#ff7a66'], ['#6d4fb8', '#58b8f0']]; let rvR = null, rvL = null, rvWon = 0, rvN = 0, rvSaid = false, rvAt = -1e9, rvBox = [];
 const RVE = { get d() { return dist; }, get x() { return P.x - P.cx; }, get y() { return P.gy + P.y; }, get v() { return speed; }, get hw() { return CO.phw(RV.d); }, floor: d => CO.py(d), gap: d => RM.leap(d), curve: d => bends() ? bends().curve(d) : 0,
   // what stands or moves in the next 24 m before it, by distance and place across
   scan(d) {
@@ -1224,10 +1224,12 @@ const RVE = { get d() { return dist; }, get x() { return P.x - P.cx; }, get y() 
 function rivalStep(dt) {
   if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
   const e = RV.step(dt, RVE); if (!e) return;
-  if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('앞 라이더를 따라가 봐요', 3); } if (e === 'passed') { fill(.25); A.SFX.sling(); camPunch = Math.max(camPunch, .5); pop('추월! 부스트 +', '#ffd23f', 1.15); }
+  if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('체크무늬 줄까지 경주!', 3); } if (e === 'passed') { fill(.1); A.SFX.sling(); camPunch = Math.max(camPunch, .5); } if (e === 'back') A.SFX.pass(1, Math.sign(RV.x - P.x + P.cx) || 1);
+  if (e === 'won') { gain(1500); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +1,500', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); popSide('라이벌이 먼저!', '#ffb09a', Math.sign(RV.x - P.x + P.cx) || 1); }
   if (e === 'knock' && !P.fall) { const s = Math.sign(P.x - P.cx - RV.x) || 1; P.vx += s * 3; RD.wob = Math.max(RD.wob, .5); shake = Math.max(shake, .2); A.SFX.block(); }
 }
 function rivalShow(dt) {
+  if (rvL || RV.on) { const z = dist - RV.line + viewZ, on = z < 12 && z > -260; if (on && !rvL) { rvL = raceLine(CO.phw(RV.line)); scene.add(rvL); warm(rvL); } if (rvL) { rvL.visible = on; if (on) { rvL.position.set(CO.px(RV.line), CO.py(RV.line), z); rvL.rotation.y = -Math.atan(CO.slopeX(RV.line)); } } }   // the line they race to
   if (!RV.on) { if (rvR) rvR.root.visible = rvR.blob.visible = false; return; } if (!rvR) { rvR = ACT.Rider.another(); rvR.wear?.(...RVC[RV.n % RVC.length]); scene.add(rvR.root, rvR.blob); rvR.root.rotation.order = 'YXZ'; warm(rvR.root); }
   const r = rvR.root, z = dist - RV.d + viewZ * Math.min(1.4, RV.v / Math.max(4, speed)), g = CO.py(RV.d); r.visible = z < 7 && z > -330; rvR.blob.visible = r.visible; if (!r.visible) return;
   const bk = RM.bankAt(RV.d, RV.x); r.position.set(CO.px(RV.d) + RV.x, RV.y + bk[0], z); RV.pit = (RV.pit || 0) + ((RV.air ? clamp(RV.vy * .02, -.2, .25) : Math.atan(bedSlope(CO.py, RV.d))) - (RV.pit || 0)) * Math.min(1, dt * 14); r.rotation.set(RV.pit, RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean + Math.atan(bk[1]) * .9);
