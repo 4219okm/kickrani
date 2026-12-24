@@ -47,13 +47,13 @@ export function uniforms() {
 export function makeSkyPhoto(R, U, width = 4096) {
   const T = {}, used = {}; let clock = 0, k = 0;
   const load = n => T[n] || (T[n] = (() => {
-    const o = { t: null }, im = new Image(); im.decoding = 'async';
+    const o = { t: null }, im = new Image(), src = 'assets/sky/' + n + '.jpg'; im.decoding = 'async'; let tries = 0;
     im.onload = () => {
       let src = im; if (im.width > width) { src = document.createElement('canvas'); src.width = width; src.height = im.height * width / im.width; src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); }
       const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; o.t = t;
     };
-    im.onerror = () => { o.bad = 1; };
-    im.src = 'assets/sky/' + n + '.jpg'; return o;
+    im.onerror = () => { if (++tries < 3) setTimeout(() => { im.src = src; }, 500 * tries); else o.bad = 1; };
+    im.src = src; return o;
   })());
   const get = n => { const o = load(n); used[n] = clock; return o.t; };
   return {

@@ -79,6 +79,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/hudkit.js` · `js/msgline.js` · `js/lineview.js` · `js/gauge.js` · `js/nearmap.js` · `js/airtap.js` · `js/signfont.js` | 화면 글자: 첫 안내, 한 줄 알림의 순서와 모양, 배터리, 앞길 지도, 공중 톡 안내, 간판 글꼴 |
 | `js/umbrellas.js` · `js/squareplay.js` · `js/willow.js` | 카페거리의 우산 길 / 역 광장의 턱과 물줄기 / 코드로 키운 버드나무 |
 | `js/firstride.js` | 처음 타는 사람만 달리는 길: 손으로 놓은 점프대와 컵, 첫 배달까지 비어 있는 길, 다음 판부터 첫 6초 |
+| `js/again.js` | 받지 못한 파일을 다시 받아 오기 (통신이 잠깐 끊겨도 시작되게) |
 | `js/count.js` | 출발 전 3·2·1: 임무 시작, 다시 하기, 일시정지에서 돌아올 때 |
 | `js/places.js` | 화면에 쓰는 그림: 임무마다 그 장소의 그림, 이름이 적힌 판교 지도 (모두 코드로 그림) |
 | `js/orders.js` | 자유 주행의 배달: 손님 고리, 전달 판정, 미터마다 닳는 배터리, 넘어진 값 |

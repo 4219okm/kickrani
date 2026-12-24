@@ -75,6 +75,7 @@ import { Count, BEAT, QUICK } from './count.js';
 import { picture, townMap, wayPoint, loopWay } from './places.js';
 import { drawGesture } from './gesture.js';
 import { AirMoves, MOVES as BODY } from './airmoves.js';
+import { get as fetched, images } from './again.js';
 import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch, shove, shoveAt, SHOVE, FALL as FALLT, FALL_LEN, fallNew, fallStep, fallOver, fallPose, touchdown, clearOf, guardStep, SCRAPE, scrapeHold, bedSlope, headroom, underTop, EyeLead, leanRoom, gather, GATHER } from './ride.js';
 BEND.install(THREE);
 
@@ -194,6 +195,7 @@ let viewScene = scene;   // what the frame shows: the street, or a lobby
 const manager = new THREE.LoadingManager();
 let loadFrac = 0;
 manager.onProgress = (u, l, t) => { loadFrac = l / t; binProgress(); };
+images(THREE.ImageLoader);   // a picture that does not come is asked for again (js/again.js), here and in every module
 const gltfL = new GLTFLoader(manager), texL = new THREE.TextureLoader(manager), hdrL = new RGBELoader(manager);
 const TL = n => { const t = texL.load('assets/tex/' + n, tt => { for (const c of tt.userData.clones) c.needsUpdate = true; }); t.userData.clones = []; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = R.capabilities.getMaxAnisotropy(); return t; };
 const AS = {};
@@ -217,8 +219,8 @@ let binDone = 0; const BIN_N = 12 + ACT.CARS.length + PROP_N.length + OBST_N.len
 const SHARE = .7; let loadTop = 0; const loadBar = f => { loadTop = Math.max(loadTop, f); $('lbar').style.width = (loadTop * 100).toFixed(1) + '%'; $('ltxt').textContent = L(`판교를 불러오고 있어요 ${Math.floor(loadTop * 100)}%`); };
 const binProgress = () => loadBar(SHARE * (binDone + loadFrac * 9) / (BIN_N + 9)), loadSet = f => loadBar(SHARE + (1 - SHARE) * f), shown1 = () => new Promise(r => setTimeout(r));   // shown1: lets the page draw the bar
 async function bin(name, late) {
-  const r = await fetch('assets/bin/' + name + '.txt'); if (!r.ok) throw new Error(name + ' ' + r.status);
-  const s = atob((await r.text()).trim()), u = new Uint8Array(s.length);
+  const r = await fetched('assets/bin/' + name + '.txt', { as: q => q.text() }); if (typeof r !== 'string') throw new Error(name + ' ' + r.status);
+  const s = atob(r.trim()), u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   if (!late) { binDone++; binProgress(); } return u.buffer;
 }
@@ -251,7 +253,7 @@ const loads = [
   // the grass cards' sheet drawn from real grass (city.js setTufts); without it they keep the one drawn in code
   Promise.all(['tufts_diff.jpg', 'tufts_alpha.png'].map(n => texL.loadAsync('assets/tex/' + n))).then(([m, a]) => { for (const t of [m, a]) t.anisotropy = R.capabilities.getMaxAnisotropy(); AS.tufts = [m, a]; }, e => console.warn('tufts', e)),
   // the street's trees, from a scanned one (js/trees.js); without them they are drawn up in code
-  Promise.all([fetch('assets/tree/zelkova.json.txt').then(r => r.json()), ...['leaf.jpg', 'alpha.png', 'nor.jpg', 'bark.jpg', 'twig.jpg'].map(n => texL.loadAsync('assets/tree/zelkova_' + n))]).then(a => { AS.trees = a; }, e => console.warn('trees', e)),
+  Promise.all([fetched('assets/tree/zelkova.json.txt', { as: r => r.json() }), ...['leaf.jpg', 'alpha.png', 'nor.jpg', 'bark.jpg', 'twig.jpg'].map(n => texL.loadAsync('assets/tree/zelkova_' + n))]).then(a => { AS.trees = a; }, e => console.warn('trees', e)),
   ...ACT.FOLK_N.map(n => gltfBin(VEH(n) + '.glb').then(g => (AS.folk = AS.folk || {})[n] = { gltf: g, ...modelTex(VEH(n)) }, e => console.warn(n, e))),
   gltfBin('concrete_road_barrier.glb').then(g => AS.jersey = g.scene),
   ...['planter_box', 'potted_plant'].map(n => gltfBin(n + '.glb').then(g => (AS.scan = AS.scan || {})[n] = g)),
