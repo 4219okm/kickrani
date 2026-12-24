@@ -33,7 +33,7 @@ function lane(P, a, b) {
 }
 function curtain(P) {
   const a = 0, b = TIMBER + 12, r = P.r; lane(P, a, b); B.top(P, a, b, -1, -5.4, -7.6, -36, { trees: 6 }); grasses(P, a, b, beside(1, .55, 2.3, 2.3), 420, { plume: .75 }); grasses(P, a, b, beside(-1, .5, 1.7, 1.9), 260, { plume: .7 }); grasses(P, a, b, (u, r) => [14.2 - r() * r() * 2.4, WL, 2], 170, { gold: .3 });
-  for (const [x, u, h, k] of [[-6.6, 16, 8.4, 4.8], [6.9, 27, 7.6, 4.2], [-6.4, 38, 8.8, 4.6]]) GR.willow(P, x, x < 0 ? .1 : WL + .2, u, x < 0 ? h : h + 1.6, k, r() < .5 ? TINT.willow : [1.02, .98, .42], { boughs: 10, strands: 10, low: X0 => Math.abs(X0) < 4.4 ? -.1 + r() * .5 : -2.2, lean: x < 0 ? 1.6 : -1.4 });
+  for (const [x, u, h, k] of [[-6.6, 16, 8.4, 4.8], [6.9, 27, 7.6, 4.2], [-6.4, 38, 8.8, 4.6]]) GR.willow(P, x, x < 0 ? .1 : WL + .2, u, x < 0 ? h : h + 1.6, k, r() < .5 ? TINT.willow : [1.02, .98, .42], { boughs: 10, low: X0 => Math.abs(X0) < 4.4 ? -.1 + r() * .5 : -2.2, lean: x < 0 ? 1.6 : -1.4 });
   timber(P, TIMBER); B.birds(P, false, [[8, WL, 30], [9.6, WL, 31], [7.6, WL, 33]], { near: 32 }); B.flats(P, 0, 30, [[46, 64, 24, 40, 58, 3]]);
 }
 // old timber on stone legs, low over the way
@@ -41,7 +41,7 @@ function timber(P, u) { const { H, K, D, r } = P, c = C.wood, w = 1.3, y = .05; 
   for (const x of [4.6, 11]) { for (const s of [-.8, .8]) H.rod([x, WL - .6, P.z(u + s)], [x, y - .3, P.z(u + s)], .17, W.WOOD, mul(c, .6), 8); D.rod([x, -2.9, P.z(u - .8)], [x, -.6, P.z(u + .8)], .06, W.WOOD, mul(c, .6), 5); } P.hard(4.6, u, .2, 1, WL, y, 'pole'); HM.sign(P, S, 'low', P.frame(0, 0, u - w - .06), 0, y - .36, 1.7, .42, .02); void K; }
 // the bend: grasses close by on the right, the weir's roar and its white line behind them
 function bend(P) { const a = TIMBER + 12, b = 106; lane(P, a, b); B.top(P, a, b, -1, u => wallL(u) - .4, u => wallL(u) - 2.4, u => wallL(u) - (u < 100 ? 3.4 : 9), { trees: 6, back: 0 }); grasses(P, a, b - 6, beside(1, .6, 2.2, 1.7), 260, { plume: .7 }); grasses(P, a, 84, beside(-1, .6, 1.7, 1.8), 90, { plume: .7 }); B.spires(P, 60, 84, 109, -30, 30, 3.6, 14); grasses(P, a, b, (u, r) => [14.2 - r() * r() * 2, WL, 2], 120, { gold: .3 }); B.birds(P, true, [[8.4, WL - .06, 101, 2.2, 1]], { near: 36 });
-  for (const [x, u] of [[8.6, 72], [10.5, 79], [7.8, 88], [11, 95]]) B.flat(P, x, u, .9 + P.r() * .6, .8, WL - .6, WL + .2 + P.r() * .2, { wet: WL + .14 }); GR.willow(P, 12.4, WL + .4, 84, 9, 4.4, TINT.willow, { boughs: 9, strands: 9, low: () => WL + .5 }); B.flats(P, 60, 84, [[-34, -14, 190, 206, 60, 2]]); }
+  for (const [x, u] of [[8.6, 72], [10.5, 79], [7.8, 88], [11, 95]]) B.flat(P, x, u, .9 + P.r() * .6, .8, WL - .6, WL + .2 + P.r() * .2, { wet: WL + .14 }); GR.willow(P, 12.4, WL + .4, 84, 9, 4.4, TINT.willow, { boughs: 9, low: () => WL + .5 }); B.flats(P, 60, 84, [[-34, -14, 190, 206, 60, 2]]); }
 // the weir: a sill of set stones across the valley, the water falling over it in white; the ramp in its middle, the basin boiling at its foot
 const boil = u => sm((u - 112) / 32);
 function weir(P) {
@@ -55,7 +55,7 @@ function weir(P) {
   B.fall(P, -14.5, 14.5, LIP - .02, -2.08, WH, .34, { w: x => .06 * Math.sin(x * 2.1) }); B.fall(P, -14.5, 14.5, LIP - .5, WL - .02, -2.05, .5, { w: x => .07 * Math.sin(x * 1.7 + 1) });
   for (let x = -12.6; x < 13; x += 3.1) B.mist(P, x + r(), LIP - 1.4 - r(), WL - .2, 5.4, 2.6 + r() * .9, 1); for (const [x, u] of [[-6.4, 134], [6.8, 137], [-9.8, 139]]) B.mist(P, x, u, WL, 5, 1.6, .5);
   B.bank(P, a, b, wallL, WL - .4, .02, -1); B.top(P, a, b, -1, u => wallL(u) - .3, u => wallL(u) - 3.3, -40, { trees: 8 }); B.bank(P, a, b, wallR, WL - .4, .02, 1); B.top(P, a, b, 1, 15.3, 18.4, 42, { trees: 8 }); P.hard(-8, 104, .5, 3.4, WL, 1, 'wall');
-  grasses(P, 108, 140, (u, r) => [-13.9 + r() * r() * 1.8, WL - .05, u > 122 ? 1.8 : .01], 120, { gold: .4 }); grasses(P, 108, 140, (u, r) => [13.9 - r() * r() * 1.8, WL - .05, 1.8], 140, { gold: .4 }); for (const [x, u] of [[-13.4, 120], [13.2, 128]]) GR.willow(P, x, WL + .5, u, 9.4, 4.6, TINT.willow, { boughs: 9, strands: 9, low: () => WL + .7 });
+  grasses(P, 108, 140, (u, r) => [-13.9 + r() * r() * 1.8, WL - .05, u > 122 ? 1.8 : .01], 120, { gold: .4 }); grasses(P, 108, 140, (u, r) => [13.9 - r() * r() * 1.8, WL - .05, 1.8], 140, { gold: .4 }); for (const [x, u] of [[-13.4, 120], [13.2, 128]]) GR.willow(P, x, WL + .5, u, 9.4, 4.6, TINT.willow, { boughs: 9, low: () => WL + .7 });
   B.birds(P, true, [[-7.2, WH - .04, LIP + 1, 1.2, -1], [9.4, WH - .04, LIP + 1.4, -1, 1]], { near: 38 }); HM.sign(P, S, 'deep', P.frame(0, 6.2, RAMP - 6), 0, WL + 1.3, .75, .75, .03); D.rod([6.2, WL - .4, P.z(RAMP - 5.95)], [6.2, WL + 2.05, P.z(RAMP - 5.95)], .035, W.PLAIN, C.rail, 6); B.flats(P, 110, 130, [[-62, -44, 112, 128, 54, 4], [44, 62, 120, 136, 60, 1]]);
 }
 const quadTop = (P, x0, x1, u0, u1, y, k) => { if (x1 - x0 > .1) B.rocks(P).quad([x0, y(u0), P.z(u0)], [x1, y(u0), P.z(u0)], [x1, y(u1), P.z(u1)], [x0, y(u1), P.z(u1)], 0, mul(C.rock, k), [x0, u0, x1, u0, x1, u1, x0, u1]); };
@@ -65,7 +65,7 @@ function ford(P) {
   const a = LIP, b = 200, r = P.r; shallows(P, a, b); land(P, a, b); for (const s of [-1, 1]) for (let i = 0; i < 22; i++) { const u = lerp(a + 2, b, r()), x = s * lerp(4.9, 13.4, r()); if (wet_(x, u) > .3) B.boulder(P, x, u, WH - .12, .22 + r() * r() * .7, { tone: .72 }); } for (const [x, u] of [[-2.3, 151], [2.2, 152.6], [0, 154.8], [-3.4, 154]]) B.boulder(P, x, u, WH - .2, .42, { tone: .6 });
   // low banks of grass going up to the trees: no walls here
   for (const s of [-1, 1]) slope(P, a, b, s); P.hard(5.6, 199, .5, 5, WH, 1, 'wall'); grasses(P, a, b, (u, r) => { const x = -14 + r() * r() * 2; return [x, WH, 1.9]; }, 230); grasses(P, a, b, (u, r) => { const x = shoreR(u) - .3 + r() * r() * 2; return [x > 4.4 ? x : 5, WH, 1.7]; }, 230); B.birds(P, false, [[-7, WH, 176], [-8.6, WH, 177], [-7.6, WH, 179], [8.4, WH, 172], [9.4, WH, 173.4]], { near: 34 });
-  for (const [x, u] of [[-11.8, 168], [11.4, 180], [-12.6, 192]]) GR.willow(P, x, WH + .3, u, 9.6, 6, u === 180 ? [1.02, .98, .42] : TINT.willow, { boughs: 11, strands: 10, low: X0 => Math.abs(X0) < 4.6 ? 1.7 : WH + .5, lean: x < 0 ? 1.4 : -1.4 }); B.flats(P, 160, 176, [[-64, -46, 160, 176, 58, 0], [46, 64, 168, 184, 62, 3]]);
+  for (const [x, u] of [[-11.8, 168], [11.4, 180], [-12.6, 192]]) GR.willow(P, x, WH + .3, u, 9.6, 6, u === 180 ? [1.02, .98, .42] : TINT.willow, { boughs: 11, low: X0 => Math.abs(X0) < 4.6 ? 1.7 : WH + .5, lean: x < 0 ? 1.4 : -1.4 }); B.flats(P, 160, 176, [[-64, -46, 160, 176, 58, 0], [46, 64, 168, 184, 62, 3]]);
 }
 // a bank of earth and grass from the water's edge to the walk at street height
 function slope(P, a, b, s) { const e = s < 0 ? wallL : wallR, x = (u, t) => e(u) + s * t; GR.land(P, P.K, steps(a, b, 4), s > 0 ? [0, 1.6, 3.4].map(t => u => x(u, t)) : [3.4, 1.6, 0].map(t => u => x(u, t)), { y: (X0, u) => lerp(WH - .1, .1, sm((s * (X0 - e(u)) + .1) / 3.3)), lay: () => G.GRASS, col: (X0, u) => mul(GR.blend(C.grass, gold, noise(X0, u * .3)), .8 + .4 * noise(X0 * 2, u)) }); B.top(P, a, b, s, u => e(u) + s * 3.4, u => e(u) + s * 6, s * 42, { trees: 7, back: 0 }); }
