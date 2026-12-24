@@ -170,7 +170,7 @@ export function setCourse(k) {
 const RZ = (() => {   // a room is a zone of its own; the road behind it is what it was
   const z = PZ.slice(), at = d => { let k = PZ[0]; for (const q of PZ) if (q.at <= d) k = q; return k; };
   for (const r of ROOMS) z.push({ name: r.name, sub: r.sub, at: r.d0, kind: 'room', room: r.id });
-  for (const r of ROOMS) if (!ROOMS.some(q => q.d0 === r.d1) && !PZ.some(q => q.at === r.d1)) z.push({ ...at(r.d1), at: r.d1, gantry: 0 });
+  for (const r of ROOMS) if (!ROOMS.some(q => q.d0 === r.d1 % LOOP) && !PZ.some(q => q.at === r.d1)) z.push({ ...at(r.d1), at: r.d1, gantry: 0 });
   return z.filter(q => q.room || !ROOMS.some(r => q.at >= r.d0 && q.at < r.d1)).sort((a, b) => a.at - b.at);
 })();
 export const roomsOn = () => COURSE === 'pangyo' && T === RT;
