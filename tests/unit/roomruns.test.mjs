@@ -20,6 +20,9 @@ test('what is done in a run stands where one can stand, inside it, far enough ap
 test('what comes first in a run is seen in time: its ring and cups are set out at its start line, more than two seconds before the rider is there', () => {
   for (const m of all) { const d = Math.min(...m.handoffs, ...(m.cups ? m.cups.at.map(c => c[0]) : [])); assert.ok(d - m.d0 >= 92, `${m.id} ${d - m.d0}`); }
 });
+test('every customer and every cup of a run is in sight for 1.2 s at the pace ridden there: none behind a corner, a crest or a low roof', async () => {
+  const { RS, DIM, ceil } = await import('./rooms-node.mjs'); for (const m of all) for (const [d, x] of [...m.handoffs.map(d => [d, 0]), ...(m.cups ? m.cups.at : [])]) { const r = ROOMS.find(q => d >= q.d0 && d < q.d1); if (r) assert.ok(RS.timeTo(r, [d - r.d0, 'cups', x, { h: 1.3 }], DIM, ceil) >= 1.15, `${m.id} ${r.id} ${d - r.d0}`); }
+});
 test('riding on, each run of the lap comes in its turn, another one of its place on the next lap and on the next ride', () => {
   let d = -830, got = []; for (;;) { const p = next(d, LOOP, 1); if (p.lap > 1) break; assert.ok(p.at >= d); assert.equal(p.d0, p.def.d0 + p.lap * LOOP); got.push(p.def.id); d = p.d1 + 120; }
   assert.ok(got.length >= SLOTS.length * 2 - 2, got.join()); assert.equal(new Set(got).size, got.length); assert.notEqual(next(-830, LOOP, 1).def.id, next(-830, LOOP, 2).def.id); assert.equal(runs(1, 0).length, SLOTS.length);
