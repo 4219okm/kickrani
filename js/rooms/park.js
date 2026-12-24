@@ -222,7 +222,7 @@ function pavilion(P) {
 function willows(P) {
   const r = P.r; lawns(P, 308, 362); pavilion(P);
   belt(P, 308, 362, 20, 70, 24, { pink: .2, fresh: .35, maple: .1 }); belt(P, 308, 362, -72, -22, 22, { pink: .15, fresh: .4, maple: .08 });
-  const low = x => { const a = Math.abs(x); return Y(345) + (a < 1.7 ? 3 : a < 2.9 ? 2.45 : a < 3.9 ? 1.7 : .6); }; for (const [x, u, k] of [[-6.6, 336, 1], [6.9, 343.5, 1.06], [-6.9, 353, 1.08]]) { GR.willow(P, x, ground(x, u), u, 8.6 * k, 6 * k, [1.4, 1.55, .5], { lean: x < 0 ? 1.4 : -1.4, low, boughs: 13, strands: 13 }); P.hard(x, u, .4, .4, 0, 4, 'tree'); }
+  const low = x => { const a = Math.abs(x); return Y(345) + (a < 1.7 ? 3 : a < 2.9 ? 2.45 : a < 3.9 ? 1.7 : .6); }; for (const [x, u, k] of [[-6.6, 336, 1], [6.9, 343.5, 1.06], [-6.9, 353, 1.08]]) { GR.willow(P, x, ground(x, u), u, 8.6 * k, 6 * k, [1.4, 1.55, .5], { lean: x < 0 ? 1.4 : -1.4, low, boughs: 13 }); P.hard(x, u, .4, .4, 0, 4, 'tree'); }
   for (const [x, u, t] of [[-15, 331, 1.2], [14, 340, -1.4]]) tent(P, x, u, ground(x, u), hex(x < 0 ? '#d8a03a' : '#3f86a0'), t);
   GR.herbs(P, F => weeds(F, P, 328, 362, 380, { h: .3, w: 7, in: .45, fl: .2 }));
 }
@@ -231,7 +231,7 @@ function lawnDeer(P) { try { const g = ACT.gorani(); g.traverse(m => { if (m.isM
 function avenue(P) {
   const { K, H, D } = P, r = P.r; lawns(P, 362, 436); lawnDeer(P);
   P.floor(362, 436, u => X(u) - HWAY(u) - .4, u => X(u) + HWAY(u) + .4, u => Y(u) + .015, G.GRAIN, C.sand, 6);
-  { const low = x => Y(366) + (Math.abs(x) < 1.7 ? 3 : Math.abs(x) < 2.9 ? 2.45 : 1.6); GR.willow(P, 6.8, ground(6.8, 364), 364, 9, 6, [1.4, 1.55, .5], { lean: -1.4, low, boughs: 12, strands: 12 }); P.hard(6.8, 364, .4, .4, 0, 4, 'tree'); }
+  { const low = x => Y(366) + (Math.abs(x) < 1.7 ? 3 : Math.abs(x) < 2.9 ? 2.45 : 1.6); GR.willow(P, 6.8, ground(6.8, 364), 364, 9, 6, [1.4, 1.55, .5], { lean: -1.4, low, boughs: 12 }); P.hard(6.8, 364, .4, .4, 0, 4, 'tree'); }
   for (const s of [-1, 1]) GR.strip(P, NEEDLE(), steps(362, 436, 6), [u => s * (HWAY(u) + .4), u => s * (HWAY(u) - 1.7)], (x, u) => Y(u) + .02, 2.4, .01);
   for (const s of [-1, 1]) { let k = 0; for (let u = s > 0 ? 375 : 372; u < 434; u += 6 + r() * 1.3, k++) { const x = s * (HWAY(u) + 1.15 + r() * .3); GR.spire(P, x, ground(x, u), u, 17 + r() * 5, 2.7 + r() * .5, 84, blend([1.25, 1.45, .55], [1.5, 1.4, .5], r()), { low: 3.4 }); P.hard(x, u, .34, .34, 0, 4, 'tree'); const x2 = s * (12.5 + r() * 2); if (k % 2) GR.spire(P, x2, ground(x2, u + 2), u + 2, 15 + r() * 6, 2.8, 48, [1.15, 1.3, .5], { low: 2.4, sides: 5 }); } }
   for (const s of [-1, 1]) for (let u = 368; u < 433; u += 1.9 + r() * 1.4) { const x = s * (HWAY(u) + 2.4 + r() * .7); bush(P, x, u, .6 + r() * .35, noise(u * .09, s * 3) > .5 ? 3 : 2, { n: 11 }); }
