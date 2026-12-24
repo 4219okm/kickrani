@@ -138,6 +138,7 @@ const RULES = [
   [/^드로콜 ([\d,]+)회$/, (m, a) => `${a} draw calls`],
   [/^따르릉 · (\d+)명 비켜섬$/, (m, a) => `Ring ring · ${a} stepped aside`],
   [/^다리 (\d+)\/(\d+) · 부스트 \+(\d+)%$/, (m, a, b, c) => `Bridge ${a}/${b} · boost +${c}%`], [/^찰칵! 고라니 인증 (\d+)\/(\d+) · -1\.5초$/, (m, a, b) => `Snap! Deer ${a}/${b} · -1.5 s`],
+  [/^(.+)부터 이어서$/, (m, a) => `Go on from ${L(a)}`],
   [/^([^+]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`],   // whatever else is said with its points
   [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
 ];

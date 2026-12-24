@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SIGNFONTS } from './signfont.js';
 import { Gauge, BOX as GBOX } from './gauge.js';
+import { Places } from './found.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -54,7 +55,7 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
 import * as RM from './rooms.js';
-import { cornersOf } from './roomplan.js';
+import { cornersOf, ROOMS } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
 import * as NM from './names.js';
@@ -1521,7 +1522,7 @@ function start(d0) {
   // the street of the day: the same for everyone who rides on this date (a mission has its own)
   // a player's first one has a street of its own (js/firstride.js)
   if (tut.rides === 1 && !tut.served) tut.rides = 0;
-  const free = d0 === CO.START && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0;
+  const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0;
   if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
   Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
@@ -1625,9 +1626,14 @@ function overSkip() { if (performance.now() - overT > 350) overShow(); }
 function goal2() { if (dist - rideFrom > 300) fresh.push(...WR.add('ride')); mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); if (GL.done === 3) for (const o of WR.add('streak', GL.streak)) fresh.push(o); lookNews(); }
 // the end page's second button: the next thing worth doing, by its name: the first mission not finished yet, else the first one without a gold medal
 let worthId = null;
+// the places of the ride (js/found.js). A ride that got past the first of them can be taken up again at the last one it reached, with a full battery and by
+// the same rules; it counts as a ride of its own. That button stands where the mission's would. goOn: the metre the next start takes for a free ride's
+const PL = new Places(ROOMS, CO.START, LOOP, (() => { try { return localStorage; } catch (e) { return null; } })()); let goOn = null, goRoom = null;
+$('overOn').onclick = () => { if (mode !== 'over' || !goRoom) return; goOn = goRoom.d0; start(goOn); };
 function nextWorth() {
+  goRoom = CO.roomsOn() ? PL.from(dist - CO.START) : null; $('overOn').hidden = !goRoom; if (goRoom) $('overOn').textContent = L(`${goRoom.name}부터 이어서`);
   const open = MISSIONS.filter(canPlay), n = open.find(m => SV.get(m.id).best == null) || open.find(m => !['gold', 'dev'].includes(SV.get(m.id).medal)); worthId = n ? n.id : null;
-  $('overNext').hidden = !n; if (n) $('overNext').textContent = nextName(n);
+  $('overNext').hidden = !n || !!goRoom; if (n) $('overNext').textContent = nextName(n);
 }
 const nextName = m => LANG === 'en' ? `Next: ${m.name.en}` : `다음: ${m.name.ko}`;
 $('overNext').onclick = () => { if (!run && worthId) openMission(worthId); };
@@ -2046,7 +2052,7 @@ function stepIn(dt) {
   if (!run && !zoneRide && !TW.active()) { AC.step(dist - rideFrom); if (MFX.def) MFX.step(dt); }
   // zone & weather
   const z = zoneIdx(dist);
-  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; banner = 3.2; ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
+  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; banner = 3.2; if (ZONES[z].room && !run) PL.reach(ZONES[z].room); ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   if (banner > 0) banner = ringSoon() ? banner > 1.4 ? 3.2 : 0 : Math.max(0, banner - dt); warnT = Math.max(0, warnT - dt);   // the place's name waits while a customer is near, then stands its whole time
   weatherNext -= dz;
   if (weatherNext <= 0 && !run) { weather = pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
@@ -3190,4 +3196,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.defineProperty(window.__K, 'banner', { get: () => banner });   // setZone(): as if a place were just being reached
+if (window.__K) Object.assign(window.__K, { PL, GA }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)
