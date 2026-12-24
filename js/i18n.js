@@ -111,7 +111,7 @@ const EN = {
   '분당천': 'Bundang Stream', '여수천': 'Yeosu Stream', '마루공원': 'Maru Park',
   '자전거와 충돌': 'Hit a cyclist', '탄천 자전거길은 벨을 울리고 넉넉히 비켜 가세요.': 'On the Tancheon bike path, ring the bell and pass wide.',
   '물에 빠짐': 'Splash!', '징검다리 사이는 점프로 건너요.': 'Jump the gaps between the stepping stones.', '벨': 'Bell', '사진': 'Photo',
-  '백플립': 'Backflip', '더블 백플립': 'Double backflip', '트리플 백플립': 'Triple backflip', '슈퍼맨': 'Superman', '더블 슈퍼맨': 'Double Superman', '트리플 슈퍼맨': 'Triple Superman',
+  '백플립': 'Backflip', '더블 백플립': 'Double backflip', '트리플 백플립': 'Triple backflip', '슈퍼맨': 'Superman', '더블 슈퍼맨': 'Double Superman', '트리플 슈퍼맨': 'Triple Superman', '보내고 타기': 'Send & Chase', '더블 보내고 타기': 'Double Send & Chase', '트리플 보내고 타기': 'Triple Send & Chase',
   '카빙': 'Carve', '딥 카빙': 'Deep carve', '풀 카빙': 'Full carve', '점프': 'Jump', '대점프': 'Big air', '지붕 점프': 'Roof bounce', '슬립스트림': 'Slipstream', '아슬아슬': 'Close call', '초근접': 'So close', '틈새 돌파': 'Threaded the gap',
   '초록 고리로!': 'Green ring!', '좋아요!': 'Nice!',
   // what a fall was

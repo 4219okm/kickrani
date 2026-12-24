@@ -1,0 +1,41 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { AirMoves, MOVES, POOLS, CH, SAFE, GATHER } from '../../js/airmoves.js';
+const DT = 1 / 60, TAU = Math.PI * 2, OFF = ['hl', 'hr', 'fl', 'fr'], POS = ['px', 'py', 'pz', 'sx', 'sy', 'sz'], ANG = ['yaw', 'whip'];
+const seq = s => () => (s = (s * 16807) % 2147483647) / 2147483647, near0 = (o, e = 1e-6) => [...OFF, ...POS, 'up', 'pit', 'rol', 'sp', 'sw', 'sr', 'tw', 'hd', 'hp'].every(k => Math.abs(o[k]) < e) && ANG.every(k => Math.abs(o[k] / TAU - Math.round(o[k] / TAU)) < e);
+const AIR = Object.keys(MOVES).filter(k => MOVES[k].air), COPY = o => { const r = {}; for (const k of CH) r[k] = o[k]; return r; };
+// how far the body and the scooter go in a step, and how far a free hand or foot does (arms and legs about .55 and .8 m long)
+const moved = (a, b) => Math.max(Math.hypot(b.px - a.px, b.py - a.py, b.pz - a.pz), Math.hypot(b.sx - a.sx, b.sy - a.sy, b.sz - a.sz));
+const apart = o => Math.hypot(o.sx - o.px, o.sy - o.py, o.sz - o.pz);
+test('each move, in every air from .5 to 2 s: from nothing to nothing, home .2 s before the wheels are down, no jump of the picture on the way', () => {
+  for (const name of AIR) { let n = 0; for (let air = .5; air <= 2; air += .05) for (const side of [-1, 1]) {
+    const a = new AirMoves({ rnd: seq(7) }); if (!a.play(name, { left: air, side })) { assert.ok(air - SAFE < MOVES[name].D[0] + 1e-9, name + ' refused ' + air); continue; } n++;
+    let was = COPY(a.out), t = 0; assert.ok(near0(was), name + ' begins at rest');
+    for (; t < air; ) { a.step(DT, air - t); t += DT; const o = COPY(a.out), lim = MOVES[name].shove || .12; assert.ok(moved(was, o) <= lim, `${name} ${air.toFixed(2)} at ${t.toFixed(2)}: ${moved(was, o)}`); if (air - t <= SAFE - DT) assert.ok(near0(o), `${name} ${air.toFixed(2)} not home at ${(air - t).toFixed(2)}`); was = o; }
+    assert.equal(a.now, null); }
+    assert.ok(n, name + ' is never played'); }
+});
+test('cut short at any step it comes together within .12 s, and the picture does not jump', () => {
+  for (const name of Object.keys(MOVES)) { const air = 1.6; for (let cut = 1; cut < 90; cut++) { const a = new AirMoves({ rnd: seq(3) }); a.play(name, { left: air, side: 1 }); for (let i = 0; i < cut; i++) a.step(DT, air - i * DT); const s = COPY(a.out), far = Math.max(apart(s), Math.hypot(s.px, s.py, s.pz), Math.hypot(s.sx, s.sy, s.sz)); a.gather(); let was = COPY(a.out); assert.ok(moved(s, was) < 1e-9); let g = 0;
+    for (let i = 0; i < Math.round(GATHER / DT); i++) { a.step(DT, 0); const o = COPY(a.out), m = moved(was, o); g = Math.max(g, m); was = o; } assert.ok(near0(was), `${name} cut at ${cut}: not together`); assert.ok(g <= Math.max(.12, far / GATHER * DT * 1.6), `${name} cut at ${cut}: ${g} of ${far}`); } }
+});
+test('when the air turns out shorter than it looked, everything is home before the ground all the same', () => {
+  for (const name of AIR) for (const [to, at] of [[.5, .15], [.35, .2], [.25, .3], [.7, .1]]) { const a = new AirMoves({ rnd: seq(5) }); let left = 1.7; if (!a.play(name, { left, side: 1 })) continue; for (let t = 0; left > 0; t += DT) { if (t >= at && left > to) left = to; a.step(DT, left); left -= DT; if (left < .1) assert.ok(near0(a.out), `${name}: ${to} s left at ${at}, still out at ${left.toFixed(2)}`); } }
+});
+test('another tap in the middle of one: the next takes over from where the body is, without a jump', () => {
+  for (const one of AIR) for (const two of AIR) for (let at = 2; at < 40; at += 5) { const a = new AirMoves({ rnd: seq(9) }); if (!a.play(one, { left: 1.7, side: 1 })) continue; for (let i = 0; i < at; i++) a.step(DT, 1.7 - i * DT); const s = COPY(a.out), far = Math.max(Math.hypot(s.px, s.py, s.pz), Math.hypot(s.sx, s.sy, s.sz)); a.play(two, { left: 1.7, side: 1 }); assert.ok(moved(s, a.out) < 1e-9); let was = s; for (let i = 0; i < 8; i++) { a.step(DT, 1.7 - i * DT); const o = COPY(a.out); assert.ok(moved(was, o) <= .12 + (MOVES[two].shove || .12) + far / GATHER * DT * 1.6, `${one} to ${two} at ${at}`); was = o; } }
+});
+test('never the same one twice running, and all of them come', () => {
+  for (const pool of Object.keys(POOLS)) { const a = new AirMoves({ rnd: seq(11) }), seen = {}; let last = null, none = 0; for (let i = 0; i < 400; i++) { const k = a.begin(pool, { left: 1.7, side: 1 }); if (!k) { none++; continue; } if (POOLS[pool].length > 1) assert.notEqual(k, last, pool); last = k; seen[k] = (seen[k] || 0) + 1; a.rest(); } for (const k of POOLS[pool]) if (k) assert.ok(seen[k] > 60, `${pool} ${k} ${seen[k]}`); if (POOLS[pool].includes(null)) assert.ok(none > 40 && none < 200, `${pool}: nothing ${none}`); }
+});
+test('it never looks like a crash: the scooter stays upright, and the free pose is held for .12 s at least', () => {
+  for (const name of AIR) { const m = MOVES[name], a = new AirMoves({ rnd: seq(2) }), air = m.D[0] + SAFE + .001; assert.ok(a.play(name, { left: air, side: 1 }), name); let held = 0, best = 0; for (let t = 0; t < air; t += DT) { a.step(DT, air - t); const o = a.out; assert.ok(Math.abs(o.sr) < .5 && Math.abs(o.sp) < .7, name + ' tips over'); held = Math.max(...OFF.map(k => o[k])) > .92 ? held + DT : 0; best = Math.max(best, held); } assert.ok(best >= .118, `${name} held ${best.toFixed(3)}`); }
+});
+test('with less motion only the hands and the feet move', () => {
+  for (const name of AIR) { const a = new AirMoves({ rnd: seq(4), calm: true }); if (!a.play(name, { left: 1.4, side: 1 })) continue; let off = 0; for (let t = 0; t < 1.4; t += DT) { a.step(DT, 1.4 - t); for (const k of [...POS, ...ANG, 'pit', 'rol', 'sp', 'sw', 'sr']) assert.equal(a.out[k], 0, `${name} ${k}`); off = Math.max(off, ...OFF.map(k => a.out[k])); } assert.ok(off > .9, name); }
+});
+test('under a low ceiling the body rises no further than there is room, and near the ground the scooter sinks no lower than it', () => {
+  for (const name of AIR) { const a = new AirMoves({ rnd: seq(6) }); if (!a.play(name, { left: 1.3, side: 1 })) continue; for (let t = 0; t < 1.3; t += DT) { a.step(DT, 1.3 - t, { room: .1, high: .1 }); assert.ok(a.out.py <= .101 && a.out.sy >= -.051, `${name} ${a.out.py} ${a.out.sy}`); } }
+});
+test('the catch is said once, as hands or feet come back', () => {
+  for (const name of AIR) { const a = new AirMoves({ rnd: seq(8) }); if (!a.play(name, { left: 1.6, side: 1 })) continue; let n = 0; for (let t = 0; t < 1.6; t += DT) { a.step(DT, 1.6 - t); if (a.caught) n++; } assert.equal(n, 1, name); }
+});

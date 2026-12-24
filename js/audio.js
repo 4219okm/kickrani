@@ -113,6 +113,9 @@ export const SFX = {
   ramp() { noise(.3, .2, 300, 'lowpass'); tone(90, .3, 'square', .06, 200); },
   // tricks and rails: air cut by a turn, wheels on steel, the chain going up its scale
   whoosh(v = 1, side = 0) { const p = panned(side * .5); noise(.42 * v, .3, 420, 'bandpass', 0, p, .9, 2600, .12); },
+  // hands and feet back on the scooter: a slap on rubber, a click of the deck
+  slap(v = 1) { noise(.05, .34 * v, 1250, 'bandpass', 0, undefined, 1.1, -500, .1); noise(.07, .2 * v, 520, 'bandpass', .02, undefined, .9, -160); tone(290, .07, 'triangle', .07 * v, -110, .015); },
+  scuff() { noise(.13, .2, 1500, 'bandpass', 0, undefined, .8, -700); },
   turned(n = 1) { tone(620 + n * 90, .07, 'triangle', .07, 160, 0, undefined, .3); },
   railOn() { noise(.12, .35, 2600, 'bandpass', 0, undefined, 2, -900); tone(1480, .22, 'triangle', .09, -260, 0, undefined, .4); tone(2230, .16, 'sine', .05, -200, .01, undefined, .4); },
   grind(k = 0, v = 24) {   // 0: off, 1: steel, 2: wood, 3: along a kerb or a railing, 4: along a line or a verge, 5: a wheel sliding over the ground; sounds on while it is called
