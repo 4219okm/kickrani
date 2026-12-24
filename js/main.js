@@ -1222,7 +1222,7 @@ const RVE = { get d() { return dist; }, get x() { return P.x - P.cx; }, get y() 
   },
   bad(d, x) { let n = 0; for (const b of rvBox) if (Math.abs(b[0] - d) < b[2] && Math.abs(b[1] - x) < b[3]) n++; return n; } };
 function rivalStep(dt) {
-  if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
+  if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++, m.k); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
   const e = RV.step(dt, RVE); if (!e) return;
   if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('체크무늬 줄까지 경주!', 3); } if (e === 'passed') { fill(.1); A.SFX.sling(); camPunch = Math.max(camPunch, .5); } if (e === 'back') A.SFX.pass(1, Math.sign(RV.x - P.x + P.cx) || 1);
   if (e === 'won') { gain(6000); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +6,000', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); popSide('라이벌이 먼저!', '#ffb09a', Math.sign(RV.x - P.x + P.cx) || 1); }
