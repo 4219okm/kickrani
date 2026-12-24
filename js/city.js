@@ -352,7 +352,7 @@ export function drawBatched(list, cam, sun) {
     }
   }
   for (const o of list) {
-    const u = o.userData, p = o.position;
+    const u = o.userData, p = o.position; if (u.folded) continue;   // hidden by js/main.js unfold
     if (u.tree) {
       const t = u.tree, K = TREES[t.key];
       _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy) * 1.06;

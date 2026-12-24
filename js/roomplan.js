@@ -12,6 +12,7 @@
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
+   out: [a, from, at, w] what its closed walls hide (wayOut, below)
    street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
@@ -23,7 +24,7 @@ export const ROOMS = [
     corners: [[45, 71, Q], [122, 148, -Q]], leaps: [[98.2, 110, 5.2]] },
 
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
-  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], col: '#ef7f8e',
+  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [15, 0, 0, 3.5], [26, 0, -3.4, 3.5, 'l'], [60, 0, -3.4, 3.5], [104, 0, -3.4, 3.5], [116, 0, 0, 3.6, 'l'], [124, 0, 0, 3.8], [135, 0, 0, 4]],
     corners: [], swing: [[32, 58, .45], [66, 92, -.45]] },
 
@@ -91,7 +92,7 @@ export const ROOMS = [
     corners: [[86, 114, -Q], [176, 204, -Q]] },
 
   /* ---- the end of the lap, and what a ride comes through first (22 s after its start): behind the offices, straight into the market ---- */
-  { id: 'dock', d0: 7608, d1: 7788, name: '하역장', sub: '셔터 밑으로 · 화물차를 뛰어넘어', vmax: 31, wall: 1, col: '#3f6f99', enter: [7.7, .16], deep: [38, 132, 0], lead: [7398, 7608, -Q],
+  { id: 'dock', d0: 7608, d1: 7788, name: '하역장', sub: '셔터 밑으로 · 화물차를 뛰어넘어', vmax: 31, wall: 1, col: '#3f6f99', enter: [7.7, .16], deep: [38, 132, 0], out: [43, 64, 146, 4.9], lead: [7398, 7608, -Q],
     // from the offices' pavement over the yard to the middle, in under the shutter, left, up a plate onto the lorry that stands across and off its other side
     keys: [[0, 7.7, .16, 2.6], [36, 0, 0, 3.6], [60, 0, 0, 3.6], [91.5, 0, 0, 3.6], [99.2, 0, 1.15, 3.6, 'l'], [102.6, 0, 0, 3.6, 'j'], [126, 0, 0, 3.6], [146, 0, 0, 3.6], [180, 0, 0, 4]],
     corners: [[60, 86, -Q]], leaps: [[102.6, 113, 4]] }
@@ -138,3 +139,6 @@ export function hourAt(d, loop = 7788, out = []) {
   // below ground: from the lap before to this one, on through the night or the day, never back
   const was = (k + 2) % 3, a = (was ? pick(SETS[was], DOWN[0], 1) : pick(HOURS, DOWN[0], 1)) % 1; let b = (k ? SETS[k][0][1] : pick(HOURS, DOWN[1], 1)) % 1; if (b < a) b += 1; const t = (m - DOWN[0]) / (DOWN[1] - DOWN[0]); out[0] = a + (b - a) * t; return out;
 }
+// between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width]): what lies beyond is seen through
+// the way out alone, or not at all (shut). ahead: metres to it; null: anything may be seen (js/main.js unfold hides the rest: a phone need not draw a town behind a wall)
+export const wayOut = (r, u) => { const o = r && r.out; return !o || u < o[0] || u > o[2] - 12 ? null : { ahead: o[2] - u, w: o[3], shut: u < o[1] }; };
