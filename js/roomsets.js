@@ -6,7 +6,7 @@ import { lineAt } from './roomplan.js'; import { inTime, stands, pace } from './
 export const PLACES = {
   alley: [[16, 62], [118, 132], [144, 172], [214, 226]], estate: [[10, 33], [105, 113], [147, 155], [190, 212], [224, 231]], garage: [[9, 14], [86, 88], [271, 280]], hill: [[18, 34], [82, 112], [122, 126], [190, 220], [273, 283]],
   roofs: [[9, 28], [83, 94], [198, 217], [252, 254]], park: [[120, 163], [198, 206], [312, 438]], under: [[9, 11], [70, 83]], site: [[16, 90], [236, 248], [342, 351]], stream: [[20, 34], [46, 60], [204, 216], [232, 266]], weir: [[14, 62], [104, 116], [186, 196], [246, 300]], campus: [[9, 39], [52, 58], [71, 82], [114, 118], [179, 262]],
-  sky: [[9, 20], [112, 132], [167, 206], [328, 332]], sunken: [[9, 20], [76, 162], [193, 236]], grove: [[9, 23], [30, 46], [52, 67], [146, 152], [180, 185], [303, 311]], metro: [[82, 92], [157, 180], [246, 270]],
+  sky: [[9, 20], [112, 132], [167, 206], [328, 332]], sunken: [[116, 130], [168, 180], [196, 282], [313, 356]], grove: [[9, 23], [30, 46], [52, 67], [146, 152], [180, 185], [303, 311]], metro: [[82, 92], [157, 180], [246, 270]],
 };
 const FREE = new Set(['cups', 'ramp']), FIXED = new Set(['own', 'car', 'bollard', 'turnstile', 'flap', 'pbike']), FIRST = new Set(['hurdle', 'dam']);   // the building's; what is laid out for the first set alone
 const HALF = .28, SIDEWAYS = 4, OPEN = 1.5, NEAR = 5, L = [], hwAt = (r, u) => lineAt(r, u, L)[2];   // half a rider; m/s they get across the way; m: the least a way through is wide; what belongs together
