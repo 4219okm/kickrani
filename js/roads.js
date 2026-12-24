@@ -15,7 +15,7 @@ import * as CO from './course.js';
 import { layout } from './lines.js';
 import { JUNCTIONS, HS, R, GAP, junctionAt } from './junctions.js';
 export { JUNCTIONS };
-import { ROOMS } from './roomplan.js';
+import { ROOMS, noCars } from './roomplan.js';
 const crossings = () => CO.roomsOn() ? JUNCTIONS.filter(j => !CO.roomAt(j.d)) : JUNCTIONS;
 // where the ground is open for the rooms of the free ride, as [near, far] z
 function roomHoles(dist, back, ahead) { const out = [], lap = CO.LOOP; if (CO.roomsOn()) for (let k = Math.floor((dist - back) / lap); k <= Math.floor((dist + ahead) / lap); k++) for (const r of ROOMS) { const a = r.d0 + k * lap, b = r.d1 + k * lap; if (b > dist - back && a < dist + ahead) out.push([dist - a, dist - b]); } return out; }
@@ -485,7 +485,7 @@ const fput = (p, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { if (p.n >= p.m.instan
 // how far along its stretch a place is, and the stretch's length (null between stretches)
 // (where a room stands the stream turns off before it, and comes out of the street behind it)
 let ROOMED = null;
-const stretches = () => { if (!CO.roomsOn()) return STRETCH; if (!ROOMED) { ROOMED = STRETCH; for (const q of ROOMS) ROOMED = ROOMED.flatMap(([a, b]) => q.d1 <= a || q.d0 >= b ? [[a, b]] : [[a, q.d0 + 6], [q.d1 - 6, b]].filter(([x, y]) => y - x > 60)); } return ROOMED; };
+const stretches = () => { if (!CO.roomsOn()) return STRETCH; if (!ROOMED) { ROOMED = STRETCH; for (const q of ROOMS) ROOMED = ROOMED.flatMap(([a, b]) => q.d1 <= a || q.d0 >= b ? [[a, b]] : [[a, q.d0 + 6], [q.d1 - 6, b]].filter(([x, y]) => y - x > 60 && !noCars(x + 6, true))); } return ROOMED; };
 function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of stretches()) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
 export function flow(dist, dt, busy, shade) {
   if (!O || !on()) { if (FP) for (const p of [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]) { p.n = p.m.count = 0; p.m.visible = false; } return; }   // off the loop (the river zone): the last picture's cars must not ride along on the lawn

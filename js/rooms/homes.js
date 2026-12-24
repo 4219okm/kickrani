@@ -55,6 +55,13 @@ export function rigid(P, u0, near, fn) {
   for (const e of P.extra.slice(e0)) { const o = e[0], q = spot(P, u0, o.position.x, e[1], near); o.position.x = q[0]; e[1] = q[1]; if (o.userData.prop) for (const i of o.userData.prop.items) i[3] = (i[3] || 0) - q[2]; else o.rotation.y -= q[2]; }
 }
 
+// a finished geometry (its own z against P.z(m)) set square in the leg at u0; it comes back lying against P.dc (z 0)
+export function squared(P, u0, near, geo, m) {
+  const names = ['position', 'normal', ...Object.keys(geo.attributes).filter(k => k !== 'position' && k !== 'normal')], A = names.map(k => ({ a: Array.from(geo.attributes[k].array), s: geo.attributes[k].itemSize })), idx = geo.index ? Array.from(geo.index.array) : A[0].a.slice(0, A[0].a.length / 3).map((v, i) => i);
+  for (let i = 2; i < A[0].a.length; i += 3) A[0].a[i] += P.dc - m; warp(P, u0, near, A, 0, idx, 0);
+  const g = new THREE.BufferGeometry(); names.forEach((k, i) => { const o = geo.attributes[k]; g.setAttribute(k, new THREE.BufferAttribute(new o.array.constructor(A[i].a), A[i].s, o.normalized)); }); g.setIndex(idx); g.userData = geo.userData; return g;
+}
+
 /* ---------- apartment towers: the fronts of js/facade.js, as many as wear one paint in one draw ---------- */
 // (x0..x1, u0..u1) of the leg at leg; lift: how high its foot hangs over the street (on columns); v: its paint, 0 to 5
 export function tower(P, leg, near, [x0, x1, u0, u1], h, seed, v, lift = 0, front = true) {
@@ -182,7 +189,7 @@ export function win(P, x, y, w, h, o = {}) {
   if (o.bars) { const n = Math.round(w / .16); for (let i = 0; i <= n; i++) D.rod([x - w / 2 + w * i / n, y - .06, z + .2], [x - w / 2 + w * i / n, y + h + .06, z + .2], .009, W.PLAIN, o.barC || ALU[3], 3); for (const q of [0, h * .5, h]) D.box(x - w / 2 - .04, x + w / 2 + .04, y + q - .012, y + q + .012, z + .02, z + .21, W.PLAIN, o.barC || ALU[3], 'FTRL'); }
 }
 const fanD = (K, x, y, z, R = .24) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, b = (i + 1) / 9 * 6.283; K.quad([x, y, z], [x + Math.cos(a) * R, y + Math.sin(a) * R, z], [x + Math.cos(b) * R, y + Math.sin(b) * R, z], [x + Math.cos(b) * R, y + Math.sin(b) * R, z], W.PLAIN, hex('#3a3d40')); } };
-export function acUnit(P, x, y, z = 0) { const { D } = P; D.box(x - .42, x + .42, y, y + .64, z + .12, z + .44, W.PLAIN, UNIT, 'FRLTD'); fanD(D, x - .1, y + .32, z + .445); D.box(x + .24, x + .38, y + .08, y + .56, z + .44, z + .45, W.PLAIN, hex('#8f918c'), 'F'); for (const q of [-.34, .34]) D.box(x + q - .02, x + q + .02, y - .06, y, z, z + .44, W.PLAIN, HC.zinc, 'FRLD'); }
+export function acUnit(P, x, y, z = 0) { const { D } = P; D.box(x - .42, x + .42, y, y + .64, z + .12, z + .44, W.PLAIN, UNIT, 'FRLTD'); fanD(D, x - .1, y + .32, z + .465); D.box(x + .24, x + .38, y + .08, y + .56, z + .44, z + .46, W.PLAIN, hex('#8f918c'), 'F'); for (const q of [-.34, .34]) D.box(x + q - .02, x + q + .02, y - .06, y, z, z + .44, W.PLAIN, HC.zinc, 'FRLD'); }
 export function meters(P, x, y, n = 3) { const { D } = P; D.box(x - .1, x + n * .3 + .02, y - .14, y - .1, 0, .06, W.PLAIN, YEL, 'FTD'); for (let i = 0; i < n; i++) { D.box(x + i * .3, x + .22 + i * .3, y, y + .3, .03, .2, W.PLAIN, UNIT, 'FRLTD'); D.box(x + .04 + i * .3, x + .18 + i * .3, y + .16, y + .25, .2, .205, W.PLAIN, hex('#33393c'), 'F'); D.rod([x + .11 + i * .3, y - .12, .06], [x + .11 + i * .3, y, .08], .015, W.PLAIN, YEL, 3); } }
 // stairs up along a front: from (x0, y0) n steps toward dir, standing out by w; a rail beside them
 export function stairs(P, x0, y0, dir, n, w = 1, o = {}) {

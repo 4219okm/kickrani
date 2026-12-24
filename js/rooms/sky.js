@@ -31,7 +31,7 @@ function ramp(P) {
   for (let u = 19; u < A - 2; u += 4.5) { const Y = y(u), n = 14, e = i => { const a = i / n * Math.PI; return [Math.cos(a) * 4.45, Y + .1 + Math.pow(Math.sin(a), .8) * 5.1, P.z(u)]; }; for (let i = 0; i < n; i++) H.rod(e(i), e(i + 1), .075, W.PLAIN, HC.white, 6); for (let i = 1; i < n; i++) if (r() < .92) { const q = e(i), w = .55 + r() * .5, low = i < 3 || i > n - 3; vine(P, q[0], q[1] + (low ? 0 : -.05), q[2] + (r() - .5), low ? .3 : w, low ? .6 : .34, w * 2, low ? 12 : 26, r() < .18 ? 2 : r() < .5 ? 1 : 7, .4, [1.1 + r() * .6, 1.35, .75]); } P.hard(4.45, u, .1, .1, Y, Y + 3); }
   for (const i of [3, 7, 11]) for (let u = 19; u < A - 6; u += 4.5) { const e = v => { const a = i / 14 * Math.PI; return [Math.cos(a) * 4.45, y(v) + .1 + Math.pow(Math.sin(a), .8) * 5.1, P.z(v)]; }; H.rod(e(u), e(u + 4.5), .035, W.PLAIN, HC.white, 4); }
   // what one rides at as the way turns: a mirror house, and trees before it
-  tower(P, -58, -17, 20, 50, 46, 'grid', { rich: !P.mob }); for (const [x, u] of [[-9, 8], [-12, 24], [-10.5, 38], [-11, 50]]) tree(P, x, u, 0, 1 + r() * .25, u > 30 ? 1 : 3); tower(P, 22, 60, 4, 13, 30, 'grid', {});
+  tower(P, -30, 27, 58, 82, 46, 'grid', { rich: !P.mob, leg: 8, near: 42 }); for (const [x, u] of [[-9, 8], [-12, 24], [-10.5, 38], [-11, 50]]) tree(P, x, u, 0, 1 + r() * .25, u > 30 ? 1 : 3); tower(P, 22, 60, 4, 13, 30, 'grid', {});
 }
 
 /* ---------- 2: the bridge of glass ---------- */
@@ -98,7 +98,7 @@ function track2(P) {
   for (let u = 199; u < 232; u += 3.6) { const x = 8.2; st.quad([x, y + .5, P.z(u)], [x, y + .5, P.z(u + 3)], [x + 2.9, y + 1.7, P.z(u + 3)], [x + 2.9, y + 1.7, P.z(u)].map(v => v), 0, hex('#16243c')); for (let k = 1; k < 3; k++) D.box(x + k * .97 - .02, x + k * .97 + .02, y + .5 + k * .4, y + .53 + k * .4, P.z(u + 3), P.z(u), W.PLAIN, HC.white, 'LT'); D.rod([x + 2.6, y, P.z(u + 1.5)], [x + 2.6, y + 1.55, P.z(u + 1.5)], .05, W.PLAIN, HC.zinc, 5); H.box(x - .04, x + .02, y + .42, y + .52, P.z(u + 3), P.z(u), W.PLAIN, HC.white, 'LT'); }
   hedge(P, 5, 5.9, 198, 236, y, .85); for (const u of [205, 216, 227]) mast(P, 4.5, u, y); bed(P, -6.4, -4.3, 199, 204, y, .35, 'bloom', { n: 18 }); bed(P, -6.4, -4.3, 228, 240, y, .35, 'grass', { n: 26, tall: .8 }); arch(P, 238.4, y, 5.2);
   verge(P, D1, 3.8, y); for (const s of [-1, 1]) guardX(P, ...side(s)(3.95, s > 0 ? 13.2 : 6.8), D1 - .1, y); P.floor(D1 - 1, E0 + 1, -50, 60, .01, G.ASPH, C.asph); face(P, E0 + .3, -12.4, 12.4, .1, HE);
-  tower(P, 17, 58, 238, 262, 58, 'sky', { rich: !P.mob }); tower(P, 19, 60, 199, 229, 52, 'navy', { rich: !P.mob });
+  tower(P, 17, 58, 240, 262, 58, 'sky', { rich: !P.mob }); tower(P, -13, 40, 241, 268, 52, 'navy', { rich: !P.mob, leg: 196, near: 219 });
 }
 
 /* ---------- 5: the landing circle, and off the edge ---------- */

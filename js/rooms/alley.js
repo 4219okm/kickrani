@@ -10,7 +10,7 @@ function clutter(P, f, w, k) {
   const { D, H } = P, r = P.r, h = w / 2;
   P.on(f, () => {
     // the units of the air conditioning on their brackets, their pipes down the wall
-    for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { const x = -h + .9 + r() * (w - 1.8), y = 4.1 + Math.floor(r() * 2) * 3.05 + r() * .3; D.box(x - .42, x + .42, y, y + .66, .12, .46, W.PLAIN, C.unit, 'FRLTD'); D.disc && fan(D, x - .1, y + .33, .465); D.box(x + .24, x + .4, y + .08, y + .58, .46, .47, W.PLAIN, C.fan, 'F'); D.rod([x + .36, y, .1], [x + .36, .2, .1], .03, W.PLAIN, C.pipe, 4); }
+    for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { const x = -h + .9 + r() * (w - 1.8), y = 4.1 + Math.floor(r() * 2) * 3.05 + r() * .3; D.box(x - .42, x + .42, y, y + .66, .12, .46, W.PLAIN, C.unit, 'FRLTD'); D.disc && fan(D, x - .1, y + .33, .49); D.box(x + .24, x + .4, y + .08, y + .58, .46, .48, W.PLAIN, C.fan, 'F'); D.rod([x + .36, y, .1], [x + .36, .2, .1], .03, W.PLAIN, C.pipe, 4); }
     // rain pipe, gas pipe and its meters
     { const x = h - .18; D.rod([x, 0, .09], [x, 9.4, .09], .055, W.PLAIN, C.pipe, 6); const g = -h + .35; D.rod([g, .3, .07], [g, 8.6, .07], .022, W.PLAIN, C.gas, 4); D.rod([g, 3.45, .07], [g + w * .5, 3.45, .07], .022, W.PLAIN, C.gas, 4); if (k % 2) for (let i = 0; i < 3; i++) D.box(g + .12 + i * .34, g + .38 + i * .34, 1.3, 1.62, .02, .2, W.PLAIN, C.unit, 'FRLT'); }
     // a sign on edge, two storeys tall: the trade, lit at night
