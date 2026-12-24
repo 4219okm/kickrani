@@ -34,6 +34,8 @@ function mat(lit = 0) {
   m.customProgramCacheKey = () => 'fleet'; return m;
 }
 const inst = (g, n, lit) => { const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(g.index); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; q.userData.shared = 1; q.setAttribute('iPaint', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); return new THREE.InstancedMesh(q, mat(lit), n); };
+// n cars of one shape (g: its near or far form), to be driven about by whoever asked for them; their paint is the attribute iPaint
+export const many = (g, n, lit) => inst(g, n, lit);
 // one car by itself, finely drawn, at 0 (null: no models)
 export function one(k, c, lit) { const s = shape(k); if (!s) return null; const m = inst(s.near, 1, lit); m.setMatrixAt(0, new THREE.Matrix4()); m.geometry.attributes.iPaint.setXYZ(0, ...paintAs(s, c)); m.castShadow = m.receiveShadow = true; m.userData.len = s.len; return m; }
 const O = new THREE.Object3D();

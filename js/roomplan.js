@@ -6,7 +6,7 @@
    A room: { id, d0, d1, name, sub, vmax, keys, corners, ... }
    keys: [u, x, y, hw, how] in metres from d0: where the way runs, how high it lies, half its width. Between two keys it eases over ('s', the usual)
          or runs straight ('l'); 'j': it breaks off at the first key's height and lies at the second key's from there on (a ledge: the rider flies)
-   corners: [u0, u1, rad, pace] a turn of the drawn way, right positive (js/bend.js); 90° over 26-34 m is a street corner. pace: m/s, if it is to be ridden slower than its length
+   corners: [u0, u1, rad, pace] a turn of the drawn way, right positive (js/bend.js); 90° over 26-34 m is a street corner, 270° over 95 m a ramp that curls over itself. pace: m/s, if it is to be ridden slower than its length
             alone would have it (js/slide.js: the longer, the faster, so that the view turns as quickly as before): a longer corner at the same pace is what turns calmer
    swing: [[u0, u1, rad], ...]: the way swings gently aside and back again (they add up to nothing): no corner, a view that opens
    lead: [d0, d1, rad]: how the road before the room turns towards it (metres of the lap); enter: [x, y] where it begins if not in the middle of the street
@@ -23,6 +23,12 @@ export const ROOMS = [
     // through two containers, round the court to the right, up a ramp onto the roofs, over the lane where people queue, a deck round to the left, down again
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
     corners: [[45, 78, Q, 27.5], [121.2, 156.4, -Q, 27.5]], leaps: [[98.2, 110, 5.2]] },
+
+  /* ---- on from the market: a glasshouse of flowers beside the big road, then the footbridge over it: up round three quarters of a circle, over the lane
+     just ridden and over the traffic, a leap where a piece of the deck is out for repair, round the lift tower and down the wide stairs ---- */
+  { id: 'bridge', d0: 190, d1: 512, name: '나드리육교', sub: '꽃시장 온실 · 돌아 오르는 길 · 끊긴 다리', vmax: 31, col: '#6a9fd8',
+    keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 3.8], [172, 0, 6.4, 3.8], [196, 0, 6.4, 3.8], [197, 0, 6.4, 3.8, 'j'], [261, 0, 6.4, 3.8], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
+    corners: [[80, 175, 3 * Q, 26], [222, 255, Q, 27.5]], leaps: [[197, 210, 5.6]] },
 
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
   { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
