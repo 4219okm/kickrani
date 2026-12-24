@@ -40,7 +40,7 @@ export class Lesson {
 export const CAUSE = {
   car: '자동차와 부딪힘', taxi: '택시와 부딪힘', bus: '버스와 부딪힘', bike: '오토바이와 부딪힘', pbike: '오토바이와 부딪힘', oncoming: '맞은편 차와 부딪힘', gorani: '고라니와 부딪힘',
   ped: '보행자와 부딪힘', pwalk: '보행자와 부딪힘', walker: '보행자와 부딪힘', waiting: '보행자와 부딪힘', shopper: '보행자와 부딪힘', jogger: '보행자와 부딪힘', cyclist: '자전거와 부딪힘', dog: '강아지 앞에서 넘어짐', robot: '배달 로봇과 부딪힘',
-  cone: '고깔에 부딪힘', fence: '펜스에 부딪힘', jersey: '방호벽에 부딪힘', tree: '나무에 부딪힘', pole: '기둥에 부딪힘', furn: '벤치에 부딪힘', kiosk: '안내기에 부딪힘', planter: '화분에 부딪힘', terrace: '테이블에 부딪힘', charger: '충전기에 부딪힘', water: '물에 빠짐'
+  cone: '고깔에 부딪힘', fence: '펜스에 부딪힘', jersey: '방호벽에 부딪힘', tree: '나무에 부딪힘', pole: '기둥에 부딪힘', furn: '시설물에 부딪힘', bench: '벤치에 부딪힘', hydrant: '소화전에 부딪힘', bollard: '볼라드에 부딪힘', rack: '자전거 거치대에 부딪힘', kicks: '세워 둔 킥보드에 부딪힘', shelter: '정류장에 부딪힘', wall: '벽에 부딪힘', bins: '분리수거함에 부딪힘', kiosk: '안내기에 부딪힘', planter: '화분에 부딪힘', terrace: '테이블에 부딪힘', charger: '충전기에 부딪힘', water: '물에 빠짐'
 };
 export const fallLine = (why, mission, cost) => [CAUSE[why] || '넘어짐', mission ? '+3초' : '', cost ? '배터리 -' + cost : ''].filter(Boolean).join(' · ');
 

@@ -1,5 +1,6 @@
 // 킥라니 — engine: renderer, post-processing, world streaming, traffic, riding physics, HUD.
 import * as THREE from 'three';
+import { SIGNFONTS } from './signfont.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -407,9 +408,9 @@ function place(o, z, cols) { if (RM.shut(o, dist - z) || !o.userData.prom && PR.
 // static colliders (local to the object): hx/hz half extents, h = height (jumpable if low), why = crash reason
 const COL = {
   tree: [{ hx: .3, hz: .3, h: 99, why: 'tree' }], lamp: [{ hx: .3, hz: .3, h: 99, why: 'pole' }],
-  sign: [{ hx: .1, hz: .1, h: 99, why: 'pole' }], hydrant: [{ hx: .18, hz: .18, h: .9, why: 'furn' }], bollards: [{ hx: .14, hz: 3.1, h: .85, why: 'furn' }],
-  bin: [{ hx: .34, hz: .4, h: 1.0, why: 'furn' }, { hx: .34, hz: .34, h: 1, why: 'furn', z: .7 }], bench: [{ hx: .3, hz: .95, h: .95, why: 'furn' }],
-  planter: [{ hx: .55, hz: 1.25, h: 1.1, why: 'furn' }], bikes: [{ hx: .35, hz: 1.55, h: 1.1, why: 'furn' }]
+  sign: [{ hx: .1, hz: .1, h: 99, why: 'pole' }], hydrant: [{ hx: .18, hz: .18, h: .9, why: 'hydrant' }], bollards: [{ hx: .14, hz: 3.1, h: .85, why: 'bollard' }],
+  bin: [{ hx: .34, hz: .4, h: 1.0, why: 'bins' }, { hx: .34, hz: .34, h: 1, why: 'bins', z: .7 }], bench: [{ hx: .3, hz: .95, h: .95, why: 'bench' }],
+  planter: [{ hx: .55, hz: 1.25, h: 1.1, why: 'planter' }], bikes: [{ hx: .35, hz: 1.55, h: 1.1, why: 'rack' }]
 };
 // keep street furniture off where the course crosses a sidewalk (curb cuts, bridge ramps, mall entrance)
 function clearOfSets(d, r = 45) { for (let k = -r; k <= r; k += 10) { const s = CO.segAt(d + k); if (s.bridge || s.cross || s.kind === 'door') return false; } return true; }
@@ -423,7 +424,7 @@ function sceneryAt(s, z) {
   if (k === 'station' || k === 'tech') { // the real buildings come from the map (spawnReal); street trees and hedges fill the open lots
     if (realBusy(s, d, d + 16)) return 8;
     for (let i = 0; i < 3; i++) { const x = s * rnd(LOTX[s] + .5, LOTX[s] + 16), tr = CITY.tree(x, rnd(1.1, 1.5), undefined, Math.abs(x) > 20, false), tz = z - i * 5 - rnd(0, 2); if (!LM.free(x, dist - tz) || !BR.free(x, dist - tz)) continue; const t = place(tr, tz); t.userData.lawn = 1; t.position.y = footY(x, tz); }
-    if (sim.rand() < .3 && sideFree(s, z - 8) && LM.free(s > 0 ? 11.6 : -19.6, d + 8) && LM.free(s > 0 ? 12.6 : -21.6, d + 4) && LM.free(s > 0 ? 12.6 : -21.6, d + 12)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'furn' }]);
+    if (sim.rand() < .3 && sideFree(s, z - 8) && LM.free(s > 0 ? 11.6 : -19.6, d + 8) && LM.free(s > 0 ? 12.6 : -21.6, d + 4) && LM.free(s > 0 ? 12.6 : -21.6, d + 12)) place(CITY.hedge(s > 0 ? 11.6 : -19.6, 8), z - 8, [{ hx: .7, hz: 4, h: 1.3, why: 'planter' }]);
     return 16;
   }
   if (k === 'park') {
@@ -1178,7 +1179,7 @@ let stop = 0, ringAt = null;   // stop: a blink of near standstill as something 
 let boost = 0, gauge = 0, combo = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', warnS = 0, pops = [];   // warnS: the side it comes from (-1 left, 1 right)
 // a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
 let fly = [], edge = 0, edgeC = '#fff', tags = [];
-const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
+let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
 const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
 function gotItem(k, g, c) {
   const v = g.getWorldPosition(_vf), w = BEND.put(v.x, v.y, v.z); v.set(w.x, w.y, w.z).project(cam);
@@ -1225,7 +1226,7 @@ const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, ba
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
 const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
-const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) pulse.batt = 1; };   // (no gauge on a mission)
+const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
 const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
 const linesOn = () => LN && (!run || run.ev) && !zoneRide && !TW.active() && !CR.busy;   // an event has them too; zoneRide: a mission's street is laid out before its run begins
 const GRAV = () => P.air && RD.big ? 15 : 20;
@@ -1548,6 +1549,7 @@ const REASON = {
   cyclist: ['자전거와 충돌', '탄천 자전거길은 벨을 울리고 넉넉히 비켜 가세요.'], water: ['물에 빠짐', '징검다리 사이는 점프로 건너요.'],
   dog: ['산책하던 강아지', '목줄 맨 강아지 앞에서 급정거. 인도에서는 천천히.'], charger: ['전기차 충전기 충돌', '건물 앞 충전기는 피해서 달리세요.']
 };
+for (const k of ['bench', 'hydrant', 'bollard', 'rack', 'kicks', 'shelter']) REASON[k] = REASON.furn; REASON.wall = ['벽에 충돌', '모퉁이는 미리 안쪽으로 붙어 도세요.'];
 teach({ DIM, REASON, CAUSE: HK.CAUSE, solid: [STATIC_T, WSOLID, MEET] });
 let lastHit = null;
 const hitLog = [];   // dev only (#dev): each hit on a moving thing, {t, launched, fell}
@@ -1868,7 +1870,7 @@ function asideStep(o, dt) {
 function doFall() {
   // the rider is thrown off where it happened (js/ride.js fallStep): on past what they hit or back off it, never through it, and never taken
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
-  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { batt = Math.max(Math.min(1, batt), batt - cost); pulse.batt = 1; RS.falls++; RS.fell = T; RS.cost = cost; }   // before anything else: what it costs
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(cost); RS.falls++; RS.fell = T; RS.cost = cost; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell(); RD.fellT = T;
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
@@ -2219,7 +2221,7 @@ function stepIn(dt) {
         else if (P.inv > 0 && !((RD.prot > 0 || veh) && !P.fall && boost > 0 && launchable(o.t))) {   // the next car in the row is shoved too, not ridden through
           if (isPerson(o.t) && (P.fall || RD.prot > 0)) stepAside(o); }
         else if (veh && !P.shield && !(boost > 0) && (scrape(dx, hxw + .28, oz, hz) || hxw + .28 - dx < .26 && Math.abs(oz) < hz + .6)) {   // along its side: the rider bounces off it, slower, and rides on. A mission takes a second for it, the ride some battery
-          const s = Math.sign(P.x - ox) || 1; RD.scr = { o, s, t: 0, v: P.vx }; speed *= .8; P.inv = .5; o.passed = 1; if (run) MS.scrape(run); else { batt = Math.max(1, batt - 4); pulse.batt = 1; } MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide(run ? '긁힘 +1초' : '긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
+          const s = Math.sign(P.x - ox) || 1; RD.scr = { o, s, t: 0, v: P.vx }; speed *= .8; P.inv = .5; o.passed = 1; if (run) MS.scrape(run); else lose(4); MV.hit(); RD.kick = 0; shake = Math.max(shake, .45); hitFx = .35; stop = .05; FEEL.r.kick(-s * .3 * CALM); A.SFX.scrape(-s); popSide(run ? '긁힘 +1초' : '긁힘', '#ff8a6a', -s); burst(P.x - s * .25, P.gy + .7, 0, 46, 3.4, 0xffc060);
         }
         else if (veh && (P.shield || boost > 0) && launchable(o.t)) {   // a car gives way: shoved aside and turned, on its wheels
           if (!(boost > 0)) P.shield = false; P.inv = .8; o.dead = 1; o.lc = 2; o.shove = { ...shove(ox, P.x, g.userData.w, g.userData.len), x0: ox, y0: g.rotation.y }; P.vx = -o.shove.side * 2.4; P.ax = 0; speed *= .86; camCarry.on = 0; FEEL.z.kick(-.9 * CALM);
@@ -2827,7 +2829,7 @@ function chainHud(sm) {
     hx.fillStyle = 'rgba(8,12,24,.38)'; rr(x - w / 2, y + 10, w, 3, 1.5); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x - w / 2, y + 10, Math.max(3, w * (P.air ? 1 : u)), 3, 1.5); hx.fill();
     wordB = [x - w / 2, x + w / 2, y + 16]; hudLog?.push({ k: 'chain', x0: x0, x1: x0 + wn + gap + wp, y0: y - s * .78, y1: y + 16, y });
   } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(run && !run.ev ? RD.bank.sec > .04 ? `-${RD.bank.sec.toFixed(1)}초` : '' : `+${RD.bank.pts.toLocaleString()}`, x, y - (1 - q) * 12, sm ? 30 : 40, '#c8f25a', 'center', 400, BHS); hx.globalAlpha = 1; }
-  if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = x, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); otx(q >= 1 ? '지금 옆으로!' : '뒤따라 달리기', rx, ry + 36, 14, q >= 1 ? '#9affd0' : '#fff', 'center'); }   // it fills while tucked in behind a car; full, pull out
+  if (RD.draft > .15) { const q = clamp(RD.draft / .55, 0, 1), rx = HW / 2, ry = HH * .8; hx.strokeStyle = q >= 1 ? '#9affd0' : 'rgba(255,255,255,.55)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(rx, ry, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke(); otx(q >= 1 ? '지금 옆으로!' : '뒤따라 달리기', rx, ry + 36, 14, q >= 1 ? '#9affd0' : '#fff', 'center'); }   // it fills while tucked in behind a car; full, pull out
   hx.restore();
 }
 function drawHud(look) {
@@ -2927,12 +2929,12 @@ function drawHud(look) {
     const cup = f.k === 'coffee'; f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = cup ? lerp(20, 16, u) : lerp(34, 18, u);
     if (cup && !f.off) { const l = Math.hypot(tx2 - f.x, ty2 - f.y) || 1, a = Math.min(l, HH * .11); f.off = 1; f.x += (tx2 - f.x) / l * a; f.y += (ty2 - f.y) / l * a; }   // a cup goes straight there, from beside the rider: never over their back
     icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - (cup ? 0 : Math.sin(u * Math.PI) * 50) - z / 2, z);
-    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') tags.push({ t: `+${f.v || PICK}%`, x: tx2 - 42, y: ty2 + 5, b: 1, l: 1, c: '#c8f25a' }); }
+    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') battC = GAIN_C, tags.push({ t: `+${f.v || PICK}%`, x: tx2 - 42, y: ty2 + 5, b: 1, l: 1, c: '#c8f25a' }); }
   }
   if (fly.length) fly = fly.filter(f => !f.done);
   if (run && !run.ev) pulse.batt = 0;   // no gauge on a mission: no ring round where it would be
   for (const k in pulse) if (pulse[k] > 0) {
-    const [x, y] = hudT[k], q = pulse[k]; hx.globalAlpha = q; hx.strokeStyle = k === 'batt' ? '#c8f25a' : '#ffd23f'; hx.lineWidth = 3;
+    const [x, y] = hudT[k], q = pulse[k]; hx.globalAlpha = q; hx.strokeStyle = k === 'batt' ? battC : '#ffd23f'; hx.lineWidth = 3;
     { const d = (1 - q) * 9; if (k === 'batt') rr(x - 34 - d, y - 16 - d, 68 + 2 * d, 32 + 2 * d, 9 + d); else { hx.beginPath(); hx.arc(x, y, (k === 'coffee' ? 38 : 14) + d, 0, 7); } }   // round the gauge, never over its figure
     hx.stroke(); hx.globalAlpha = 1; pulse[k] = Math.max(0, q - 1 / 60 * 2.5);
   }
@@ -3105,6 +3107,7 @@ function drawFrame(dt, rdt) {
 }
 
 /* ================= boot ================= */
+await SIGNFONTS;   // the first sign is painted below; the models and pictures are on their way meanwhile
 CITY.initCity(R.capabilities.getMaxAnisotropy());
 CITY.C.tuft.onBeforeRender = function (r, sc) { POST.holdDepth(r); THREE.MeshStandardMaterial.prototype.onBeforeRender.call(this, r, sc); };   // the occlusion is drawn from the depth before the grass cards (gfx.js)
 HERO.initHero({ brick, planks }); HERO.prewarm();

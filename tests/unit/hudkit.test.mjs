@@ -1,5 +1,5 @@
 // The first rides' prompts, what a fall and a result say, where words on the picture stand (js/hudkit.js).
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, popRows, bestMoment } from '../../js/hudkit.js';
 const ride = (l, sec, s = {}) => { const seen = []; for (let i = 0; i < sec * 60; i++) { l.tick(1 / 60, s); seen.push(l.tip); } return seen; };
 
@@ -36,6 +36,11 @@ test('a fall is named by its cause, with what it cost', () => {
   assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 0), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초 · 배터리 -14');   // an event on the ride costs both
   assert.equal(fallLine('car', false, 0), '자동차와 부딪힘'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
   for (const k in CAUSE) assert.ok(CAUSE[k].length <= 14, CAUSE[k]);
+  // whatever can be run into says what it was: a hydrant is no bench
+  assert.equal(CAUSE.hydrant, '소화전에 부딪힘'); assert.ok(Object.entries(CAUSE).every(([k, t]) => !t.includes('벤치') || k === 'bench')); assert.ok(!CAUSE.furn.includes('벤치'));
+  const JS = new URL('../../js/', import.meta.url), src = [...readdirSync(JS), ...readdirSync(new URL('rooms/', JS)).map(f => 'rooms/' + f)].filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, JS), 'utf8')).join('\n');
+  const own = new Set([...src.matchAll(/([a-zA-Z]+): \{ dim: /g)].map(m => m[1])), whys = new Set([...src.matchAll(/\bwhy: '([a-zA-Z]+)'/g), ...src.matchAll(/P\.hard\([^;]*?, '([a-zA-Z]+)'\)/g)].map(m => m[1]));
+  assert.ok(whys.size > 12); for (const k of whys) assert.ok(CAUSE[k] || own.has(k), `${k}: no words for it`);
 });
 test('the result says what was reached and how far the next medal is, never "no medal, new best"', () => {
   const m = { dev: 43, gold: 45.6, silver: 52.1, bronze: 60.8 };

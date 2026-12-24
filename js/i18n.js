@@ -50,7 +50,7 @@ const EN = {
   '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 보행로 진입': 'Into the cafe street',
   // HUD
   '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '헬멧 ON': 'Helmet ON', '부스트!': 'BOOST!', '부스트 게이지': 'Boost gauge',
-  '건너뛰기!': 'Gap cleared!', '코너 슬라이드!': 'Corner slide!', '코너 슬라이드': 'Corner slide', '부스트 준비!': 'Boost ready!', '앞 라이더를 따라가 봐요': 'Follow the rider ahead', '추월! 부스트 +': 'Overtaken! Boost +',
+  '골목 배달 오토바이!': 'Delivery bike in the alley!', '건너뛰기!': 'Gap cleared!', '코너 슬라이드!': 'Corner slide!', '코너 슬라이드': 'Corner slide', '부스트 준비!': 'Boost ready!', '앞 라이더를 따라가 봐요': 'Follow the rider ahead', '추월! 부스트 +': 'Overtaken! Boost +',
   '카페 구경 중': 'Inside the cafe', '로비 구경 중': 'Inside the lobby', '킥보드는 손으로 끌고': 'pushing the scooter by hand',
   '화면을 끌어 걷기': 'Drag to walk', '입구로 나가면 다시 거리로': 'walk out the door to leave',
   '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',
@@ -112,7 +112,7 @@ const EN = {
   '초록 고리로!': 'Green ring!', '좋아요!': 'Nice!',
   // what a fall was
   '자동차와 부딪힘': 'Hit a car', '택시와 부딪힘': 'Hit a taxi', '버스와 부딪힘': 'Hit a bus', '오토바이와 부딪힘': 'Hit a motorbike', '맞은편 차와 부딪힘': 'Hit an oncoming car', '고라니와 부딪힘': 'Hit a water deer', '보행자와 부딪힘': 'Hit a pedestrian', '자전거와 부딪힘': 'Hit a cyclist', '강아지 앞에서 넘어짐': 'Fell for a dog', '배달 로봇과 부딪힘': 'Hit a robot',
-  '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '벤치에 부딪힘': 'Hit a bench', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
+  '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '시설물에 부딪힘': 'Hit street furniture', '볼라드에 부딪힘': 'Hit a bollard', '분리수거함에 부딪힘': 'Hit the bins', '벽에 부딪힘': 'Hit a wall', '벽에 충돌': 'Hit a wall', '모퉁이는 미리 안쪽으로 붙어 도세요.': 'Keep to the inside before a corner.', '벤치에 부딪힘': 'Hit a bench', '소화전에 부딪힘': 'Hit a hydrant', '자전거 거치대에 부딪힘': 'Hit a bike rack', '세워 둔 킥보드에 부딪힘': 'Hit parked scooters', '정류장에 부딪힘': 'Hit a bus shelter', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
   '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
   '제때 도착! 두 배': 'In time! Double', '놓쳤어요 · 다음 정류장에서 기다려요': 'Missed · waiting at the next stop', '모두 전달하면 메달': 'serve them all for a medal', '다 모으면 메달': 'get them all for a medal', '묘기! +3,000': 'Trick! +3,000',
   '긁힘': 'Scrape', '긁힘 +1초': 'Scrape +1 s', '완벽 -0.5초': 'Perfect -0.5 s', '배터리 끝 · 이 배달까지만!': 'Battery empty · this job is the last!', '아슬아슬!': 'Close call!', '초근접!': 'By a hair!', '틈새 돌파!': 'Threaded the gap!', '새 색': 'New colour', '새 색이 열렸어요': 'New colour', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
@@ -138,6 +138,7 @@ const RULES = [
   [/^드로콜 ([\d,]+)회$/, (m, a) => `${a} draw calls`],
   [/^따르릉 · (\d+)명 비켜섬$/, (m, a) => `Ring ring · ${a} stepped aside`],
   [/^다리 (\d+)\/(\d+) · 부스트 \+(\d+)%$/, (m, a, b, c) => `Bridge ${a}/${b} · boost +${c}%`], [/^찰칵! 고라니 인증 (\d+)\/(\d+) · -1\.5초$/, (m, a, b) => `Snap! Deer ${a}/${b} · -1.5 s`],
+  [/^([^+]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`],   // whatever else is said with its points
   [/^에셋 불러오는 중 (\d+)%$/, (m, a) => `Loading ${a}%`], [/^에셋을 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`]
 ];
 const cache = new Map();
