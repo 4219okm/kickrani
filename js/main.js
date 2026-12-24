@@ -2919,7 +2919,7 @@ function drawHud(look) {
     if (run.gap) { hx.globalAlpha = clamp(run.gap.t * 3, 0, 1); otx(`최고보다 ${run.gap.v < 0 ? '-' : '+'}${Math.abs(run.gap.v).toFixed(1)}초`, tx, y + 20, 14, run.gap.v <= 0 ? '#c8f25a' : '#ff8a6a', 'left', 900); hx.globalAlpha = 1; hudLog?.push({ k: 'gap', v: run.gap.v, y: y + 20 }); }
   } else {
     if (score > scS + 50) scP = Math.min(1, scP + .6); scS += (score - scS) * .3; if (score < scS) scS = score; scP = Math.max(0, scP - 1 / 60 * 4);
-    otx(Math.floor(scS + .5).toLocaleString(), tx, 37, (sm ? 26 : 32) * (1 + scP * .22), scP > .1 ? '#c8f25a' : '#fff', 'left', 400, BHS); { hx.font = `400 ${sm ? 26 : 32}px ${BHS}`; chainHud(sm, tx + Math.max(62, hx.measureText(Math.floor(scS + .5).toLocaleString()).width + 14)); }
+    otx(Math.floor(scS + .5).toLocaleString(), tx, 37, (sm ? 26 : 32) * (1 + scP * .22), scP > .1 ? '#c8f25a' : '#fff', 'left', 400, BHS); { hx.font = `400 ${sm ? 26 : 32}px ${BHS}`; chainHud(sm, tx + Math.max(62, hx.measureText(Math.floor(scS + .5).toLocaleString()).width * 1.2 + 10)); }
     otx((Math.max(0, dist - rideFrom) / 1000).toFixed(2) + 'km', tx, sm ? 58 : 60, 14, '#fff', 'left', 700);
   }
   // top right: the battery (a mission has none), a helmet beside it while one is worn
