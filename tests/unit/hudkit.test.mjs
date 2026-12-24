@@ -1,6 +1,6 @@
 // The first rides' prompts, what a fall and a result say, where words on the picture stand (js/hudkit.js).
-import test from 'node:test'; import assert from 'node:assert/strict';
-import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, popRows, bestMoment } from '../../js/hudkit.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide } from '../../js/hudkit.js';
 const ride = (l, sec, s = {}) => { const seen = []; for (let i = 0; i < sec * 60; i++) { l.tick(1 / 60, s); seen.push(l.tip); } return seen; };
 
 const taught = (l, sec = 1) => { for (const s of [{ jumped: true }, { steered: true }, { ring: true, done: true }, { gauge: true, boosted: true }]) { ride(l, sec, { ring: s.ring, gauge: s.gauge }); l.tick(1 / 60, s); ride(l, sec); } };
@@ -33,9 +33,14 @@ test('the flick goes once the trick has begun, or the wheels are down', () => { 
 test('from the second ride on there is nothing to ask for', () => { for (const n of [2, 3, 9]) { const l = new Lesson(); l.begin(n); assert.ok(ride(l, 20, { ring: true, gauge: true }).every(t => !t)); } });
 
 test('a fall is named by its cause, with what it cost', () => {
-  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 0), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초 · 배터리 -14');   // an event on the ride costs both
-  assert.equal(fallLine('car', false, 0), '자동차와 부딪힘'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
+  assert.equal(fallLine('pwalk', false), '보행자와 부딪힘'); assert.equal(fallLine('car', true), '자동차와 부딪힘 · +3초');   // the battery it cost flies to the gauge as a figure, it is not told in words as well
+  assert.equal(fallLine('who knows', false), '넘어짐');
   for (const k in CAUSE) assert.ok(CAUSE[k].length <= 14, CAUSE[k]);
+  // whatever can be run into says what it was: a hydrant is no bench
+  assert.equal(CAUSE.hydrant, '소화전에 부딪힘'); assert.ok(Object.entries(CAUSE).every(([k, t]) => !t.includes('벤치') || k === 'bench')); assert.ok(!CAUSE.furn.includes('벤치'));
+  const JS = new URL('../../js/', import.meta.url), src = [...readdirSync(JS), ...readdirSync(new URL('rooms/', JS)).map(f => 'rooms/' + f)].filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, JS), 'utf8')).join('\n');
+  const own = new Set([...src.matchAll(/([a-zA-Z]+): \{ dim: /g)].map(m => m[1])), whys = new Set([...src.matchAll(/\bwhy: '([a-zA-Z]+)'/g), ...src.matchAll(/P\.hard\([^;]*?, '([a-zA-Z]+)'\)/g)].map(m => m[1]));
+  assert.ok(whys.size > 12); for (const k of whys) assert.ok(CAUSE[k] || own.has(k), `${k}: no words for it`);
 });
 test('the result says what was reached and how far the next medal is, never "no medal, new best"', () => {
   const m = { dev: 43, gold: 45.6, silver: 52.1, bronze: 60.8 };
@@ -47,11 +52,4 @@ test('the result says what was reached and how far the next medal is, never "no 
 });
 test('a word at the side stays whole on the screen at its largest', () => {
   for (const side of [-1, 1]) for (const x of [-50, 20, 200, 380, 500]) for (const w of [60, 130, 220]) { const r = fitSide(x, w, side, 390, 1.6), k = r.k * 1.6, a = side > 0 ? r.x : r.x - w * k, b = side > 0 ? r.x + w * k : r.x; assert.ok(a >= 11.9 && b <= 378.1, `${a}..${b}`); }
-});
-test('lines under one another never touch, at their largest', () => {
-  const ps = [{ s: 1.35, w: 300 }, { s: 1.05, w: 150 }, { s: 1, w: 500 }], rows = popRows(ps, 200, 19, 366); let b = 200;
-  rows.forEach((r, i) => { assert.ok(r.y - r.fs * r.k0 * .95 >= b - .01, i + ' starts above ' + b); b = r.y; assert.ok(ps[i].w * r.fs / 19 * r.k0 <= 366.1); });
-});
-test('the best moment of a ride: its richest chain, else its deliveries, else nothing', () => {
-  assert.equal(bestMoment({ chain: { n: 7, pts: 2340 }, orders: 3 }), '×7 연속 · 2,340점'); assert.equal(bestMoment({ chain: { n: 1, pts: 60 }, orders: 3, perfect: 2 }), '완벽한 전달 2번'); assert.equal(bestMoment({ orders: 3 }), '배달 3번'); assert.equal(bestMoment({}), '');
 });
