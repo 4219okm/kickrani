@@ -41,7 +41,7 @@ import { Slide, Push, Corners, cornerOf, outward, cornerSteer, glance, within } 
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js'; import { SHOW } from './roomshows.js';
+import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js'; import { Flock } from './flock.js'; import { SHOW } from './roomshows.js';
 import { Orders, PICK, drain, thrift, settle, low as lowAt, Falls, gentle, SIPS, CLEAN, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
@@ -1966,7 +1966,7 @@ function asideStep(o, dt) {
   if (o.path) o.off += d; else { g.position.x += d; if (typeof o.x === 'number') o.x += d; }
   g.rotation.z = -Math.sign(s.d) * .24 * Math.sin(u * Math.PI); if (u >= 1) { g.rotation.z = 0; o.step = null; }
 }
-let SCAT = null; const scatter = (o, v, side, up) => { if (!SCAT) return; o.dead = o.flown = 1; SCAT.toss(o, DIM[o.t], v, side, up); }, bedAt = z => { const d = dist - z; return CO.roomAt(d) ? CO.py(d) : .16; };
+let SCAT = null, FLOCK = null; const scatter = (o, v, side, up) => { if (!SCAT) return; o.dead = o.flown = 1; SCAT.toss(o, DIM[o.t], v, side, up); }, bedAt = z => { const d = dist - z; return CO.roomAt(d) ? CO.py(d) : .16; };
 function doFall() {
   // the rider is thrown off where it happened (js/ride.js fallStep): on past what they hit or back off it, never through it, and never taken
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
@@ -3222,6 +3222,7 @@ function drawFrame(dt, rdt) {
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
   TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null); if (CUPS && !BLIND) { CUPS.m.halo.material.opacity = itemGlow.coffee.opacity; CUPS.tick(dyn, cam); }
+  if (FLOCK) { const s = TW.active() || AIR.k ? (FLOCK.mesh.visible = false, null) : FLOCK.frame(odt, dist, speed, viewZ); if (s !== null && mode === 'play') { A.SFX.small('flap', -.6); A.SFX.small('flap', .6); } }   // the pigeons go up
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -3284,7 +3285,7 @@ Promise.all(loads).then(async () => {
   { const was = AIR.k; for (const k of [was, 0]) { AIR.k = k; const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); } AIR.k = was; }   // the sky's own pictures too: no plain sky for the first moments
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
-  SCAT = new Scatter(THREE, scene); warm(SCAT.mesh); for (let i = 0, q; i < 12 && (q = RM.prepare()); i++) { compileFor(q.g || q); if (i % 4 === 3) await shown1(); }   // the first rooms; the others are made while the title is up (roomsMade)
+  SCAT = new Scatter(THREE, scene); warm(SCAT.mesh); FLOCK = new Flock({ px: CO.px, py: CO.py, loop: LOOP }); FLOCK.mesh.receiveShadow = true; scene.add(FLOCK.mesh); warm(FLOCK.mesh); for (let i = 0, q; i < 12 && (q = RM.prepare()); i++) { compileFor(q.g || q); if (i % 4 === 3) await shown1(); }   // the first rooms; the others are made while the title is up (roomsMade)
   if (!/[?&]noair\b/.test(location.search)) airOpen(); warm(scene); jobs.push(compileFor(scene));
   await built(.6, .95); await Promise.race([Promise.all(jobs), wait(2000)]).catch(() => { });
   mode = 'title'; if (!BLIND) for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(() => setTimeout(r))); loadSet(1);   // its first picture is drawn behind the cover too

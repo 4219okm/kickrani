@@ -163,6 +163,7 @@ export function createCoffeeRun(ctx) {
       r.footPose(rdt, sp, ph.k === 'counter' ? null : h);
       if (!onCounter) { if (!v.cupOn) { v.cupOn = true; ctx.sfx?.coffee?.(); } handCup(r); }
       if (ph.k === 'counter') look(3.4, 1.9, -9.2, lerp(root.position.x, -1, .4), 1.25, root.position.z - 1.2, 50);   // after the rider, the barista ahead
+      else if (ph.k === 'hand' && cam.aspect < 1) look(lerp(.55, .4, ph.u), 1.72, -13.75, -.98, 1.16, -16.6, 50);         // an upright phone: over the shoulder, the cup coming across, who made it beyond
       else if (ph.k === 'hand') look(2.6, 1.55, -15.2, -1, 1.22, -16.5, 40);                                           // the hand-over, side on
       else look(3.0, 1.6, -8.6, root.position.x, 1.2, root.position.z, 46);                                           // coming back out, coffee in hand
     } else {
