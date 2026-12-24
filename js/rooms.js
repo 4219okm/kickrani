@@ -4,7 +4,7 @@
 
    A room's module: export const pieces = [[u0, u1, build(P)], ...] (metres from the room's start), optionally
      rows(rnd, lap) -> [[u, kind, off, opts], ...]   what stands or moves in the way (see roomThing in js/main.js); a row that would come into sight too late (js/roomsight.js: less than
-                                                     1.2 s at the pace ridden there, behind a corner, over a crest) is put further on or left out. opts.told: it announces itself
+                                                     1.2 s at the pace ridden there, behind a corner, over a crest) is put further on or left out. opts.told: it announces itself; opts.show: 1 it is the room's surprise, there on every second visit only
      places: [[u0, u1], ...]      where a row may stand anywhere across the way: then the second and third lap have rows of their own there (js/roomsets.js, which has them for most rooms)
      mood(u) -> { k, expo, fog, near, far, env, hemi, sun, lamp } or null: how closed in it is there and how it is lit
      roof(u) -> the ceiling's height above the ground, or undefined
@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import * as CO from './course.js';
 import { ROOMS, lineAt } from './roomplan.js';
-import { lay } from './roomsight.js'; import { setOf, vary, harvest, clearAt } from './roomsets.js'; import { tight } from './tightline.js';
+import { lay } from './roomsight.js'; import { setOf, vary, harvest, clearAt } from './roomsets.js'; import { SHOWS, stage, sweep, isOn, EN as SAYS } from './surprise.js'; import { make as show } from './roomshows.js'; import { tight } from './tightline.js';
 import { KIT } from './promenade.js';
 import * as BEND from './bend.js';
 import * as TX from './tex.js';
@@ -39,7 +39,7 @@ import { THINGS } from './rooms/things.js';
 const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
-export const EN = Object.assign({}, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
+export const EN = Object.assign({}, SAYS, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
 let MOB = false, SETS = null;
 const ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
 export const at = d => CO.roomAt(d);
@@ -147,7 +147,7 @@ export function rows(a, b, seed) {
   const out = []; if (!CO.roomsOn()) return out; const lap = CO.LOOP;
   for (let k = Math.floor(a / lap); k <= Math.floor(b / lap); k++) for (const r of ROOMS) {
     const d0 = r.d0 + k * lap; if (d0 > b || r.d1 + k * lap < a || !MAKERS[r.id].rows) continue;
-    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const own = MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), l = lay(r, vary(r, own, setOf(ROOMS.indexOf(r), seed, k), { kinds: kindsOf(r), places: MAKERS[r.id].places, dims: SIZE, ceil, rnd: TX.rng(seed * 71 + k * 389 + r.d0) }), SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
+    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const i = ROOMS.indexOf(r), dice = TX.rng(seed * 71 + k * 389 + r.d0), on = isOn(i, seed, k), own = stage(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), on, dice() < .5 ? 1 : -1).map(q => q[1] === 'own' && q[3].show && !q[3].make ? [q[0], q[1], q[2], { ...q[3], make: c => show(c, q[3]) }] : q), all = vary(r, own, setOf(i, seed, k), { kinds: kindsOf(r), places: MAKERS[r.id].places, dims: SIZE, ceil, rnd: dice, clear: on && SHOWS[r.id]?.clear }), l = lay(r, on ? sweep(r.id, all) : all, SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
     for (const [u, ...x] of LAID.get(key)) { const d = d0 + u; if (d > a && d <= b) out.push([d, ...x]); }
   }
   return out;

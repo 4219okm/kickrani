@@ -26,13 +26,13 @@ function freeAt(r, places, dims, ceil) {
   const key = r.id + places.length; let f = FREEAT.get(key); if (f) return f; const n = r.d1 - r.d0; f = new Uint8Array(n + 1);
   for (const [a, b] of places) for (let u = Math.ceil(a); u <= b && u < n; u++) f[u] = stands(r, u, 0) && [0, 1.9, -1.9].some(x => inTime(r, [u, '', x, { h: 1.1 }], dims, ceil)) ? 1 : 0; FREEAT.set(key, f); return f;
 }
-/* list: the room's own rows; set: 0 as they are, 1, 2 (setOf); kinds: harvest; dims[kind]: [half width, half depth, height]; ceil: js/roomsight.js; rnd: dice of its own */
-export function vary(r, list, set, { kinds, places = PLACES[r.id], dims, ceil, rnd }) {
+/* list: the room's own rows; set: 0 as they are, 1, 2 (setOf); kinds: harvest; dims[kind]: [half width, half depth, height]; ceil: js/roomsight.js; rnd: dice of its own; clear: [from, to] where nothing is to stand */
+export function vary(r, list, set, { kinds, places = PLACES[r.id], dims, ceil, rnd, clear }) {
   if (!set || !places || !kinds.length) return list; const any = a => a[Math.floor(rnd() * a.length)], free = freeAt(r, places, dims, ceil);
   const mine = list.filter(loose).map(q => q[0]).sort((a, b) => a - b), was = []; for (const u of mine) if (!was.length || u - was[was.length - 1] > 6) was.push(u);   // the places of the first set
   const by = u => was.some(w => Math.abs(w - u) < NEAR + 2), keep = list.filter(q => !loose(q) && !(q[1] === 'cups' && !(q[3] && q[3].y !== undefined) && mine.some(u => Math.abs(u - q[0]) < NEAR)));
-  const taken = keep.flatMap(q => FREE.has(q[1]) || aside(q) ? [] : [[q[0] - 14, q[0] + 14]]), arcs = keep.filter(q => q[1] === 'cups' && q[3] && (q[3].hop || q[3].y !== undefined)), long = q => (q[3] && q[3].n || 1) * 1.3;
-  const ok = u => free[u] && !taken.some(([a, b]) => u > a && u < b), at = [], pitch = set === 1 ? 19 : 15; let u = Math.ceil(places[0][0] + rnd() * 10);
+  const taken = keep.flatMap(q => FREE.has(q[1]) || aside(q) ? [] : [[q[0] - 14, q[0] + 14]]), arcs = keep.filter(q => q[1] === 'cups' && q[3] && (q[3].hop || q[3].show || q[3].y !== undefined)), long = q => (q[3] && q[3].n || 1) * 1.3;
+  if (clear) taken.push(clear); const ok = u => free[u] && !taken.some(([a, b]) => u > a && u < b), at = [], pitch = set === 1 ? 19 : 15; let u = Math.ceil(places[0][0] + rnd() * 10);
   for (; u < free.length; u++) { if (!ok(u)) continue; if (by(u)) { let k = 1; while (k < 9 && !(ok(u + k) && !by(u + k))) k++; if (k < 9) u += k; } at.push(u); u += pitch - 1 + Math.floor(rnd() * 5); }
   while (at.length > was.length + (set === 2 ? 2 : 1)) at.splice(Math.floor(rnd() * at.length), 1);
   const out = [], pickKind = f => { for (let i = 0; i < 8; i++) { const [k, o] = any(kinds); if (f(k, dims[k] || [.5, .5, 1.2])) return [k, k === 'walk' ? { ...o, to: rnd() < .5 ? 1 : -1 } : o]; } return null; };
@@ -53,7 +53,7 @@ export function vary(r, list, set, { kinds, places = PLACES[r.id], dims, ceil, r
     n += T.length; out.push(...T); if (!arcs.some(c => Math.abs(c[0] - u) < long(c) + 6 && Math.abs(c[2] - m) < 1)) out.push([u, 'cups', m, { n: 4, hop: low ? 1 : 0 }]); last = low ? [w[0], w[1]] : w; lastU = u;
   }
   if (!out.length) return list; const rows = out.filter(q => !FREE.has(q[1])).map(q => q[0]);
-  return [...keep.filter(q => !(q[1] === 'cups' && !(q[3] && (q[3].hop || q[3].y !== undefined)) && rows.some(u => Math.abs(u - q[0]) < 4 + long(q)))), ...out].sort((p, q) => p[0] - q[0]);
+  return [...keep.filter(q => !(q[1] === 'cups' && !(q[3] && (q[3].hop || q[3].show || q[3].y !== undefined)) && rows.some(u => Math.abs(u - q[0]) < 4 + long(q)))), ...out].sort((p, q) => p[0] - q[0]);
 }
 // where something to be picked up stands, meant for x to the right of the way's middle at u: there, or as near to it as the row leaves the way free. list: the rows as they are laid
 export function clearAt(r, u, x, list, dims) {

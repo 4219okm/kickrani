@@ -41,7 +41,7 @@ import { Slide, Push, Corners, cornerOf, outward, cornerSteer, glance, within } 
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js';
+import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js'; import { SHOW } from './roomshows.js';
 import { Orders, PICK, drain, thrift, low as lowAt, fallCost, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
@@ -1007,6 +1007,7 @@ function hallRows(dz) {
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
 let roomSeed = 1;
 function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { const n = dyn.length; roomThing(d, k, off, o || {}); if (o && typeof o.told === 'string' && dyn.length > n) dyn[dyn.length - 1].wtxt = o.told; } }
+const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c, s) => popSide(t, c, s), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
   if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
@@ -1019,7 +1020,7 @@ function roomThing(d, k, off, o) {
   if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(...from(-1)); addDyn({ room: 1, g, t: 'robot', v: -1, meet: d, x: g.position.x, off, face: 0, path: 1 }); } return; }
   if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'cone', v: 0, x }); return; }
   if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
-  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(...from(q.path && q.v)); addDyn({ room: 1, v: 0, x: q.g.position.x, meet: q.path && q.v ? d : 0, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
+  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P, ...SHOWC, mid: CO.px(d) }); if (q) { q.g.position.set(...from(q.path && q.v)); addDyn({ room: 1, v: 0, x: q.g.position.x, meet: q.path && q.v ? d : 0, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
   if (k === 'car') { const g = ACT.car(o.model ? { model: o.model } : {}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ room: 1, g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
   const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ room: 1, g, t: k, v: 0, x, hx: DIM[k][0] });
 }
@@ -2392,6 +2393,7 @@ function updateLook(dt, rdt) {
     if (m.out !== undefined) { scene.fog.color.lerp(tmpC2.set(m.glare ?? 0xfff4de).multiplyScalar(lerp(.12, 1.1, day)), dimK); scene.fog.near = lerp(scene.fog.near, Math.max(3, m.out), dimK); scene.fog.far = lerp(scene.fog.far, Math.max(3, m.out) + (m.reach ?? 60), dimK); }
     else { scene.fog.color.lerp(tmpC2.set(m.fog ?? 0x14171a), dimK); scene.fog.near = lerp(scene.fog.near, m.near ?? 30, dimK); scene.fog.far = lerp(scene.fog.far, m.far ?? 170, dimK); }
   }
+  if (SHOW.dim < 1) { R.toneMappingExposure *= SHOW.dim; SHOW.lamp = 1 - SHOW.dim; SHOW.dim = Math.min(1, SHOW.dim + rdt * 2); } else SHOW.lamp = 0;   // the lamps flicker or go out for a moment (a room's surprise)
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
@@ -2428,7 +2430,7 @@ function updateLook(dt, rdt) {
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
   HERO.mats.innerMall.color.setScalar(lerp(lerp(.8, 1.1, lampOn), 1.5, indoorK));
-  headLight.intensity = (lampOn * (60 + 45 * townK) + rainAmt * 10) * (1 - wet * .55);
+  headLight.intensity = (lampOn * (60 + 45 * townK) + SHOW.lamp * 260 + rainAmt * 10) * (1 - wet * .55);
   for (const k in itemGlow) itemGlow[k].opacity = lerp(.8, .5, lampOn);
   bloom.strength = lerp(.07, .3, lampOn) + rainAmt * .06 + (boost > 0 ? .08 : 0);
   bloom.threshold = lerp(1.7, .95, lampOn);
