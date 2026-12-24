@@ -1,7 +1,7 @@
 // 킥라니 — engine: renderer, post-processing, world streaming, traffic, riding physics, HUD.
 import * as THREE from 'three';
 import { SIGNFONTS } from './signfont.js';
-import { Gauge, BOX as GBOX } from './gauge.js';
+import { Warn, Gauge, BOX as GBOX } from './gauge.js';
 import { Places } from './found.js';
 import { MsgLine, NEAR } from './msgline.js'; import { lineView } from './lineview.js'; import { NearMap, AHEAD } from './nearmap.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -37,12 +37,12 @@ import { makeSkyPhoto } from './skyphoto.js';
 import { makeSkyCity, PLACES } from './skycity.js';
 import { Governor } from './qual.js';
 import { L, LANG, setLang, applyDom, learn } from './i18n.js';
-import { Slide, Push, Corners, cornerOf, outward, cornerSteer, glance, within } from './slide.js'; import { Saddle, tuckAt } from './saddle.js'; import { Scatter, isLight } from './scatter.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { Rival, meets as rivalMeets } from './rival.js'; import { standable, hourAt } from './roomplan.js';
+import { Slide, Push, Corners, cornerOf, outward, cornerSteer, glance, within } from './slide.js'; import { Saddle, tuckAt } from './saddle.js'; import { Scatter, isLight } from './scatter.js'; import * as RR from './roomruns.js'; import * as RA from './roomair.js'; import { Rival, meets as rivalMeets } from './rival.js'; import { make as raceLine } from './raceline.js'; import { standable, hourAt } from './roomplan.js';
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js';
-import { Orders, PICK, drain, thrift, low as lowAt, fallCost, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
+import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js'; import { SHOW } from './roomshows.js';
+import { Orders, PICK, drain, thrift, low as lowAt, Falls, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -1007,6 +1007,7 @@ function hallRows(dz) {
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
 let roomSeed = 1;
 function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { const n = dyn.length; roomThing(d, k, off, o || {}); if (o && typeof o.told === 'string' && dyn.length > n) dyn[dyn.length - 1].wtxt = o.told; } }
+const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c, s) => popSide(t, c, s), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
   if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
@@ -1019,7 +1020,7 @@ function roomThing(d, k, off, o) {
   if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(...from(-1)); addDyn({ room: 1, g, t: 'robot', v: -1, meet: d, x: g.position.x, off, face: 0, path: 1 }); } return; }
   if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'cone', v: 0, x }); return; }
   if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
-  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(...from(q.path && q.v)); addDyn({ room: 1, v: 0, x: q.g.position.x, meet: q.path && q.v ? d : 0, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
+  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P, ...SHOWC, mid: CO.px(d) }); if (q) { q.g.position.set(...from(q.path && q.v)); addDyn({ room: 1, v: 0, x: q.g.position.x, meet: q.path && q.v ? d : 0, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
   if (k === 'car') { const g = ACT.car(o.model ? { model: o.model } : {}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ room: 1, g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
   const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ room: 1, g, t: k, v: 0, x, hx: DIM[k][0] });
 }
@@ -1188,7 +1189,7 @@ let stop = 0, ringAt = null;   // stop: a blink of near standstill as something 
 let boost = 0, gauge = 0, combo = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', warnS = 0, pops = [];   // warnS: the side it comes from (-1 left, 1 right)
 // a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
 let fly = [], edge = 0, edgeC = '#fff', tags = [];
-const GA = new Gauge(); let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
+const GA = new Gauge(), BWARN = new Warn(); let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
 const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
 function gotItem(k, g, c) {
   const v = g.getWorldPosition(_vf), w = BEND.put(v.x, v.y, v.z); v.set(w.x, w.y, w.z).project(cam);
@@ -1212,7 +1213,7 @@ function airNow(dt) {
   const k = on ? SMALLS.step(dt, r && r.id) : null; if (k) A.SFX.small(k, Math.random() < .5 ? -1 : 1); return shut;
 }
 // another rider on the way through the rooms (js/rival.js): shows the way for a while, then can be passed
-const RV = new Rival(), RVC = [['#b8452c', '#20242c'], ['#2f56a0', '#f2c230'], ['#d49a22', '#e9ecef'], ['#3d7d50', '#ff7a66'], ['#6d4fb8', '#58b8f0']]; let rvR = null, rvN = 0, rvSaid = false, rvAt = -1e9, rvBox = [];
+const RV = new Rival(), RVC = [['#b8452c', '#20242c'], ['#2f56a0', '#f2c230'], ['#d49a22', '#e9ecef'], ['#3d7d50', '#ff7a66'], ['#6d4fb8', '#58b8f0']]; let rvR = null, rvL = null, rvWon = 0, rvN = 0, rvSaid = false, rvAt = -1e9, rvBox = [];
 const RVE = { get d() { return dist; }, get x() { return P.x - P.cx; }, get y() { return P.gy + P.y; }, get v() { return speed; }, get hw() { return CO.phw(RV.d); }, floor: d => CO.py(d), gap: d => RM.leap(d), curve: d => bends() ? bends().curve(d) : 0,
   // what stands or moves in the next 24 m before it, by distance and place across
   scan(d) {
@@ -1223,10 +1224,12 @@ const RVE = { get d() { return dist; }, get x() { return P.x - P.cx; }, get y() 
 function rivalStep(dt) {
   if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
   const e = RV.step(dt, RVE); if (!e) return;
-  if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('앞 라이더를 따라가 봐요', 3); } if (e === 'passed') { fill(.25); A.SFX.sling(); camPunch = Math.max(camPunch, .5); pop('추월! 부스트 +', '#ffd23f', 1.15); }
+  if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('체크무늬 줄까지 경주!', 3); } if (e === 'passed') { fill(.1); A.SFX.sling(); camPunch = Math.max(camPunch, .5); } if (e === 'back') A.SFX.pass(1, Math.sign(RV.x - P.x + P.cx) || 1);
+  if (e === 'won') { gain(1500); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +1,500', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); popSide('라이벌이 먼저!', '#ffb09a', Math.sign(RV.x - P.x + P.cx) || 1); }
   if (e === 'knock' && !P.fall) { const s = Math.sign(P.x - P.cx - RV.x) || 1; P.vx += s * 3; RD.wob = Math.max(RD.wob, .5); shake = Math.max(shake, .2); A.SFX.block(); }
 }
 function rivalShow(dt) {
+  if (rvL || RV.on) { const z = dist - RV.line + viewZ, on = z < 12 && z > -260; if (on && !rvL) { rvL = raceLine(CO.phw(RV.line)); scene.add(rvL); warm(rvL); } if (rvL) { rvL.visible = on; if (on) { rvL.position.set(CO.px(RV.line), CO.py(RV.line), z); rvL.rotation.y = -Math.atan(CO.slopeX(RV.line)); } } }   // the line they race to
   if (!RV.on) { if (rvR) rvR.root.visible = rvR.blob.visible = false; return; } if (!rvR) { rvR = ACT.Rider.another(); rvR.wear?.(...RVC[RV.n % RVC.length]); scene.add(rvR.root, rvR.blob); rvR.root.rotation.order = 'YXZ'; warm(rvR.root); }
   const r = rvR.root, z = dist - RV.d + viewZ * Math.min(1.4, RV.v / Math.max(4, speed)), g = CO.py(RV.d); r.visible = z < 7 && z > -330; rvR.blob.visible = r.visible; if (!r.visible) return;
   const bk = RM.bankAt(RV.d, RV.x); r.position.set(CO.px(RV.d) + RV.x, RV.y + bk[0], z); RV.pit = (RV.pit || 0) + ((RV.air ? clamp(RV.vy * .02, -.2, .25) : Math.atan(bedSlope(CO.py, RV.d))) - (RV.pit || 0)) * Math.min(1, dt * 14); r.rotation.set(RV.pit, RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean + Math.atan(bk[1]) * .9);
@@ -1234,7 +1237,7 @@ function rivalShow(dt) {
 }
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
-const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
+const RS = { m: 0, dry: 0, falls: 0, lap: 1 }, FC = new Falls();
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
 const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; fly.push({ k: 'batt', v: -v, x: HW / 2, y: HH * .62, t: 0 }); };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
 const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
@@ -1540,7 +1543,7 @@ function start(d0) {
   const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0;
   if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
-  Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
+  Object.assign(RS, { m: 0, dry: 0, falls: 0, lap: 1 }); FC.reset(); BWARN.said = 0; GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); SL.reset(); RV.off(); rvAt = -1e9; Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), bk: 0, bs: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
@@ -1725,7 +1728,7 @@ function cruise(d, v) {
 let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false, zoneNext = null, zoneRide = false, freePending = null;
 let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
 // zone 1's set pieces (js/mfeat.js): stop buses, ramps over a bus, golden cups, the shuttle and its moving ring, the rush clock
-const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; },
+const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, clearX: (D, x) => RM.clearX(D, x, roomSeed), get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; },
   free(k, r, trick) {   // the same pieces as a surprise on the free ride: points, battery and boost
     if (k === 'hoop') { gain(trick ? 3000 : 1500); charge(10); A.SFX.near(); pop(trick ? '묘기! +3,000' : '버스 넘기 +1,500', '#ffc83a', 1.3); slow = .25; camPunch = 1; return; }
     const all = r.cups === r.def.cups.at.length, v = 300 * r.def.free; gain(all ? v + 2000 : v); charge(3); fill(.25); A.SFX.coffee(); if (all) { gauge = 1; A.SFX.best(); } pop(all ? `황금 컵 모두! +${(v + 2000).toLocaleString('en-US')}` : `황금 컵 ${r.cups}/${r.def.cups.at.length} +${v}`, '#ffc83a', all ? 1.3 : 1.05); } });
@@ -1801,7 +1804,7 @@ function showCard(def) {
 }
 $('cGo').onclick = cardGo; $('cBack').onclick = cardBack;
 // on the free ride a crash is a fall as on a mission, paid for in battery
-const fallNow = () => fallCost({ first: tut.rides <= EASY_RIDES, n: RS.falls, since: T - RS.fell, was: RS.cost });
+const fallNow = () => FC.next(T, tut.rides <= EASY_RIDES);
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !(CO.roomsOn() && !standable(D)) && !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
@@ -1897,7 +1900,7 @@ let SCAT = null; const scatter = (o, v, side, up) => { if (!SCAT) return; o.dead
 function doFall() {
   // the rider is thrown off where it happened (js/ride.js fallStep): on past what they hit or back off it, never through it, and never taken
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
-  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(cost); RS.falls++; RS.fell = T; RS.cost = cost; }   // before anything else: what it costs
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(FC.add(T, tut.rides <= EASY_RIDES)); RS.falls++; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell(); RD.fellT = T;
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
@@ -2061,8 +2064,8 @@ function stepIn(dt) {
   RD.guard = null; if (RD.prot > 0 && !fell) { RD.prot = Math.max(0, RD.prot - dt); if (!P.walk && !(boost > 0)) { const c = CO.px(dist), w = CO.phw(dist), q = guardStep(P.x, speed, dt, boxesNear(), c - w, c + w, .16); speed = q[1]; if (q[2] !== P.x) RD.guard = q[2]; } }   // round what is in the way: steered there, below
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
-  const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
-  if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
+  if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
+  if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff5a6e'); } }   // up again after a fall as well
   if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt > 5 && run) run.dry = 0;
   if (batt <= 0) { batt = 0;   // in an event the job is still ridden to its end: a customer or its medal may bring the ride back to life
@@ -2345,6 +2348,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 // that asks for more of it gets it (and what asks for none, none); the duller ones were painted without and stay as they are
 const ENVB = { v: 1 };
 THREE.MeshStandardMaterial.prototype.onBeforeRender = function (r, sc) { if (sc === scene) { const k = this.envMapIntensity; sc.environmentIntensity = ENVB.v * (k > 1 || k === 0 ? k : 1); } };
+let townK = 0;
 const LK = { sun: 1.8, hemi: 1.3, env: 1.3, expo: .93, lift: .5 };
 function updateLook(dt, rdt) {
   const ds = dayState(dist), sp = ds.sky;
@@ -2389,6 +2393,8 @@ function updateLook(dt, rdt) {
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  // the rooms out of doors by night (from the second lap on): the town's own light, so that what is in the way is seen as early as by day
+  townK += ((!md && nightK > .3 && !AIR.k && CO.roomAt(dist + 3) ? nightK : 0) - townK) * Math.min(1, rdt * 2.2); if (townK > .01) { hemi.intensity += .95 * townK; hemi.color.lerp(tmpC2.set(0x9fb4e6), .6 * townK); scene.environmentIntensity *= 1 + .6 * townK; ENVB.v = scene.environmentIntensity; R.toneMappingExposure *= 1 + .12 * townK; }
   scene.userData.day = 1 - nightK;   // for the rooms below ground (js/rooms/deep.js)
   if (dimK > .004 || eyeK > .004) {
     const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity = lerp(hemi.intensity, m.abs ? m.hemi : hemi.intensity * (m.hemi ?? .3), dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
@@ -2397,6 +2403,7 @@ function updateLook(dt, rdt) {
     if (m.out !== undefined) { scene.fog.color.lerp(tmpC2.set(m.glare ?? 0xfff4de).multiplyScalar(lerp(.12, 1.1, day)), dimK); scene.fog.near = lerp(scene.fog.near, Math.max(3, m.out), dimK); scene.fog.far = lerp(scene.fog.far, Math.max(3, m.out) + (m.reach ?? 60), dimK); }
     else { scene.fog.color.lerp(tmpC2.set(m.fog ?? 0x14171a), dimK); scene.fog.near = lerp(scene.fog.near, m.near ?? 30, dimK); scene.fog.far = lerp(scene.fog.far, m.far ?? 170, dimK); }
   }
+  if (SHOW.dim < 1) { R.toneMappingExposure *= SHOW.dim; SHOW.lamp = 1 - SHOW.dim; SHOW.dim = Math.min(1, SHOW.dim + rdt * 2); } else SHOW.lamp = 0;   // the lamps flicker or go out for a moment (a room's surprise)
   if (AIR.k) R.toneMappingExposure *= 1 + .42 * smooth(clamp((AIR.h - 30) / 500, 0, 1));   // the whole town in the sun, not the street's shade
   // night lighting
   const lampOn = clamp((nightK - .05) * 2 + cl * .25 * (ds.el < 25 ? 1 : 0), 0, 1);
@@ -2433,7 +2440,7 @@ function updateLook(dt, rdt) {
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
   HERO.mats.innerMall.color.setScalar(lerp(lerp(.8, 1.1, lampOn), 1.5, indoorK));
-  headLight.intensity = (lampOn * 60 + rainAmt * 10) * (1 - wet * .55);
+  headLight.intensity = (lampOn * (60 + 45 * townK) + SHOW.lamp * 260 + rainAmt * 10) * (1 - wet * .55);
   for (const k in itemGlow) itemGlow[k].opacity = lerp(.8, .5, lampOn);
   bloom.strength = lerp(.07, .3, lampOn) + rainAmt * .06 + (boost > 0 ? .08 : 0);
   bloom.threshold = lerp(1.7, .95, lampOn);

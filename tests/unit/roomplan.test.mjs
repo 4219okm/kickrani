@@ -22,8 +22,8 @@ test('gaps are leapt from a ledge', () => { for (const r of ROOMS) for (const [a
 
 test('the hours of the lap: they only go on, the light changes in a jump only below ground, elsewhere the sun walks slowly', async () => {
   const { HOURS, hourAt } = await import('../../js/roomplan.js'); const dark = d => ROOMS.some(r => r.deep && d >= r.d0 + 8 && d <= r.d1 - 8); let was = hourAt(0);
-  assert.ok(Math.abs(hourAt(7788 - 1e-6)[0] - hourAt(0)[0] - 2) < 1e-3 && Math.abs(hourAt(7787.99)[1] - hourAt(0)[1]) < .5, 'the lap closes');
-  for (let d = 4; d < 7788; d += 4) { const h = hourAt(d); assert.ok(h[0] >= was[0] - 1e-9, d); if (!dark(d) && !dark(d - 4)) { assert.ok(h[0] - was[0] < .007, `${d} hour ${h[0] - was[0]}`); assert.ok(Math.abs(h[1] - was[1]) < .5, `${d} sun ${h[1] - was[1]}`); } was = h; }
+  const L3 = 3 * 7788; assert.ok(Math.abs(hourAt(L3 - 1e-6)[0] % 1 - hourAt(0)[0] % 1) < 1e-3 && Math.abs(hourAt(L3 - .01)[1] - hourAt(0)[1]) < .5, 'three laps on it is the first again');   // the second and the third have hours of their own
+  for (let d = 4; d < 6508; d += 4) { const h = hourAt(d); assert.ok(h[0] >= was[0] - 1e-9, d); if (!dark(d) && !dark(d - 4)) { assert.ok(h[0] - was[0] < .007, `${d} hour ${h[0] - was[0]}`); assert.ok(Math.abs(h[1] - was[1]) < .5, `${d} sun ${h[1] - was[1]}`); } was = h; }
   const t = d => hourAt(d)[0] % 1; assert.ok(t(2450) > .4 && t(2540) < .5, 'a clear afternoon on the hill'); assert.ok(t(2700) > .59 && t(2880) < .64, 'sunset over the roofs'); assert.ok(t(3000) > .65 && t(3300) < .69, 'the last pink light in the park'); assert.ok(t(3720) < .1, 'morning at the building site'); assert.ok(t(5500) > .5 && t(5600) < .58, 'the low sun on the glass bridge'); assert.ok(t(6300) > .75 && t(6300) < .93, 'night in the wood'); assert.ok(HOURS.length > 8);
 });
 
@@ -32,4 +32,13 @@ test('no car is sent to a room it could not turn off in front of: a room without
   assert.ok(noCars(690, false, R) && noCars(520, false, R) && !noCars(480, false, R) && !noCars(690, true, R), 'ours stay away from its near end');
   assert.ok(noCars(910, true, R) && !noCars(1110, true, R) && !noCars(910, false, R), 'and those that come toward the rider from its far end');
   assert.ok(!noCars(90, false, R) && !noCars(310, true, R), 'a room with a street before it keeps its cars'); assert.equal(ROOMS.find(r => r.id === 'sunken').street, 0);
+});
+test('the hours of a ride: they only go on, the light changes in a jump only below ground, elsewhere the sun walks slowly', async () => {
+  const { HOURS, hourAt } = await import('../../js/roomplan.js'), L = 7788, dark = d => { const m = ((d % L) + L) % L; return ROOMS.some(r => r.deep && m >= r.d0 + 8 && m <= r.d1 - 8); }; let was = hourAt(-1100);
+  for (let d = -1096; d < 4 * L; d += 4) { const h = hourAt(d), on = ((h[0] - was[0]) % 1 + 1) % 1; assert.ok(on < .5, `${d}: from ${was[0]} back to ${h[0]}`); if (!dark(d) && !dark(d - 4)) { assert.ok(on < .007, `${d} hour ${on}`); assert.ok(Math.abs(h[1] - was[1]) < .5, `${d} sun ${h[1] - was[1]}`); } was = h; }
+  assert.ok(Math.abs(hourAt(L - 1e-6)[0] % 1 - hourAt(L)[0] % 1) < 1e-3, 'on over the lap\'s end'); for (const d of [100, 2700, 5500]) assert.ok(Math.abs(hourAt(d)[0] % 1 - hourAt(d + 3 * L)[0] % 1) < 1e-9, 'the fourth lap is the first again');
+});
+test('the same places in another light on the second lap and on the third: dusk and night, then daybreak', async () => {
+  const { hourAt } = await import('../../js/roomplan.js'), L = 7788, t = (d, lap) => hourAt(d + (lap - 1) * L)[0] % 1, out = ROOMS.filter(r => !r.deep);
+  for (const r of out) { const m = (r.d0 + r.d1) / 2, a = t(m, 1), b = t(m, 2), c = t(m, 3); if (r.id !== 'grove') { assert.ok(b > .62 && b < .93, `${r.id} lap 2: ${b}`); assert.ok(Math.min(Math.abs(a - b), 1 - Math.abs(a - b)) > .1 || r.id === 'park', `${r.id} ${a} ${b}`); } else assert.ok(b > .93, 'the wood sees the first light'); assert.ok(c > .93 || c < .11, `${r.id} lap 3: ${c}`); }
 });
