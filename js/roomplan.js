@@ -13,7 +13,7 @@
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up. A fourth number: how long the slow motion over it is (.3, js/main.js)
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
-   out: [a, from, at, w] what its closed walls hide (wayOut, below)
+   out: [a, from, at, w, far] what its closed walls hide (wayOut, below)
    street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
@@ -25,7 +25,7 @@ export const ROOMS = [
     corners: [[45, 78, Q, 27.5], [121.2, 156.4, -Q, 27.5]], leaps: [[98.2, 110, 5.2]] },
 
   /* ---- the department store: up its escalator, along the first gallery, over the atrium, down between two escalators, out onto the terrace ---- */
-  { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '에스컬레이터 위로 · 아트리움을 뛰어넘어', vmax: 31, wall: 1, col: '#d6a04a',
+  { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '에스컬레이터 위로 · 아트리움을 뛰어넘어', vmax: 31, wall: 1, out: [16, 226, 296, 12.5, 92], col: '#d6a04a',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.8], [31, 0, 0, 3.6], [59, 0, 6, 3.4, 'l'], [66, 0, 6, 3.35], [100, 0, 6, 3.35], [107, 0, 6, 3.6], [108, 0, 4, 3.8, 'j'], [141, 0, 4, 3.8], [146.5, 0, 3.4, 3.7, 'l'], [158, 0, 3.4, 3.6], [204, 0, 3.4, 3.7], [227, 0, 0, 3.6], [265, 0, 0, 3.6], [296, 0, 0, 3.6], [304, 0, 0, 3.8], [353, 0, 0, 4]],
     corners: [[158, 191, Q, 27.5], [232, 265, -Q, 27.5]], leaps: [[108, 136, 5, .75]] },
 
@@ -145,6 +145,8 @@ export function hourAt(d, loop = 7788, out = []) {
   // below ground: from the lap before to this one, on through the night or the day, never back
   const was = (k + 2) % 3, a = (was ? pick(SETS[was], DOWN[0], 1) : pick(HOURS, DOWN[0], 1)) % 1; let b = (k ? SETS[k][0][1] : pick(HOURS, DOWN[1], 1)) % 1; if (b < a) b += 1; const t = (m - DOWN[0]) / (DOWN[1] - DOWN[0]); out[0] = a + (b - a) * t; return out;
 }
-// between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width]): what lies beyond is seen through
+// between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width, and how far beyond it rooms are still in sight]): what lies beyond is seen through
 // the way out alone, or not at all (shut). ahead: metres to it; null: anything may be seen (js/main.js unfold hides the rest: a phone need not draw a town behind a wall)
 export const wayOut = (r, u) => { const o = r && r.out; return !o || u < o[0] || u > o[2] - 12 ? null : { ahead: o[2] - u, w: o[3], shut: u < o[1] }; };
+// metres ahead beyond which no room is in sight from this one (1e9: all may be)
+export const roomsTill = (r, u) => r && r.out && r.out[4] ? r.out[2] + r.out[4] - u : 1e9;

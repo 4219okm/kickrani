@@ -57,7 +57,7 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
 import * as RM from './rooms.js'; import * as SQ from './squareplay.js';
-import { cornersOf, noCars, ROOMS, wayOut } from './roomplan.js';
+import { cornersOf, noCars, ROOMS, wayOut, roomsTill } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
 import * as NM from './names.js';
@@ -540,10 +540,11 @@ function roadDeco(z) {
   decoNext = rnd(200, 280);
 }
 // set pieces along the course (bridge, department store, park path, crossing), spawned as they come into range
-const PIECES = []; let MALL_G = null;   // the department store, built once (at load) and placed again each lap
+const PIECES = []; let MALL_G = null;   // the department store of the loop without rooms (js/rooms/mall.js stands there else): built for the first ride that has it, placed again each lap
+const hall = () => MALL_G || (MALL_G = CO.mallPiece(), MALL_G.g.userData.reuse = 1, warm(MALL_G.g), compileFor(MALL_G.g), MALL_G);
 {
   PIECES.push({ d: CO.SEGS.find(s => s.bridge).d0 - 2, make: CO.bridge });
-  PIECES.push({ d: CO.MALL.b0 - 24, make: () => MALL_G || (MALL_G = CO.mallPiece(), MALL_G.g.userData.reuse = 1, MALL_G) });
+  PIECES.push({ d: CO.MALL.b0 - 24, plain: 1, make: hall });
   STREAM.init({ mob: MOB, uneven: GFX.uneven, tex: { lawn: TL('grass_004_diff.jpg'), lawnN: TL('grass_004_nor.jpg'), pebble: TL('ganges_river_pebbles_diff.jpg'), rock: TL('mossy_rock_diff.jpg') } }); PIECES.push(...STREAM.pieces());   // 운중천 산책로
   PIECES.push({ d: 130, make: () => ({ g: CITY.station(), d0: 130 }) });   // a 판교역 exit on the west sidewalk
   const cr = CO.SEGS.find(s => s.cross), dc = cr.d0 + 34; PIECES.push({ d: dc, make: () => ({ g: CITY.crossing(), d0: dc, cols: XCOL }) });
@@ -559,7 +560,7 @@ function spawnPieces(back = 0) {
   for (let n = 0; n < 60; n++) {
     const p = PIECES[pieceK], abs = p.d + pieceLoop * LOOP;
     if (abs > dist - SP + 40) break;
-    if (p.room && !CO.roomsOn()) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } continue; }
+    if (CO.roomsOn() ? p.plain : p.room) { if (++pieceK >= PIECES.length) { pieceK = 0; pieceLoop++; } continue; }
     const o = p.make(); const g = o.g;
     if (abs + (g.userData.span || 0) + 30 >= dist - back) {
       if (!g.userData.baked) { const keep = new Set(g.userData.keep || []); bake(g, keep.size ? keep : null); g.userData.own = 1; if (g.userData.reuse) g.userData.baked = 1; }
@@ -1609,7 +1610,7 @@ function start(d0) {
   // a player's first one has a street of its own (js/firstride.js)
   if (tut.rides === 1 && !tut.served) tut.rides = 0;
   const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0; loneAt = -1e9;
-  if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
+  if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute(); if (!CO.roomsOn() && CO.COURSE === 'pangyo') hall();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
   Object.assign(RS, { m: 0, eco: 0, dry: 0, falls: 0, lap: 1, clean: 0, sips: 0 }); FC.reset(); BWARN.said = 0; GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
@@ -3186,14 +3187,16 @@ function beyond(u, z, way, o) {
 function unfold() {
   const on = !!bends() && CO.roomsOn() && !!CO.roomAt(dist, 60); if (on && Math.abs(dist - foldAt) < 3) return; foldAt = dist; _fw.length = 0; if (on) for (let s = -24; s < 300; s += 9) { const p = BEND.put(0, 0, -s); _fw.push(p.x, p.z); }
   const rm = on && CO.roomAt(dist), way = rm && wayOut(rm, RM.into(rm, dist)); if (way) { const x = CO.px(dist + way.ahead); for (const [o, a, z] of [[_we, P.x, -3], [_wl, x - way.w, -way.ahead], [_wr, x + way.w, -way.ahead]]) { const q = BEND.put(a, 0, z); o.x = q.x; o.y = q.z; } }
+  const till = rm ? roomsTill(rm, RM.into(rm, dist)) : 1e9;
   for (const o of scenery) { const z = o.position.z, u = o.userData;
+    if (u.room && z < -till) { o.visible = false; u.folded = 1; continue; }
     if (way && z < -way.ahead && !(u.room && (!u.span || CO.roomAt(dist - z) === rm)) && beyond(u, z, way, o)) { o.visible = false; u.folded = 1; continue; }
     if (u.room || !on || z > -100) { if (u.folded) { o.visible = true; u.folded = 0; } continue; }
     if (!u.foot) u.foot = footOf(o, z); const [a, b, c, d] = u.foot, n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1; let hit = 0;
     for (let i = 0; i <= n && !hit; i++) for (let j = 0; j <= m && !hit; j++) { const w = z + c + (d - c) * j / m, p = BEND.put(a + (b - a) * i / n, 0, w), x = p.x, y = p.z; for (let k = 0; k < _fw.length && k * 4.5 - 24 < -w - 90; k += 2) if ((_fw[k] - x) ** 2 + (_fw[k + 1] - y) ** 2 < 400) { hit = 1; break; } }
     if (hit) { o.visible = false; u.folded = 1; } else if (u.folded) { o.visible = true; u.folded = 0; } }
   // what is met on the way likewise
-  for (const o of dyn) { const g = o.g, z = g.position.z, x = g.position.x, off = way && z < -way.ahead - 4 && beyond({ foot: [x - 1.5, x + 1.5, -3, 3] }, z, way, g);
+  for (const o of dyn) { const g = o.g, z = g.position.z, x = g.position.x, off = z < -till || way && z < -way.ahead - 4 && beyond({ foot: [x - 1.5, x + 1.5, -3, 3] }, z, way, g);
     if (off) { if (g.visible) { g.visible = false; o.fold = 1; } } else if (o.fold) { g.visible = true; o.fold = 0; } }
 }
 function drawFrame(dt, rdt) {
@@ -3273,7 +3276,7 @@ Promise.all(loads).then(async () => {
   for (const f of each) { try { const g = f(), o = { g }; cast.add(g); thinDyn(o); for (const q of o.thin || []) if (q[3].t) cast.add(new THREE.Mesh(FARG, q[4])); } catch (e) { } }   // what they wear far off is made ready too
   for (const M of Object.values(CITY.PROPS)) if (M && M.mat) cast.add(new THREE.InstancedMesh(M.geo, M.mat, 1));   // the street furniture as it is drawn: many at a time
   { const g = thing('crates', 0); g.traverse(q => { if (q.material) q.material = fadeMat(q.material); }); cast.add(g); }   // what a fall is seen through
-  MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g, STREAM.warm());
+  cast.add(STREAM.warm());
   scene.add(cast);
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
   // kind comes into view (city.js), each a shader of its own; set up here, they are ready when the ride gets there
@@ -3284,7 +3287,7 @@ Promise.all(loads).then(async () => {
   dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
   { const was = AIR.k; for (const k of [was, 0]) { AIR.k = k; const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); } AIR.k = was; }   // the sky's own pictures too: no plain sky for the first moments
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
-  scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
+  scene.remove(cast); cast.remove(STREAM.warm());
   SCAT = new Scatter(THREE, scene); warm(SCAT.mesh); FLOCK = new Flock({ px: CO.px, py: CO.py, loop: LOOP }); FLOCK.mesh.receiveShadow = true; scene.add(FLOCK.mesh); warm(FLOCK.mesh); for (let i = 0, q; i < 12 && (q = RM.prepare()); i++) { compileFor(q.g || q); if (i % 4 === 3) await shown1(); }   // the first rooms; the others are made while the title is up (roomsMade)
   if (!/[?&]noair\b/.test(location.search)) airOpen(); warm(scene); jobs.push(compileFor(scene));
   await built(.6, .95); await Promise.race([Promise.all(jobs), wait(2000)]).catch(() => { });
