@@ -1006,7 +1006,7 @@ function hallRows(dz) {
 }
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
 let roomSeed = 1;
-function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { if (first && d < FR.QUIET && k === 'own' && o && o.show) continue; /* a first ride has enough that is new: a room's surprise from the next one on */ const n = dyn.length; roomThing(d, k, off, o || {}); if (o && typeof o.told === 'string' && dyn.length > n) dyn[dyn.length - 1].wtxt = o.told; } }
+function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { if (first && d < FR.QUIET && k === 'own' && o && o.show) continue; /* a first ride has enough that is new: a room's surprise from the next one on */ const n = dyn.length; roomThing(d, k, off, o || {}); if (o && o.told && dyn.length > n) { const q = dyn[dyn.length - 1]; if (typeof o.told === 'string') q.wtxt = o.told; else if (o.by) q.wtxt = ''; /* one of a bunch: the first one's word is enough */ } } }
 const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c) => pop(t, c, 1.1), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
@@ -1016,7 +1016,7 @@ function roomThing(d, k, off, o) {
   // who moves on the way sets out so as to be met where their row lies (js/roomsight.js), where they are seen in time
   const from = v => { const D = v ? SEE.startAt(d, v, d - dist, SEE.pace(CO.roomAt(d))) : d; return [CO.px(D) + off, CO.py(D) + (o.y || 0), dist - D]; };
   if (k === 'walk') { if (!AS.rig) return; const f = o.to || 1, jog = o.jog, g = ACT.person(jog ? 'jog' : o.who || 'any', o.stand ? 'idle' : jog ? 'run' : 'walk'), face = o.face ?? (f > 0 ? 0 : Math.PI), v = o.stand ? 0 : -f * (jog ? 3 : 1.25); g.position.set(...from(v)); g.rotation.y = face; addDyn({ room: 1, g, t: 'pwalk', why: jog ? 'jogger' : 'pwalk', v, meet: v && d, x: g.position.x, off, face, path: 1 }); return; }
-  if (k === 'pbike') { const g = ACT.deliveryBike(), v = -(o.v || 5); g.rotation.y = Math.PI; g.position.set(...from(v)); addDyn({ room: 1, g, t: 'bike', why: 'pbike', v, meet: d, x: g.position.x, off, face: Math.PI, path: 1, warned: 0, wtxt: '골목 배달 오토바이!' }); return; }
+  if (k === 'pbike') { const g = ACT.deliveryBike(), v = -(o.v || 5); g.rotation.y = Math.PI; g.position.set(...from(v)); addDyn({ room: 1, g, t: 'bike', why: 'pbike', v, meet: d, x: g.position.x, off, face: Math.PI, path: 1, warned: 0, wtxt: '배달 오토바이!' }); return; }
   if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(...from(-1)); addDyn({ room: 1, g, t: 'robot', v: -1, meet: d, x: g.position.x, off, face: 0, path: 1 }); } return; }
   if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'cone', v: 0, x }); return; }
   if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
@@ -2204,7 +2204,7 @@ function stepIn(dt) {
       if (!o.warned && !o.hid && warnDue(-g.position.z, speed - o.v)) { o.warned = 1; A.SFX.warn(); A.SFX.horn(.4); warn(o.wtxt || '배달 오토바이 역주행!', Math.abs(g.position.x - P.x) < .8 ? 0 : Math.sign(g.position.x - P.x)); }
       if (g.userData.poseRider && !(o.box && o.box.rotation.y)) g.userData.poseRider();
     }
-    else if (o.wtxt && !o.warned && !o.dead && warnDue(-g.position.z, speed - o.v)) { o.warned = 1; A.SFX.warn(); warn(o.wtxt, Math.abs(g.position.x - P.x) < .8 ? 0 : Math.sign(g.position.x - P.x)); }   // what a room says of a thing no eye finds in time (rows' told)
+    else if (o.wtxt && !o.warned && !o.dead && warnDue(-g.position.z, speed - o.v)) { o.warned = 1; A.SFX.warn(); const wx = o.wx ?? g.position.x; warn(o.wtxt, Math.abs(wx - P.x) < .8 ? 0 : Math.sign(wx - P.x)); }   // what a room says of a thing no eye finds in time (rows' told)
     if (o.t === 'gorani') {
       const legs = g.userData.legs; if (o.by !== undefined) g.position.y = o.by = deerFoot(g.position.x, g.position.z, o.by);
       if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25) && !shutAt(g.position.z)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warn('고라니 출몰!', -o.dir); }

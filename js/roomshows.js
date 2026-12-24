@@ -9,8 +9,10 @@ const over = (lead, from, to) => from + (to - from) * smooth(clamp((1.55 - lead)
 const MAKE = {
   // a hand cart that has got away from somebody
   cart(c, o) { const g = c.thing('trolley', 1), s = o.side, x1 = c.x, x0 = c.mid + s * (o.hw - .2); g.rotation.y = Math.PI / 2; let was = x0; return { g, t: 'trolley', x: x0, mv(q, ahead) { const l = c.lead(ahead), x = over(l, x0, x1); g.position.x = q.x = x; g.rotation.y = Math.PI / 2 + Math.sin(x * 2.2) * .22; g.position.y = c.y + Math.abs(Math.sin(x * 9)) * .02 * (x !== was ? 1 : 0); was = x; } }; },
-  // out of a shop's front, across the lane, and it stops at the other side
-  scooter(c, o) { const g = c.ACT.deliveryBike(), s = -o.side, x1 = c.x, x0 = c.mid + s * (o.hw - .1); return { g, t: 'bike', why: 'pbike', wtxt: o.told, x: x0, mv(q, ahead) { const l = c.lead(ahead), k = clamp((1.55 - l) / .8, 0, 1), x = over(l, x0, x1); g.position.x = q.x = x; g.rotation.y = (s > 0 ? 1 : -1) * (k <= 0 ? 1.1 : 1.45 - 1.15 * smooth(clamp((k - .55) / .45, 0, 1))); g.rotation.z = s * .16 * Math.sin(k * Math.PI); } }; },
+  // out of a shop's front, across the lane, and it stops at the other side: that is where the arrow points (wx), or who dodged it would ride into it
+  scooter(c, o) { const g = c.ACT.deliveryBike(), s = -o.side, x1 = c.x, x0 = c.mid + s * (o.hw - .1); return { g, t: 'bike', why: 'pbike', wtxt: o.told, wx: x1, x: x0, mv(q, ahead) { const l = c.lead(ahead), k = clamp((1.55 - l) / .8, 0, 1), x = over(l, x0, x1); g.position.x = q.x = x; g.rotation.y = (s > 0 ? 1 : -1) * (k <= 0 ? 1.1 : 1.45 - 1.15 * smooth(clamp((k - .55) / .45, 0, 1))); g.rotation.z = s * .16 * Math.sin(k * Math.PI); } }; },
+  // one of a bunch on shared bikes, coming the other way
+  bicycle(c) { const g = c.ACT.cyclist('any', c.CITY.PROPS && c.CITY.PROPS.pubbike); g.rotation.y = Math.PI; g.userData.pedal?.(.1); return { g, t: 'cyclist', why: 'cyclist', v: -3.4, off: c.x - c.mid, face: Math.PI, path: 1, mv(q, ahead, dt) { if (ahead > -3 && ahead < 45) g.userData.pedal?.(dt); } }; },
   // out of the yard with its load up, across the way, and there it stands and beeps
   forklift(c, o) { const g = new THREE.Group(), m = c.thing('forklift', 1), s = o.side, x1 = c.x, x0 = c.mid + s * (o.hw + 2.4); m.position.z = -.42; g.add(m); g.rotation.y = -s * Math.PI / 2; let w = 0, t = 0;
     // the blue spot such trucks throw on the floor before them is there first (gone once it stands), and the lamp on the roof blinks
