@@ -17,6 +17,9 @@ test('what is done in a run stands where one can stand, inside it, far enough ap
     for (const [d, x] of m.cups ? m.cups.at : []) { const r = ROOMS.find(q => d >= q.d0 && d < q.d1); if (r) assert.ok(Math.abs(x) <= lineAt(r, d - r.d0)[2] - .7, `${m.id} ${d}`); }
     assert.ok(m.name.ko && m.name.en); const t = m.medals; assert.ok(t.dev < t.gold && t.gold < t.silver && t.silver < t.bronze, m.id); assert.ok((m.d1 - m.d0) / t.bronze > 14 && (m.d1 - m.d0) / t.dev < 52, m.id + ' pace'); }
 });
+test('what comes first in a run is seen in time: its ring and cups are set out at its start line, more than two seconds before the rider is there', () => {
+  for (const m of all) { const d = Math.min(...m.handoffs, ...(m.cups ? m.cups.at.map(c => c[0]) : [])); assert.ok(d - m.d0 >= 92, `${m.id} ${d - m.d0}`); }
+});
 test('riding on, each run of the lap comes in its turn, another one of its place on the next lap and on the next ride', () => {
   let d = -830, got = []; for (;;) { const p = next(d, LOOP, 1); if (p.lap > 1) break; assert.ok(p.at >= d); assert.equal(p.d0, p.def.d0 + p.lap * LOOP); got.push(p.def.id); d = p.d1 + 120; }
   assert.ok(got.length >= SLOTS.length * 2 - 2, got.join()); assert.equal(new Set(got).size, got.length); assert.notEqual(next(-830, LOOP, 1).def.id, next(-830, LOOP, 2).def.id); assert.equal(runs(1, 0).length, SLOTS.length);
