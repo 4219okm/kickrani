@@ -5,9 +5,9 @@
 import { makeRng } from './rng.js';
 import { judge } from './mission.js';
 export const PAY = {
-  PERFECT: { n: 2, pts: 300, batt: 14, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 3, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 2, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
+  PERFECT: { n: 2, pts: 300, batt: 13, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 3, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 2, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
-export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 11;   // PICK: what a battery on the road gives (%)
+export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 10;   // PICK: what a battery on the road gives (%)
 export const EASY = 7, EASY_RIDES = 3;
 // what a fall costs. One of the player's first rides (EASY_RIDES): each one is cheap. Later on FALL; but the falls of any STUMBLE.s seconds together cost STUMBLE.most, and STUMBLE.least each beyond that: a
 // stumble that ends in another is paid for once, and nobody goes from half a battery to nothing in a few seconds without having seen it come
@@ -19,13 +19,13 @@ export class Falls {
   add(t, first) { const c = this.next(t, first); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
 }
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
-export const drain = ridden => (.052 + .0024 * Math.max(0, ridden) / 1000);
+export const drain = ridden => (.054 + .0028 * Math.max(0, ridden) / 1000);
 // a rider in the flow (0..1) gets further on it: skill buys riding time
 export const THRIFT = .7, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
 // ... and the flow it goes by comes soon and leaves slowly: a fall takes the chain at once, but not the battery with it (that went from half full to nothing in 12 s)
 export const settle = (was, flow, dt) => was + (flow - was) * (1 - Math.exp(-dt / (flow > was ? 2 : 14)));
 // each further PERFECT in a row brings more battery: so much a time, at the most so much
-export const ROW = { add: 3, max: 12 };
+export const ROW = { add: 3, max: 9 };
 // the battery level below which the next pick-up is a battery: enough to get to it (a pick-up comes up 340 m ahead)
 export const low = ridden => Math.min(55, 14 + 400 * drain(ridden));
 // the three places of a ring across a way of half width hw, from its middle
