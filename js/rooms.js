@@ -31,9 +31,10 @@ import * as sky from './rooms/sky.js';
 import * as sunken from './rooms/sunken.js';
 import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
+import * as dock from './rooms/dock.js';
 import { THINGS } from './rooms/things.js';
 
-const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro };
+const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro, dock };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
 export const EN = Object.assign({}, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
@@ -127,8 +128,10 @@ export const shut = (o, d) => !o.userData.room && !!CO.roomAt(d, 2.5);
 export const near = (d0, d1) => { for (let d = d0; ; d = Math.min(d1, d + 6)) { if (CO.roomAt(d)) return true; if (d >= d1) return false; } };
 // is it below the street there, or about to be: then no town is drawn (its ground would lie over the way down)
 export const deep = d => { if (!CO.roomsOn()) return false; for (const r of ROOMS) if (r.deep) { const w = CO.wrap(d); if (w > r.d0 + r.deep[0] - (r.deep[2] ?? 90) && w < r.d0 + r.deep[1]) return true; } return false; };
+// a room that begins on the pavement (enter): our cars, turning off before it, would cross the riders' way, so that none go there from the pond's street on
+export const foot = d => { if (!CO.roomsOn()) return false; const w = CO.wrap(d); return ROOMS.some(r => r.enter && w > r.d0 - 170 && w < r.d1); };
 // where cars leave the road: the street across a room's near end (ours), and at its far end (those that come toward the rider)
-export const ends = oncoming => { if (!CO.roomsOn()) return []; const o = []; for (const r of ROOMS) if (oncoming ? !ROOMS.some(q => q.d0 === r.d1) && r.street !== 0 : !ROOMS.some(q => q.d1 === r.d0) && r.street !== 0) o.push(oncoming ? r.d1 - 6 : r.d0 + 6); return o; };
+export const ends = oncoming => { if (!CO.roomsOn()) return []; const o = [], by = (a, b) => (a - b) % CO.LOOP === 0; for (const r of ROOMS) if (r.street !== 0 && (oncoming ? !ROOMS.some(q => by(q.d0, r.d1)) : !ROOMS.some(q => by(q.d1, r.d0)))) o.push(oncoming ? r.d1 - 6 : r.d0 + 6); return o; };
 
 /* ---------- light and ceilings ---------- */
 export function moodAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].mood; return m ? m(into(r, d)) : null; }

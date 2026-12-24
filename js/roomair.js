@@ -17,7 +17,8 @@ export const AIR = {
   sky: { echo: 0, shut: 0, hum: ['gust', .08], cam: [.55, .55, 5], now: ['bird', 3] },
   sunken: { echo: .35, shut: 0, hum: ['water', .09], cam: [.45, .4, 0], now: ['dish', 2, 'step', 1.4] },
   grove: { echo: 0, shut: 0, hum: ['leaves', .05], cam: [-.5, -.42, 4], now: ['bird', .9, 'peck', 4] },
-  metro: { echo: .7, shut: .7, hum: ['crowd', .07], cam: [-.45, -.32, 3], now: ['chime', 5, 'gate', 1.6] }
+  metro: { echo: .7, shut: .7, hum: ['crowd', .07], cam: [-.45, -.32, 3], now: ['chime', 5, 'gate', 1.6] },
+  dock: { echo: .62, shut: .75, hum: ['engine', .045], cam: [-.55, -.3, 4], now: ['beep', 1.5, 'clank', 2.6] }
 };
 // the air at a place: r: the room (or nothing), out 0..1: how much of its roof is behind (1: the open sky above)
 export function at(r, out = 0) { const a = r && AIR[r.id]; if (!a) return OPEN; if (!(a.shut > 0)) return a; const k = Math.max(0, Math.min(1, out)); return { ...a, shut: a.shut * (1 - k), echo: a.echo * (1 - k) + .12 * k }; }

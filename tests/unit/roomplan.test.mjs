@@ -3,8 +3,8 @@ import { ROOMS, lineAt, cutIn, cornersOf } from '../../js/roomplan.js';
 const LOOP = 7788, S = s => 6958 + s, src = readFileSync(new URL('../../js/course.js', import.meta.url), 'utf8');
 const main = readFileSync(new URL('../../js/main.js', import.meta.url), 'utf8'), TURNS = new Function('CO', 'return ' + main.match(/const TURNS = (\[\[[\s\S]*?\]\]);/)[1])({ S });
 test('rooms lie in order, none over another, and each starts and ends on the street or on its neighbour', () => {
-  ROOMS.forEach((r, i) => { const L = r.d1 - r.d0, a = lineAt(r, 0), b = lineAt(r, L - 1e-6), p = ROOMS[i - 1], q = ROOMS[i + 1]; assert.ok(L >= 150 && L <= 480, r.id); if (p) assert.ok(r.d0 >= p.d1, r.id); assert.ok(Math.abs(a[0]) < .01 && Math.abs(b[0]) < .01, r.id + ' middle');
-    if (!p || p.d1 !== r.d0) assert.ok(Math.abs(a[1]) < .01, r.id + ' starts at street height'); else { const e = lineAt(p, p.d1 - p.d0 - 1e-6); assert.ok(Math.abs(e[1] - a[1]) < .02, `${p.id} -> ${r.id}: ${e[1]} ${a[1]}`); }
+  ROOMS.forEach((r, i) => { const L = r.d1 - r.d0, a = lineAt(r, 0), b = lineAt(r, L - 1e-6), p = ROOMS[i - 1], q = ROOMS[i + 1]; assert.ok(L >= 150 && L <= 480, r.id); if (p) assert.ok(r.d0 >= p.d1, r.id); const [x0, h0] = r.enter || [0, 0]; assert.ok(Math.abs(a[0] - x0) < .01 && Math.abs(b[0]) < .01, r.id + ' middle');
+    if (!p || p.d1 !== r.d0) assert.ok(Math.abs(a[1] - h0) < .01, r.id + ' starts at street height'); else { const e = lineAt(p, p.d1 - p.d0 - 1e-6); assert.ok(Math.abs(e[1] - a[1]) < .02, `${p.id} -> ${r.id}: ${e[1]} ${a[1]}`); }
     if (!q || q.d0 !== r.d1) assert.ok(Math.abs(b[1]) < .02, r.id + ' ends at street height'); });
 });
 test('the way through a room is wide enough to ride and never steeper than a rider can take, but for its ledges', () => {
