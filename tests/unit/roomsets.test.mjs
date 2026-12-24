@@ -29,3 +29,10 @@ test('the golden cups of the timed runs stand where the way is free, whatever se
     for (let s = 0; s < 30; s++) { const list = draw(r, s, s % 3), X = T.clearAt(r, u, x, list, DIM); n++; if (Math.abs(X - x) > .1) moved++; assert.ok(Math.abs(X) < lineAt(r, u)[2] - .3); for (const q of list) if (hard(q) && Math.abs(q[0] - u) < 5 && (DIM[q[1]] || [0, 0, 2])[2] > .95) assert.ok(Math.abs(q[2] - X) > (DIM[q[1]] || [.5])[0] + .35, `${r.id} ${u.toFixed(0)}: ${q[1]} at ${q[2].toFixed(1)}, the cup at ${X.toFixed(1)}`); } }
   assert.ok(n > 300 && moved > n * .02 && moved < n * .7, `${moved} of ${n}`);
 });
+test('people in the rider\'s line are few: about one every 250 m, a thing of the room stands where the others would have, and a way through stays', () => {
+  const inline = q => q[1] === 'walk' && !(q[3] && q[3].stand); let m = 0, n = 0, was = 0, things = 0, before = 0;
+  for (const r of ROOMS) for (const set of [0, 1, 2]) for (let s = 0; s < N; s++) { if (set && !T.PLACES[r.id]) continue; const l = T.vary(r, MOD[r.id].rows(rng(s * 31 + r.d0), 1 + s % 3), set, { kinds: kinds(r), dims: DIM, ceil, rnd: rng(s * 7 + 1) }), f = T.fewer(r, l, { kinds: kinds(r), dims: DIM, ceil, rnd: rng(s * 13 + 5) });
+    const k = f.filter(inline).length; m += r.d1 - r.d0; n += k; was += l.filter(inline).length; before += l.filter(hard).length; things += f.filter(hard).length; assert.ok(k <= Math.ceil((r.d1 - r.d0) / 250), `${r.id}: ${k}`);
+    for (const q of f) if (!l.includes(q)) { const row = f.filter(p => hard(p) && Math.abs(p[0] - q[0]) < 4.5), w = T.through(r, q[0], row, DIM); assert.ok(w[1] - w[0] > 1.3, `${r.id} at ${q[0]}: ${(w[1] - w[0]).toFixed(2)}`); assert.ok(RS.inTime(r, q, DIM, ceil)); } }
+  assert.ok(m / n > 230, `one every ${(m / n).toFixed(0)} m, it was ${(m / was).toFixed(0)}`); assert.ok(things > before * .85, `${things} things of ${before}`);
+});

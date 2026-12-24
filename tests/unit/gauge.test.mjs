@@ -19,3 +19,6 @@ test('low, and one fall from the end: each is said once, also when a fall took t
   const W = new Warn(), say = (b, next = 16) => W.step(b, next); assert.equal(say(100), 0); assert.equal(say(LOW - 1), 1); assert.equal(say(18), 0); assert.equal(say(15), 2); assert.equal(say(9), 0);
   assert.equal(say(45), 0); assert.equal(say(12), 2, 'straight from 45'); assert.equal(say(12, 8), 0, 'the next one is cheaper right after a fall'); assert.equal(say(12), 2, 'and dear again');
 });
+test('on a first ride it says how far the battery really lasts, though the drain changes on the way', () => {
+  const m0 = 0, last = b => { let m = 0; while (b > 0) { b -= drain(m0 + m, 1); m++; } return m; }; for (const b of [100, 60, 15]) assert.ok(Math.abs(range(b, 0, 1) - last(b)) <= 40, `${range(b, 0, 1)} ${last(b)}`); assert.equal(range(50, 9000, 1), range(50, 9000));
+});

@@ -13,6 +13,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const XP = 10.0;                          // where the scooter is parked on the right walk, by the shopfronts (their faces at 11.8)
 const FACE = 11.8;
+const PACE = 1.5;                         // the scene runs this much faster than it was written: seen once, it is over in seven seconds
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 
 // a takeaway cup small enough to hold: plain white, a kraft sleeve, a dark lid
@@ -95,7 +96,7 @@ export function createCoffeeRun(ctx) {
       if (d > CP.ON[1] - 15) { begin('quick', null); return true; }   // no cafe came up clear: the coffee all the same
       return false;
     }
-    st.t += dt;
+    if (st.mode === 'cine') dt *= PACE; st.t += dt;
     if (st.mode === 'quick') {
       if (st.t >= CP.QUICK_JUMP) finish();
       if (st.t >= CP.QUICK) end();
@@ -211,8 +212,8 @@ export function createCoffeeRun(ctx) {
     if (st.mode === 'cine') {
       const a = clamp(Math.min((t - .2) / .4, (2.6 - t) / .5), 0, 1);
       if (a > 0) { hx.globalAlpha = a; hx.fillStyle = '#ffd9a0'; hx.textAlign = 'center'; hx.font = `400 ${Math.round(clamp(H * .045, 18, 34))}px "Black Han Sans",sans-serif`; hx.fillText(L('커피 심부름'), W / 2, h * .5 + H * .016); hx.globalAlpha = 1; }
-      hx.globalAlpha = .7; hx.fillStyle = '#fff'; hx.textAlign = 'right'; hx.font = '700 12px "Noto Sans KR",sans-serif';
-      hx.fillText(L(MOB ? '탭하여 건너뛰기' : '아무 키나 눌러 건너뛰기'), W - 18, H - h / 2 + 4); hx.globalAlpha = 1;
+      hx.globalAlpha = .95; hx.fillStyle = '#fff'; hx.textAlign = 'right'; hx.font = '900 16px "Noto Sans KR",sans-serif';
+      hx.fillText(L(MOB ? '탭하여 건너뛰기' : '아무 키나 눌러 건너뛰기'), W - 18, H - h / 2 + 6); hx.globalAlpha = 1;
     }
     return true;
   }

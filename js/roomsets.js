@@ -56,6 +56,17 @@ export function vary(r, list, set, { kinds, places = PLACES[r.id], dims, ceil, r
   if (!out.length) return list; const rows = out.filter(q => !FREE.has(q[1])).map(q => q[0]);
   return [...keep.filter(q => !(q[1] === 'cups' && !(q[3] && (q[3].hop || q[3].show || q[3].y !== undefined)) && rows.some(u => Math.abs(u - q[0]) < 4 + long(q)))), ...out].sort((p, q) => p[0] - q[0]);
 }
+// people on foot in the rider's line: about one every PEOPLE metres, whichever set it is. Where the others would have walked something of the room stands (they were behind a quarter of all falls,
+// and nobody likes to run into somebody); who stands aside or works there stays
+export const PEOPLE = 250;
+export function fewer(r, list, { kinds, dims, ceil, rnd }) {
+  const L = list.filter(q => q[1] === 'walk' && !(q[3] && q[3].stand)), keep = Math.floor((r.d1 - r.d0) / PEOPLE + rnd()); if (L.length <= keep) return list; for (let i = 0; i < keep; i++) L.splice(Math.floor(rnd() * L.length), 1);
+  const small = kinds.filter(([k]) => dims[k] && k !== 'walk' && k !== 'robot' && dims[k][0] <= .7), out = list.slice(), hard = q => !FREE.has(q[1]) && q[1] !== 'own';
+  for (const w of L) { const i = out.indexOf(w); let q = null; for (let t = 0; t < 10 && !q && small.length; t++) { const [k, o] = small[Math.floor(rnd() * small.length)], hw = hwAt(r, w[0]) - dims[k][0], p = [w[0], k, Math.max(-hw, Math.min(hw, w[2])), o], row = out.filter(e => e !== w && hard(e) && Math.abs(e[0] - w[0]) < 5);
+      const g = through(r, w[0], [...row, p], dims); if (g[1] - g[0] >= OPEN && inTime(r, p, dims, ceil) && !row.some(e => Math.abs(e[0] - w[0]) < 1.4 && Math.abs(e[2] - p[2]) < (dims[e[1]] || [.5])[0] + dims[k][0])) q = p; }
+    q ? out[i] = q : out.splice(i, 1); }
+  return out;
+}
 // where something to be picked up stands, meant for x to the right of the way's middle at u: there, or as near to it as the row leaves the way free. list: the rows as they are laid
 export function clearAt(r, u, x, list, dims) {
   const near = list.filter(q => !FREE.has(q[1]) && q[1] !== 'berry' && Math.abs(q[0] - u) < 7), hw = hwAt(r, u) - .6, x0 = Math.max(-hw, Math.min(hw, x)); let best = x0, room = -9;
