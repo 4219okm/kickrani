@@ -4,7 +4,8 @@
 
    A room's module: export const pieces = [[u0, u1, build(P)], ...] (metres from the room's start), optionally
      rows(rnd, lap) -> [[u, kind, off, opts], ...]   what stands or moves in the way (see roomThing in js/main.js); a row that would come into sight too late (js/roomsight.js: less than
-                                                     1.2 s at the pace ridden there, behind a corner, over a crest) is put further on or left out. opts.told: it announces itself
+                                                     1.2 s at the pace ridden there, behind a corner, over a crest) is put further on or left out. opts.told: it announces itself; opts.show: 1 it is the room's surprise, there on every second visit only
+     places: [[u0, u1], ...]      where a row may stand anywhere across the way: then the second and third lap have rows of their own there (js/roomsets.js, which has them for most rooms)
      mood(u) -> { k, expo, fog, near, far, env, hemi, sun, lamp } or null: how closed in it is there and how it is lit
      roof(u) -> the ceiling's height above the ground, or undefined
      rails: [{ u, len, x, h, name, kind }]         edges to slide along (already drawn by the room): x from the way's middle, h over it; rise: 1 it is ridden onto from the front
@@ -15,7 +16,7 @@
 import * as THREE from 'three';
 import * as CO from './course.js';
 import { ROOMS, lineAt } from './roomplan.js';
-import { lay } from './roomsight.js'; import { tight } from './tightline.js';
+import { lay } from './roomsight.js'; import { setOf, vary, harvest, clearAt } from './roomsets.js'; import { SHOWS, stage, sweep, isOn, EN as SAYS } from './surprise.js'; import { make as show } from './roomshows.js'; import { tight } from './tightline.js';
 import { KIT } from './promenade.js';
 import * as BEND from './bend.js';
 import * as TX from './tex.js';
@@ -33,12 +34,14 @@ import * as sky from './rooms/sky.js';
 import * as sunken from './rooms/sunken.js';
 import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
-import { THINGS } from './rooms/things.js';
+import * as dock from './rooms/dock.js';
+import * as link from './rooms/link.js';
+import { THINGS } from './rooms/things.js'; import { init as fleet } from './rooms/fleet.js';
 
-const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro };
+const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro, dock, link };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
-export const EN = Object.assign({}, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
+export const EN = Object.assign({}, SAYS, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
 let MOB = false, SETS = null;
 const ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
 export const at = d => CO.roomAt(d);
@@ -52,7 +55,7 @@ export class Plot {
     this.room = room; this.a = a; this.b = b; this.dc = Math.round((a + b) / 2); this.mob = MOB; this.r = TX.rng(4000 + room.d0 + i * 71);
     this.K = new KIT.Kit(KIT.GT); this.H = new KIT.Kit(KIT.WT); this.D = new KIT.Kit(KIT.WT); this.GL = new KIT.Kit(KIT.WT); this.L = new KIT.Leaves(); this.K.shift = this.dc % 48;
     this.solid = []; this.mine = []; this.ticks = []; this.extra = []; this.add = []; this.n = 0;
-    this.max = (room.corners || []).some(([p, q]) => q > a - 6 && p < b + 6) ? 2.6 : 9;   // how long a piece may be along the way before it gets a joint: short in a corner
+    this.max = (room.corners || []).some(([p, q]) => q > a - 6 && p < b + 6) ? 2.6 : (room.swing || []).some(([p, q]) => q > a - 6 && p < b + 6) ? 4 : 9;   // how long a piece may be along the way before it gets a joint: short in a corner
   }
   z(u) { return this.dc - u; }
   line(u) { return lineAt(this.room, u); }
@@ -113,7 +116,7 @@ export class Plot {
 
 /* ---------- the pieces, for main.js PIECES: made one at a time before they are needed, shown again each lap ---------- */
 export function init({ mob }) {
-  MOB = mob; SETS = [];
+  MOB = mob; SETS = []; fleet(mob);
   for (const r of ROOMS) (MAKERS[r.id].pieces || []).forEach(([a, b, make], i) => { const s = { r, a, b, make, i, o: null }; SETS.push(s); });
   return SETS.map(s => ({ d: s.r.d0 + s.a, room: 1, make: () => made(s) }));
 }
@@ -129,8 +132,10 @@ export const shut = (o, d) => !o.userData.room && !!CO.roomAt(d, 2.5);
 export const near = (d0, d1) => { for (let d = d0; ; d = Math.min(d1, d + 6)) { if (CO.roomAt(d)) return true; if (d >= d1) return false; } };
 // is it below the street there, or about to be: then no town is drawn (its ground would lie over the way down)
 export const deep = d => { if (!CO.roomsOn()) return false; for (const r of ROOMS) if (r.deep) { const w = CO.wrap(d); if (w > r.d0 + r.deep[0] - (r.deep[2] ?? 90) && w < r.d0 + r.deep[1]) return true; } return false; };
+// a room that begins on the pavement (enter): our cars, turning off before it, would cross the riders' way, so that none go there from the pond's street on
+export const foot = d => { if (!CO.roomsOn()) return false; const w = CO.wrap(d); return ROOMS.some(r => r.enter && w > r.d0 - 170 && w < r.d1); };
 // where cars leave the road: the street across a room's near end (ours), and at its far end (those that come toward the rider)
-export const ends = oncoming => { if (!CO.roomsOn()) return []; const o = []; for (const r of ROOMS) if (oncoming ? !ROOMS.some(q => q.d0 === r.d1) && r.street !== 0 : !ROOMS.some(q => q.d1 === r.d0) && r.street !== 0) o.push(oncoming ? r.d1 - 6 : r.d0 + 6); return o; };
+export const ends = oncoming => { if (!CO.roomsOn()) return []; const o = [], by = (a, b) => (a - b) % CO.LOOP === 0; for (const r of ROOMS) if (r.street !== 0 && (oncoming ? !ROOMS.some(q => by(q.d0, r.d1)) : !ROOMS.some(q => by(q.d1, r.d0)))) o.push(oncoming ? r.d1 - 6 : r.d0 + 6); return o; };
 
 /* ---------- light and ceilings ---------- */
 export function moodAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].mood; return m ? m(into(r, d)) : null; }
@@ -141,15 +146,18 @@ export function roofAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].roof; 
 const LAID = new Map(), ceil = d => { const h = roofAt(d); return h === undefined ? undefined : CO.py(d) + h; };
 // how big each kind is (js/main.js DIM, for what is not in js/rooms/things.js)
 export const SIZE = { cone: [.25, .25, .8], walk: [.3, .3, 1.8], pbike: [.4, 1, 1.7], robot: [.3, .38, .9], car: [.95, 2.4, 1.5], own: [.8, .8, 1.3], ...Object.fromEntries(Object.entries(THINGS).map(([k, t]) => [k, t.dim])) };
+const KINDS = new Map(), kindsOf = r => { if (!KINDS.has(r.id)) KINDS.set(r.id, harvest(Array.from({ length: 12 }, (_, s) => MAKERS[r.id].rows(TX.rng(s * 97 + 5), s % 3)))); return KINDS.get(r.id); };
 export function rows(a, b, seed) {
   const out = []; if (!CO.roomsOn()) return out; const lap = CO.LOOP;
   for (let k = Math.floor(a / lap); k <= Math.floor(b / lap); k++) for (const r of ROOMS) {
     const d0 = r.d0 + k * lap; if (d0 > b || r.d1 + k * lap < a || !MAKERS[r.id].rows) continue;
-    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const l = lay(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
+    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const i = ROOMS.indexOf(r), dice = TX.rng(seed * 71 + k * 389 + r.d0), on = isOn(i, seed, k), own = stage(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), on, dice() < .5 ? 1 : -1).map(q => q[1] === 'own' && q[3].show && !q[3].make ? [q[0], q[1], q[2], { ...q[3], make: c => show(c, q[3]) }] : q), all = vary(r, own, setOf(i, seed, k), { kinds: kindsOf(r), places: MAKERS[r.id].places, dims: SIZE, ceil, rnd: dice, clear: on && SHOWS[r.id]?.clear }), l = lay(r, on ? sweep(r.id, all) : all, SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
     for (const [u, ...x] of LAID.get(key)) { const d = d0 + u; if (d > a && d <= b) out.push([d, ...x]); }
   }
   return out;
 }
+// where a golden cup of a timed run goes at d, meant for x: beside what stands there on this lap
+export function clearX(d, x, seed) { const r = CO.roomsOn() && CO.roomAt(d); if (!r) return x; const u = into(r, d); return clearAt(r, u, x, rows(d - 9, d + 9, seed).map(([D, ...q]) => [u + D - d, ...q]), SIZE); }
 // the edges to slide along near a distance, as js/lines.js has them
 let RAILS = null;
 export function rails(dist) {

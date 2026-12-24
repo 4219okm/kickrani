@@ -4,6 +4,7 @@
 import { KIT } from '../promenade.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 import { rng } from '../tex.js';
+import * as FL from './fleet.js';
 import { Space, LIT, TUBE, GLOSS, ART, clamp, lerp, smooth, say, sheet, area, arrow, runner } from './deep.js';
 const { G, W, HC, hex, mul } = KIT, R = ROOMS.find(r => r.id === 'garage');
 const y0 = u => lineAt(R, u)[1], base = u => u > 126 && u < 132 ? -4.2 : y0(u);   // the floor, without the hump
@@ -157,7 +158,7 @@ function hall(d, a, b, k, o) {
   ceiling(d, a, b, L, Rx); COLS[k].forEach((u, i) => { if (u < a || u >= b) return; beam(d, u, L, Rx); column(d, -4.78, u, z + (i + 1), z); if (!(o.free && o.free(u))) column(d, 4.78, u, z + ((i + 2) % 5 + 1), z); column(d, -9.6, u, z + ((i + 3) % 5 + 1), z, .3); column(d, -15, u, z + (i % 5 + 1), z, .3); });
   bands(d, -1, L, a, b, storey(C.low[z])); for (const x of [-1.75, 1.75, -12.2]) channel(d, x, a, b); tubes(d, a, b); sprinkler(d, .35, a, b);
 }
-const carsIn = (d, a, b) => { for (const c of CARS) if (c.u >= a && c.u < b) { const f = d.P.frame(c.nose ? c.s : -c.s, c.x, c.u, base(c.u)); c.cover ? cloth(d, f, c) : car(d.S, d.N, f, c.t, c.c, c); } };
+const carsIn = (d, a, b) => { const real = []; for (const c of CARS) if (c.u >= a && c.u < b) { const m = !c.cover && !c.far && FL.shape(c.t); if (m) { real.push({ k: c.t, c: FL.paintAs(m, c.c), x: c.x, y: base(c.u), u: c.u, yaw: (c.nose ? c.s : -c.s) * Math.PI / 2 }); continue; } const f = d.P.frame(c.nose ? c.s : -c.s, c.x, c.u, base(c.u)); c.cover ? cloth(d, f, c) : car(d.S, d.N, f, c.t, c.c, c); } if (real.length) FL.stand(d.P, real, .32); };
 // a car under its cover
 function cloth(d, f, c) { const T = TYPE[c.t], l = T.L / 2 + .06, w = T.W / 2 + .06, K = d.S, zs = [l, l - .25, T.ws + .1, T.rf, 0, T.rb, T.rw - .2, -l + .2, -l], hs = z => z > T.ws ? .95 : z > T.rf ? lerp(T.H, 1.0, (z - T.rf) / (T.ws + .1 - T.rf)) : z > T.rb ? T.H + .03 : 1.12, k = K.p.length / 3; K.at = f;
   zs.forEach((z, i) => { const q = i === 0 || i === 8, e = q ? .12 : 0, h = q ? .8 : hs(z); [[-w + e, .12, -1, .1], [-w + e + .03, h * .62, -.95, .3], [-w * .72, h, -.4, .9], [0, h + .03, 0, 1], [w * .72, h, .4, .9], [w - e - .03, h * .62, .95, .3], [w - e, .12, 1, .1]].forEach(([x, y, nx, ny]) => K.vert(x + Math.sin(z * 9 + x * 4) * .015, y, z, nx, ny, Math.abs(z) > l - .3 ? Math.sign(z) * .7 : 0, mul(hex('#8f979c'), .9 + .12 * Math.sin(z * 7 + y * 5)), x, z, W.PLAIN)); });
@@ -293,7 +294,7 @@ export const en = { '차가 후진해요!': 'Car backing out!', '차단기!': 'B
 export function rows(r) {
   const out = [], X = [-2.1, 0, 2.1], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]); let s = sd();
   out.push([60, 'cups', -s * 1.9, { n: 5 }], [92, 'trolley', s * (1.1 + r() * .6)], [92, 'cups', -s * 1.7, { n: 4 }]);   // nothing on the way down, where nobody sees it: the first thing to go round stands in the corner
-  out.push([REV.u, 'own', REV.from, { make: back, told: '차가 후진해요!' }], [75, 'cups', -2.3, { n: 5 }]);
+  out.push([REV.u, 'own', REV.from, { make: back, told: '차가 후진해요!', show: 1 }], [75, 'cups', -2.3, { n: 5 }]);
   s = sd(); out.push([122, 'cups', -s * 1.6, { n: 4 }], [134, 'cups', 0, { n: 4, hop: 1 }]);
   { const c = any([0, 2]); out.push([147.5, any(['wetsign', 'trolley']), X[2 - c]], [147, 'cups', X[c], { n: 4 }]); }
   out.push([160, 'cups', -2, { n: 5, gap: 3 }], [181, 'cups', 2, { n: 5, gap: 3 }]);
@@ -304,7 +305,10 @@ export function rows(r) {
 // a car that backs out of its bay as the rider comes: white lights first, then it creeps out across the right half of the aisle
 let CAR = null;
 function back({ THREE }) {
-  const g = new THREE.Group(), m = CAR || (CAR = S.loose(k => { car(k, null, null, 0, hex('#d9dad8'), { rev: 1, n: 1 }); for (const [x, z, y] of [[.98, 2.35, .012], [.86, 2.15, .02]]) k.quad([-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], LIT, y < .015 ? [.05, .056, .055] : [.012, .013, .014]); })), q = m.clone(), w = m.clone(); q.rotation.y = w.rotation.y = Math.PI / 2; w.scale.y = -1; g.add(q, w); g.userData.len = 1.9; g.userData.w = 4.6; let go = 0, x0 = null;
+  const g = new THREE.Group(), under = k => { for (const [x, z, y] of [[.98, 2.35, .012], [.86, 2.15, .02]]) k.quad([-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], LIT, y < .015 ? [.05, .056, .055] : [.012, .013, .014]); }, white = hex('#d9dad8'), real = FL.one(0, white, .32);
+  const m = CAR || (CAR = S.loose(k => { if (real) for (const s of [-1, 1]) { const l = real.userData.len / 2; k.quad([s * .62 + .15, .7, -l - .02], [s * .62 - .15, .7, -l - .02], [s * .62 - .15, .8, -l + .01], [s * .62 + .15, .8, -l + .01], TUBE + W.PLAIN, [1, 1, 1]); } else car(k, null, null, 0, white, { rev: 1, n: 1 }); under(k); })), q = m.clone(), w = m.clone(); q.rotation.y = w.rotation.y = Math.PI / 2; w.scale.y = -1;
+  if (real) { const a = real, b = real.clone(); a.rotation.y = b.rotation.y = -Math.PI / 2; b.scale.y = -1; b.castShadow = false; g.add(a, b); }
+  g.add(q, w); g.userData.len = 1.9; g.userData.w = 4.6; let go = 0, x0 = null;
   return { g, t: 'car', lc: 2, still: 1, mv(o, ahead, dt) { x0 ??= g.position.x; if (ahead < 64) go += dt; const a = clamp((go - .35) / 1.4, 0, 1); g.position.x = o.x = o.tx = x0 - (REV.from - REV.to) * a * (2 - a); } };
 }
 // an arm across half of the way, hinged at the side s. up: it lifts as the rider comes near, with a green light

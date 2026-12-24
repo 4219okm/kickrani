@@ -56,7 +56,7 @@ export function createFeatures(c) {
       const ramp = own(ACT.ramp('bus'), D, CO.px(D), CO.py(D)), bD = D + 22, hoop = own(goldHoop(), bD, CO.px(bD), CO.py(bD) + 5.7);
       pieces.push({ k: 'ramp', D, ramp, used: false }, { k: 'parked', D: bD, x: CO.px(bD), o: null }, { k: 'hoop', D: bD, hoop, got: false, z: -1e9 });
     }
-    if (d.cups) for (const [D, off] of d.cups.at) pieces.push({ k: 'cup', D, x: CO.px(D) + off, cup: own(goldCup(), D, CO.px(D) + off, CO.py(D) + 1), got: false });
+    if (d.cups) for (const [D, at] of d.cups.at) { const off = d.rooms ? c.clearX(D, at) : at; pieces.push({ k: 'cup', D, x: CO.px(D) + off, cup: own(goldCup(), D, CO.px(D) + off, CO.py(D) + 1), got: false }); }
     if (d.shuttle) { const s = d.shuttle; pieces.push({ k: 'shuttle', D: s.d, v: s.v, x: s.x, o: null, swerved: false }); run.hs = s.windows.map(w => s.d + w); }
     clockEl = clockEl || document.getElementById('mClock'); if (clockEl) clockEl.hidden = !d.clock;
   }

@@ -9,6 +9,7 @@ import * as TX from '../tex.js';
 import * as CITY from '../city.js';
 import * as FC from '../facade.js';
 import { KIT } from '../promenade.js';
+import * as FL from './fleet.js';
 const { G, W, HC, hex, mul, PANE, LAMP, CLOTH, GLOW } = KIT, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 export const any = (r, a) => a[Math.floor(r() * a.length)];
 
@@ -53,6 +54,13 @@ export function rigid(P, u0, near, fn) {
   if (P.L.p.length / 3 > l0) warp(P, u0, near, [{ a: P.L.p, s: 3 }, { a: P.L.n, s: 3 }], l0, null, 0);
   for (const s of P.solid.slice(s0)) { const q = spot(P, u0, s.x, s.u, near), c = Math.abs(Math.cos(q[2])), d = Math.abs(Math.sin(q[2])), hx = s.hx * c + s.hz * d; s.hz = s.hx * d + s.hz * c; s.hx = hx; s.x = q[0]; s.u = q[1]; }
   for (const e of P.extra.slice(e0)) { const o = e[0], q = spot(P, u0, o.position.x, e[1], near); o.position.x = q[0]; e[1] = q[1]; if (o.userData.prop) for (const i of o.userData.prop.items) i[3] = (i[3] || 0) - q[2]; else o.rotation.y -= q[2]; }
+}
+
+// a finished geometry (its own z against P.z(m)) set square in the leg at u0; it comes back lying against P.dc (z 0)
+export function squared(P, u0, near, geo, m) {
+  const names = ['position', 'normal', ...Object.keys(geo.attributes).filter(k => k !== 'position' && k !== 'normal')], A = names.map(k => ({ a: Array.from(geo.attributes[k].array), s: geo.attributes[k].itemSize })), idx = geo.index ? Array.from(geo.index.array) : A[0].a.slice(0, A[0].a.length / 3).map((v, i) => i);
+  for (let i = 2; i < A[0].a.length; i += 3) A[0].a[i] += P.dc - m; warp(P, u0, near, A, 0, idx, 0);
+  const g = new THREE.BufferGeometry(); names.forEach((k, i) => { const o = geo.attributes[k]; g.setAttribute(k, new THREE.BufferAttribute(new o.array.constructor(A[i].a), A[i].s, o.normalized)); }); g.setIndex(idx); g.userData = geo.userData; return g;
 }
 
 /* ---------- apartment towers: the fronts of js/facade.js, as many as wear one paint in one draw ---------- */
@@ -144,7 +152,9 @@ const KINDS = [
   { L: 4.95, w: .86, h: 1.95, rib: [[-1, .78, .38, .9, .92], [-.98, .85, .3, 1.02, 1.05], [-.9, .86, .3, 1.08, 1.1], [-.7, .86, .3, 1.1, 1.12], [-.5, .86, .3, 1.1, 1.12], [-.4, .86, .3, 1.1, 1.12], [-.36, .86, .34, 1.1, 1.12], [-.35, .84, .4, 1.06, 1.1]], top: [-.96, -.78, -.42, -.36], win: [], truck: 1 }];
 const norm3 = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 export function car(P, x, u, yaw, y = 0, o = {}) {
-  const A = P.fleet || (P.fleet = { p: [], n: [], c: [], i: [] }), r = P.r, k = KINDS[o.kind ?? [0, 0, 0, 1, 1, 1, 2, 2, 3, 0][Math.floor(r() * 10)]], c = o.c || any(r, PAINTS), b = k.L / 2, co = Math.cos(yaw), si = Math.sin(yaw), Z0 = P.z(u);
+  const A = P.fleet || (P.fleet = { p: [], n: [], c: [], i: [], real: [] }), r = P.r, kn = o.kind ?? [0, 0, 0, 1, 1, 1, 2, 2, 3, 0][Math.floor(r() * 10)], k = KINDS[kn], co = Math.cos(yaw), si = Math.sin(yaw), Z0 = P.z(u), real = FL.shape(kn);
+  if (real) { A.real.push({ k: kn, c: o.c ? FL.paintAs(real, o.c) : FL.paintOf(real, r()), x, y, u, yaw }); return k; }   // one of the street's own cars; where the models could not come in, the one built below
+  const c = o.c || any(r, PAINTS), b = k.L / 2;
   const vert = (q, n, col) => { A.p.push(x + q[0] * co + q[2] * si, y + q[1], Z0 - q[0] * si + q[2] * co); A.n.push(n[0] * co + n[2] * si, n[1], -n[0] * si + n[2] * co); A.c.push(col[0], col[1], col[2]); return A.p.length / 3 - 1; };
   const quad = (p, q, s, t, col, n) => { if (!n) { const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], f = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; n = norm3([e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]); } const v = [p, q, s, t].map(w => vert(w, n, col)); A.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); };
   const blk = hex('#0e0f11'), gl = hex('#12171b'), low = mul(c, .82), chrome = hex('#9da2a4');
@@ -169,7 +179,9 @@ export function car(P, x, u, yaw, y = 0, o = {}) {
   return k;
 }
 let carMat = null;
-export function carsUp(P) { const A = P.fleet; if (!A) return; P.fleet = null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(A.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); g.setIndex(A.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, carMat || (carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .05, envMapIntensity: 1.15 }))); m.castShadow = m.receiveShadow = true; P.stand(m, 0, 0, P.dc); }
+// the dark under them
+function under(P, L) { for (const q of L) { const s = FL.shape(q.k), w = s.wid / 2 * .93, l = s.len / 2 * .96, co = Math.cos(q.yaw), si = Math.sin(q.yaw), at = (a, b) => [q.x + a * co + b * si, (q.y || 0) + .014, P.z(q.u) - a * si + b * co]; P.H.quad(at(-w, l), at(w, l), at(w, -l), at(-w, -l), W.PLAIN, [.004, .004, .005]); } }
+export function carsUp(P) { const A = P.fleet; if (!A) return; P.fleet = null; if (A.real.length) { FL.stand(P, A.real); under(P, A.real); } if (!A.i.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(A.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); g.setIndex(A.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, carMat || (carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .05, envMapIntensity: 1.15 }))); m.castShadow = m.receiveShadow = true; P.stand(m, 0, 0, P.dc); }
 
 /* ---------- houses of a hill: brick and render, verandas behind glass, pipes, meters, stairs up the outside ---------- */
 export const WALLS = { red: [W.BRICK, hex('#8a4a38')], brown: [W.BRICK, hex('#6d4a3b')], beige: [W.BRICK, hex('#b19b7c')], cream: [W.STUCCO, hex('#cdbf9f')], white: [W.STUCCO, hex('#cbc8bf')], grey: [W.STUCCO, hex('#a3a39c')], green: [W.STUCCO, hex('#8fa58c')], pink: [W.STUCCO, hex('#c3a08e')], blue: [W.STUCCO, hex('#8ba3b0')], stone: [W.STONE, hex('#a59d90')], conc: [W.CONC, hex('#9f9c95')] };
@@ -182,7 +194,7 @@ export function win(P, x, y, w, h, o = {}) {
   if (o.bars) { const n = Math.round(w / .16); for (let i = 0; i <= n; i++) D.rod([x - w / 2 + w * i / n, y - .06, z + .2], [x - w / 2 + w * i / n, y + h + .06, z + .2], .009, W.PLAIN, o.barC || ALU[3], 3); for (const q of [0, h * .5, h]) D.box(x - w / 2 - .04, x + w / 2 + .04, y + q - .012, y + q + .012, z + .02, z + .21, W.PLAIN, o.barC || ALU[3], 'FTRL'); }
 }
 const fanD = (K, x, y, z, R = .24) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, b = (i + 1) / 9 * 6.283; K.quad([x, y, z], [x + Math.cos(a) * R, y + Math.sin(a) * R, z], [x + Math.cos(b) * R, y + Math.sin(b) * R, z], [x + Math.cos(b) * R, y + Math.sin(b) * R, z], W.PLAIN, hex('#3a3d40')); } };
-export function acUnit(P, x, y, z = 0) { const { D } = P; D.box(x - .42, x + .42, y, y + .64, z + .12, z + .44, W.PLAIN, UNIT, 'FRLTD'); fanD(D, x - .1, y + .32, z + .445); D.box(x + .24, x + .38, y + .08, y + .56, z + .44, z + .45, W.PLAIN, hex('#8f918c'), 'F'); for (const q of [-.34, .34]) D.box(x + q - .02, x + q + .02, y - .06, y, z, z + .44, W.PLAIN, HC.zinc, 'FRLD'); }
+export function acUnit(P, x, y, z = 0) { const { D } = P; D.box(x - .42, x + .42, y, y + .64, z + .12, z + .44, W.PLAIN, UNIT, 'FRLTD'); fanD(D, x - .1, y + .32, z + .465); D.box(x + .24, x + .38, y + .08, y + .56, z + .44, z + .46, W.PLAIN, hex('#8f918c'), 'F'); for (const q of [-.34, .34]) D.box(x + q - .02, x + q + .02, y - .06, y, z, z + .44, W.PLAIN, HC.zinc, 'FRLD'); }
 export function meters(P, x, y, n = 3) { const { D } = P; D.box(x - .1, x + n * .3 + .02, y - .14, y - .1, 0, .06, W.PLAIN, YEL, 'FTD'); for (let i = 0; i < n; i++) { D.box(x + i * .3, x + .22 + i * .3, y, y + .3, .03, .2, W.PLAIN, UNIT, 'FRLTD'); D.box(x + .04 + i * .3, x + .18 + i * .3, y + .16, y + .25, .2, .205, W.PLAIN, hex('#33393c'), 'F'); D.rod([x + .11 + i * .3, y - .12, .06], [x + .11 + i * .3, y, .08], .015, W.PLAIN, YEL, 3); } }
 // stairs up along a front: from (x0, y0) n steps toward dir, standing out by w; a rail beside them
 export function stairs(P, x0, y0, dir, n, w = 1, o = {}) {
