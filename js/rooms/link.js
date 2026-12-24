@@ -11,6 +11,7 @@ import { standers } from './market.js';
 import { Space, LIT, TUBE, GLOSS, ART, clamp, lerp, smooth, say, sheet, area, arrow } from './deep.js';
 const { G, W, HC, PANE, GLOW, hex, mul } = KIT, R = ROOMS.find(r => r.id === 'link'), len = R.d1 - R.d0, base = u => lineAt(R, u)[1];
 const Y0 = -3.4, HA = 3, TOP = Y0 + HA, X = 4.3;   // the arcade's floor, its height, its ceiling from the street; its walls
+const EDGE = 4;   // m: so far from the pit the street is laid in the walls' material: the ground's is drawn a little nearer than it lies (js/promenade.js) and showed through the walls as a dark line
 const PX = 7, DOWN = [15, 26], UP = [104, 116], IN = 24.5, OUT = 105.4;   // the steps, where the ceiling begins and ends
 const N0 = 63.6, N1 = 79.2, NX = 9.6, BAY = 7.8, FR = i => 24.6 + i * BAY;   // the niche at the right, where the player sits; the neon frames
 const C = {
@@ -62,6 +63,7 @@ const S = new Space({ id: 'link', art: { size: 1024, list: art }, ground: base, 
 for (let u = IN + .6; u < OUT - .5; u += 5.2) for (const x of [-1.5, 1.5]) S.lamp([x, TOP - .1, u], [x, TOP - .1, Math.min(OUT - .3, u + 5.2)], [.44, .32, .21], 8, .3);
 const FRAMES = Array.from({ length: 11 }, (_, i) => i).filter(i => FR(i) < OUT - 1);
 for (const i of FRAMES) { const c = mul(PINKS(i), 1.0), u = FR(i); S.lamp([-3.6, TOP - .45, u], [3.6, TOP - .45, u], mul(c, .5), 7.4); S.lamp([-3.6, TOP - .45, u + BAY / 2], [3.6, TOP - .45, u + BAY / 2], mul(c, .3), 7.4); for (const s of [-1, 1]) S.lamp([s * (X - .2), Y0 + .5, u], [s * (X - .2), Y0 + 2.6, u], mul(c, .8), 4.4); }
+S.lamp([0, 3.3, 13], [0, 3.3, 25], [1.5, 1.15, .82], 10, .3); S.lamp([0, 3.2, 107], [0, 3.2, 119], [1.5, 1.2, .85], 11, .3);   // under the glass over the steps
 for (const [u, k] of [[67.4, .55], [71.6, .6]]) S.lamp([6.9, TOP - .2, u], null, mul([3.4, 2.3, 1.3], k), 7, .05); S.lamp([PX, TOP - .3, 75.8], null, [6.4, 4.6, 3.8], 6, .02); S.lamp([PX - 1.8, Y0 + 2.5, 78.6], [PX + 1.8, Y0 + 2.5, 78.6], [1, .32, .62], 5);
 
 /* ---------- parts ---------- */
@@ -101,15 +103,15 @@ function sides(d, P, a, b, y1 = 1.0) { const { S: K, N } = d, { H: B } = P, z = 
     const x0 = Math.min(s * X, s * (X + .24)), x1 = Math.max(s * X, s * (X + .24)); B.box(x0, x1, 0, y1 + 1.14, z(b), z(a), W.STUCCO, C.cream, s > 0 ? 'FRB' : 'FLB'); B.box(x0 - .04, x1 + .04, y1 + 1.14, y1 + 1.24, z(b) - .04, z(a) + .04, P0, C.mintD, 'FTRLB');
     for (let i = 0; i < n; i += 1) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), x = s * (X - .16); K.rod([x, base(u0) + .9, z(u0)], [x, base(u1) + .9, z(u1)], .035, GLOSS, C.brass, 6); if (i % 2) N.rod([x, base(u0) + .9, z(u0)], [s * X, base(u0) + .8, z(u0)], .018, 0, C.brass, 4); } } }
 // a roof of glass and steel over a flight: y its height, from a to b
-function canopy(P, d, a, b, y, sign) { const { H: B, D } = P, z = u => P.z(u), K = d.S, w = X + .12; for (const u of [a + .25, (a + b) / 2, b - .25]) { for (const s of [-1, 1]) B.box(s * w - .08, s * w + .08, 2.1, y, z(u) - .08, z(u) + .08, P0, C.plum, 'FBRL'); B.box(-w, w, y - .16, y, z(u) - .07, z(u) + .07, P0, C.plum, 'FBD'); } for (let i = 0; i < 4; i++) B.quad([lerp(-w, w, (i + 1) / 4), y + .02, z(a)], [lerp(-w, w, i / 4), y + .02, z(a)], [lerp(-w, w, i / 4), y + .02, z(b)], [lerp(-w, w, (i + 1) / 4), y + .02, z(b)], GLOW, i % 2 ? hex('#d98a78') : hex('#6fb39f')); B.box(-w - .3, w + .3, y + .03, y + .14, z(b) - .2, z(a) + .2, P0, C.plum, 'FBRLT'); for (const s of [-1, 1]) for (let u = a + 1.4; u < b; u += 2.9) K.box(s * 2 - .9, s * 2 + .9, y - .08, y - .04, K.dc - u - .06, K.dc - u + .06, TUBE, [.62, .5, .36], 'DF');
+function canopy(P, d, a, b, y, sign) { const { H: B, D } = P, z = u => P.z(u), K = d.S, w = X + .12; for (const u of [a + .25, (a + b) / 2, b - .25]) { for (const s of [-1, 1]) B.box(s * w - .08, s * w + .08, 2.1, y, z(u) - .08, z(u) + .08, P0, C.plum, 'FBRL'); B.box(-w, w, y - .16, y, z(u) - .07, z(u) + .07, P0, C.plum, 'FBD'); } { const n = Math.round((b - a) / 1.6); for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) { const u0 = K.dc - lerp(a, b, j / n), u1 = K.dc - lerp(a, b, (j + 1) / n), x0 = lerp(-w, w, i / 4), x1 = lerp(-w, w, (i + 1) / 4); K.quad([x1, y + .02, u0], [x0, y + .02, u0], [x0, y + .02, u1], [x1, y + .02, u1], P0, i % 2 ? hex('#ff9c88') : hex('#7fd0b8')); } } B.box(-w - .3, w + .3, y + .03, y + .14, z(b) - .2, z(a) + .2, P0, C.plum, 'FBRLT'); for (const s of [-1, 1]) for (let u = a + 1.4; u < b; u += 2.9) K.box(s * 2 - .9, s * 2 + .9, y - .08, y - .04, K.dc - u - .06, K.dc - u + .06, TUBE, [.62, .5, .36], 'DF');
   if (sign) { K.signPic(-2.9, 2.9, y - .2, y + .88, a - .24, S.pic(sign)); B.box(-2.96, 2.96, y - .26, y + .94, z(a) - .1, z(a) + .22, P0, C.blk, 'FBRLTD'); } }
 
 /* ---------- the pieces ---------- */
 function way(P, d) {
   const { K, H: B, D, L, r } = P, { S: k } = d, z = u => P.z(u), FAR = 105;
   // the street that crosses, a pavement, the steps in it; the town's own ground is not there
-  P.floor(-.05, 9, -FAR, FAR, .008, G.ASPH, C.asph, 5); for (const x of [-FAR, 5.2]) for (const u of [4.3, 4.62]) P.floor(u, u + .14, x, x + FAR - 5.2, .02, G.GRAIN, hex('#e0b52a')); for (let x = -3.6; x < 3.6; x += .9) P.floor(5.4, 8.6, x, x + .45, .018, G.GRAIN, C.line); for (const s of [-1, 1]) { const a = s > 0 ? 4.4 : -FAR, b = s > 0 ? FAR : -4.4; P.floor(9, 9.25, a, b, .15, G.GRAIN, C.kerb); K.box(Math.min(a, b), Math.max(a, b), 0, .15, z(9.1) - .1, z(9), G.GRAIN, C.kerb, 'F'); P.floor(9.25, 46, s > 0 ? X + .2 : -FAR, s > 0 ? FAR : -X - .2, .15, G.SLAB, C.slab, 9); }
-  P.floor(9, DOWN[0] + .02, -4.4, 4.4, u => u < 9.8 ? .02 : .03, G.SLAB, C.slab); P.floor(12.9, 13.5, -X, X, .045, G.GRAIN, hex('#f0c33a')); P.floor(IN + .1, 46, -X - .3, X + .3, .15, G.SLAB, C.slab, 9);
+  P.floor(-.05, 9, -FAR, FAR, .008, G.ASPH, C.asph, 5); for (const x of [-FAR, 5.2]) for (const u of [4.3, 4.62]) P.floor(u, u + .14, x, x + FAR - 5.2, .02, G.GRAIN, hex('#e0b52a')); for (let x = -3.6; x < 3.6; x += .9) P.floor(5.4, 8.6, x, x + .45, .018, G.GRAIN, C.line); for (const s of [-1, 1]) { const a = s > 0 ? 4.4 : -FAR, b = s > 0 ? FAR : -4.4; P.floor(9, 9.25, a, b, .15, G.GRAIN, C.kerb); K.box(Math.min(a, b), Math.max(a, b), 0, .15, z(9.1) - .1, z(9), G.GRAIN, C.kerb, 'F'); P.floor(9.25, 46, s > 0 ? X + EDGE : -FAR, s > 0 ? FAR : -X - EDGE, .15, G.SLAB, C.slab, 9); B.box(Math.min(s * (X + .2), s * (X + EDGE)), Math.max(s * (X + .2), s * (X + EDGE)), 0, .15, z(46), z(9.25), W.CONC, C.slab, 'T'); }
+  P.floor(9, DOWN[0] + .02, -4.4, 4.4, u => u < 9.8 ? .02 : .03, G.SLAB, C.slab); P.floor(12.9, 13.5, -X, X, .045, G.GRAIN, hex('#f0c33a')); P.floor(IN + EDGE, 46, -X - .3, X + .3, .15, G.SLAB, C.slab, 9); B.box(-X - .3, X + .3, 0, .15, z(IN + EDGE), z(IN + .1), W.CONC, C.slab, 'T');
   steps(d, DOWN, -X, X, C.step); sides(d, P, 12.6, IN + .1); canopy(P, d, 12.2, IN + 1.2, 3.75, 'title'); floor(d, DOWN[1], 32.4, -X, X, 7, check); d.F.wet = 0;
   // the lintel over the way in, neon on it
   const zl = k.dc - IN; for (let i = 0; i < 6; i++) k.quad([lerp(-X, X, i / 6), TOP, zl], [lerp(-X, X, (i + 1) / 6), TOP, zl], [lerp(-X, X, (i + 1) / 6), 2.14, zl], [lerp(-X, X, i / 6), 2.14, zl], W.STUCCO, C.rose); k.signPic(-2.9, 2.9, TOP + .32, TOP + 1.44, IN - .12, S.pic('arcade'), [1.7, 1.6, 1.6], LIT); k.box(-3, 3, TOP + .26, TOP + 1.5, zl + .01, zl + .1, P0, C.blk, 'FRLTD'); k.signPic(-1.1, 1.1, TOP + .02, TOP + .24, IN - .03, S.pic('step')); for (let i = 0; i < 4; i++) k.box(lerp(-X, X, i / 4), lerp(-X, X, (i + 1) / 4), TOP - .02, TOP + .04, zl, zl + .06, TUBE, mul(C.pink, .26), 'FD');
@@ -153,7 +155,7 @@ function out(P, d) {
   steps(d, UP, -X, X, C.step); sides(d, P, OUT, UP[1] + 1.4); k.signPic(-2.7, 2.7, TOP - .98, TOP - .06, UP[0] - 6.6, S.pic('out'), [1.25, 1.2, 1.1], LIT); k.box(-2.76, 2.76, TOP - 1.03, TOP - .02, k.dc - UP[0] + 6.5, k.dc - UP[0] + 6.58, P0, C.blk, 'FBRLD'); { const zl = k.dc - OUT; for (let i = 0; i < 4; i++) k.box(lerp(-X, X, i / 4), lerp(-X, X, (i + 1) / 4), TOP - .06, TOP, zl - .02, zl + .06, TUBE, mul(C.neonM, .22), 'FD'); }
   canopy(P, d, 112.6, 119.6, 3.6);
   // the square before the alley: paving to the street's edge, trees and bikes at the sides only, so that the gate stands free
-  for (const s of [-1, 1]) P.floor(OUT - 6, UP[1] + 1.5, s > 0 ? X + .2 : -FAR, s > 0 ? FAR : -X - .2, .02, G.SLAB, C.slab, 6); P.floor(UP[1], len - 1.2, -FAR, FAR, .02, G.SLAB, C.slab, 5); P.floor(UP[1] + .5, UP[1] + 1.1, -X, X, .035, G.GRAIN, hex('#f0c33a')); P.floor(len - 1.2, len + .05, -FAR, FAR, .012, G.GRAIN, C.kerb); for (let i = 0; i < 4; i++) P.floor(UP[1] + 3 + i * 3.6, UP[1] + 4.7 + i * 3.6, -.22, .22, .034, G.GRAIN, C.coral);
+  for (const s of [-1, 1]) { P.floor(OUT - 6, UP[1] + 1.5, s > 0 ? X + EDGE : -FAR, s > 0 ? FAR : -X - EDGE, .02, G.SLAB, C.slab, 6); B.box(Math.min(s * (X + .2), s * (X + EDGE)), Math.max(s * (X + .2), s * (X + EDGE)), 0, .02, z(UP[1] + 1.5), z(OUT - 6), W.CONC, C.slab, 'T'); } P.floor(UP[1], len - 1.2, -FAR, FAR, .02, G.SLAB, C.slab, 5); P.floor(UP[1] + .5, UP[1] + 1.1, -X, X, .035, G.GRAIN, hex('#f0c33a')); P.floor(len - 1.2, len + .05, -FAR, FAR, .012, G.GRAIN, C.kerb); for (let i = 0; i < 4; i++) P.floor(UP[1] + 3 + i * 3.6, UP[1] + 4.7 + i * 3.6, -.22, .22, .034, G.GRAIN, C.coral);
   tower(P, -66, -18, 96, 128, 26, 'band', { door: 1 }); tower(P, 18, 64, 98, 129, 34, 'sky', { rich: !P.mob, door: -1 }); for (const [x, u] of [[-8.6, 110], [-9.4, 121], [9.2, 113], [9.8, 124.4], [-13, 129], [14, 130]]) H.tree(P, x, u, 1, Math.floor(r() * 3), .02, { sc: .8 + r() * .3 }); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) L.dome(s * 5.6, .4, z(106 + i * 1.5), .65, .55, .85, 14, 1, .3, r, { seg: 6, ring: 3, tint: [.95, 1.05, .85] });
   for (const [x, u, c] of [[-6.7, 124, C.coral], [-6.7, 126.6, C.mintD], [6.9, 121.4, C.mintD]]) { B.box(x - .5, x + .5, .02, .5, z(u) - .9, z(u) + .9, P0, c, 'FBRLT'); L.dome(x, .8, z(u), .5, .42, .85, 16, 2, .3, r, { seg: 6, ring: 3 }); P.hard(x, u, .5, .9, 0, .9, 'furn'); }
   }
@@ -174,8 +176,8 @@ export function rows(r, lap) {
   // down the steps, in the first bend and up again stand cups only: what lies there is not seen in time (js/roomsight.js). First one thing at the left, then a row of low
   // buckets with a wide lane beside it, or to be jumped
   out.push([20.6, 'cups', 0, { n: 5, gap: 2.6, y: 1.5 }], [46, 'cups', 1.3, { n: 7, gap: 2.8 }]);
-  out.push([70, any(['buckets', 'rail', 'board']), -2.7], [70, 'cups', lap ? 1.4 : .6, { n: 5, gap: 2.8 }]);
-  for (const x of [2.85, 1.55, .25]) out.push([90, 'buckets', x]); out.push([90, 'cups', -2.2, { n: 5, gap: 2.8 }]);
+  out.push([74, any(['buckets', 'rail', 'board']), -2.7], [74, 'cups', lap ? 1.4 : .6, { n: 5, gap: 2.8 }]);
+  for (const x of [2.85, 1.55, .25]) out.push([92, 'buckets', x]); out.push([92, 'cups', -2.2, { n: 5, gap: 2.8 }]);
   out.push([110, 'cups', 0, { n: 4, gap: 2.6 }], [125, 'cups', 0, { n: 4, gap: 2.8 }]); return out;
 }
 export const folk = [

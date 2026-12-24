@@ -64,7 +64,7 @@ import * as NM from './names.js';
 import { WAY } from './station.js';
 import * as VALLEY from './streamway.js';
 import * as STREAM from './streamside.js';
-import { makeWheelFx } from './wheelfx.js';
+import { makeWheelFx } from './wheelfx.js'; import { Cups } from './cups.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
@@ -1007,7 +1007,7 @@ function hallRows(dz) {
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
 let roomSeed = 1;
 function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { const n = dyn.length; roomThing(d, k, off, o || {}); if (o && typeof o.told === 'string' && dyn.length > n) dyn[dyn.length - 1].wtxt = o.told; } }
-const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c, s) => popSide(t, c, s), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
+const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c) => pop(t, c, 1.1), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
   if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
@@ -1144,7 +1144,10 @@ const beamGeo = new THREE.PlaneGeometry(.5, 3.6), ringGeo = new THREE.RingGeomet
     itemBeam[k] = new THREE.MeshBasicMaterial({ map: bt, color: ITEM_COL[k], transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     itemRing[k] = new THREE.MeshBasicMaterial({ color: ITEM_COL[k], transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   } }
+// the cups are drawn all together (js/cups.js): made with the first of them, null where their model is missing
+let CUPS; const cups = () => { if (CUPS !== undefined) return CUPS; const cup = ACT.cupModel(); CUPS = cup ? new Cups(THREE, { cup, far: thin(cup.geo, .25, .015), last: thin(cup.geo, .11, .04), halo: itemGlow.coffee.clone(), glow: cup.glow.clone(), ringGeo, ring: itemRing.coffee, near: NEARK * .8 }) : null; if (CUPS) { scene.add(CUPS.g); warm(CUPS.g); } return CUPS; };
 function addItem(type, x, y, z) {
+  if (type === 'coffee' && cups()) { const g = new THREE.Group(); g.userData.fx = { s: 1.5, rs: .8, h: 1.5, r: .8, on: true, low: -y + CO.py(dist - z) + .05 }; g.position.set(x, y, z); addDyn({ g, t: 'item', kind: type, v: 0, x, y0: y, a: sim.rand() * 6 }); return; }
   const g = type === 'coffee' ? ACT.coffeeCup() : type === 'batt' ? ACT.battery() : ACT.helmetItem();
   // light effect so pick-ups never read as obstacles: halo, light pillar and a pulsing ring on the ground
   const col = ITEM_COL[type], big = type !== 'coffee';
@@ -1225,7 +1228,7 @@ function rivalStep(dt) {
   if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
   const e = RV.step(dt, RVE); if (!e) return;
   if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('체크무늬 줄까지 경주!', 3); } if (e === 'passed') { fill(.1); A.SFX.sling(); camPunch = Math.max(camPunch, .5); } if (e === 'back') A.SFX.pass(1, Math.sign(RV.x - P.x + P.cx) || 1);
-  if (e === 'won') { gain(1500); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +1,500', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); popSide('라이벌이 먼저!', '#ffb09a', Math.sign(RV.x - P.x + P.cx) || 1); }
+  if (e === 'won') { gain(1500); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +1,500', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); pop('라이벌이 먼저!', '#ffb09a', 1.1); }
   if (e === 'knock' && !P.fall) { const s = Math.sign(P.x - P.cx - RV.x) || 1; P.vx += s * 3; RD.wob = Math.max(RD.wob, .5); shake = Math.max(shake, .2); A.SFX.block(); }
 }
 function rivalShow(dt) {
@@ -1550,7 +1553,7 @@ function start(d0) {
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (free) { nextObs = nextItem = 20; if (first) { OR.next = d0 + FR.RING; firstStep(); } else { prefill(); clearSoon(); } }
-  mode = 'play'; acc = 0; camIntro = on === null ? 0 : CAM_IN; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
+  mode = 'play'; acc = 0; glide = null; camIntro = on === null ? 0 : CAM_IN; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
   if (dive) { AIR.t = 0; AIR.e = 0; document.body.classList.add('diving'); A.SFX.dive?.(DIVE); }
   RIDE.reset(!TW.active());   // the ride on the 판교 loop: its events (js/events.js); a mission's start turns them off again
@@ -2065,7 +2068,7 @@ function stepIn(dt) {
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
   if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
-  if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff5a6e'); } }   // up again after a fall as well
+  if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff8a97', 1, 'news'); } }   // up again after a fall as well
   if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt > 5 && run) run.dry = 0;
   if (batt <= 0) { batt = 0;   // in an event the job is still ridden to its end: a customer or its medal may bring the ride back to life
@@ -2229,8 +2232,8 @@ function stepIn(dt) {
     if (o.t === 'item') {
       if (o.by && !o.by.dead && !o.by.off) { o.v = o.by.v; o.x = g.position.x = o.by.g.position.x + o.dx; }   // the cups of a car go where it goes
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
-      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5));
-        const c = cam.position, q = mode === 'play' && g.position.z > 0 ? clamp((Math.hypot(g.position.x - c.x, g.position.y - c.y, g.position.z - c.z) - .35) / 2.4, 0, 1) : 1; g.scale.setScalar(q || 1e-3); f.ring.visible = q > .98; }   // one that was missed gets no bigger in the picture as it comes to the lens: it never stands before the rider
+      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); if (f.halo) { f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); } else { f.h = f.s * (.85 + pu * .3); f.r = f.rs * (.8 + pu * .5); }
+        const c = cam.position, q = mode === 'play' && g.position.z > 0 ? clamp((Math.hypot(g.position.x - c.x, g.position.y - c.y, g.position.z - c.z) - .35) / 2.4, 0, 1) : 1; g.scale.setScalar(q || 1e-3); f.halo ? f.ring.visible = q > .98 : f.on = q > .98; }   // one that was missed gets no bigger in the picture as it comes to the lens: it never stands before the rider
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < (o.set ? TIGHT.TAKE : .9) && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
@@ -2938,7 +2941,7 @@ function drawHud(look) {
   if (order && dist < order.D) {
     const m = Math.round(order.D - dist), sx = order.x - P.x, rush = order.rush > 0, first = tip === 'ring' && m < 140;
     say.push({ kind: first ? 'tip' : m < NEAR ? 'ring' : 'far', icon: run && !hand?.free && run.def.cargo || 'coffee', on: Math.abs(sx) < 1, side: Math.sign(sx), gold: order.gold || rush, t: first && m < 75 ? L(`가운데 = 배터리 +${PAY.PERFECT.batt}`) : (first ? L('초록 고리로!') + ' ' : '') + `${m}m` + (rush ? ` · ${secs(order.rush)}` : '') });
-  } else if (hint && hint.m >= 10 && hint.m < 160) say.push({ kind: 'far', t: L(`${hint.m}m 앞 · ${hint.txt}`) });
+  } else if (hint && hint.m >= 10 && hint.m < 70) say.push({ kind: 'far', t: L(`${hint.m}m 앞 · ${hint.txt}`) });
   if (RD.draft >= .55) say.push({ kind: 'cue', t: L('지금 옆으로!') });
   const evOn = evUp && !(warnT > 0); $('evBanner').style.visibility = evUp && !evOn ? 'hidden' : '';   // a danger takes the place of an event's banner too
   const line = free ? ML.tick(hdt, say, evOn) : null, my = !$('mClock').hidden ? 60 : sm ? 80 : 14; let wide = evOn && sm;
@@ -2990,7 +2993,7 @@ const QUAL = [[BASEPR, 1, 1, 1, 1], [BASEPR, 1, 1, 0, 0], [BASEPR, 2, 1, 0, 0], 
 const SHL = { n: 0, d: 1e9, m: new THREE.Matrix4(), t: new THREE.Matrix4(), hid: [] };
 { const draw = R.shadowMap.render; R.shadowMap.render = function (lights, sc, c) {
     const lite = QUAL[QL][1] === 2 && mode === 'play' && !CR.busy, h = SHL.hid; h.length = 0;
-    if (lite) { for (const o of dyn) if (o.g.visible) h.push(o.g); if (rider) h.push(rider.root); if (hand) h.push(hand.ring); for (const g of h) g.visible = false; CITY.plainShadows(true); }
+    if (lite) { for (const o of dyn) if (o.g.visible) h.push(o.g); if (rider) h.push(rider.root); if (hand) h.push(hand.ring); if (CUPS) h.push(CUPS.g); for (const g of h) g.visible = false; CITY.plainShadows(true); }
     const i = R.info.render, t0 = i.triangles, c0 = i.calls;
     try { draw.call(this, lights, sc, c); } finally { for (const g of h) g.visible = true; if (lite) CITY.plainShadows(false); if (i.calls > c0) { SHL.tris = i.triangles - t0; SHL.calls = i.calls - c0; } } }; }
 function shadowTick() {
@@ -3135,7 +3138,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play', shut: airNow(rdt) }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null); if (CUPS && !BLIND) { CUPS.m.halo.material.opacity = itemGlow.coffee.opacity; CUPS.tick(dyn, cam); }
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -3227,5 +3230,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.assign(window.__K, { ML });   // setZone(): as if a place were just being reached
-if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks, goOnFrom(d) { airDone(); ride(d); } }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
+if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks, unwarn() { warnT = 0; }, goOnFrom(d) { airDone(); ride(d); } }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)
