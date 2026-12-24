@@ -125,7 +125,7 @@ function street(P) {
   for (const [x0, x1, s] of [[4.5, 13, 1], [-22, -13.5, -1]]) { P.floor(a, b, x0, x1, .13, G.WEAVE, C.walk); K.box(...(s > 0 ? [4.4, 4.62] : [-13.62, -13.4]), 0, .14, P.z(b), P.z(a), G.GRAIN, C.kerb, 'RLT'); }
   // where one lands: broad bars painted along the road, like those of a crossing drawn out for the jump (across it they flickered 13 times a second)
   for (let i = 0; i < 6; i++) P.floor(300, 317, -3.65 + i * 1.32, -2.95 + i * 1.32, .032, G.GRAIN, mul(C.line, .9), 6);
-  for (const [x, u, t] of [[7.4, 284, 0], [7.2, 294, 3], [7.6, 305, 0], [7.2, 317, 1], [7.5, 330, 3], [-16.4, 288, 1], [-16.2, 300, 0], [-16.6, 313, 3], [-16.3, 326, 0]]) { tree(P, x, u, .1, .92 + r() * .2, t); P.floor(u - .75, u + .75, x - .75, x + .75, .145, G.PEB, hex('#5f574a')); }
+  for (const [x, u, t] of [[13.6, 286, 0], [13.8, 293.6, 3], [7.8, 308, 0], [7.2, 317, 1], [7.5, 330, 3], [-16.4, 288, 1], [-16.2, 300, 0], [-16.6, 313, 3], [-16.3, 326, 0]]) { tree(P, x, u, .1, .92 + r() * .2, t); P.floor(u - .75, u + .75, x - .75, x + .75, .145, G.PEB, hex('#5f574a')); }
   for (const u of [289, 311, 334]) bench(P, 9.6, u, 2.4, .13); for (const [x0, x1, u0, u1] of [[9.6, 12.4, 296, 303], [9.4, 12.4, 320, 328], [-21, -18.4, 304, 309]]) bed(P, x0, x1, u0, u1, .13, .4, 'mix', { n: 24 });
   tower(P, 14, 50, 280, 312, 46, 'teal', { rich: !P.mob, door: -1 }); tower(P, 15, 48, 318, 338, 30, 'code', { door: -1 }); tower(P, -60, -23, 282, 322, 52, 'navy', { rich: !P.mob, door: 1 }); face(P, E1 + .2, -12.4, 12.4, 0, HE); H.quad([12.4, 0, P.z(E1 + .1)], [-12.4, 0, P.z(E1 + .1)], [-12.4, HE, P.z(E1 + .1)], [12.4, HE, P.z(E1 + .1)], W.STONE, C.pale);
 }

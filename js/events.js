@@ -110,7 +110,7 @@ export function createRide(ctx) {
     if (!on) return;
     const d = ctx.dist;
     if (stripT > 0 && (stripT -= dt) <= 0) show(ctx.el.strip, false);
-    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0 && phase !== 'notice') show(ctx.el.banner, false); }
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) show(ctx.el.banner, false); }   // it has been read: the line is free again (it used to stay till the start, six seconds)
     if (phase === 'idle') {
       if (next && d > next.d0 + 30) next = null;   // gone by already (never while riding: only when put elsewhere)
       if (!next) next = ctx.plan?.(Math.max(d, rest)) || plan(ctx.list, ctx.rec, Math.max(d, rest), ctx.loop, seen, first);
@@ -120,7 +120,7 @@ export function createRide(ctx) {
         ctx.prepare(cur);
       }
     }
-    if (phase === 'notice' && d >= cur.d0) { phase = 'run'; if (bannerT <= 0) show(ctx.el.banner, false); ctx.begin(cur, false); ctx.help?.(HELP); }
+    if (phase === 'notice' && d >= cur.d0) { phase = 'run'; ctx.begin(cur, false); ctx.help?.(HELP); }
   }
   function done(res) {
     if (!on || !cur) return;

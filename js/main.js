@@ -410,7 +410,7 @@ function along(o) { o.updateMatrixWorld(true); o.traverse(c => { if (!c.isMesh |
 let first = false, firstK = 0; const early = (d, m = FR.MILD) => first && d - rideFrom < m;
 const onPath = (o, d, cols) => !!cols && cols.some(c => c.hx < 3 && Math.abs(o.position.x + (c.x || 0) - CO.px(d)) < c.hx + CO.phw(d) + .3);
 // a room's tunnel, corner, ramp or leap is on or right ahead: no time for a lesson
-const tight = d => { if (!CO.roomAt(d, 40)) return false; for (let k = 0; k <= 40; k += 8) if (CO.roomAt(d + k) && !standable(d + k)) return true; return false; };
+const tight = d => { if (!CO.roomAt(d, 40)) return false; for (let k = 0; k <= 40; k += 2) if (CO.roomAt(d + k) && !standable(d + k)) return true; return false; };   // (every 2 m: some strips are 6 m long, and looked for every 8 m they came and went)
 // what it has, set out as it comes over the horizon
 function firstStep() {
   for (; first && firstK < FR.THINGS.length && rideFrom + FR.THINGS[firstK].m < dist - SP; firstK++) {
@@ -1206,6 +1206,7 @@ let fly = [], edge = 0, edgeC = '#fff', tags = [];
 const GA = new Gauge(), BWARN = new Warn(); let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
 const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
 function gotItem(k, g, c) {
+  if (k === 'coffee' && fly.reduce((n, f) => n + (f.k === k), 0) > 2) { pulse.coffee = 1; return; }   // three cups on their way at once are enough to look at
   const v = g.getWorldPosition(_vf), w = BEND.put(v.x, v.y, v.z); v.set(w.x, w.y, w.z).project(cam);
   fly.push({ k, x: (v.x * .5 + .5) * HW, y: (-v.y * .5 + .5) * HH, t: 0 }); edge = k === 'coffee' ? Math.max(edge, .3) : 1; edgeC = c;
 }
@@ -1704,7 +1705,7 @@ function overFigures(m, s, nw, had) {
 }
 // the end panel: soon after the crash, at once on a tap
 let overT = 0, overTimer = 0;
-function overShow() { clearTimeout(overTimer); if (mode !== 'over' || run || !$('over').hidden) return; $('over').hidden = false; $('again').focus(); }
+function overShow() { clearTimeout(overTimer); if (mode !== 'over' || run || !$('over').hidden) return; $('over').hidden = false; $('again').focus({ preventScroll: true }); }
 function overSkip() { if (performance.now() - overT > 350) overShow(); }
 function goal2() { if (dist - rideFrom > 300) fresh.push(...WR.add('ride')); mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); $('gStreak').textContent = GL.streak > 1 && GL.last ? L(`${GL.streak}일 연속`) : ''; if (GL.done === 3) for (const o of WR.add('streak', GL.streak)) fresh.push(o); lookNews(); }
 // the end page's second button: the next thing worth doing, by its name: the first mission not finished yet, else the first one without a gold medal
@@ -2144,7 +2145,7 @@ function stepIn(dt) {
   if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; { const r = ZONES[z].room, nw = r && !run && PL.reach(r); ML.push('place', { t: L(ZONES[z].name), no: nw ? `${PL.found.size}/${PL.list.length}` : '' }); if (nw) A.SFX.best(); } ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
-  if (weatherNext <= 0 && !run) { weather = pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
+  if (weatherNext <= 0 && !run) { weather = RS.lap < 2 ? 'clear' : pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
   // steering within the course: carry the rider along the path's lateral shifts, clamp to its width
   const cx = CO.px(dist), hw = CO.phw(dist);
   P.x += cx - P.cx; P.cx = cx; { const bk = P.bk || 0, was = P.gy - bk; P.gy = CO.py(dist); if (CO.roomAt(dist)) roomFloor(was, dt); else RD.gv = 0;
@@ -2460,7 +2461,7 @@ function updateLook(dt, rdt) {
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
   // the rooms out of doors by night (from the second lap on): the town's own light, so that what is in the way is seen as early as by day
-  townK += ((!md && nightK > .3 && !AIR.k && CO.roomAt(dist + 3) ? nightK : 0) - townK) * Math.min(1, rdt * 2.2); if (townK > .01) { hemi.intensity += .95 * townK; hemi.color.lerp(tmpC2.set(0x9fb4e6), .6 * townK); scene.environmentIntensity *= 1 + .6 * townK; ENVB.v = scene.environmentIntensity; R.toneMappingExposure *= 1 + .12 * townK; }
+  townK += (((!md || !md.k) && nightK > .3 && !AIR.k && CO.roomAt(dist + 3) ? nightK : 0) - townK) * Math.min(1, rdt * 2.2); if (townK > .01) { hemi.intensity += .95 * townK; hemi.color.lerp(tmpC2.set(0x9fb4e6), .6 * townK); scene.environmentIntensity *= 1 + .6 * townK; ENVB.v = scene.environmentIntensity; R.toneMappingExposure *= 1 + .12 * townK; }
   scene.userData.day = 1 - nightK;   // for the rooms below ground (js/rooms/deep.js)
   if (dimK > .004 || eyeK > .004) {
     const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity = lerp(hemi.intensity, m.abs ? m.hemi : hemi.intensity * (m.hemi ?? .3), dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
@@ -2947,7 +2948,8 @@ function chainHud(sm, x) {
   if (MV.n > 1) {
     const u = clamp(MV.left / FL.window, 0, 1), hot = MV.n >= 5 ? '#ffd23f' : MV.n >= 3 ? '#c8f25a' : '#fff', s = s0 * (1 + chP * .2); otx(`×${MV.n}`, x, y, s, hot, 'left', 400, BHS); const w = Math.max(34, hx.measureText(`×${MV.n}`).width);
     hx.fillStyle = 'rgba(8,12,24,.5)'; rr(x, y + 5, w, 4, 2); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x, y + 5, Math.max(3, w * (P.air ? 1 : u)), 4, 2); hx.fill();
-    if (own && MV.pot > 0) otx('+' + Math.round(chS).toLocaleString('en-US'), x, sm ? 60 : 62, 14, '#fff', 'left', 700); hudLog?.push({ k: 'chain', x0: x, x1: x + w, y0: y - s * .78, y1: y + 9, y });
+    if (own && MV.pot > 0) otx('+' + Math.round(chS).toLocaleString('en-US'), run ? x + w + 7 : x, run ? y : sm ? 60 : 62, 14, '#fff', 'left', 700);   // (in an event the second line says how many cups or customers)
+    hudLog?.push({ k: 'chain', x0: x, x1: x + w, y0: y - s * .78, y1: y + 9, y });
   } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(!own ? RD.bank.sec > .04 ? `-${RD.bank.sec.toFixed(1)}초` : '' : `+${RD.bank.pts.toLocaleString('en-US')}`, x, y - (1 - q) * 8, sm ? 20 : 26, '#c8f25a', 'left', 400, BHS); hx.globalAlpha = 1; }
 }
 // tucked in behind a car a circle fills under the rider; full, the arrows beside it say to pull out
