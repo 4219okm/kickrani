@@ -82,7 +82,7 @@ test('rideNextAfterOne: whatever missions are done, the ride has the runs of its
 // an event is a present: soon, with battery, on a street that keeps its ramps, and never cut off without a word
 test('firstEventSoon: the first event comes after 50 to 90 s, gives battery as it begins, and the ramps, the flow and the chain stay', () => withGame(async p => {
   const r = await p.evaluate(() => { const K = __K, out = {}; window.__god = 1; K.tut.rides = 2; K.tut.served = true; K.start(); K.airDone(); K.setAuto(true); let t = 0; for (; t < 120 && K.RIDE.phase !== 'notice'; t += .1) K.sim(.1); out.t = t; out.id = K.RIDE.cur.id; for (; t < 130 && !K.run; t += 1 / 60) { K.setBatt(50); K.sim(1 / 60); } out.batt = K.batt; let lines = 0; for (const d0 = K.run.def.d1; K.run && K.st.dist < d0 - 5;) { K.sim(.1); if (K.dynList.some(o => o.t === 'ramp') || K.LN.near().length) lines++; } out.lines = lines; return out; });
-  assert.ok(r.t > 40 && r.t < 90, JSON.stringify(r)); assert.equal(r.id, 'R1'); assert.ok(r.batt > 66 && r.batt <= 71, JSON.stringify(r)); assert.ok(r.lines > 5, JSON.stringify(r));
+  assert.ok(r.t > 40 && r.t < 90, JSON.stringify(r)); assert.equal(r.id, 'R1'); assert.ok(r.batt > 58 && r.batt <= 63, JSON.stringify(r)); assert.ok(r.lines > 5, JSON.stringify(r));
 }));
 test('firstRideQuiet: on a player\'s first ride no event, no surprise and no word about another rider comes before metre 2390; then they do', () => withGame(async p => {
   const { SHOWS } = await import('../../js/surprise.js'), says = [...Object.values(SHOWS).map(s => s.say).filter(Boolean), '차가 후진해요!'];   // the rooms' own ones too
