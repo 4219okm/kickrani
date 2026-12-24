@@ -1,7 +1,7 @@
 // 킥라니 — engine: renderer, post-processing, world streaming, traffic, riding physics, HUD.
 import * as THREE from 'three';
 import { SIGNFONTS } from './signfont.js';
-import { Gauge, BOX as GBOX } from './gauge.js';
+import { Warn, Gauge, BOX as GBOX } from './gauge.js';
 import { Places } from './found.js';
 import { MsgLine, NEAR } from './msgline.js'; import { lineView } from './lineview.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -42,7 +42,7 @@ import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
 import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js'; import { SHOW } from './roomshows.js';
-import { Orders, PICK, drain, thrift, low as lowAt, fallCost, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
+import { Orders, PICK, drain, thrift, low as lowAt, Falls, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -1189,7 +1189,7 @@ let stop = 0, ringAt = null;   // stop: a blink of near standstill as something 
 let boost = 0, gauge = 0, combo = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', warnS = 0, pops = [];   // warnS: the side it comes from (-1 left, 1 right)
 // a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
 let fly = [], edge = 0, edgeC = '#fff', tags = [];
-const GA = new Gauge(); let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
+const GA = new Gauge(), BWARN = new Warn(); let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
 const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
 function gotItem(k, g, c) {
   const v = g.getWorldPosition(_vf), w = BEND.put(v.x, v.y, v.z); v.set(w.x, w.y, w.z).project(cam);
@@ -1237,7 +1237,7 @@ function rivalShow(dt) {
 }
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
-const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
+const RS = { m: 0, dry: 0, falls: 0, lap: 1 }, FC = new Falls();
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
 const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; fly.push({ k: 'batt', v: -v, x: HW / 2, y: HH * .62, t: 0 }); };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
 const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
@@ -1537,7 +1537,7 @@ function start(d0) {
   const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0;
   if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
-  Object.assign(RS, { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 }); GL.newRide();
+  Object.assign(RS, { m: 0, dry: 0, falls: 0, lap: 1 }); FC.reset(); BWARN.said = 0; GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); SL.reset(); RV.off(); rvAt = -1e9; Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), bk: 0, bs: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
@@ -1796,7 +1796,7 @@ function showCard(def) {
 }
 $('cGo').onclick = cardGo; $('cBack').onclick = cardBack;
 // on the free ride a crash is a fall as on a mission, paid for in battery
-const fallNow = () => fallCost({ first: tut.rides <= EASY_RIDES, n: RS.falls, since: T - RS.fell, was: RS.cost });
+const fallNow = () => FC.next(T, tut.rides <= EASY_RIDES);
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !(CO.roomsOn() && !standable(D)) && !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
@@ -1892,7 +1892,7 @@ let SCAT = null; const scatter = (o, v, side, up) => { if (!SCAT) return; o.dead
 function doFall() {
   // the rider is thrown off where it happened (js/ride.js fallStep): on past what they hit or back off it, never through it, and never taken
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
-  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(cost); RS.falls++; RS.fell = T; RS.cost = cost; }   // before anything else: what it costs
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(FC.add(T, tut.rides <= EASY_RIDES)); RS.falls++; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell(); RD.fellT = T;
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
@@ -2056,8 +2056,8 @@ function stepIn(dt) {
   RD.guard = null; if (RD.prot > 0 && !fell) { RD.prot = Math.max(0, RD.prot - dt); if (!P.walk && !(boost > 0)) { const c = CO.px(dist), w = CO.phw(dist), q = guardStep(P.x, speed, dt, boxesNear(), c - w, c + w, .16); speed = q[1]; if (q[2] !== P.x) RD.guard = q[2]; } }   // round what is in the way: steered there, below
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
-  const pb = batt; if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
-  if ((pb >= 20 && batt < 20) || (pb >= 10 && batt < 10)) { A.SFX.low(); pop('배터리 부족', '#ff5a6e'); }
+  if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
+  if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff5a6e'); } }   // up again after a fall as well
   if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt > 5 && run) run.dry = 0;
   if (batt <= 0) { batt = 0;   // in an event the job is still ridden to its end: a customer or its medal may bring the ride back to life

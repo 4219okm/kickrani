@@ -7,11 +7,17 @@ import { judge } from './mission.js';
 export const PAY = {
   PERFECT: { n: 2, pts: 300, batt: 30, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 7, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 4, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
-export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 18;   // PICK: what a battery on the road gives (%)
-export const EASY = 7, AGAIN = 22, SOON = 20, EASY_RIDES = 3;
-// what a fall costs. first: one of the player's first rides (EASY_RIDES), on which every one is cheap; n: falls so far this ride; since: seconds since the last, was:
-// what that one cost: the second of a row is the dear one, a third is not made worse
-export const fallCost = ({ first, n, since, was }) => first ? EASY : n && since < SOON && was !== AGAIN ? AGAIN : FALL;
+export const FALL = 16, FIRST = 170, GAP = [230, 330], PICK = 18;   // PICK: what a battery on the road gives (%)
+export const EASY = 7, EASY_RIDES = 3;
+// what a fall costs. One of the player's first rides (EASY_RIDES): each one is cheap. Later on FALL; but the falls of any STUMBLE.s seconds together cost STUMBLE.most, and STUMBLE.least each beyond that: a
+// stumble that ends in another is paid for once, and nobody goes from half a battery to nothing in a few seconds without having seen it come
+export const STUMBLE = { s: 12, most: 24, least: 3 };
+export class Falls {
+  constructor() { this.reset(); }
+  reset() { this.log = []; }
+  next(t, first) { if (first) return EASY; let n = 0; for (const [at, c] of this.log) if (t - at < STUMBLE.s) n += c; return Math.max(STUMBLE.least, Math.min(FALL, STUMBLE.most - n)); }
+  add(t, first) { const c = this.next(t, first); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
+}
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
 export const drain = ridden => (.058 + .003 * Math.max(0, ridden) / 1000);
 // a rider in the flow (0..1) gets further on it: skill buys riding time
