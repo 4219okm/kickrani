@@ -2864,7 +2864,8 @@ function updateCamera(dt, rdt) {
   // and whatever comes together, the rider's body stays within the picture: what would carry it out turns the camera with it
   if (play && camIntro >= CAM_IN) { cam.updateMatrixWorld(); const w = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, at = (x, y) => Math.atan(_body.set(x, y, viewZ).project(cam).x * w), a = at(P.x - Math.sin(P.lean) * 1.1, P.gy + P.y + 1.1), b = at(P.x, P.gy + P.y + 1), da = within(a, Math.atan(w * .58)) - a, db = within(b, Math.atan(w * .7)) - b;
     if (_body.z < 1) cam.rotateY(Math.abs(db) > Math.abs(da) ? db : da);   // the body, and leaning far in a corner the wheels under it
-    cam.updateMatrixWorld(); const h = Math.tan(cam.fov * Math.PI / 360), y = Math.atan((rider && !P.walk ? rider.b.HeadTop_End.getWorldPosition(_body) : _body.set(P.x, P.gy + P.y + 1.75, viewZ)).project(cam).y * h), m = Math.atan(h * .6), k = m * .75; if (_body.z < 1 && y > k && !P.fall) cam.rotateX(y - k - (m - k) * Math.tanh((y - k) / (m - k))); }   // nor does the head ever run into the words up there
+    cam.updateMatrixWorld(); const top = P.gy + P.y + 1.75, h = Math.tan(cam.fov * Math.PI / 360); if (rider && !P.walk) { rider.b.HeadTop_End.getWorldPosition(_body); _body.y = Math.min(_body.y, top + lift + .4); } else _body.set(P.x, top, viewZ);   // where it was drawn last, unless they have been put somewhere else since
+    const y = Math.atan(_body.project(cam).y * h), m = Math.atan(h * .6), k = m * .75; if (_body.z < 1 && y > k && !P.fall) cam.rotateX(y - k - (m - k) * Math.tanh((y - k) / (m - k))); }   // nor does the head ever run into the words up there
   if (play) nearFade(); else if (mode === 'over') endFade();
   shake = Math.max(0, shake - rdt * 1.6);
 }
