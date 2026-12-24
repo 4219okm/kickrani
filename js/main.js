@@ -896,7 +896,7 @@ const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   if (TW.active() || CR.busy) return null;
-  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170) || CO.roomAt(dist - z, 24) || CO.roomsOn() && noCars(CO.wrap(dist - z), !ours)) return null;   // no road there, or it ends just ahead
+  if (CO.inPlaza(dist - z, 24) || ours && (CO.inPlaza(dist - z + 170) || RM.foot(dist - z)) || CO.roomAt(dist - z, 24) || CO.roomsOn() && noCars(CO.wrap(dist - z), !ours)) return null;   // no road there, or it ends just ahead
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const calm = early(dist - z), bu = calm ? 9 : sim.rand() / .14, isBus = bu < 1, isTaxi = !isBus && !calm && sim.rand() < .25;

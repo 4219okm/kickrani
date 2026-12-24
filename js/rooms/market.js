@@ -93,14 +93,14 @@ let SEAT = []; function table(P, x, u, y, c, n = 3, a0 = 0) { const { D } = P, z
   for (const [e, f] of [[.12, .1], [-.16, -.05]]) D.rod([x + e, y + .736, z + f], [x + e, y + .8, z + f], .07, W.PLAIN, some(P.r, [C.white, C.cream, C.red]), 7, .1); }
 // people who stand: [x, y, u, which way they look (0: towards those who come), who]. The street's crowd has only a few kinds of clothes on a phone, and most of them suits
 const WHO = ['casual_m', 'casual_f', 'casual_m2', 'staff_f', 'staff_m'], MADE = {}; let STAND = [];
-const made = (k, mob) => MADE[k] || (MADE[k] = (() => { const s = still(WHO[k], 'idle', mob ? .2 : .34); return s && { geo: s.geo, mat: alive(s.mat, s.dur) }; })());
-function standers(P) {
-  const by = {}, o = new THREE.Object3D(), near = new THREE.Group(), l = new THREE.LOD(), g = new THREE.Group(); for (const q of STAND) (by[q[4]] ??= []).push(q); STAND = [];
+const made = (k, mob) => MADE[k] || (MADE[k] = (() => { const s = still(WHO[k], 'idle', mob ? .1 : .3); return s && { geo: s.geo, mat: alive(s.mat, s.dur) }; })());
+export function standers(P, list = STAND, k1 = 1) {
+  const by = {}, o = new THREE.Object3D(), near = new THREE.Group(), l = new THREE.LOD(), g = new THREE.Group(); for (const q of list) (by[q[4]] ??= []).push(q); if (list === STAND) STAND = [];
   for (const k in by) { const p = made(k, P.mob); if (!p) continue; const n = by[k].length, geo = new THREE.BufferGeometry(), st = new Float32Array(n * 2); for (const a in p.geo.attributes) if (a !== 'iStep') geo.setAttribute(a, p.geo.attributes[a]); geo.setIndex(p.geo.index); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2);
-    const m = new THREE.InstancedMesh(geo, p.mat, n), c = new THREE.Color(); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); st[i * 2] = P.r(); st[i * 2 + 1] = .8 + P.r() * .4; const v = .85 + P.r() * .3; m.setColorAt(i, c.setRGB(v, v * (.94 + P.r() * .08), v * (.86 + P.r() * .16))); patch(P, x, u, .85, .85, hex('#17130f'), y + .03); }); geo.setAttribute('iStep', new THREE.InstancedBufferAttribute(st, 2)); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.position.z = P.dc; near.add(m); }
+    const m = new THREE.InstancedMesh(geo, p.mat, n), c = new THREE.Color(); by[k].forEach(([x, y, u, a], i) => { o.position.set(x, y, -u); o.rotation.y = a; o.scale.setScalar(.95 + P.r() * .1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); st[i * 2] = P.r(); st[i * 2 + 1] = .8 + P.r() * .4; const v = (.85 + P.r() * .3) * k1; m.setColorAt(i, c.setRGB(v, v * (.94 + P.r() * .08), v * (.86 + P.r() * .16))); patch(P, x, u, .85, .85, hex('#17130f'), y + .03); }); geo.setAttribute('iStep', new THREE.InstancedBufferAttribute(st, 2)); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.position.z = P.dc; near.add(m); }
   l.addLevel(near, 0); l.addLevel(new THREE.Group(), P.mob ? 75 : 120); g.add(l); P.stand(g, 0, 0, P.dc);
 }
-const seated = P => { if (SEAT.length) sitters(P, SEAT); SEAT = []; if (STAND.length) standers(P); };
+const seated = P => { if (P.mob) { SEAT = SEAT.filter((q, i) => i % 5 < 3); STAND = STAND.filter((q, i) => i % 4 < 3); } if (SEAT.length) sitters(P, SEAT); SEAT = []; if (STAND.length) standers(P); };   // a phone draws fewer of them
 // a planter: a cut-down drum or a box with something green in it
 function planter(P, x, u, y, c, o = {}) { const { D, L, r } = P, z = P.z(u), R0 = o.r ?? .34, h = o.h ?? .62; D.rod([x, y, z], [x, y + h, z], R0, W.PLAIN, c, 11); for (const q of [.3, .66]) D.rod([x, y + h * q, z], [x, y + h * q + .03, z], R0 + .015, W.PLAIN, mul(c, .8), 11); D.disc(x, y + h - .04, z, R0 - .02, W.PLAIN, hex('#3a2f26'), 10); if (o.tall) { D.rod([x, y + h - .1, z], [x, y + h + .7, z], .03, W.WOOD, HC.woodDark, 5); L.dome(x, y + h + 1.15, z, .52, .6, .52, 26, 1, .3, r, { seg: 7, ring: 4, tint: [.95, 1.05, .85] }); } else L.dome(x, y + h + .16, z, R0 * 1.25, .34, R0 * 1.25, 14, some(r, [1, 1, 2, 7]), .27, r, { seg: 6, ring: 3, tint: [.95, 1.05, .85] }); }
 // a short way of saying where: a container along the way beside it (s: 1 on the right, -1 on the left), from u0 on, its side at x
@@ -373,12 +373,12 @@ export const things = {
 };
 export function rows(r, lap) {
   const out = [], q = () => r() < .5 ? 1 : -1, any = a => a[Math.floor(r() * a.length)], still = ['stools', 'drums', 'coolers', 'crates', 'board'];
-  // one thing at a time, the clear way shown by its cups; the first time through a little less
-  { const s = lap ? q() : 1; out.push([15, 'cups', 0, { n: 3 }], [28.6, any(['crates', 'drums']), s * 2.35], [28, 'cups', -s * 1.1, { n: 5 }]); if (lap && r() < .5) out.push([20.4, any(still), -s * 2.35]); }
-  out.push([56, 'cups', 1.5, { n: 7, gap: 2.8 }], [80, 'cups', 0, { n: 4, gap: 2.6 }]); if (lap) out.push([48, any(['stools', 'coolers', 'table']), -2.4]);
-  { const s = q(); out.push([92.4, any(['stools', 'coolers']), -2.3 * (lap ? s : 1)]); }
-  out.push([104.4, 'cups', 0, { n: 6, gap: 2.2, hop: 1 }], [134, 'cups', -1.4, { n: 7, gap: 2.8 }]); if (lap) out.push([137, any(['table', 'stools', 'drums']), 2.4]);
-  out.push([160.4, 'cups', 0, { n: 5, gap: 2.3, hop: 1 }]); { const s = q(); out.push([176, any(still), s * 2.4], [177, 'cups', -s * 1.2, { n: 4 }]); }
+  // one thing at a time, where it is seen in time (js/roomsight.js: not round the corners, not behind a crest), the clear way shown by its cups; the first time through a little less
+  { const s = lap ? q() : 1; out.push([15, 'cups', 0, { n: 3 }], [28.6, any(['crates', 'drums']), s * 2.35], [28, 'cups', -s * 1.1, { n: 5 }]); if (lap) { if (r() < .5) out.push([19.6, any(still), -s * 2.35]); out.push([50.4, any(['stools', 'coolers', 'table']), -2.4]); } }
+  out.push([57, 'cups', 1.5, { n: 6, gap: 2.8 }], [80, 'cups', 0, { n: 4, gap: 2.6 }], [104.4, 'cups', 0, { n: 6, gap: 2.2, hop: 1 }]);
+  out.push([127.2, any(['stools', 'drums', 'coolers']), 2.4], [131, 'cups', -1.4, { n: 7, gap: 2.8 }], [160.4, 'cups', 0, { n: 5, gap: 2.3, hop: 1 }]);
+  // the way out stands between two things, wide apart
+  out.push([180.4, any(['crates', 'drums']), -2.75], [180.4, any(['board', 'stools', 'coolers']), 2.75], [178, 'cups', 0, { n: 4 }]);
   return out;
 }
 export const en = { '컨테이너 시장': 'Container Market', '지붕 난간': 'Roof rail', '떡볶이': 'Tteokbokki', '커피': 'Coffee', '국수': 'Noodles', '만두': 'Dumplings', '어묵': 'Fish cakes', '호떡': 'Sweet pancakes', '주스': 'Juice', '붕어빵': 'Fish-shaped buns', '줄 서는 곳': 'Queue here', '또 오세요!': 'Come again!' };
