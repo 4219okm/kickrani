@@ -1353,7 +1353,7 @@ hud.addEventListener('pointermove', e => {
   if (mode !== 'play') return;
   if (touch.fell) { if (P.down > 0) return; touch.fell = 0; touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.jumped = touch.boosted = 1; }   // after a fall the finger steers from where the rider got up
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y, nowT = performance.now();
-  if (Math.abs(dx) > 16 || Math.abs(dy) > 16) touch.moved = 1;
+  touch.far = Math.max(touch.far || 0, Math.abs(dx), Math.abs(dy)); if (touch.far > 16) touch.moved = 1;
   // in the air a quick flick turns the rider (left, right: spin, down: flip, up: another jump, then a grab); the finger may stay down
   if (P.air && !RD.rail && !P.walk) {
     const q = touch.q || (touch.q = []); q.push([nowT, e.clientX, e.clientY, touch.steerX ?? touch.px]); while (q.length > 1 && nowT - q[0][0] > 130) q.shift(); if (nowT < (touch.rest || 0)) { touch.x = e.clientX; touch.y = e.clientY; touch.px = touch.steerX ?? touch.px; touch.q = []; return; }   // (the last of a flick)
@@ -1366,10 +1366,16 @@ hud.addEventListener('pointermove', e => {
   if (Math.abs(dy) > 40 && !(dy > 2 * Math.abs(dx)) || nowT - touch.t > 350) touch.boosted = 1;   // only one plain quick pull down, from where the finger was set, gets the rider off: steering that sags does not
   if (dy > 110 && !touch.boosted && !P.air && !(RD.landT > 0)) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
-const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); if (touch.steerX !== undefined && mode === 'play' && !P.walk) glide = { x: touch.steerX, t: .6 }; touch = null; };   // the rest of the way is still ridden, however long the finger lay there
+const SLIP = 24, lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; const ms = performance.now() - touch.t, slip = touch.moved && touch.far <= SLIP && ms < 180 && !touch.jumped && !touch.fell; if (slip) touch.steerX = touch.px;   // a thumb that rolls a little as it taps still taps, and steers nowhere
+  if (tap && mode !== 'lobby' && (slip || !touch.moved && ms < 350)) P.walk ? setWalk(false) : jump(); if (touch.steerX !== undefined && mode === 'play' && !P.walk) glide = { x: touch.steerX, t: .6 }; touch = null; };   // the rest of the way is still ridden, however long the finger lay there
 hud.addEventListener('pointerup', e => lift(e, true));
 hud.addEventListener('pointercancel', e => lift(e, false));   // the browser took the touch over: let go of the steering, no tap action
-$('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
+// the boost: a finger that lies still on its button fires it, at the latest after PRESS s; one that slides away steers, as anywhere else on the glass, and fires nothing
+const PRESS = .09; let press = null; const fire = () => { press = null; useBoost(); };
+boostEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: 0 }; try { boostEl.setPointerCapture(e.pointerId); } catch (_) { } });
+boostEl.addEventListener('pointermove', e => { if (touch || !press || press.id !== e.pointerId || mode !== 'play' || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 12) return;
+  touch = { id: e.pointerId, x: press.x, y: press.y, t: performance.now(), px: glide ? glide.x : P.x - P.cx, moved: 1 }; press = null; try { hud.setPointerCapture(e.pointerId); } catch (_) { } });
+boostEl.addEventListener('pointerup', e => { if (press && press.id === e.pointerId) fire(); }); boostEl.addEventListener('pointercancel', () => { press = null; });
 $('bellBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ringBell(); });
 $('photoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.photo(); });
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
@@ -2027,7 +2033,7 @@ function step(dt) {
   inStep = true; try { stepIn(dt); } finally { inStep = false; }
 }
 function stepIn(dt) {
-  T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
+  T += dt; if (press && (press.t += dt) >= PRESS) fire(); if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
   if (run && missionStep(dt)) return;
   if (CR.step(dt)) { endFall(); return; }   // the coffee run holds the ride
   RIDE.step(dt); orderStep(dt); rivalStep(dt);
@@ -2835,7 +2841,7 @@ function chainHud(sm, x) {
 }
 // tucked in behind a car a circle fills under the rider; full, the arrows beside it say to pull out
 function draftHud() {
-  if (RD.draft <= .15) return; const q = clamp(RD.draft / .55, 0, 1), x = HW / 2, y = HH * .8, full = q >= 1; hx.save(); hx.strokeStyle = full ? '#9affd0' : 'rgba(255,255,255,.6)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(x, y, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke();
+  if (RD.draft <= .15) return; const q = clamp(RD.draft / .55, 0, 1), y = HH * .8, x = clamp((_v.set(P.x, P.gy + .1, viewZ).project(cam).x * .5 + .5) * HW, 50, HW - 50), full = q >= 1; hx.save(); hx.strokeStyle = full ? '#9affd0' : 'rgba(255,255,255,.6)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(x, y, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke();
   if (full) for (const s of [-1, 1]) { const a = x + s * (30 + 4 * Math.sin(T * 12)); hx.fillStyle = '#9affd0'; hx.beginPath(); hx.moveTo(a + 11 * s, y); hx.lineTo(a, y - 9); hx.lineTo(a, y + 9); hx.closePath(); hx.fill(); }
   hx.restore();
 }
