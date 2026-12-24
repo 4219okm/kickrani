@@ -110,3 +110,17 @@ test('manyPlaces: twenty places stand in the strip of the first screen and of th
   const sizes = [[375, 667], [390, 844], [375, 560], [844, 390], [812, 335], [1280, 720]], all = async (id, page) => { for (const [width, height] of sizes) { await p.setViewportSize({ width, height }); await p.waitForTimeout(60); const r = await see(id, page); assert.ok(r.page && r.n === 20 && r.in && r.round && r.kept && r.gap >= 2, `${width}x${height} ${id}: ${JSON.stringify(r)}`); } };
   await all('stripStart', 'start'); await go(p, () => { const K = __K; K.start(1000); K.settle(); K.sim(1); K.crash('bus'); }); await p.waitForFunction(() => !document.getElementById('over').hidden); await all('stripOver', 'over');
 }, phone));
+// whatever can be said over the road, as long as it gets, on the narrowest phone, in both languages
+for (const lang of ['ko', 'en']) test(`lineFits ${lang}: every word of the game and every place's name stands whole on the line at 375 px: 16 px at the least, two rows at the most, clear of the points and the battery`, () => withGame(async p => {
+  const { lines } = await import('../unit/lexer.mjs'), all = lines(); assert.ok(all.length > 90, all.length + ' words');
+  if (lang === 'en') { await p.goto('about:blank'); await p.goto('http://kick.test/index.html?lang=en#dev'); await p.waitForFunction(() => !document.getElementById('startPanel').hidden, null, { timeout: 240000 }); }
+  for (const [w, h] of [[375, 667], [844, 390]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(100);
+    const r = await p.evaluate(async ([all, lang, w, h]) => {
+      const K = __K, bad = [], names = K.PL.list.map(q => q.p.name), frame = () => new Promise(r => requestAnimationFrame(r)), KO = /[가-힣]/; const ride = () => { K.start(1000); K.airDone(); K.RIDE.off(); K.settle(); K.LES.end(); K.sim(.2); }; K.tut.rides = 5; K.tut.served = true; ride(); let tries = 0;   // what is really met on the way may take the line: then once more from the start
+      const jobs = [...names.map(n => ['place', K.L(n)]), ...all.map(([k, e, how]) => [how, lang === 'en' ? e || K.L(k) : k]).filter(([, t]) => !/바퀴!/.test(t) || lang === 'ko')];
+      const top = document.getElementById('pauseBtn').getBoundingClientRect(); let seen = 0;
+      for (const [how, t] of jobs) { K.clearAhead(); K.P.inv = 9; K.setBatt(90); K.ML.clear(); if (how === 'warn') K.set({ warn: t }); else { K.set({ warn: '' }); K.unwarn(); how === 'place' ? K.ML.push('place', { t, no: '17/17' }) : K.ML.push('news', { t, show: 9 }); } K.hud.length = 0; await frame(); await frame(); const l = K.hud.filter(e => e.k === 'line' && e.t === t).at(-1); if (!l) { if (tries++ < 3) { ride(); jobs.push([how, t]); } else bad.push('not shown: ' + t); continue; } seen++; tries = 0;
+        if (l.x0 < 6 || l.x1 > w - 6) bad.push(`beyond the side ${Math.round(l.x0)}..${Math.round(l.x1)}: ${t}`); if (l.size < 16) bad.push('small: ' + t); if (l.rows > 2) bad.push(l.rows + ' rows: ' + t); if (l.y0 < top.bottom && l.x0 < top.right) bad.push('on the pause button: ' + t); if (l.y1 > h * .36) bad.push('too low: ' + t); if (lang === 'en' && KO.test(t)) bad.push('Korean: ' + t); if (h > w && l.y0 < 58) bad.push('on the figures: ' + t); }
+      return { bad, seen }; }, [all, lang, w, h]);
+    assert.deepEqual(r.bad, [], `${w}x${h}`); assert.ok(r.seen > 100, r.seen + ' seen'); }
+}, phone));
