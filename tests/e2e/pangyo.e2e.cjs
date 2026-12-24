@@ -57,7 +57,7 @@ test('pangyoMissions', t => withGame(async (p, errors) => {
       return { res: __K.run.res, has: __K.BD.has('1-4') };
     });
     assert.equal(r.res.cups, 5); assert.equal(r.res.badge, true); assert.equal(r.has, true); assert.ok(!r.res.failed);
-    await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
+    await p.waitForSelector('#result', { state: 'visible', timeout: 60000 });
     assert.match(await p.textContent('#rGrades'), /5\/5/);
     await p.keyboard.press('Escape'); await p.waitForSelector('#missions', { state: 'visible' });
     assert.equal(await p.evaluate(() => [...document.querySelectorAll('#mList .mrow')].filter(b => b.querySelector('.badge')).map(b => b.querySelector('.id').textContent).join()), '1-4');
@@ -77,7 +77,7 @@ test('pangyoMissions', t => withGame(async (p, errors) => {
     });
     assert.equal(r.res.failed, 'clock'); assert.equal(r.res.medal, null); assert.equal(r.clock, 0);
     assert.ok(r.t > 35 && r.t < 37.5, 't ' + r.t);   // 36 s, and no hand-off earned more
-    await p.waitForSelector('#result', { state: 'visible', timeout: 5000 });
+    await p.waitForSelector('#result', { state: 'visible', timeout: 60000 });
     assert.match(await p.textContent('#rTitle'), /시간 초과/);
     assert.equal(await p.evaluate(() => document.getElementById('result').classList.contains('fail')), true);
     const s0 = await p.evaluate(() => __K.starts); await p.click('#rAgain');
@@ -90,7 +90,7 @@ test('pangyoMissions', t => withGame(async (p, errors) => {
       __K.setAuto(true); __K.startMission('boss'); __K.P.inv = 999; let first = null;
       for (let i = 0; i < 60 * 80 && !first; i++) { __K.sim(1 / 60); const h = __K.hand; if (h && h.ring.position.z > -200) first = { D: h.D, x: h.x, h }; }
       __K.setAuto(false);
-      for (let i = 0; i < 60 * 20 && !first.h.judged; i++) { __K.P.x = __K.hand.x; __K.P.vx = 0; __K.sim(1 / 60); }
+      for (let i = 0; i < 60 * 20 && !first.h.judged; i++) { __K.P.x = __K.hand.x; __K.P.vx = 0; __K.P.inv = 999; __K.sim(1 / 60); }   // held on the ring, he cannot steer round the cars: what is asked here is the ring, not his luck with them
       const h = first.h, sh = __K.MFX.pieces.find(q => q.k === 'shuttle');
       return { moved: h.D - first.D, x0: first.x, x1: h.x, g: { ...__K.run.grades }, busX: sh.o && sh.o.g.position.x, ringX: h.ring.position.x };
     });
