@@ -262,7 +262,7 @@ export class Rider {
     const side = STANCE * (1 - .6 * Math.abs(sl)) * (1 - .5 * tk); rotWorld(b.Hips, tall, -.28 - side);   // the rear foot's hip hangs back: they stand half turned, and look ahead over the left shoulder
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3); rotWorld(b.Spine2, tall, side * .35); rotWorld(b.Neck, tall, side * .5);
     rotWorld(b.Spine1, fwd, -st.lean * .42 + (st.roll || 0)); rotWorld(b.Hips, tall, (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
-    rotWorld(b.Neck, right, lean * .55 + low * .12); if (sl) { rotWorld(b.Spine2, tall, sl * .16); rotWorld(b.Neck, tall, sl * .2); if (st.skim) rotWorld(b.Spine, fwd, sl * st.skim * .42), rotWorld(b.Neck, fwd, -sl * st.skim * .3); }   // sliding, the scooter points into the corner: they look where they are going
+    rotWorld(b.Neck, right, lean * .55 + low * .12); if (sl) { rotWorld(b.Spine2, tall, sl * .16); rotWorld(b.Neck, tall, sl * .2); if (st.skim) rotWorld(b.Spine, fwd, sl * st.skim * .26), rotWorld(b.Neck, fwd, -sl * st.skim * .3); }   // sliding, the scooter points into the corner: they look where they are going
     rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
     if (am) { if (am.tw) rotWorld(b.Spine1, tall, am.tw); if (am.hd) rotWorld(b.Neck, tall, am.hd * .8 - am.tw * .4), rotWorld(b.Head, tall, am.hd * .35); if (am.hp) rotWorld(b.Neck, right, am.hp); }
     // legs: front foot forward on the deck, rear foot back
