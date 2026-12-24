@@ -866,7 +866,7 @@ function thinDyn(o) {
 function sunShades(look) {
   const sh = QUAL[QL][1], day = (1 - look.nightK) * clamp(sunDir.y * 7, 0, 1) * (1 - weatherK.cloud * .85) * (P.indoor ? 0 : 1);
   SHADE.begin(_v.copy(sunDir).setY(Math.max(.22, sunDir.y)).normalize(), AIR.high || cine ? 0 : .8 * day); if (sh === 1 || sh === 2 && (mode !== 'play' || CR.busy)) return;
-  if (rider && !P.walk && mode !== 'lobby') SHADE.put(rider.root.position.x, P.gy, rider.root.position.z, P.yaw, .25, .56, 1.78, Math.max(0, rider.root.position.y - P.gy), 2);
+  if (rider && !P.walk && mode !== 'lobby') SHADE.limbs(rider.limbs(), rider.root.position.x, P.gy, rider.root.position.z);
   for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
 }
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
@@ -2478,7 +2478,7 @@ function wheelFx(dt, look) {
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
   const b = rider.blob, y = RD.ramp ? 0 : Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
-  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .022 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, P.yaw, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
+  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .045 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, r.rotation.y, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
 }
 // the fall as it looks: the body over and over, the scooter off on its side (js/ride.js fallPose, js/actors.js Rider.tumble)
 const _fhip = new THREE.Vector3();
