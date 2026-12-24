@@ -35,7 +35,7 @@ import * as sky from './rooms/sky.js';
 import * as sunken from './rooms/sunken.js';
 import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
-import { THINGS } from './rooms/things.js';
+import { THINGS } from './rooms/things.js'; import { init as fleet } from './rooms/fleet.js';
 
 const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, stream, weir, campus, sky, sunken, grove, metro };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
@@ -115,7 +115,7 @@ export class Plot {
 
 /* ---------- the pieces, for main.js PIECES: made one at a time before they are needed, shown again each lap ---------- */
 export function init({ mob }) {
-  MOB = mob; SETS = [];
+  MOB = mob; SETS = []; fleet(mob);
   for (const r of ROOMS) (MAKERS[r.id].pieces || []).forEach(([a, b, make], i) => { const s = { r, a, b, make, i, o: null }; SETS.push(s); });
   return SETS.map(s => ({ d: s.r.d0 + s.a, room: 1, make: () => made(s) }));
 }
