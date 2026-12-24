@@ -43,3 +43,15 @@ test('the same places in another light on the second lap and on the third: dusk 
   const { hourAt } = await import('../../js/roomplan.js'), L = 7788, t = (d, lap) => hourAt(d + (lap - 1) * L)[0] % 1, out = ROOMS.filter(r => !r.deep);
   for (const r of out) { const m = (r.d0 + r.d1) / 2, a = t(m, 1), b = t(m, 2), c = t(m, 3); if (r.id !== 'grove') { assert.ok(b > .62 && b < .93, `${r.id} lap 2: ${b}`); assert.ok(Math.min(Math.abs(a - b), 1 - Math.abs(a - b)) > .1 || r.id === 'park', `${r.id} ${a} ${b}`); } else assert.ok(b > .93, 'the wood sees the first light'); assert.ok(c > .93 || c < .11, `${r.id} lap 3: ${c}`); }
 });
+test('what lies beyond closed walls is hidden only while the way out cannot be seen: the loading yard\'s behind its corner, the underpass\'s above its steps', async () => {
+  const { wayOut } = await import('../../js/roomplan.js'), { Way } = await import('../../js/bend.js');
+  for (const r of ROOMS) if (r.out) { const [a, from, at, w] = r.out; assert.ok(a < from && from < at && at <= r.d1 - r.d0 && w >= lineAt(r, at)[2], r.id); assert.equal(wayOut(r, a - 1), null); assert.equal(wayOut(r, at - 5), null, 'close to it all is shown'); assert.ok(wayOut(r, from - 1).shut && !wayOut(r, from).shut); assert.equal(wayOut(r, from).ahead, at - from); }
+  assert.equal(wayOut(ROOMS.find(r => r.id === 'alley'), 60), null); assert.equal(wayOut(null, 0), null);
+  // the yard: no straight line from the passage (5.2 m to its walls, 11 in the hall) to the shutter before `from`
+  const r = ROOMS.find(q => q.id === 'dock'), W = new Way([], LOOP, { turns: cornersOf([], [r]) }), put = (x, u) => { const d = r.d0 + u, h = W.at(W.H, d); return [W.at(W.X, d) + x * Math.cos(h), W.at(W.F, d) - x * Math.sin(h), h]; };
+  const mid = []; for (let u = 30; u <= 147; u += .5) mid.push([...put(0, u), u > 92 && u < 126 ? 11 : 5.2]); const inside = (x, y) => mid.some(([a, b, h, w]) => { const p = x - a, q = y - b; return Math.abs(p * Math.sin(h) + q * Math.cos(h)) <= .5 && Math.abs(p * Math.cos(h) - q * Math.sin(h)) <= w; });
+  const free = u => [-4, 0, 4].some(x => [-4.6, 0, 4.6].some(t => { const [a, b] = put(x, u), [c, d] = put(t, r.out[2]), n = Math.ceil(Math.hypot(c - a, d - b)); for (let i = 1; i < n; i++) if (!inside(a + (c - a) * i / n, b + (d - b) * i / n)) return false; return true; }));
+  for (let u = r.out[0]; u < r.out[1]; u += 3) assert.ok(!free(u), `the shutter is seen from ${u}`); assert.ok(free(80), 'and seen after the corner');
+  // the underpass: from an eye 1.6 m over its floor the ceiling's edge at the steps hides all that stands on the street above them
+  const q = ROOMS.find(o => o.id === 'link'), eye = lineAt(q, 60)[1] + 1.6, edge = -.4, top = 116; const u = q.out[1] - 4; assert.ok(edge + (edge - eye) / (q.out[2] - u) * (top - q.out[2]) < 0);
+});
