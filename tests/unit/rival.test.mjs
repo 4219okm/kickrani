@@ -24,3 +24,6 @@ test('it leaps over gaps and drops off ledges, and comes down on the ground', ()
 });
 test('it leans into the bends, and slides round square corners', () => { const R = new Rival(); R.begin(40, 900, 2); const e = env({ curve: d => d > 100 && d < 130 ? .055 : 0 }); let s = 0, l = 0; ride(R, e, 9, () => { s = Math.max(s, R.slide); l = Math.min(l, R.lean); }); assert.ok(s > .7, s); assert.ok(l < -.3, l); assert.ok(Math.abs(R.slide) < .05); });
 test('touched, it moves aside: a knock, no fall', () => { const R = new Rival(); R.begin(5, 900, 2); const e = env({ d: 4.4, x: .3 }); R.x = 0; const m = R.step(1 / 60, e); assert.equal(m, 'knock'); assert.ok(R.vx < 0); assert.equal(R.step(1 / 60, e), null, 'once'); });
+test('where the ground breaks off a little before the gap is told, it leaps all the same and is well over what lies in it', () => {
+  for (const v of [20, 28, 38]) { const R = new Rival(); R.begin(40, 900, 2); let low = 99; const e = env({ v, floor: d => d < 148.6 ? 3 : d < 173 ? 0 : 3, gap: d => d >= 150 && d < 173 ? { left: 173 - d, lift: 4.6 } : null }); ride(R, e, 14, () => { if (R.d > 156 && R.d < 166) low = Math.min(low, R.y); }); assert.ok(low > 4 && low < 99, `${v}: ${low}`); assert.ok(R.y > 2.98); }
+});

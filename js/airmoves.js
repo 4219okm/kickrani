@@ -7,7 +7,7 @@
 export const CH = ['hl', 'hr', 'fl', 'fr', 'up', 'tw', 'hd', 'hp', 'px', 'py', 'pz', 'yaw', 'pit', 'rol', 'sx', 'sy', 'sz', 'sp', 'sw', 'sr', 'whip', 'hlx', 'hly', 'hlz', 'hrx', 'hry', 'hrz', 'flx', 'fly', 'flz', 'frx', 'fry', 'frz'];
 const N = CH.length, FREE = CH.indexOf('hlx'), AT = Object.fromEntries(CH.map((k, i) => [k, i])), TAU = Math.PI * 2, ROUND = [AT.yaw, AT.whip];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3 - 2 * t);
-export const SAFE = .2, GATHER = 7 / 60;   // s: hands and feet are on again so long before the wheels are down; how long it takes to come together when something cuts a move short
+export const SAFE = .2, GATHER = 7 / 60, DOWN = 2.8;   // s: hands and feet are on again so long before the wheels are down; how long it takes to come together when something cuts a move short; m/s: how fast the body comes down at most when a ceiling comes
 // where hands and feet are at rest when they are free and nothing else is said
 const HOME = { hlx: -.5, hly: -.5, hlz: -.4, hrx: .5, hry: -.5, hrz: -.4, flx: -.1, fly: -.85, flz: -.1, frx: .1, fry: -.85, frz: .1 };
 const L = (x, y, z) => ({ hlx: x, hly: y, hlz: z }), R = (x, y, z) => ({ hrx: x, hry: y, hrz: z }), A = (x, y, z) => ({ flx: x, fly: y, flz: z }), B = (x, y, z) => ({ frx: x, fry: y, frz: z });
@@ -36,7 +36,7 @@ export const MOVES = {
   // one stroke of the rear foot on the road
   kick: { D: [.5, .5], c: 2, cue: .3, keys: [[.17, { fr: 1, py: -.03, pz: .02, up: -.05, rol: .03, ...B(.28, -.78, -.5) }], [.34, { fr: 1, py: -.14, pz: -.02, up: -.2, rol: .05, ...B(.32, -1.02, -.24) }], [.6, { fr: 1, py: -.1, pz: -.1, up: -.15, rol: .04, tw: -.1, ...B(.32, -.88, .66) }], [.76, { fr: 1, py: 0, pz: -.06, rol: .02, ...B(.3, -.6, .72) }]] },
   // onto the scooter from beside it: two steps, a shove, a hop
-  mount: { D: [.62, .62], c: .8, from: { px: -.5, pz: -.42, ...FEET(1), hl: 1, up: .8, ...A(-.02, -.9, -.4), ...B(.02, -.86, .5), ...L(-.35, -.6, .5) }, keys: [[.22, { px: -.48, pz: -.36, py: -.02, up: .5, fl: 1, fr: 1, hl: 1, ...A(-.02, -.86, .55), ...B(.02, -.88, -.42), ...L(-.35, -.4, -.6) }], [.42, { px: -.44, pz: -.2, py: -.05, up: .1, hl: .6, ...A(-.02, -.7, -.5), ...B(.04, -.97, .1), ...L(-.3, -.1, -.9) }], [.62, { px: -.2, pz: -.05, py: .24, up: .1, hl: 0, ...FEET(1), ...A(.04, -.6, -.36), ...B(-.05, -.62, .52) }], [.82, { px: 0, pz: 0, py: .05, ...FEET(.3), up: 0, ...A(-.05, -.82, -.2), ...B(.08, -.82, .22) }]] },
+  mount: { mir: 1, D: [.62, .62], c: .8, from: { px: -.5, pz: -.42, ...FEET(1), hl: 1, up: .8, ...A(-.02, -.9, -.4), ...B(.02, -.86, .5), ...L(-.35, -.6, .5) }, keys: [[.22, { px: -.48, pz: -.36, py: -.02, up: .5, fl: 1, fr: 1, hl: 1, ...A(-.02, -.86, .55), ...B(.02, -.88, -.42), ...L(-.35, -.4, -.6) }], [.42, { px: -.44, pz: -.2, py: -.05, up: .1, hl: .6, ...A(-.02, -.7, -.5), ...B(.04, -.97, .1), ...L(-.3, -.1, -.9) }], [.62, { px: -.2, pz: -.05, py: .24, up: .1, hl: 0, ...FEET(1), ...A(.04, -.6, -.36), ...B(-.05, -.62, .52) }], [.82, { px: 0, pz: 0, py: .05, ...FEET(.3), up: 0, ...A(-.05, -.82, -.2), ...B(.08, -.82, .22) }]] },
   // one arm shaken out after a hard landing
   shake: { mir: 1, D: [.95, .95], c: .92, keys: [[.16, { hr: 1, up: .35, hd: -.25, ...R(.62, -.5, -.3) }], [.28, { ...R(.8, -.62, 0) }], [.38, { ...R(.6, -.36, -.3) }], [.48, { ...R(.82, -.6, .02) }], [.58, { ...R(.62, -.36, -.28) }], [.7, { hr: 1, up: .35, hd: -.2, ...R(.78, -.58, -.05) }], [.88, { hr: .5, up: .1, hd: 0, ...R(.45, -.2, -.7) }]] },
   // a look back over the shoulder
@@ -67,7 +67,7 @@ for (const k in MOVES) {   // every key with every channel, and the slopes throu
 export class AirMoves {
   // rnd: chance (never the ride's own: js/main.js fxRnd); calm: less motion: hands and feet only
   constructor({ rnd = Math.random, calm = false } = {}) { this.rnd = rnd; this.calm = calm; this.last = {}; this.bag = {}; this.v = new Float64Array(N); this.a = new Float64Array(N); this.b = new Float64Array(N); this.out = { on: 0 }; this.rest(); }
-  rest() { this.now = null; this.u = 0; this.gt = 1e9; this.k = 1; this.caught = null; this.queue = 0; this.roomK = 1; CH.forEach((k, c) => { this.v[c] = c >= FREE ? HOME[k] : 0; }); this.say(); }
+  rest() { this.now = null; this.u = 0; this.gt = 1e9; this.k = 1; this.caught = null; this.queue = 0; this.at = 0; CH.forEach((k, c) => { this.v[c] = c >= FREE ? HOME[k] : 0; }); this.say(); }
   say() { const o = this.out; let on = 0; for (let c = 0; c < N; c++) { o[CH[c]] = this.v[c]; if (c < FREE && Math.abs(this.v[c]) > 1e-7) on = 1; } o.on = on; return o; }
   get busy() { return this.now !== null; }
   get apart() { return this.out.on === 1; }
@@ -83,6 +83,8 @@ export class AirMoves {
     this.a.set(this.v); for (const c of ROUND) this.a[c] -= Math.round(this.a[c] / TAU) * TAU; this.gt = this.apart ? 0 : 1e9;
     this.now = name; this.u = 0; this.D = D; this.mir = m.mir && (side || (this.rnd() < .5 ? -1 : 1)) < 0; this.queue = n - 1; this.caught = null; if (m.from) { this.gt = 1e9; this.read(); this.say(); } return true;
   }
+  // held at the first moment of a move that starts from somewhere else than the riding pose (getting up beside the scooter), k of the way there from riding
+  ready(name, k, side = 1) { const m = MOVES[name]; this.now = null; this.u = 0; this.gt = 1e9; this.mir = m.mir && side < 0; for (let c = 0; c < N; c++) this.b[c] = m.V[0][c]; for (let c = 0; c < N; c++) { const v = this.mir ? this.b[SWAP[c]] * FLIP[c] : this.b[c]; this.v[c] = this.calm && c >= AT.px && c < FREE ? 0 : c < FREE ? v * k : v; } return this.say(); }
   gather() { if (!this.now && this.gt < GATHER || !this.apart && !this.now) return; const off = this.v[0] + this.v[1] + this.v[2] + this.v[3] > .5; this.a.set(this.v); for (const c of ROUND) this.a[c] -= Math.round(this.a[c] / TAU) * TAU; this.now = null; this.gt = 0; this.owed = off; }
   // the move as it stands at u, into v
   read() {
@@ -101,6 +103,6 @@ export class AirMoves {
     if (this.now) this.read(); else for (let c = 0; c < FREE; c++) this.v[c] = 0;
     if (this.gt < GATHER) { this.gt += dt; const s = this.gt >= GATHER - 1e-6 ? 1 : smooth(this.gt / GATHER); for (let c = 0; c < N; c++) this.v[c] = !this.now && c >= FREE ? this.a[c] : this.a[c] + (this.v[c] - this.a[c]) * s; if (s === 1) { this.gt = 1e9; if (this.owed) { this.owed = false; if (!this.now) this.caught = 'gather'; } } }
     if (this.calm) for (let c = AT.px; c < FREE; c++) this.v[c] = 0;
-    this.v[AT.py] = Math.min(this.v[AT.py], Math.max(0, room)); this.v[AT.sy] = Math.max(this.v[AT.sy], -Math.max(0, high - .05)); return this.say();
+    { const r = Math.max(0, room), y = this.v[AT.py]; if (y > r) this.v[AT.py] = Math.min(y, Math.max(r, this.at - DOWN * dt)); this.at = this.v[AT.py]; } this.v[AT.sy] = Math.max(this.v[AT.sy], -Math.max(0, high - .05)); return this.say();
   }
 }

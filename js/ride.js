@@ -76,7 +76,7 @@ export const shoveAt = s => { const u = clamp(s.t / SHOVE.t, 0, 1), e = 1 - (1 -
 /* ---------- down again after a big leap ---------- the wheels straight along the way push on, set down while still going across they slip: a wobble and a
    tenth of the speed. vy, vx: how fast down and across, air: seconds in the air, far: off a ramp or over a gap (else only a drop higher than two jumps
    counts, so hopping about on the flat wins nothing). kick: m/s on top, keep: the share of the speed kept, wob: how much it shakes */
-export const LAND = { drop: 10.9, straight: 1.8, across: 3.2, keep: .9 };
+export const LAND = { drop: 12.5, straight: 1.8, across: 4, keep: .9 };   // drop: an ordinary double jump comes down at 11.2: that is none
 export function touchdown(vy, vx, air, far) {
   const o = Math.abs(vx); if (!(far && air > .6) && -vy < LAND.drop) return null;
   return o > LAND.across ? { k: 'crooked', kick: 0, keep: LAND.keep, wob: .7 } : o < LAND.straight ? { k: 'straight', kick: clamp(2.6 + air * 1.6, 3, 6), keep: 1, wob: 0 } : null;

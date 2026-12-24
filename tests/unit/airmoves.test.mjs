@@ -39,3 +39,9 @@ test('under a low ceiling the body rises no further than there is room, and near
 test('the catch is said once, as hands or feet come back', () => {
   for (const name of AIR) { const a = new AirMoves({ rnd: seq(8) }); if (!a.play(name, { left: 1.6, side: 1 })) continue; let n = 0; for (let t = 0; t < 1.6; t += DT) { a.step(DT, 1.6 - t); if (a.caught) n++; } assert.equal(n, 1, name); }
 });
+test('a ceiling that comes while the body is up lets it down over a tenth of a second or so, never in one step', () => {
+  for (const name of ['stepoff', 'varial', 'send', 'superman']) { const a = new AirMoves({ rnd: () => .3 }); a.play(name, { left: 1.6, side: 1 }); let left = 1.6, was = 0, most = 0, n = 0; for (let i = 0; i < 96; i++) { left -= 1 / 60; const o = a.step(1 / 60, left, { room: i < 26 ? 9 : 0 }); if (i >= 26) { most = Math.max(most, was - o.py); if (o.py > .001) n++; } was = o.py; } assert.ok(most <= 2.8 / 60 + 1e-6, name + ' ' + most); assert.ok(n <= 9, name + ' was up for ' + n); }
+});
+test('held at the start of the running mount it goes there from the riding pose by degrees, and the mount goes on from it without a step, to either side', () => {
+  for (const side of [1, -1]) { const a = new AirMoves(); assert.equal(a.ready('mount', 0, side).on, 0); let was = 0; for (let k = 0; k <= 1.0001; k += .05) { const o = a.ready('mount', Math.min(1, k), side); assert.ok(Math.abs(o.px - was) < .04); was = o.px; } assert.ok(Math.abs(was) > .4 && Math.sign(was) === -side); const q = { ...a.out }; a.play('mount', { side }); assert.ok(Math.abs(a.out.px - q.px) < 1e-9 && Math.abs(a.out.pz - q.pz) < 1e-9 && a.out.hl === q.hl && a.out.hr === q.hr); }
+});
