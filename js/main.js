@@ -3122,8 +3122,8 @@ function unfold() {
     if (!u.foot) u.foot = footOf(o, z); const [a, b, c, d] = u.foot, n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1; let hit = 0;
     for (let i = 0; i <= n && !hit; i++) for (let j = 0; j <= m && !hit; j++) { const w = z + c + (d - c) * j / m, p = BEND.put(a + (b - a) * i / n, 0, w), x = p.x, y = p.z; for (let k = 0; k < _fw.length && k * 4.5 - 24 < -w - 90; k += 2) if ((_fw[k] - x) ** 2 + (_fw[k + 1] - y) ** 2 < 400) { hit = 1; break; } }
     if (hit) { o.visible = false; u.folded = 1; } else if (u.folded) { o.visible = true; u.folded = 0; } }
-  // what is met on the way likewise; and on a phone no cup further off than it is two points wide: each is two draws, and up to sixty of them lay ahead
-  for (const o of dyn) { const g = o.g, z = g.position.z, x = g.position.x, off = MOB && o.t === 'item' && z < -150 || way && z < -way.ahead - 4 && beyond({ foot: [x - 1.5, x + 1.5, -3, 3] }, z, way, g);
+  // what is met on the way likewise
+  for (const o of dyn) { const g = o.g, z = g.position.z, x = g.position.x, off = way && z < -way.ahead - 4 && beyond({ foot: [x - 1.5, x + 1.5, -3, 3] }, z, way, g);
     if (off) { if (g.visible) { g.visible = false; o.fold = 1; } } else if (o.fold) { g.visible = true; o.fold = 0; } }
 }
 function drawFrame(dt, rdt) {
