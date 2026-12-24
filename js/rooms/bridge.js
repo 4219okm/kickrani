@@ -189,11 +189,11 @@ function road(P) {
 }
 // the traffic: the cars of the roads (js/rooms/fleet.js), as many as wear one shape in one draw, driving on; by night their lamps
 function traffic(P) {
-  const r = TX.rng(404), [x0, x1] = FAR, L = x1 - x0, cars = []; for (const [u, d, v] of LANES) { const n = 12; for (let i = 0; i < n; i++) cars.push({ u, d, v, x: (i + r() * .6) * L / n, k: some(r, [0, 0, 1, 1, 2, 3, 4]), q: r() }); }
+  const r = TX.rng(404), [x0, x1] = FAR, L = x1 - x0, cars = []; for (const [u, d, v] of LANES) { const n = 12; for (let i = 0; i < n; i++) cars.push({ u, d, v, x: (i + r() * .6) * L / n, k: some(r, [0, 0, 1, 1, 2, 3]), q: r() }); }
   if (!FL.shape(0)) { for (const [u, d, v] of LANES) T.lane(P, u, .0, d * v, 84, 4, d); return; }
   const by = new Map(), Z = new THREE.Object3D(), list = []; for (const c of cars) { const s = FL.shape(c.k) || FL.shape(0); by.has(s) ? by.get(s).push(c) : by.set(s, [c]); }
-  const sphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, 1, P.z(200)), L / 2); for (const [s, l] of by) { const m = FL.many(s.far, l.length); l.forEach((c, i) => { const p = FL.paintAs(s, FL.paintOf(s, c.q)); m.geometry.attributes.iPaint.setXYZ(i, p[0], p[1], p[2]); }); m.castShadow = false; m.receiveShadow = true; m.boundingSphere = sphere.clone(); P.stand(m, 0, 0, P.dc); list.push([m, l]); }
-  const lamps = new KIT.Kit(KIT.WT); for (const s of [-1, 1]) { lamps.box(s * .62 - .17, s * .62 + .17, .58, .74, -2.32, -2.2, LAMP, hex('#fff3da'), 'FBRLT'); lamps.box(s * .66 - .15, s * .66 + .15, .72, .86, 2.2, 2.32, LAMP, hex('#e02a1c'), 'FBRLT'); } const g = lamps.mesh(KIT.M.wall, false).geometry, m = new THREE.InstancedMesh(g, KIT.M.wall, cars.length); m.boundingSphere = sphere.clone(); P.stand(m, 0, 0, P.dc); list.push([m, cars]);
+  const sphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, 1, P.z(200)), L / 2); for (const [s, l] of by) { const m = FL.many(FL.small(s), l.length); l.forEach((c, i) => { const p = FL.paintAs(s, FL.paintOf(s, c.q)); m.geometry.attributes.iPaint.setXYZ(i, p[0], p[1], p[2]); }); m.castShadow = false; m.receiveShadow = true; m.boundingSphere = sphere.clone(); P.stand(m, 0, 0, P.dc); list.push([m, l]); }
+  const lamps = new KIT.Kit(KIT.WT); for (const s of [-1, 1]) { lamps.box(s * .62 - .17, s * .62 + .17, .58, .74, -2.32, -2.2, LAMP, hex('#fff3da'), 'FBRLT'); lamps.box(s * .66 - .15, s * .66 + .15, .72, .86, 2.2, 2.32, LAMP, hex('#e02a1c'), 'FBRLT'); } for (const [w, l, y] of [[1.02, 2.4, .012], [.9, 2.2, .02]]) lamps.quad([-w, y, l], [w, y, l], [w, y, -l], [-w, y, -l], W.PLAIN, y < .015 ? [.035, .036, .04] : [.012, .012, .014]); const g = lamps.mesh(KIT.M.wall, false).geometry, m = new THREE.InstancedMesh(g, KIT.M.wall, cars.length); m.boundingSphere = sphere.clone(); P.stand(m, 0, 0, P.dc); list.push([m, cars]);
   P.tick((u, dt) => { if (u < -40 || u > 262) return; for (const c of cars) { c.x += c.v * c.d * dt; if (c.x > L) c.x -= L; else if (c.x < 0) c.x += L; } for (const [m, l] of list) { l.forEach((c, i) => { Z.position.set(x0 + c.x, .01, P.z(c.u)); Z.rotation.y = c.d > 0 ? -Math.PI / 2 : Math.PI / 2; Z.updateMatrix(); m.setMatrixAt(i, Z.matrix); }); m.instanceMatrix.needsUpdate = true; } });
 }
 // the gap: torn ends, what keeps the way shut pushed aside, the crane with the piece that is to go in, those who mend it
@@ -264,7 +264,8 @@ function square(P) {
   for (const x of [-10.6, 8.6]) for (const u of [286, 303, 318]) { const z = P.z(u); B.rod([x, 0, z], [x, 4.6, z], .06, W.PLAIN, C.zinc, 6); B.rod([x, 4.5, z], [x, 4.75, z], .3, LAMP, C.lamp, 10, .24); }
 }
 
-export const pieces = [[0, 66, glasshouse], [66, 126, P => { pigtail(P, 66, 126, 1); town(P); }], [126, 176, P => { pigtail(P, 126, 176, 0); below(P); }], [176, 222, road], [222, 262, corner], [262, 322, square]];
+// (FL.shape: a model of car takes a while to be thinned the first time it is asked for, so each piece on the way to the road does one, and none has to do them all)
+export const pieces = [[0, 66, P => { glasshouse(P); FL.shape(0); }], [66, 126, P => { pigtail(P, 66, 126, 1); town(P); FL.shape(1); }], [126, 176, P => { pigtail(P, 126, 176, 0); below(P); FL.shape(2); }], [176, 222, road], [222, 262, P => { corner(P); FL.shape(4); }], [262, 322, square]];
 
 /* ---------- light, people, edges ---------- */
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
