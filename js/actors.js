@@ -210,25 +210,26 @@ export class Rider {
     return r;
   }
   pose(dt, st) {
-    // st: {lean, jumpY, airborne, boost, crouch}
+    // st: {lean, airborne, boost, crouch, ...}; low, give, sway, back, roll: what the body does by itself (js/saddle.js)
     const b = this.b; this.t += dt; this.reset();
     const sl = this.sl = (this.sl || 0) + ((st.slide || 0) - (this.sl || 0)) * Math.min(1, dt * 14);   // -1..1: sliding round a corner to the left or the right: low, the foot on that side out over the ground
-    const crouchT = st.crouch + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0);
+    const crouchT = Math.min(.66, st.crouch + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
     const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
     const gr = st.grab || 0, tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // gr: held out flat behind the bars; tk: drawn up small for a turn
-    this.model.position.set(0, this.seat - this.crouch * .5 + gr * .5, sc.hip + gr * .55);
+    const low = (st.low || 0) * (1 - gr) * (1 - Math.abs(sl));   // tucked down behind the bars
+    this.model.position.set(st.sway || 0, this.seat - this.crouch * .5 - low * .06 - (st.give || 0) + gr * .5, sc.hip + (st.back || 0) + low * .05 + gr * .55);
     this.model.rotation.set(0, Math.PI + .28, 0);
     this.root.updateMatrixWorld(true);
     const W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s;
     // lean the torso forward over the bars
     const right = V().set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q()));
     const fwd = V().set(0, 0, -1).applyQuaternion(this.root.getWorldQuaternion(Q()));
-    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95;
-    rotWorld(b.Hips, V().set(0, 1, 0), -.28);
-    for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3);
-    rotWorld(b.Spine1, fwd, -st.lean * .42); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
-    rotWorld(b.Neck, right, lean * .55); if (sl) { rotWorld(b.Spine2, V().set(0, 1, 0), sl * .16); rotWorld(b.Neck, V().set(0, 1, 0), sl * .2); }   // sliding, the scooter points into the corner: they look where they are going
+    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95 + low * .1 + (st.back || 0) * 1.1;
+    const side = STANCE * (1 - gr) * (1 - .6 * Math.abs(sl)) * (1 - .5 * tk); rotWorld(b.Hips, V().set(0, 1, 0), -.28 - side);   // the rear foot's hip hangs back: they stand half turned, and look ahead over the left shoulder
+    for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3); rotWorld(b.Spine2, V().set(0, 1, 0), side * .35); rotWorld(b.Neck, V().set(0, 1, 0), side * .5);
+    rotWorld(b.Spine1, fwd, -st.lean * .42 + (st.roll || 0)); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
+    rotWorld(b.Neck, right, lean * .55 + low * .12); if (sl) { rotWorld(b.Spine2, V().set(0, 1, 0), sl * .16); rotWorld(b.Neck, V().set(0, 1, 0), sl * .2); }   // sliding, the scooter points into the corner: they look where they are going
     rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
     // legs: front foot forward on the deck, rear foot back
     const bob = Math.sin(this.t * 14) * .004, fy = sc.foot + ank + bob;
@@ -245,7 +246,7 @@ export class Rider {
     flat(b.RightFoot, b.RightToeBase, A, .08 + or * .1, -.18);
     }
     // hands on grips
-    if (this.dim.grip) { const out = .4 + this.crouch * .12, dn = .5; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42)); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42)); return; }
+    if (this.dim.grip) { const out = .4 + this.crouch * .12 - low * .1, dn = .5 - low * .12; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42)); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42)); return; }
     twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(.04 - gx, by + .015, bz + .015)), W(V(-.7, .9, .2)));
     twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(gx - .04, by + .015, bz + .015)), W(V(.7, .9, .2)));
     aim(b.LeftHand, b.LeftHandMiddle1, W(V(-gx - .06, by - .02, bz - .03)));
@@ -300,7 +301,7 @@ export class Rider {
     aim(b.RightHand, b.RightHandMiddle1, W(V(.17 - gx, by - .02, bz - .03)));
   }
 }
-const RIDER_H = 1.7;
+const RIDER_H = 1.7, STANCE = .5;   // STANCE: how far the hips are turned out on the deck (rad)
 
 /* ---------- people on the street: office workers, shoppers, park walkers, joggers ---------- */
 // kind: 'office' | 'casual' | 'park' | 'jog' | 'staff' | 'any' ; returns a group that faces +z

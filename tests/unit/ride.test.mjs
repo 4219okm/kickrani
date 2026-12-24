@@ -91,3 +91,8 @@ test('beside a wall the rider does not lean into it', () => {
   assert.equal(leanRoom(-.7, 3, 3), -.7, 'in the middle of the way'); const r = leanRoom(-.7, 3, 0); assert.ok(r > -.3 && r < -.15, `${(r * 57.3).toFixed(0)} degrees against the right wall`); assert.equal(leanRoom(.7, 3, 0), .7, 'away from it as far as they like'); assert.ok(leanRoom(.7, 0, 3) < .3);
   let was = .2; for (let q = 0; q < 1.4; q += .05) { const l = -leanRoom(-.7, 3, q); assert.ok(l >= was - 1e-9 && l - was < .08); was = l; }
 });
+test('a big leap set down straight pushes on, set down across the way it wobbles and costs a tenth; a hop on the flat gives nothing', async () => {
+  const { touchdown } = await import('../../js/ride.js'); const a = touchdown(-9, .4, 1.2, 1); assert.equal(a.k, 'straight'); assert.ok(a.kick >= 3 && a.kick <= 6 && a.keep === 1);
+  for (const vx of [5, -5]) { const b = touchdown(-9, vx, 1.2, 1); assert.equal(b.k, 'crooked'); assert.equal(b.kick, 0); assert.ok(Math.abs(b.keep - .9) < .02 && b.wob > .4); }
+  assert.equal(touchdown(-9, 2.5, 1.2, 1), null); assert.equal(touchdown(-7.6, 0, .76, 0), null, 'a jump'); assert.equal(touchdown(-10.2, 0, 1.2, 0), null, 'two jumps'); assert.equal(touchdown(-13, 0, 1, 0).k, 'straight', 'a drop'); assert.equal(touchdown(-3, 0, .3, 1), null);
+});

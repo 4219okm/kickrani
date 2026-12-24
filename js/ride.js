@@ -44,11 +44,11 @@ export const airPitch = vy => clamp(vy * .0145, -.14, .2);   // nose up as it le
 
 /* ---------- the kerb ----------
    The nearer the edge the less speed towards it: what is left of the way is what is left to brake in. v: speed towards the edge */
-export const KERB = { a: 38, touch: .12, drag: .128, hard: 5, back: 1.4 };
+export const KERB = { a: 38, touch: .12, drag: .128, hard: 5, back: 1.4, bump: .92, wide: .55 };   // bump, wide: what is left of the speed at the first touch of a corner's outer wall, and the drag along it
 export const kerbHold = (v, room) => Math.min(v, Math.sqrt(2 * KERB.a * Math.max(0, room)));
 // left alone against it, the wheel is let off again
 export const kerbBack = room => KERB.back * clamp(1 - room / .3, 0, 1);
-export const kerbDrag = (speed, dt) => speed * Math.exp(-KERB.drag * dt);
+export const kerbDrag = (speed, dt, wide) => speed * Math.exp(-(wide ? KERB.wide : KERB.drag) * dt);
 
 /* ---------- a trick asked for in the air ---------- need: seconds it takes, left: seconds the running one still wants, air: seconds until the ground */
 export const TRICK_ROOM = .84;   // .8 of it is what lands clean (js/moves.js), and a step or two
@@ -68,6 +68,15 @@ export function shove(ox, x, w, len) {   // ox, w, len: the car's middle, width 
   return { t: 0, side, by: clamp(need, SHOVE.by, 3.4), turn: side * turn };
 }
 export const shoveAt = s => { const u = clamp(s.t / SHOVE.t, 0, 1), e = 1 - (1 - u) ** 3; return { x: s.side * s.by * e, yaw: s.turn * (1 - (1 - u) ** 2) }; };
+
+/* ---------- down again after a big leap ---------- the wheels straight along the way push on, set down while still going across they slip: a wobble and a
+   tenth of the speed. vy, vx: how fast down and across, air: seconds in the air, far: off a ramp or over a gap (else only a drop higher than two jumps
+   counts, so hopping about on the flat wins nothing). kick: m/s on top, keep: the share of the speed kept, wob: how much it shakes */
+export const LAND = { drop: 10.9, straight: 1.8, across: 3.2, keep: .9 };
+export function touchdown(vy, vx, air, far) {
+  const o = Math.abs(vx); if (!(far && air > .6) && -vy < LAND.drop) return null;
+  return o > LAND.across ? { k: 'crooked', kick: 0, keep: LAND.keep, wob: .7 } : o < LAND.straight ? { k: 'straight', kick: clamp(2.6 + air * 1.6, 3, 6), keep: 1, wob: 0 } : null;
+}
 
 /* ---------- a fall ----------
    stop: the blink of standstill as it hits (real time); brake: the slide to a halt; roll: the tumble; up: back on the scooter; guard: how long
