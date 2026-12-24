@@ -1953,7 +1953,7 @@ function roomFloor(was, dt) {
   const q = RM.leap(dist); if (q) {
     if (P.air) P.y += was - P.gy; else P.y = was - P.gy;
     const t = (q.left + 1.2) / Math.max(10, speed), need = Math.min(15, (.15 - P.y) / t + GRAV() * t / 2);
-    if (RD.gap !== q.id) { RD.gap = q.id; RD.big = RD.sent = 0; RD.far = 1; slow = Math.max(slow, .3); camPunch = Math.max(camPunch, .7); A.SFX.whoosh(1.3); if (!P.air) { P.air = true; RD.air = 0; RD.lip = 0; A.SFX.jump(); } P.jumps = 0; P.vy = Math.max(P.vy, need, q.lift); }
+    if (RD.gap !== q.id) { RD.gap = q.id; RD.big = RD.sent = 0; RD.far = 1; slow = Math.max(slow, q.slow); camPunch = Math.max(camPunch, .7); A.SFX.whoosh(1.3); if (!P.air) { P.air = true; RD.air = 0; RD.lip = 0; A.SFX.jump(); } P.jumps = 0; P.vy = Math.max(P.vy, need, q.lift); }
     else if (P.air && q.left > 1 && P.vy < need) P.vy = need; return;
   }
   if (RD.gap) { const pts = MV.add('leap', '건너뛰기!', 150); A.SFX.chain(MV.n); pop(withPts(MV.last, pts), '#7ff0ff', 1.15); } RD.gap = 0; if (P.air) { P.y += was - P.gy; return; }

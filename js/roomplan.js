@@ -11,7 +11,7 @@
    swing: [[u0, u1, rad], ...]: the way swings gently aside and back again (they add up to nothing): no corner, a view that opens
    lead: [d0, d1, rad]: how the road before the room turns towards it (metres of the lap); enter: [x, y] where it begins if not in the middle of the street
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
-   across at any pace; lift: the least they leave the edge with, m/s up
+   across at any pace; lift: the least they leave the edge with, m/s up. A fourth number: how long the slow motion over it is (.3, js/main.js)
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
    out: [a, from, at, w] what its closed walls hide (wayOut, below)
    street: 0: no street runs across its ends, so no car drives up to it (noCars)
@@ -23,6 +23,11 @@ export const ROOMS = [
     // through two containers, round the court to the right, up a ramp onto the roofs, over the lane where people queue, a deck round to the left, down again
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
     corners: [[45, 78, Q, 27.5], [121.2, 156.4, -Q, 27.5]], leaps: [[98.2, 110, 5.2]] },
+
+  /* ---- the department store: up its escalator, along the first gallery, over the atrium, down between two escalators, out onto the terrace ---- */
+  { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '에스컬레이터 위로 · 아트리움을 뛰어넘어', vmax: 31, wall: 1, col: '#d6a04a',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.8], [31, 0, 0, 3.6], [59, 0, 6, 3.4, 'l'], [66, 0, 6, 3.35], [100, 0, 6, 3.35], [107, 0, 6, 3.6], [108, 0, 4, 3.8, 'j'], [141, 0, 4, 3.8], [146.5, 0, 3.4, 3.7, 'l'], [158, 0, 3.4, 3.6], [204, 0, 3.4, 3.7], [227, 0, 0, 3.6], [265, 0, 0, 3.6], [296, 0, 0, 3.6], [304, 0, 0, 3.8], [353, 0, 0, 4]],
+    corners: [[158, 191, Q, 27.5], [232, 265, -Q, 27.5]], leaps: [[108, 136, 5, .75]] },
 
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
   { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
