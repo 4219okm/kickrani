@@ -10,6 +10,13 @@ test('trickAndLanding: a spin turned in time lands clean, pays into the chain an
   const b = await go(p, () => { const K = __K; const n0 = K.MV.n; K.RD.big = 0; K.P.vy = 5; K.P.y = .01; K.P.air = true; K.RD.air = 0; K.MV.now = 'flip'; K.MV.u = 0; K.sim(.7); return { n0, n: K.MV.n, wob: K.RD.wob, mode: K.st.mode }; });
   assert.ok(b.n0 >= 1); assert.equal(b.n, 0); assert.equal(b.mode, 'play');
 }));
+test('bodyMoves: a tap in big air sends the scooter ahead and the rider goes after it; they are together again before the wheels are down', () => withGame(async p => {
+  const r = await go(p, async () => { const K = __K, P = K.P, f = () => new Promise(r => requestAnimationFrame(() => setTimeout(r))); K.start(1200); K.setAuto(false); K.settle(); K.sim(.2); K.clearAhead(); await f();
+    P.inv = 99; P.vy = 12; P.air = true; P.jumps = 1; K.RD.air = 0; K.RD.big = 1; K.sim(.1); const no = K.noSend(); K.jump(); const trick = K.MV.now, seen = {}; let apart = 0, home = null;
+    for (let i = 0; i < 600 && !home; i++) { P.inv = 99; K.clearAhead(); await f(); const o = K.AM.out; if (K.AM.now) seen[K.AM.now] = 1; if (P.air) apart = Math.max(apart, Math.abs(o.sz - o.pz)); else home = [o.hl, o.hr, o.fl, o.fr, o.px, o.py, o.pz, o.sx, o.sy, o.sz, o.whip].map(v => Math.abs(v)); }
+    return { no, trick, seen: Object.keys(seen), apart, home, last: K.MV.last }; });
+  assert.equal(r.no, ''); assert.equal(r.trick, 'send'); assert.ok(r.seen.includes('send'), JSON.stringify(r)); assert.ok(r.apart > .8, JSON.stringify(r)); assert.ok(r.home && Math.max(...r.home) < .02, JSON.stringify(r)); assert.match(r.last, /보내고 타기/);
+}));
 test('railRidden: ridden at from the front, a guard rail takes the wheels up, pays by the metre and lets go at its end', () => withGame(async p => {
   await go(p, () => { __K.start(1000); __K.setAuto(false); });
   const r = await go(p, () => { const K = __K, R = K.LN.L.find(f => f.kind === 'guard' && f.d > 1050); K.start(R.d - 60); K.setAuto(false); K.P.inv = 99; let top = 0, on = 0; K.P.x = K.P.cx + R.off * .93; for (let i = 0; i < 60 * 6; i++) { K.P.inv = 99; if (!K.RD.rail && K.st.dist < R.d + 1) K.P.x = K.P.cx + R.off * .93; K.sim(1 / 60); if (K.RD.rail) { on++; top = Math.max(top, K.P.y); } if (on && !K.RD.rail) break; } return { on, top, n: K.MV.n, last: K.MV.last, h: R.h }; });
