@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, thrift, low, FIRST, FALL, EASY, STUMBLE, Falls, spots, grade, clearLine, inWay, hides, atRing, meetAt, keepOff } from '../../js/orders.js';
+import { Orders, PAY, drain, thrift, settle, low, FIRST, FALL, EASY, ROW, STUMBLE, Falls, spots, grade, clearLine, inWay, hides, atRing, meetAt, keepOff } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -15,13 +15,16 @@ test('perfect hand-offs in a row pay more, a sloppy one ends the row, a miss pay
 // a ring comes about every 330 m
 // (plain hand-offs once nearly kept it level: then every rider lasted as long, and a good one was full most of the time)
 test('the battery: plain hand-offs only slow its going, perfect ones keep it level for more than a lap; at three laps nothing does', () => {
-  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) > PAY.GOOD.batt + 8 && cost(.3) < PAY.GOOD.batt + 20); assert.ok(cost(7.8) * thrift(.5) < PAY.PERFECT.batt, 'a rider who hits their middle is in the flow as well'); assert.ok(cost(23) > PAY.PERFECT.batt + 10);
+  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) > PAY.GOOD.batt + 6 && cost(.3) < PAY.GOOD.batt + 16); assert.ok(cost(7.8) * thrift(.5) < PAY.PERFECT.batt + ROW.add, 'a rider who hits their middle twice running is in the flow as well'); assert.ok(cost(23) > PAY.PERFECT.batt + 10);
   assert.ok(PAY.PERFECT.batt >= 3 * PAY.GOOD.batt, 'it is the middle of the ring that pays'); assert.ok(drain(23000) * thrift(1) * 330 > PAY.GOOD.batt * 2, 'not even in the flow for ever');
   for (let r = 0; r < 20000; r += 500) assert.ok(drain(r + 500) > drain(r));
 });
 test('skill buys riding time: a rider in the flow gets further on the same battery, PERFECTs in a row bring more each time, up to a limit', () => {
   assert.equal(thrift(0), 1); assert.ok(thrift(1) <= .6 && thrift(1) >= .29); assert.ok(thrift(.5) < 1 && thrift(.5) > thrift(1)); assert.equal(thrift(2), thrift(1));
-  const o = new Orders(), b = Array.from({ length: 7 }, () => o.hand('PERFECT', 0, 1).batt); assert.deepEqual(b, [22, 27, 32, 37, 42, 42, 42]); o.hand('GOOD', 0, 1); assert.equal(o.hand('PERFECT', 0, 1).batt, 22, 'a new row');
+  const o = new Orders(), b = Array.from({ length: 7 }, () => o.hand('PERFECT', 0, 1).batt); assert.deepEqual(b, [14, 17, 20, 23, 26, 26, 26]); o.hand('GOOD', 0, 1); assert.equal(o.hand('PERFECT', 0, 1).batt, 14, 'a new row');
+});
+test('what the flow saves goes slowly after a fall: the battery does not run three times as fast from one moment to the next', () => {
+  let e = 0; for (let i = 0; i < 300; i++) e = settle(e, 1, 1 / 60); assert.ok(e > .9, 'soon there'); for (let i = 0; i < 360; i++) e = settle(e, 0, 1 / 60); assert.ok(e > .55, `six seconds after a fall ${e}`); for (let i = 0; i < 2400; i++) e = settle(e, 0, 1 / 60); assert.ok(e < .05, 'and gone in the end');
 });
 test('a battery is always in reach: the next pick-up is one while what is left still lasts to it, up to where the ride is meant to end', () => {
   for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) <= 55, r + ': ' + low(r));
@@ -37,9 +40,9 @@ test('the same day gives the same rings', () => { const row = s => { const o = n
 test('two rings come from the fourth order on, and not each time', () => {
   const o = new Orders(); o.reset(0, 3); assert.equal(o.two(), false); for (let i = 0; i < 3; i++) o.hand('GOOD', 0, 1); let n = 0; for (let i = 0; i < 200; i++) n += o.two(); assert.ok(n > 50 && n < 130, String(n));
 });
-test('the safe ring of two is a GOOD at most; the one beside the moving car pays double and 6 battery more', () => {
+test('the safe ring of two is a GOOD at most; the one beside the moving car pays double and 4 battery more', () => {
   assert.equal(grade(0, 'safe'), 'GOOD'); assert.equal(grade(.9, 'safe'), 'SLOPPY'); assert.equal(grade(0, 'car'), 'PERFECT'); assert.equal(grade(1.2, 'safe'), 'MISS');
-  const a = new Orders().hand('PERFECT', 0, 1), b = new Orders().hand('PERFECT', 0, 1, 'car'); assert.equal(b.pts, a.pts * 2); assert.equal(b.batt, a.batt + 6);
+  const a = new Orders().hand('PERFECT', 0, 1), b = new Orders().hand('PERFECT', 0, 1, 'car'); assert.equal(b.pts, a.pts * 2); assert.equal(b.batt, a.batt + 4);
 });
 test('nothing solid stands within 1.2 m of the way to a ring, from 16 m before it to 3 m after', () => {
   const c = (d, u, hx = .3, hz = .3) => ({ d, u, hx, hz }); assert.equal(clearLine([], 500, 1), true); assert.equal(clearLine([c(490, 1.4)], 500, 1), false); assert.equal(clearLine([c(490, 2.6)], 500, 1), true);
@@ -53,7 +56,7 @@ test('a car is in the way of a ring when it would be right there as the rider co
 test('a fall costs FALL, each one of a player\'s first rides half of that; a row of them has a limit: no more than a third of the battery in 12 s', () => {
   const F = new Falls(), run = (at, first) => { F.reset(); return at.map(t => F.add(t, first)); }; assert.deepEqual(run([0]), [FALL]); assert.deepEqual(run([0, 13, 26]), [FALL, FALL, FALL]); assert.deepEqual(run([5, 6, 60], true), [EASY, EASY, EASY]);
   assert.deepEqual(run([0, 3]), [FALL, STUMBLE.most - FALL]); assert.equal(run([0, 3, 6])[2], STUMBLE.least); assert.ok(run([0, 11, 22])[2] > FALL * .6, 'who falls all the time pays for it');
-  for (const every of [3.4 /* no sooner: down and guarded for so long */, 4, 5, 6.5, 9, 11]) { const at = Array.from({ length: 30 }, (_, i) => i * every), c = run(at); for (let i = 0; i < 30; i++) { let n = 0; for (let j = i; j < 30 && at[j] < at[i] + 12; j++) n += c[j]; const metres = 24 * Math.max(0, 12 - 1.7 * Math.ceil(12 / every)); assert.ok(n <= 30 && n + metres * drain(3000) <= 42, `a fall every ${every} s: ${n} and ${(metres * drain(3000)).toFixed(0)} for the way`); } }
+  for (const every of [3.4 /* no sooner: down and guarded for so long */, 4, 5, 6.5, 9, 11]) { const at = Array.from({ length: 30 }, (_, i) => i * every), c = run(at); for (let i = 0; i < 30; i++) { let n = 0; for (let j = i; j < 30 && at[j] < at[i] + 12; j++) n += c[j]; const metres = 24 * Math.max(0, 12 - 1.7 * Math.ceil(12 / every)); assert.ok(n <= 27 && n + metres * drain(3000) <= 36, `a fall every ${every} s: ${n} and ${(metres * drain(3000)).toFixed(0)} for the way`); } }
   F.reset(); assert.equal(F.next(0), FALL); F.add(0); assert.equal(F.next(1), STUMBLE.most - FALL); assert.equal(F.next(1), STUMBLE.most - FALL, 'asking costs nothing');
 });
 test('nothing is set out from 30 m before a ring to 14 m behind it, whichever ring of a run it is', () => {

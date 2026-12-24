@@ -64,13 +64,13 @@ test('an event comes at most once in a ride; when all have come, none does', () 
   const p = plan(MISSIONS, recs({}), LOOP * 2, LOOP, new Set(ZONE1.slice(0, 6))); assert.equal(p.def.id, 'boss'); assert.equal(plan(MISSIONS, recs({}), 0, LOOP, new Set(ZONE1)), null);
 });
 test('a medal pays once per event and ride: a better one on a retry only the difference, and battery only the first time', () => {
-  assert.deepEqual(prize('gold', null), { pts: 12000, batt: 20 }); assert.deepEqual(prize('bronze', null), { pts: 3000, batt: 20 }); assert.deepEqual(prize('dev', null), { pts: 15000, batt: 20 }); assert.deepEqual(prize(null, null), { pts: 0, batt: 0 });
+  assert.deepEqual(prize('gold', null), { pts: 12000, batt: 12 }); assert.deepEqual(prize('bronze', null), { pts: 3000, batt: 12 }); assert.deepEqual(prize('dev', null), { pts: 15000, batt: 12 }); assert.deepEqual(prize(null, null), { pts: 0, batt: 0 });
   assert.deepEqual(prize('gold', 'bronze'), { pts: 9000, batt: 0 }); assert.deepEqual(prize('silver', 'gold'), { pts: 0, batt: 0 }); assert.deepEqual(prize('dev', 'gold'), { pts: 3000, batt: 0 });
 });
 test('the ride: medal, retries, and the next event', () => {
   const el = () => ({ hidden: true, textContent: '', classList: { toggle() { } } }), paid = [], begun = [], c = { list: MISSIONS, rec: recs({}), loop: 7788, dist: 0, road: () => 'x', lang: 'ko', prepare() { }, begin(d, again) { begun.push([d.id, again]); }, resume() { }, pay(p) { paid.push([p.pts, p.batt]); }, el: { banner: el(), strip: el(), text: el(), again: el() } };
   const r = createRide(c); r.reset(); r.step(.1); c.dist = 2300; r.step(.1); r.step(.1); assert.deepEqual(begun, [['1-1', false]]); r.done({ time: 60, medal: 'bronze' }); assert.match(c.el.text.textContent, /\+3,000/);
-  assert.equal(r.retry(), true); r.done({ time: 50, medal: 'silver' }); assert.equal(r.retry(), true); r.done({ time: 50, medal: 'silver' }); assert.deepEqual(paid, [[3000, 20], [3000, 0]]); assert.deepEqual(begun, [['1-1', false], ['1-1', true], ['1-1', true]]);
+  assert.equal(r.retry(), true); r.done({ time: 50, medal: 'silver' }); assert.equal(r.retry(), true); r.done({ time: 50, medal: 'silver' }); assert.deepEqual(paid, [[3000, 12], [3000, 0]]); assert.deepEqual(begun, [['1-1', false], ['1-1', true], ['1-1', true]]);
   c.dist = 2400; for (let i = 0; i < 80; i++) r.step(.1); assert.notEqual(r.next.def.id, '1-1'); c.dist = 0; r.reset(); r.step(.1); assert.equal(r.next.def.id, '1-1', 'a new ride offers it again');
 });
 // the first event of a ride: short, on the road before the cafe street, so that it comes after about a minute; another one each ride
@@ -89,7 +89,7 @@ test('plan: the opener comes first, on the first lap only, and only while it lie
 });
 test('a ride helps with the battery as an event begins, not on a retry', () => {
   const el = () => ({ hidden: true, textContent: '', classList: { toggle() { } } }), helped = [], c = { list: MISSIONS, rec: recs({}), loop: 7788, dist: -830, road: () => 'x', lang: 'ko', opener: () => opener(2), help(v) { helped.push(v); }, prepare() { }, begin() { }, resume() { }, pay() { }, el: { banner: el(), strip: el(), text: el(), again: el() } };
-  const r = createRide(c); r.reset(); r.step(.1); assert.equal(r.next.def.id, 'E2'); c.dist = r.next.at; r.step(.1); assert.deepEqual(helped, []); c.dist = r.cur.d0; r.step(.1); assert.deepEqual(helped, [HELP]); r.done({ time: 20, medal: 'gold' }); r.retry(); assert.deepEqual(helped, [HELP]); assert.ok(HELP >= 15); setRetry(false);
+  const r = createRide(c); r.reset(); r.step(.1); assert.equal(r.next.def.id, 'E2'); c.dist = r.next.at; r.step(.1); assert.deepEqual(helped, []); c.dist = r.cur.d0; r.step(.1); assert.deepEqual(helped, [HELP]); r.done({ time: 20, medal: 'gold' }); r.retry(); assert.deepEqual(helped, [HELP]); assert.ok(HELP >= 10); setRetry(false);
 });
 test('nothing else is set out where an event has its own pieces', () => {
   const m = { ...MISSIONS.find(q => q.id === '1-3') }, s = shift(m, 7788); assert.ok(places(s).includes(2700 + 7788) && places(s).includes(3000 + 7788));
