@@ -422,7 +422,7 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
     // far off a spot is: its depth where there is one, else what it would be on the road below or on the street's sides. mb: metres
     // ridden while the shutter is open, the lens's height over the road, how much of it the screen may smear at most.
     // The rider keeps pace with the lens and stays sharp: their materials write an alpha of 16 (stamp, above), which nothing else reaches
-    float len = amt * smoothstep( .12, .75, r ) * .09, keep = 0.;
+    float len = amt * smoothstep( .12, .75, r ) * .09, keep = 0., a0 = texture2D( tScene, uv0 ).a;
     if ( mb.x > .001 ) {
       vec2 t = abs( d ) * 2. * uProj.xy; float side = 10. / max( t.x, 1e-3 ), z = d.y < 0. ? min( side, mb.y / max( t.y, 1e-3 ) ) : side * ( 1. + 9. * smoothstep( 9., 24., side * t.y ) );   // higher up the street's side than trees and lamps reach there is mostly sky
      
@@ -431,21 +431,26 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
         float q = sm, lm, n = 0., jd = ign( gl_FragCoord.xy + 17. ); sm = min( mb.x / max( z, dist( texture2D( tDepth, uv0 ).x ) ), mb.z ); lm = sm;
         for ( int i = 0; i < 8; i ++ ) { float l = min( mb.x / max( z, dist( texture2D( tDepth, c + d * ( 1. - ( float( i ) + jd ) * .125 * q ) ).x ) ), mb.z ); if ( l > sm * 1.25 ) n += .125; lm = max( lm, l ); }
         sm = mix( sm, lm, smoothstep( 0., .75, n ) ); }
-      keep = smoothstep( 5., 11., texture2D( tScene, uv0 ).a );
+      keep = smoothstep( 5., 11., a0 );
       len = max( len, sm * ( 1. - keep ) );
     }
-    vec3 col;
+    // four neighbours look at four places between two steps, and what they saw is shared out among them further down: four times as many looks for the price of one more line
+    vec3 col; float j4 = dot( mod( floor( gl_FragCoord.xy ), 2. ), vec2( .5, .25 ) ) + ign( floor( gl_FragCoord.xy * .5 ) ) * .25 - .5;
+    // the rider's shade rides along with them: how much light it leaves stands in the alpha (js/shade.js), so the ground under it is smeared as if it lay in the light and the shade is laid on again, sharp. Looked for on the ground only: the sky's alpha is 0
+    float low = step( ( camW * vec3( ( uv0 * 2. - 1. ) * uProj.xy, -1. ) ).y, -.12 ), lit = 1.;
+    #define LIT( a ) ( low < .5 || a < .02 ? 1. : min( a, 1. ) )
     if ( ca > .001 ) {            // boost: radial blur with the colours pulled apart
       col = vec3( 0. );
-      float j = ign( gl_FragCoord.xy ) - .5;
-      for ( int i = 0; i < SMEARB; i ++ ) { float t = ( float( i ) + j ) / ( float( SMEARB ) - 1. ); vec2 uv = c + d * ( 1. - t * len );
-        col += vec3( texture2D( tScene, uv + d * ca * .006 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .006 ).b ); }
-      col /= float( SMEARB );
+      float j = j4;
+      for ( int i = 0; i < SMEARB; i ++ ) { float t = ( float( i ) + j ) / ( float( SMEARB ) - 1. ); vec2 uv = c + d * ( 1. - t * len ); vec4 g4 = texture2D( tScene, uv );
+        col += vec3( texture2D( tScene, uv + d * ca * .006 ).r, g4.g, texture2D( tScene, uv - d * ca * .006 ).b ) / LIT( g4.a ); }
+      col /= float( SMEARB ); lit = LIT( a0 );
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
-      col = vec3( 0. ); float w = 0., j = ign( gl_FragCoord.xy ) - .5;
-      for ( int i = 0; i < SMEAR; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / ( float( SMEAR ) - 1. ) * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += min( s4.rgb, vec3( 2.4 ) ) * q; w += q; }   // (a glint on water ran out into a hard white dash)
-      col /= w;
+      col = vec3( 0. ); float w = 0., j = j4;
+      for ( int i = 0; i < SMEAR; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / ( float( SMEAR ) - 1. ) * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += min( s4.rgb / LIT( s4.a ), vec3( 2.4 ) ) * q; w += q; }   // (a glint on water ran out into a hard white dash)
+      col /= w; lit = LIT( a0 );
     } else col = sharp > .01 ? crisp( uv0, sharp * ( 1. - len * r / .0012 ) ) : texture2D( tScene, uv0 ).rgb;
+    { vec2 q = mod( floor( gl_FragCoord.xy ), 2. ) - .5; vec3 m = max( col - dFdx( col ) * q.x - dFdy( col ) * q.y, 0. ); col = mix( col, m, smoothstep( 6., 20., len * length( d / uPix ) ) * ( 1. - keep ) ); col *= lit; }
     // soaked ground mirrors the street: the ray thrown back off the road is followed to where it would meet something some way on, and the
     // picture is read there, drawn out up and down as rough wet asphalt does it (what is off the picture, the rider and a ray into the ground are left out)
     if ( wetK > .01 ) { float g = texture2D( tScene, uv0 ).a, m = clamp( ( g - 1. ) / .19, 0., 1. ) * step( g, 1.21 );

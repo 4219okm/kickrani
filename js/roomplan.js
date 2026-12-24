@@ -10,6 +10,7 @@
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
+   street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
 export const ROOMS = [
@@ -62,7 +63,7 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [6, 0, 0, 3.9], [56, 0, 9, 3.6], [62, 0, 9, 3.4], [102, 0, 9, 3.4], [108, 0, 9, 3.6], [144, 0, 9, 3.6], [145, 0, 8.5, 3.6, 'j'], [232, 0, 8.5, 3.6], [244, 0, 8.5, 3.6], [245, 0, 8.2, 3.8, 'j'], [264, 0, 8.2, 3.8], [276, 0, 9.2, 3.6], [277, 0, 0, 4, 'j'], [340, 0, 0, 4]],
     corners: [[14, 54, Q], [202, 232, -Q]], leaps: [[145, 157, 3], [245, 254, 2.6], [277, 296, 2.4]] },
 
-  { id: 'sunken', d0: 5800, d1: 6060, name: '선큰 광장', sub: '계단 아래 · 분수 · 식당가', vmax: 31, deep: [6, 250, 36], col: '#c9695b',
+  { id: 'sunken', d0: 5800, d1: 6060, street: 0, name: '선큰 광장', sub: '계단 아래 · 분수 · 식당가', vmax: 31, deep: [6, 250, 36], col: '#c9695b',
     keys: [[0, 0, 0, 4], [18, 0, 0, 3.8], [46, 0, -4.5, 3.8], [60, 0, -4.5, 3.8], [72, 0, -4.5, 3.9], [146, 0, -4.5, 3.8], [150, 0, -3.6, 3.8, 'l'], [169, 0, -3.6, 4], [170, 0, -4.5, 4, 'j'], [206, 0, -4.5, 3.7], [232, 0, 0, 3.7, 'l'], [260, 0, 0, 4]], corners: [] },
 
   { id: 'grove', d0: 6180, d1: 6500, name: '뒷산 숲길', sub: '등불 흙길 · 출렁다리 · 자작나무', vmax: 32, col: '#3f7f46',
@@ -90,6 +91,8 @@ export function cutIn(segs, rooms = ROOMS) {
   for (const r of rooms) { const [x0, y0] = lineAt(r, 0), [x1, y1] = lineAt(r, r.d1 - r.d0); out.push({ d0: r.d0, d1: r.d1, kind: 'room', room: r.id, x0, y0, x1, y1, hw: r.keys[0][3], vmax: r.vmax, bR: 1, bL: 1, indoor: r.indoor, wall: r.wall, col: r.col, hint: r.hint, line: d => lineAt(r, d - r.d0) }); }
   return out.sort((p, q) => p.d0 - q.d0);
 }
+// the road before a room no street crosses (cars going the rider's way), and the road behind it (those that come toward the rider): nobody could turn off there
+export const noCars = (d, oncoming, rooms = ROOMS) => rooms.some(r => r.street === 0 && (oncoming ? d > r.d1 - 8 && d < r.d1 + 200 : d > r.d0 - 200 && d < r.d0 + 8));
 // what a lap's corners are with the rooms in: the loop's own where the road is still there, and theirs
 export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => (r.corners || []).map(([a, b, q]) => [r.d0 + a, r.d0 + b, q]))].sort((p, q) => p[0] - q[0]);
 // can a customer stand at d (metres along the ride): on level ground, clear of gaps and ledges, not in the bend of a corner

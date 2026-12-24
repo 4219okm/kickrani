@@ -182,11 +182,17 @@ function sampler(clip, b) {
   for (const t of clip.tracks) { const i = t.name.indexOf('.'), bone = b[t.name.slice(9, i)], prop = t.name.slice(i + 1); if (bone && bone[prop] && bone[prop].fromArray) items.push([t.createInterpolant(), bone[prop]]); }
   return time => { const tt = ((time % clip.duration) + clip.duration) % clip.duration; for (const [it, target] of items) target.fromArray(it.evaluate(tt)); };
 }
+// where the scooter stands: a wide faint shade of the rider, a darker one below the deck, and dark spots where the wheels touch the ground. The plane is .8 by 1.9 m
+let CONTACT = null; const contact = () => CONTACT || (CONTACT = TX.canvasTex(128, 304, (g, w, h) => { g.clearRect(0, 0, w, h); const X = x => (x / .8 + .5) * w, Z = z => (z / 1.9 + .5) * h;
+  const soft = (x, z, rx, rz, a, hard) => { g.save(); g.translate(X(x), Z(z)); g.scale(rx / .8 * w, rz / 1.9 * h); const q = g.createRadialGradient(0, 0, hard, 0, 0, 1); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(.5, `rgba(0,0,0,${a * .5})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  soft(0, .02, .39, .93, .62, .05); soft(0, .02, .19, .7, .62, .3); for (const z of [-.53, .55]) soft(0, z, .09, .2, .8, .35); }, { repeat: 1 }));
+const standing = () => { const m = new THREE.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = min( diffuseColor.a, .8 ) * vec4( 1., 1., 1., diffuse.r );').replace('#include <colorspace_fragment>', ''); }; m.customProgramCacheKey = () => 'standing'; return m; };   // kept in the alpha like js/shade.js's: the motion blur leaves it alone (colour 0: not on polished ground, see js/shade.js)
 export class Rider {
   constructor() {
     this.root = new THREE.Group();
     this.scooter = makeScooter(); this.root.add(this.scooter);
-    this.blob = blob(.8, 1.9, .02); this.blob.material = this.blob.material.clone(); this.blob.material.userData.o = this.blob.material.opacity;   // the shade under the wheels: main.js keeps it on the ground
+    this.blob = blob(.8, 1.9, .02); this.blob.renderOrder = 1.5; this.blob.material = standing(); this.blob.material.userData.o = 1;   // the shade under the wheels: main.js keeps it on the ground
     const f = PPL.figure('rider'); f.mesh.frustumCulled = false;
     const m = f.root; this.model = m; this.root.add(m);
     m.rotation.y = Math.PI; // face down the road (-z)
@@ -201,6 +207,14 @@ export class Rider {
     m.updateMatrixWorld(true); { const a = this.b.LeftFoot.getWorldPosition(V()), t = this.b.LeftToeBase.getWorldPosition(V()); this.toeF = Math.hypot(t.x - a.x, t.z - a.z); this.toeD = a.y - t.y; }
     this.hand = {}; for (const k of ['Left', 'Right']) this.hand[k] = this.b[k + 'Hand'].getWorldPosition(V()).distanceTo(this.b[k + 'HandMiddle1'].getWorldPosition(V()));   // wrist to knuckle
     this.walk = sampler(PPL.clip('walk'), this.b); this.idle = sampler(PPL.clip('idle'), this.b);
+  }
+  // the body and the scooter as round limbs, for the shadow on the ground (js/shade.js): [from, to, radius] in the world
+  limbs() {
+    const b = this.b, s = this.s, e = o => o.matrixWorld.elements, out = this.lm || (this.lm = Array.from({ length: 15 }, () => new Float32Array(7))); this.root.updateMatrixWorld(true); let n = 0;
+    const put = (a, c, r) => { const q = out[n++]; q[0] = a[12]; q[1] = a[13]; q[2] = a[14]; q[3] = c[12]; q[4] = c[13]; q[5] = c[14]; q[6] = r; return q; }, w = this.scooter.matrixWorld, p = V(), own = (x0, y0, z0, x1, y1, z1, r) => { const q = out[n++]; p.set(x0, y0, z0).applyMatrix4(w); q[0] = p.x; q[1] = p.y; q[2] = p.z; p.set(x1, y1, z1).applyMatrix4(w); q[3] = p.x; q[4] = p.y; q[5] = p.z; q[6] = r; };
+    put(e(b.Hips), e(b.Spine2), .122 * s); { const q = put(e(b.Head), e(b.HeadTop_End), .108 * s); for (let i = 0; i < 3; i++) { const m = (q[i] + q[i + 3]) / 2; q[i] += (m - q[i]) * .45; q[i + 3] += (m - q[i + 3]) * .45; } } { const q = put(e(b.Spine), e(b.Spine2), .1 * s), k = e(b.Spine1), l = .15 * s / Math.hypot(k[8], k[9], k[10]); for (const i of [0, 3]) { q[i] -= k[8] * l; q[i + 1] -= k[9] * l; q[i + 2] -= k[10] * l; } }   // hips to shoulders, head, the pack on the back
+    for (const d of ['Left', 'Right']) { put(e(b[d + 'Arm']), e(b[d + 'ForeArm']), .062 * s); put(e(b[d + 'ForeArm']), e(b[d + 'HandMiddle1']), .046 * s); put(e(b[d + 'UpLeg']), e(b[d + 'Leg']), .085 * s); put(e(b[d + 'Leg']), e(b[d + 'ToeBase']), .062 * s); }
+    const c = this.sc, [by, bz] = c.bar; own(0, .13, -.52, 0, .13, .56, .075); own(0, by, bz, 0, .16, -.52, .03); own(-c.grip, by, bz, c.grip, by, bz, .024); own(0, .12, .5, 0, .12, .58, .115); return out;   // the deck, the stem, the bar, the back wheel
   }
   reset() { const b = this.b; for (const k in this.rest) { b[k].quaternion.copy(this.rest[k]); b[k].position.copy(this.restP[k]); } }
   // somebody else on a scooter (js/rival.js): the same model in other clothes, on one of another colour
@@ -525,6 +539,14 @@ function modelCar(o) {
   if (!Object.keys(w).length) return null;
   const k = o.model && cars[o.model] ? o.model : wpick(w);
   return modelVehicle(cars[k], k, null, o.coat && PAINTS[o.coat] ? o.coat : wpick(COATS[k]));
+}
+// a private car's model as it came in, for those who make something else of it (js/rooms/fleet.js): its parts with the place of each, its picture, its paints
+// (how often each is seen, its colour over the picture's white). null while the models are not in
+export function carModel(kind) {
+  const a = M.assets && M.assets.cars && M.assets.cars[kind]; if (!a) return null; const src = a.gltf.scene.getObjectByName(kind), p = src.userData.prop, w = p.white || [1, 1, 1], parts = [];
+  const add = (o, up) => { const m = new THREE.Matrix4().compose(o.position, o.quaternion, o.scale); parts.push([o.geometry, up ? m.premultiply(new THREE.Matrix4().setPosition(up)) : m]); };
+  add(src.getObjectByName('body')); for (let k = 0; ; k++) { const v = src.getObjectByName('wheel' + k); if (!v) break; add(v.children[0], v.position); }
+  return { parts, mat: paintMat(a, kind, 'white', w), len: p.length, wid: p.body, white: w, paints: Object.entries(COATS[kind]).map(([k, q]) => { const c = new THREE.Color(PAINTS[k][0]); return { w: q, c: [c.r / w[0], c.g / w[1], c.b / w[2]] }; }) };
 }
 const busLed = route => MAT1('bled' + route, () => { const t = TX.ledSign(route + ' 판교역'); return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.1 }); });
 const busGlow = () => MAT1('bwin', () => { const m = new THREE.MeshBasicMaterial({ map: TX.busWindows(), transparent: true, blending: THREE.AdditiveBlending, opacity: 0, depthWrite: false }); night.pools.push(m); return m; });

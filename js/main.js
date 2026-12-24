@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SIGNFONTS } from './signfont.js';
 import { Warn, Gauge, BOX as GBOX } from './gauge.js';
 import { Places } from './found.js';
-import { MsgLine, NEAR } from './msgline.js'; import { lineView } from './lineview.js';
+import { MsgLine, NEAR } from './msgline.js'; import { lineView } from './lineview.js'; import { NearMap, AHEAD } from './nearmap.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -57,7 +57,7 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
 import * as RM from './rooms.js'; import * as SQ from './squareplay.js';
-import { cornersOf, ROOMS } from './roomplan.js';
+import { cornersOf, noCars, ROOMS } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
 import * as NM from './names.js';
@@ -719,7 +719,7 @@ function autoDrive(cx, hw, vLat, dt) {
     const t = k * DT, d = dist + s;
     S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = !fly ? 0 : t < t0 ? rq.y : Math.max(0, y0 + v0 * (t - t0) - grav / 2 * (t - t0) * (t - t0) + (rooms ? P.gy - GY[k] : 0));
     W = Math.max(W, HWK[k]); R[k] = Math.max(1, Math.floor(clamp(2.2 + HWK[k] * .9, 3.6, 5.8) * (wet > .5 ? .7 : .85) * DT / CELL + .05));
-    const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : .9)); s += v * DT;
+    const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : tg === cornerPace(d) ? 5 : .9)); s += v * DT;
   }
   const land = landT;
   const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
@@ -755,7 +755,7 @@ function autoDrive(cx, hw, vLat, dt) {
     }
     if (k0 < 0) return;
     // can it be jumped? the jump has to carry the rider over its whole length
-    const km = clamp(Math.round(kz), 0, K), top = rel ? h : y0 + h - GY[km], need = top + .12, tMid = kz * DT, half2 = (hz + .75) / Math.max(1, V[km] - vz), tIn = tMid - half2, tOut = tMid + half2;
+    const km = clamp(Math.round(kz), 0, K), top = rel ? h : y0 + h - GY[km], kj = P.air ? 0 : clamp(Math.round(kz - .38 / DT), 0, km), climb = rooms ? Math.max(0, GY[km] - GY[kj] - (P.air ? 0 : clamp(kj ? (GY[kj] - GY[kj - 1]) / DT : RD.gv || 0, -3, 6)) * (km - kj) * DT) : 0, need = top + .12 + climb, tMid = kz * DT, half2 = (hz + .75) / Math.max(1, V[km] - vz), tIn = tMid - half2, tOut = tMid + half2;
     // 1: one jump. 2: already in the air, jump again. 3: two jumps from the ground, the second at the top of the first (clears cars and people)
     let jmp = 0, tj = 0;
     if (!P.walk && top <= 2.05) {
@@ -839,7 +839,7 @@ function autoDrive(cx, hw, vLat, dt) {
     if (on && j.tj < tj) { tj = j.tj; air = j.air; }
   }
   if (tj <= dt * .5 && !P.walk && !rq && (air ? P.air && P.jumps < 2 : !P.air)) jump();
-  if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99)) useBoost();   // also as a way out when nothing else is left
+  if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99 && (run || !dyn.some(o => isPerson(o.t) && !o.hid && o.g.position.z < 0 && o.g.position.z > -90 && Math.abs(o.g.position.x - P.x) < 2.6)))) useBoost();   // also as a way out when nothing else is left
   if (autoX) { autoX.u0 = +u0.toFixed(2); autoX.cost = Math.round(G[i0]); autoX.worst = Math.round(worst); autoX.tj = +tj.toFixed(2); autoX.cell = R[0]; autoX.path = Array.from(U.subarray(0, K + 1)).filter((_, k) => k % 4 === 0).map(x => +x.toFixed(2)); }
   // steer at the pace of the planned route (its first step), easing the rider onto the centre of its cell meanwhile.
   // Sideways speed follows the stick with a lag (longer in the rain): ask for as much more as cancels it, so the rider is where the plan expects
@@ -873,7 +873,7 @@ function thinDyn(o) {
 function sunShades(look) {
   const sh = QUAL[QL][1], day = (1 - look.nightK) * clamp(sunDir.y * 7, 0, 1) * (1 - weatherK.cloud * .85) * (P.indoor ? 0 : 1);
   SHADE.begin(_v.copy(sunDir).setY(Math.max(.22, sunDir.y)).normalize(), AIR.high || cine ? 0 : .8 * day); if (sh === 1 || sh === 2 && (mode !== 'play' || CR.busy)) return;
-  if (rider && !P.walk && mode !== 'lobby') SHADE.put(rider.root.position.x, P.gy, rider.root.position.z, P.yaw, .25, .56, 1.78, Math.max(0, rider.root.position.y - P.gy), 2);
+  if (rider && !P.walk && mode !== 'lobby') SHADE.limbs(rider.limbs(), rider.root.position.x, P.gy, rider.root.position.z, FX.uniforms.wetK.value < .01);
   for (const o of dyn) { const g = o.g, u = g.userData, z = g.position.z; if (o.dead || !g.visible || z > 9 || z < -62) continue; if (u.len > 2.4) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, (u.w || 1.9) / 2, u.len / 2, u.len > 6 ? 3.1 : u.len > 5 ? 2 : 1.5, 0, u.len > 5 ? 1 : 0); else if (z > -40 && (o.t === 'walker' || o.t === 'decor' || o.t === 'bike' || o.t === 'delivery')) SHADE.put(g.position.x, g.position.y, z, g.rotation.y, .2, o.t === 'bike' || o.t === 'delivery' ? .8 : .12, 1.68, 0, 2); }
 }
 // the people out of the rider's reach (js/crowd.js): where they may stand, and how late it is
@@ -896,7 +896,7 @@ const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   if (TW.active() || CR.busy) return null;
-  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170) || CO.roomAt(dist - z, 24)) return null;   // no road there, or it ends just ahead
+  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170) || CO.roomAt(dist - z, 24) || CO.roomsOn() && noCars(CO.wrap(dist - z), !ours)) return null;   // no road there, or it ends just ahead
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const calm = early(dist - z), bu = calm ? 9 : sim.rand() / .14, isBus = bu < 1, isTaxi = !isBus && !calm && sim.rand() < .25;
@@ -1365,7 +1365,7 @@ hud.addEventListener('pointermove', e => {
   if (mode !== 'play') return;
   if (touch.fell) { if (P.down > 0) return; touch.fell = 0; touch.x = e.clientX; touch.y = e.clientY; touch.px = P.x - P.cx; touch.jumped = touch.boosted = 1; }   // after a fall the finger steers from where the rider got up
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y, nowT = performance.now();
-  if (Math.abs(dx) > 16 || Math.abs(dy) > 16) touch.moved = 1;
+  touch.far = Math.max(touch.far || 0, Math.abs(dx), Math.abs(dy)); if (touch.far > 16) touch.moved = 1;
   // in the air a quick flick turns the rider (left, right: spin, down: flip, up: another jump, then a grab); the finger may stay down
   if (P.air && !RD.rail && !P.walk) {
     const q = touch.q || (touch.q = []); q.push([nowT, e.clientX, e.clientY, touch.steerX ?? touch.px]); while (q.length > 1 && nowT - q[0][0] > 130) q.shift(); if (nowT < (touch.rest || 0)) { touch.x = e.clientX; touch.y = e.clientY; touch.px = touch.steerX ?? touch.px; touch.q = []; return; }   // (the last of a flick)
@@ -1378,10 +1378,16 @@ hud.addEventListener('pointermove', e => {
   if (Math.abs(dy) > 40 && !(dy > 2 * Math.abs(dx)) || nowT - touch.t > 350) touch.boosted = 1;   // only one plain quick pull down, from where the finger was set, gets the rider off: steering that sags does not
   if (dy > 110 && !touch.boosted && !P.air && !(RD.landT > 0)) { setWalk(!P.walk); touch.boosted = 1; touch.moved = 1; }
 });
-const lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; if (tap && mode !== 'lobby' && !touch.moved && performance.now() - touch.t < 350) P.walk ? setWalk(false) : jump(); if (touch.steerX !== undefined && mode === 'play' && !P.walk) glide = { x: touch.steerX, t: .6 }; touch = null; };   // the rest of the way is still ridden, however long the finger lay there
+const SLIP = 24, lift = (e, tap) => { if (!touch || touch.id !== e.pointerId) return; LB.joy.x = LB.joy.y = 0; const ms = performance.now() - touch.t, slip = touch.moved && touch.far <= SLIP && ms < 180 && !touch.jumped && !touch.fell; if (slip) touch.steerX = touch.px;   // a thumb that rolls a little as it taps still taps, and steers nowhere
+  if (tap && mode !== 'lobby' && (slip || !touch.moved && ms < 350)) P.walk ? setWalk(false) : jump(); if (touch.steerX !== undefined && mode === 'play' && !P.walk) glide = { x: touch.steerX, t: .6 }; touch = null; };   // the rest of the way is still ridden, however long the finger lay there
 hud.addEventListener('pointerup', e => lift(e, true));
 hud.addEventListener('pointercancel', e => lift(e, false));   // the browser took the touch over: let go of the steering, no tap action
-$('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useBoost(); });
+// the boost: a finger that lies still on its button fires it, at the latest after PRESS s; one that slides away steers, as anywhere else on the glass, and fires nothing
+const PRESS = .09; let press = null; const fire = () => { press = null; useBoost(); };
+boostEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: 0 }; try { boostEl.setPointerCapture(e.pointerId); } catch (_) { } });
+boostEl.addEventListener('pointermove', e => { if (touch || !press || press.id !== e.pointerId || mode !== 'play' || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 12) return;
+  touch = { id: e.pointerId, x: press.x, y: press.y, t: performance.now(), px: glide ? glide.x : P.x - P.cx, moved: 1 }; press = null; try { hud.setPointerCapture(e.pointerId); } catch (_) { } });
+boostEl.addEventListener('pointerup', e => { if (press && press.id === e.pointerId) fire(); }); boostEl.addEventListener('pointercancel', () => { press = null; });
 $('bellBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ringBell(); });
 $('photoBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TW.photo(); });
 $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await box.requestFullscreen(); } catch (e) { } };
@@ -1400,7 +1406,7 @@ function countTick(rdt) {
 }
 function setPause(on) {
   if (CT.card) return;   // a card is up: nothing runs that could be paused
-  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; document.body.classList.add('paused'); $('resume').focus(); $('perfLine').hidden = location.hash !== '#dev';
+  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; document.body.classList.add('paused'); pauseMap(); $('resume').focus(); $('perfLine').hidden = location.hash !== '#dev';
     // how the game is running here: the quality step (the top one the best), the frame rate, the size it draws at, its draw calls
     const c = R.domElement; $('perfLine').textContent = L(`화질 ${QUAL.length - QL}/${QUAL.length} · 초당 ${PF.fps ? Math.round(PF.fps) : '-'}프레임 · 해상도 ${c.width}×${c.height} · 드로콜 ${R.info.render.calls.toLocaleString('en-US')}회`); }
   else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; document.body.classList.remove('paused'); A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); if (!P.walk) hold(QUICK); } }
@@ -1544,7 +1550,7 @@ function start(d0) {
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (free) { nextObs = nextItem = 20; if (first) { OR.next = d0 + FR.RING; firstStep(); } else { prefill(); clearSoon(); } }
-  mode = 'play'; acc = 0; camIntro = 0; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
+  mode = 'play'; acc = 0; camIntro = on === null ? 0 : CAM_IN; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
   if (dive) { AIR.t = 0; AIR.e = 0; document.body.classList.add('diving'); A.SFX.dive?.(DIVE); }
   RIDE.reset(!TW.active());   // the ride on the 판교 loop: its events (js/events.js); a mission's start turns them off again
@@ -1642,7 +1648,9 @@ let worthId = null;
 const PL = new Places(ROOMS, CO.START, LOOP, (() => { try { return localStorage; } catch (e) { return null; } })()); let goOn = null, goRoom = null;
 // how many are found and the line of them all, on the first page and on a ride's last one
 function placeStrip(where, here) { const n = `${PL.found.size}/${PL.list.length}`; $('places' + where).textContent = where === 'Over' ? L(`찾은 장소 ${n}`) : n; PL.strip($('strip' + where), here, L(`찾은 장소 ${n}`)); }
-$('overOn').onclick = () => { if (mode !== 'over' || !goRoom) return; goOn = goRoom.d0; start(goOn); };
+$('overOn').onclick = () => { if (mode !== 'over' || !goRoom) return; ride(goRoom.d0); };
+// off from there at once: no swoop round the rider, whose camera would stand in the walls of the place before
+function ride(d) { goOn = d; start(d); camSet(); }
 function nextWorth() {
   goRoom = CO.roomsOn() ? PL.from(dist - CO.START) : null; $('overOn').hidden = !goRoom; if (goRoom) $('overOn').textContent = L(`${goRoom.name}부터 이어서`);
   const open = MISSIONS.filter(canPlay), n = open.find(m => SV.get(m.id).best == null) || open.find(m => !['gold', 'dev'].includes(SV.get(m.id).medal)); worthId = n ? n.id : null;
@@ -2042,7 +2050,7 @@ function step(dt) {
   inStep = true; try { stepIn(dt); } finally { inStep = false; }
 }
 function stepIn(dt) {
-  T += dt; if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
+  T += dt; if (press && (press.t += dt) >= PRESS) fire(); if (slow > 0) slow = Math.max(0, slow - dt / .45);   // slow motion lasts its length in real time
   if (run && missionStep(dt)) return;
   if (CR.step(dt)) { endFall(); return; }   // the coffee run holds the ride
   RIDE.step(dt); orderStep(dt); rivalStep(dt);
@@ -2226,7 +2234,7 @@ function stepIn(dt) {
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < (o.set ? TIGHT.TAKE : .9) && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
-        if (o.kind === 'berry') { const w = TIGHT.PAY, all = ++o.set.n === TIGHT.N; coffee++; gain(w.pts * (1 + MV.flow) + (all ? w.all : 0)); charge(w.batt + (all ? w.allBatt : 0)); fill(w.fill); A.SFX.coffee(); gotItem('coffee', g, BERRY.CSS); if (all) { A.SFX.batt(); A.SFX.chain(4); popSide(`딸기 라떼 3잔! +${w.all}`, BERRY.CSS, Math.sign(o.x - P.cx) || 1); pulse.batt = 1; } }
+        if (o.kind === 'berry') { const w = TIGHT.PAY, all = ++o.set.n === TIGHT.N; coffee++; gain(w.pts * (1 + MV.flow) + (all ? w.all : 0)); charge(w.batt + (all ? w.allBatt : 0)); fill(w.fill); A.SFX.coffee(); gotItem('coffee', g, BERRY.CSS); if (all) { A.SFX.batt(); A.SFX.chain(4); pop(`딸기 라떼 3잔! +${w.all}`, BERRY.CSS, 1.15); pulse.batt = 1; } }
         if (o.kind === 'batt') { batt = Math.min(again() ? run.cap : 100, batt + PICK); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
@@ -2462,16 +2470,6 @@ function updateLook(dt, rdt) {
   return { lampOn, nightK };
 }
 
-// the floors of the rooms carry a little grit: scuffs and crumbs that lie still, so a pale, even floor is seen to run away under the wheels. More of it along the edges
-const GRIT = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b2722, transparent: true, opacity: 0, depthWrite: false }), 84), hash1 = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }, _ge = new THREE.Euler(), _gs = new THREE.Vector3(), _gq = new THREE.Quaternion(), mtx1 = new THREE.Matrix4();
-GRIT.frustumCulled = false; GRIT.visible = false; GRIT.instanceMatrix.setUsage(THREE.DynamicDrawUsage); GRIT.renderOrder = 1; scene.add(GRIT);
-function gritTick() {
-  const k = mode === 'play' && !AIR.k && CO.roomsOn() && CO.roomAt(dist) ? clamp((speed - 14) / 16, 0, 1) : 0; GRIT.visible = k > .02; if (!GRIT.visible) return; GRIT.material.opacity = .34 * k;
-  const a = dist + viewZ, n0 = Math.floor((a - 4) / .7); let n = 0;
-  for (let i = 0; i < 84; i++) { const c = n0 + i, d = c * .7 + hash1(c) * .7, h = hash1(c + .37), s = hash1(c + .71); if (!CO.roomAt(d) || RM.leap(d) || RM.leap(d - 1) || Math.abs(CO.py(d + .5) - CO.py(d - .5)) > .5) continue;
-    const e = 1 - h * h * .9; mtx1.compose(_v.set(CO.px(d) + (s < .5 ? -1 : 1) * e * (CO.phw(d) + .1), CO.py(d) + .014, a - d), _gq.setFromEuler(_ge.set(Math.atan(CO.py(d + .5) - CO.py(d - .5)), (s - .5) * .5, 0)), _gs.set(.025 + hash1(c + .13) * .05, 1, .16 + h * .5)); GRIT.setMatrixAt(n++, mtx1); }
-  GRIT.count = n; GRIT.instanceMatrix.needsUpdate = true;
-}
 function updateParticles(dt) {
   if (ringAt) { ringAt.t += dt; const u = ringAt.t / .5, r = 1 + 4.6 * (1 - (1 - Math.min(1, u)) ** 2) * ringAt.k; dustRing.visible = u < 1; dustRing.position.set(ringAt.x, P.gy + .06, dist - ringAt.d + viewZ); dustRing.scale.set(r, 1, r); dustRing.material.opacity = .3 * ringAt.k * (1 - Math.min(1, u)); if (u >= 1) ringAt = null; }
   // speed lines
@@ -2484,7 +2482,6 @@ function updateParticles(dt) {
     mtx.makeRotationX(-Math.PI / 2); mtx.setPosition(d.x, d.y, d.z); speedLines.setMatrixAt(i, mtx);
   }
   speedLines.instanceMatrix.needsUpdate = true; speedLines.visible = sl > .01;
-  gritTick();
   // rain: streaks fall and slant toward the camera with speed
   const inK = Math.max(indoorK, MOOD && MOOD.dry !== 0 ? dimK : 0); rain.visible = rainAmt > .02 && inK < .9; rain.material.opacity = rainAmt * .75 * (1 - inK);
   if (rain.visible) {
@@ -2521,7 +2518,7 @@ function wheelFx(dt, look) {
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
   const b = rider.blob, y = RD.ramp ? 0 : Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
-  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .022 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, P.yaw, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k);
+  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .045 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, r.rotation.y, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k); b.material.color.setScalar(FX.uniforms.wetK.value < .01 ? 1 : 0);
 }
 // the fall as it looks: the body over and over, the scooter off on its side (js/ride.js fallPose, js/actors.js Rider.tumble)
 const _fhip = new THREE.Vector3();
@@ -2825,15 +2822,14 @@ const MAP = (() => {
   const col = k => { const s = CO.segAt(k * STEP + 1), r = CO.roomAt(k * STEP + 1); return r ? r.col : s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
   let layer = null, key = '';
   return {
-    box() { if (HW < 560) return { x: HW - 74, y: 60, w: 64, h: 96, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 70, w, h }; },
+    box() { if (HW < 560) return { x: HW - 80, y: 58, w: 72, h: 104, mini: 1 }; if (MOB) return { x: HW - 100, y: 60, w: 86, h: 124, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 70, w, h }; },
     draw(r) {
-      const dpr = Math.min(2, devicePixelRatio || 1), mini = r.mini, pad = mini ? 5 : 10, iw = r.w - pad * 2, ih = r.h - pad - (mini ? pad : 30), sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
+      const dpr = Math.min(2, devicePixelRatio || 1), pad = 10, iw = r.w - pad * 2, ih = r.h - pad - 30, sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
       const kk = r.w + 'x' + r.h + '@' + dpr + CO.roomsOn(); if (key !== kk) {   // the parts that never change are drawn once per size
         key = kk; layer = document.createElement('canvas'); layer.width = Math.round(r.w * dpr); layer.height = Math.round(r.h * dpr);
         const g = layer.getContext('2d'); g.scale(dpr, dpr);
-        if (!mini) { g.fillStyle = 'rgba(10,12,18,.5)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill(); }
+        { g.fillStyle = 'rgba(10,12,18,.5)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill(); }
         g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = r.w < 140 ? 3 : 4;
-        if (mini) { g.lineWidth = 6; g.strokeStyle = OUTL; g.beginPath(); for (let k = 0; k <= N; k++) g.lineTo(...at(k)); g.closePath(); g.stroke(); g.lineWidth = 2.6; }
         for (let k = 0; k < N;) { const c = col(k); g.beginPath(); g.moveTo(...at(k)); let j = k; while (j < N && col(j) === c) g.lineTo(...at(++j)); g.strokeStyle = c; g.stroke(); k = j; }
         { const [x0, y0] = at(K1), [x1, y1] = at(K1 + 1), [x2, y2] = at(K1 - 1), tx = x1 - x2, ty = y1 - y2, l = Math.hypot(tx, ty) || 1, nx = -ty / l * 6, ny = tx / l * 6;   // start line across the route
           g.beginPath(); g.moveTo(x0 - nx, y0 - ny); g.lineTo(x0 + nx, y0 + ny); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.lineCap = 'butt'; g.stroke(); }
@@ -2842,13 +2838,12 @@ const MAP = (() => {
       const m = CO.wrap(dist), k = Math.min(N, Math.floor(m / STEP)), o = (x, y) => [r.x + x, r.y + y];
       hx.save(); hx.lineCap = 'round'; hx.lineJoin = 'round'; hx.lineWidth = r.w < 140 ? 3 : 4; hx.strokeStyle = '#a6d608';
       hx.beginPath(); { let i = K1; hx.moveTo(...o(...at(i))); if (k < K1) { while (++i <= N) hx.lineTo(...o(...at(i))); i = -1; } while (++i <= k) hx.lineTo(...o(...at(i))); } hx.stroke();
-      if (!mini) for (const z of ZONES) { const [x, y] = o(...at(Math.round(z.at / STEP))); hx.beginPath(); hx.arc(x, y, 2.6, 0, 7); hx.fillStyle = '#fff'; hx.fill(); hx.lineWidth = 1.2; hx.strokeStyle = '#0c0e13'; hx.stroke(); }
+      for (const z of ZONES) { const [x, y] = o(...at(Math.round(z.at / STEP))); hx.beginPath(); hx.arc(x, y, 2.6, 0, 7); hx.fillStyle = '#fff'; hx.fill(); hx.lineWidth = 1.2; hx.strokeStyle = '#0c0e13'; hx.stroke(); }
       const nz = (zoneIdx(dist) + 1) % ZONES.length, za = ZONES[nz].at, left = Math.round(((za - m) % LOOP + LOOP) % LOOP || LOOP);
       { const [x, y] = o(...at(Math.round(za / STEP))); hx.beginPath(); hx.arc(x, y, 5, 0, 7); hx.lineWidth = 1.5; hx.strokeStyle = '#fff'; hx.stroke(); }
       const [x, y] = o(...at(k)), pu = 6.5 + Math.sin(T * 6) * 1.5;
-      hx.beginPath(); hx.arc(x, y, (pu + 2) * (mini ? .75 : 1), 0, 7); hx.fillStyle = 'rgba(166,214,8,.35)'; hx.fill();
+      hx.beginPath(); hx.arc(x, y, pu + 2, 0, 7); hx.fillStyle = 'rgba(166,214,8,.35)'; hx.fill();
       hx.beginPath(); hx.arc(x, y, 4.5, 0, 7); hx.fillStyle = '#c8f25a'; hx.fill(); hx.lineWidth = 2; hx.strokeStyle = '#fff'; hx.stroke();
-      if (mini) { hx.restore(); return; }
       const ty = r.y + r.h - 11, big = r.w >= 150, d = left >= 1000 ? (left / 1000).toFixed(1) + 'km' : left + 'm';
       hx.font = `700 ${big ? 12 : 11}px "Noto Sans KR",sans-serif`; const dw = hx.measureText(d).width;
       txt(d, r.x + r.w - pad, ty, big ? 12 : 11, '#c8f25a', 'right', 700);
@@ -2858,6 +2853,11 @@ const MAP = (() => {
     }
   };
 })();
+// a phone's corner: only the way just ahead (js/nearmap.js), with the places on it and the customer
+const NEARM = new NearMap(), aheadBy = z => ((z.at - CO.wrap(dist)) % LOOP + LOOP) % LOOP;
+function nearHud(r, dt) { if (!bends()) return; const places = CO.COURSE === 'pangyo' ? ZONES.map(z => ({ s: aheadBy(z), name: z.name })).filter(o => o.s > 0 && o.s < AHEAD).sort((a, b) => a.s - b.s) : []; NEARM.draw(hx, r, { way: bends(), d: dist, dt, T, places, ring: hand && !hand.judged && !hand.gone ? hand.D - dist : null, text: otx }); }
+// the whole loop on the pause panel: drawn on the figures' own canvas, which is hidden there, and taken over
+function pauseMap() { const c = $('pauseMap'), q = hud.width / HW, w = 150, h = 190; if (c.hidden = CO.COURSE !== 'pangyo' || TW.active()) return; hx.clearRect(0, 0, HW, HH); MAP.draw({ x: 0, y: 0, w, h }); c.width = Math.round(w * q); c.height = Math.round(h * q); c.getContext('2d').drawImage(hud, 0, 0, c.width, c.height, 0, 0, c.width, c.height); hx.clearRect(0, 0, HW, HH); }
 // zone 2's corner: the bridges ridden under (the boost chain), the deer photos, the golden cups
 function tanHud(r) {
   const I = TW.info(); if (!I) return;
@@ -2883,7 +2883,7 @@ function chainHud(sm, x) {
 }
 // tucked in behind a car a circle fills under the rider; full, the arrows beside it say to pull out
 function draftHud() {
-  if (RD.draft <= .15) return; const q = clamp(RD.draft / .55, 0, 1), x = HW / 2, y = HH * .8, full = q >= 1; hx.save(); hx.strokeStyle = full ? '#9affd0' : 'rgba(255,255,255,.6)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(x, y, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke();
+  if (RD.draft <= .15) return; const q = clamp(RD.draft / .55, 0, 1), y = HH * .8, x = clamp((_v.set(P.x, P.gy + .1, viewZ).project(cam).x * .5 + .5) * HW, 50, HW - 50), full = q >= 1; hx.save(); hx.strokeStyle = full ? '#9affd0' : 'rgba(255,255,255,.6)'; hx.lineWidth = 4; hx.beginPath(); hx.arc(x, y, 15, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); hx.stroke();
   if (full) for (const s of [-1, 1]) { const a = x + s * (30 + 4 * Math.sin(T * 12)); hx.fillStyle = '#9affd0'; hx.beginPath(); hx.moveTo(a + 11 * s, y); hx.lineTo(a, y - 9); hx.lineTo(a, y + 9); hx.closePath(); hx.fill(); }
   hx.restore();
 }
@@ -2917,7 +2917,7 @@ function drawHud(look) {
     if (run.gap) { hx.globalAlpha = clamp(run.gap.t * 3, 0, 1); otx(`최고보다 ${run.gap.v < 0 ? '-' : '+'}${Math.abs(run.gap.v).toFixed(1)}초`, tx, y + 20, 14, run.gap.v <= 0 ? '#c8f25a' : '#ff8a6a', 'left', 900); hx.globalAlpha = 1; hudLog?.push({ k: 'gap', v: run.gap.v, y: y + 20 }); }
   } else {
     if (score > scS + 50) scP = Math.min(1, scP + .6); scS += (score - scS) * .3; if (score < scS) scS = score; scP = Math.max(0, scP - 1 / 60 * 4);
-    otx(Math.floor(scS + .5).toLocaleString(), tx, 37, (sm ? 26 : 32) * (1 + scP * .22), scP > .1 ? '#c8f25a' : '#fff', 'left', 400, BHS); { hx.font = `400 ${sm ? 26 : 32}px ${BHS}`; chainHud(sm, tx + Math.max(62, hx.measureText(Math.floor(scS + .5).toLocaleString()).width + 14)); }
+    otx(Math.floor(scS + .5).toLocaleString(), tx, 37, (sm ? 26 : 32) * (1 + scP * .22), scP > .1 ? '#c8f25a' : '#fff', 'left', 400, BHS); { hx.font = `400 ${sm ? 26 : 32}px ${BHS}`; chainHud(sm, tx + Math.max(62, hx.measureText(Math.floor(scS + .5).toLocaleString()).width * 1.2 + 10)); }
     otx((Math.max(0, dist - rideFrom) / 1000).toFixed(2) + 'km', tx, sm ? 58 : 60, 14, '#fff', 'left', 700);
   }
   // top right: the battery (a mission has none), a helmet beside it while one is worn
@@ -2942,8 +2942,8 @@ function drawHud(look) {
   if (RD.draft >= .55) say.push({ kind: 'cue', t: L('지금 옆으로!') });
   const evOn = evUp && !(warnT > 0); $('evBanner').style.visibility = evUp && !evOn ? 'hidden' : '';   // a danger takes the place of an event's banner too
   const line = free ? ML.tick(hdt, say, evOn) : null, my = !$('mClock').hidden ? 60 : sm ? 80 : 14; let wide = evOn && sm;
-  if (line) { const b = lineAt(line, { mid, y: my, max: HW - (sm ? 164 : sq ? 460 : 560), full: Math.min(HW - 32, 440), T, sm }); wide ||= sm && b[2] > HW - 78; hudLog?.push({ k: 'line', kind: line.kind, t: line.t, x0: b[0], x1: b[2], y0: b[1], y1: b[3], y: b[1] + 18, size: b[4], rows: b[5] }); }
-  { const mapR = MAP.box(); if (!wide) TW.active() ? tanHud(mapR.mini ? { x: HW - 124, y: 60, w: 110, h: 100 } : mapR) : MAP.draw(mapR); }   // something long goes right across a phone's top: the little map makes room for it
+  if (line) { const b = lineAt(line, { mid, y: my, max: HW - (sm ? 164 : sq ? 460 : 560), full: Math.min(HW - 32, 440), T, sm }); wide ||= sm && b[2] > HW - 80; hudLog?.push({ k: 'line', kind: line.kind, t: line.t, x0: b[0], x1: b[2], y0: b[1], y1: b[3], y: b[1] + 18, size: b[4], rows: b[5] }); }
+  { const mapR = MAP.box(); if (!wide) TW.active() ? tanHud(mapR.mini ? { x: HW - 124, y: 60, w: 110, h: 100 } : mapR) : mapR.mini ? nearHud(mapR, hdt) : MAP.draw(mapR); }   // something long goes right across a phone's top: the little map makes room for it
   draftHud();
   // the prompt's finger (or keys) beside the rider; under them when they are up in the air
   if (free && LES.flick) drawGesture(hx, 'flick', LES.flick, mid, HH * (HH < 500 ? .84 : .8), MOB); else if (free && (tip === 'steer' || tip === 'jump')) drawGesture(hx, tip, LES.t, HW < HH ? HW * .24 : HW * .3, HH * (HH < 500 ? .6 : .63), MOB);
@@ -3018,7 +3018,7 @@ function quality(rdt) {
 }
 function resize() {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-  R.setSize(w, h, false); POST.setSize(w, h, R.getPixelRatio());
+  R.setSize(w, h, false); POST.setSize(w, h, R.getPixelRatio()); PR.pixel(1 / (h * R.getPixelRatio()));
   cam.aspect = w / h; cam.updateProjectionMatrix();
   const dpr = Math.min(2, devicePixelRatio || 1); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr); hx.setTransform(dpr, 0, 0, dpr, 0, 0); HW = w; HH = h;
 }
@@ -3135,7 +3135,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play', shut: airNow(rdt) }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
@@ -3227,5 +3227,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.assign(window.__K, { ML });   // setZone(): as if a place were just being reached
-if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
+if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks, goOnFrom(d) { airDone(); ride(d); } }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)
