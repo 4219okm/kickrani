@@ -193,7 +193,7 @@ export const mood = u => u > SONG[0] - 1.5 && u < SONG[1] + 1.5 ? { k: .92, expo
 
 /* ---------- what is in the way ---------- */
 const bx = (K, x0, x1, y0, y1, z0, z1, c, l = W.PLAIN, f = 'FBRLT') => K.box(x0, x1, y0, y1, z0, z1, l, c, f);
-export const en = { '골목 배달 오토바이!': 'Delivery bike ahead!' };
+export const en = { '배달 오토바이!': 'Delivery bike ahead!' };
 export const things = {
   gascart: { dim: [.42, .36, 1.35], n: 2, say: '가스통에 부딪힘', why: ['가스통 충돌', '가스통은 뛰어넘을 수 없어요. 옆 칸으로 비켜 가세요.'], en: ['Hit a gas bottle', 'Hit a gas bottle', 'Gas bottles are too tall to jump. Take the next lane.'], make(K) { for (const x of [-.18, .18]) { K.rod([x, .08, 0], [x, 1.08, 0], .16, W.PLAIN, hex('#83888a'), 10); K.rod([x, 1.08, 0], [x, 1.24, 0], .16, W.PLAIN, hex('#83888a'), 10, .06); K.rod([x, 1.24, 0], [x, 1.35, 0], .09, W.PLAIN, hex('#5c4c3a'), 7); } bx(K, -.4, .4, .02, .09, -.24, .24, C.red); for (const x of [-.36, .36]) K.rod([x, .06, -.22], [x, 1.2, -.3], .018, W.PLAIN, C.red, 5); K.rod([-.36, 1.2, -.3], [.36, 1.2, -.3], .018, W.PLAIN, C.red, 5); } },
   plstools: { dim: [.62, .38, .46], n: 3, say: '플라스틱 의자에 걸림', why: ['플라스틱 의자에 걸림', '낮은 의자는 살짝 뛰면 넘어갑니다.'], en: ['Caught on plastic stools', 'Caught on plastic stools', 'The low stools take only a small jump.'], make(K, r, k) { for (const [x, z] of [[-.4, .05], [.02, -.1], [.42, .08]]) { const c = r() < .75 ? C.red : C.blue; K.rod([x, 0, z], [x, .4, z], .18, W.PLAIN, c, 8, .14); K.rod([x, .4, z], [x, .44, z], .16, W.PLAIN, mul(c, 1.12), 8); K.disc(x, .441, z, .16, W.PLAIN, mul(c, 1.2), 8); } void k; } }

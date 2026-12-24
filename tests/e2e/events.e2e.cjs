@@ -23,7 +23,7 @@ test('rideEvent: 출발 offers the run over the roofs as an event, the bot finis
   assert.equal(s.id, 'R4'); assert.ok(s.d0 >= CAFE[1] && s.d >= s.d0 - 151, `lap 1: it starts after the cafe street, its banner no more than 150 m before that ${s.d} ${s.d0}`);
   assert.ok(await until(p, '!!__K.run', 20));
   const b0 = await p.evaluate(() => ({ batt: __K.batt, def: __K.run.def.id, ev: __K.run.ev }));
-  assert.equal(b0.def, 'R4'); assert.equal(b0.ev, true); assert.ok(b0.batt > 57, 'an event begins with help for the battery ' + b0.batt);
+  assert.equal(b0.def, 'R4'); assert.equal(b0.ev, true); assert.ok(b0.batt > 52, 'an event begins with help for the battery: 50 at its banner, some 8 used in the 150 m to its start, 12 given there ' + b0.batt);
   assert.ok(await until(p, "!document.getElementById('evStrip').hidden", 120), 'no result strip');
   const r = await p.evaluate(() => ({ mode: __K.st.mode, run: __K.run, batt: __K.batt, d: __K.st.dist, retry: __K.RIDE.canRetry }));
   assert.equal(r.mode, 'play'); assert.equal(r.run, null); assert.equal(r.retry, true);
@@ -40,9 +40,9 @@ test('rideEventRetry: R on the strip runs the event again from its start, with n
   assert.ok(await until(p, "!document.getElementById('evStrip').hidden", 200));
   const d1 = await p.evaluate(() => __K.st.dist);
   await p.keyboard.press('KeyR');
-  const r = await p.evaluate(() => ({ retry: __K.isRetry, d: __K.st.dist, run: __K.run && __K.run.def.id, t: __K.run && __K.run.t, state: __K.run && __K.run.state, phase: __K.RIDE.phase, mode: __K.st.mode }));
+  const r = await p.evaluate(() => ({ retry: __K.isRetry, d: __K.st.dist, d0: __K.run && __K.run.def.d0, run: __K.run && __K.run.def.id, t: __K.run && __K.run.t, state: __K.run && __K.run.state, phase: __K.RIDE.phase, mode: __K.st.mode }));
   assert.equal(r.retry, true); assert.equal(r.run, 'R4'); assert.equal(r.state, 'run'); assert.equal(r.phase, 'run'); assert.equal(r.mode, 'play');
-  assert.ok(r.d >= 2340 && r.d < 2400 && d1 > 3000, JSON.stringify(r));   // the page's own frames go on riding
+  assert.ok(r.d >= r.d0 && r.d < r.d0 + 60 && d1 > 3000, JSON.stringify(r));   // the page's own frames go on riding
   assert.equal(await vis(p, 'evBanner'), false); assert.equal(await vis(p, 'evStrip'), false);
   await p.waitForTimeout(300);
   assert.equal(await p.evaluate(() => __K.cam.fov > 0 && __K.st.mode), 'play');

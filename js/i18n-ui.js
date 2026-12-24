@@ -2,6 +2,8 @@
 export const UI = {
   // the first ride's lesson
   '톡 치면 점프해요': 'Tap to jump', '스페이스를 누르면 점프해요': 'Press Space to jump', '손가락을 좌우로 밀어 보세요': 'Slide a finger left or right', '← → 로 방향을 바꿔 보세요': 'Steer with ← →',
+  '공중에서 톡!': 'Tap in the air!', '공중에서 스페이스!': 'Space in the air!', '톡': 'Tap', '스페이스': 'Space', '공중에서 톡': 'Tap in the air', '공중에서 스페이스': 'Space in the air', '크게 날 때 톡': 'Tap in a big leap',
+  '크게 날 때 스페이스': 'Space in a big leap', '내렸다 다시 타기': 'Off and back on', '킥보드 먼저 보내기': 'Send it on ahead',
   '부스트를 눌러 보세요': 'Now press Boost', 'Shift를 누르면 부스트!': 'Press Shift for a boost!', '옆으로 휙 그으면 돌아요': 'Flick sideways to spin', '← → 를 누르면 돌아요': 'Press ← → to spin',
   '뒤따라 달리기': 'Slipstream', '지금 옆으로!': 'Pull out now!', '꺾기': 'Carve', '크게 꺾기': 'Deep carve', '끝까지 꺾기': 'Full carve', '잘 비켜 갔어요!': 'Nicely passed!',
   '걷는 중이에요. 톡 치면 다시 타요': 'On foot. Tap to ride again', '걷는 중이에요. ↓를 누르면 다시 타요': 'On foot. Press ↓ to ride again',

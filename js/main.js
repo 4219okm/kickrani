@@ -68,7 +68,7 @@ import { makeWheelFx } from './wheelfx.js'; import { Cups } from './cups.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
-import * as HK from './hudkit.js';
+import * as HK from './hudkit.js'; import { AirTap } from './airtap.js';
 import { ACTS, HALL, hallRow, createActs } from './acts.js';
 import * as FR from './firstride.js';
 import { Count, BEAT, QUICK } from './count.js';
@@ -1006,7 +1006,7 @@ function hallRows(dz) {
 }
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
 let roomSeed = 1;
-function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { if (first && d < FR.QUIET && k === 'own' && o && o.show) continue; /* a first ride has enough that is new: a room's surprise from the next one on */ const n = dyn.length; roomThing(d, k, off, o || {}); if (o && typeof o.told === 'string' && dyn.length > n) dyn[dyn.length - 1].wtxt = o.told; } }
+function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { if (first && d < FR.QUIET && k === 'own' && o && o.show) continue; /* a first ride has enough that is new: a room's surprise from the next one on */ const n = dyn.length; roomThing(d, k, off, o || {}); if (o && o.told && dyn.length > n) { const q = dyn[dyn.length - 1]; if (typeof o.told === 'string') q.wtxt = o.told; else if (o.by) q.wtxt = ''; /* one of a bunch: the first one's word is enough */ } } }
 const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c) => pop(t, c, 1.1), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
@@ -1016,7 +1016,7 @@ function roomThing(d, k, off, o) {
   // who moves on the way sets out so as to be met where their row lies (js/roomsight.js), where they are seen in time
   const from = v => { const D = v ? SEE.startAt(d, v, d - dist, SEE.pace(CO.roomAt(d))) : d; return [CO.px(D) + off, CO.py(D) + (o.y || 0), dist - D]; };
   if (k === 'walk') { if (!AS.rig) return; const f = o.to || 1, jog = o.jog, g = ACT.person(jog ? 'jog' : o.who || 'any', o.stand ? 'idle' : jog ? 'run' : 'walk'), face = o.face ?? (f > 0 ? 0 : Math.PI), v = o.stand ? 0 : -f * (jog ? 3 : 1.25); g.position.set(...from(v)); g.rotation.y = face; addDyn({ room: 1, g, t: 'pwalk', why: jog ? 'jogger' : 'pwalk', v, meet: v && d, x: g.position.x, off, face, path: 1 }); return; }
-  if (k === 'pbike') { const g = ACT.deliveryBike(), v = -(o.v || 5); g.rotation.y = Math.PI; g.position.set(...from(v)); addDyn({ room: 1, g, t: 'bike', why: 'pbike', v, meet: d, x: g.position.x, off, face: Math.PI, path: 1, warned: 0, wtxt: '골목 배달 오토바이!' }); return; }
+  if (k === 'pbike') { const g = ACT.deliveryBike(), v = -(o.v || 5); g.rotation.y = Math.PI; g.position.set(...from(v)); addDyn({ room: 1, g, t: 'bike', why: 'pbike', v, meet: d, x: g.position.x, off, face: Math.PI, path: 1, warned: 0, wtxt: '배달 오토바이!' }); return; }
   if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(...from(-1)); addDyn({ room: 1, g, t: 'robot', v: -1, meet: d, x: g.position.x, off, face: 0, path: 1 }); } return; }
   if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'cone', v: 0, x }); return; }
   if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
@@ -1397,6 +1397,8 @@ $('fsBtn').onclick = async () => { try { if (document.fullscreenElement) await d
 $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mode === 'lobby' ? exitLobby() : enterLobby(); });
 $('go').onclick = () => { if (!run) start(); }; $('again').onclick = () => { if (!run) start(); }; $('overHome').onclick = () => { if (!run) home('go'); }; $('overMissions').onclick = () => { if (!run) { document.body.classList.remove('over'); openZones(); } };   // a focused start button must not end a mission's result
 let userPause = false;
+// what a tap does, on the pause panel: on the ground, in the air, in big air
+$('tapHelp').innerHTML = [[MOB ? '톡' : '스페이스', '점프'], [MOB ? '공중에서 톡' : '공중에서 스페이스', '내렸다 다시 타기'], [MOB ? '크게 날 때 톡' : '크게 날 때 스페이스', '킥보드 먼저 보내기']].map(([k, t]) => `<li><b>${L(k)}</b><span>${L(t)}</span></li>`).join('');
 // 3, 2, 1, go (js/count.js): the picture stands still, no step is ridden and the mission's clock waits; heldV: the speed it sets off with again
 const CT = new Count(), countEl = $('count'); let heldV = null, countT = 0;
 function hold(beat) { if (heldV === null) { heldV = speed; speed = 0; } beat ? CT.go(beat) : CT.hold(); }
@@ -1507,7 +1509,7 @@ function goalList(ul) {
   ul.textContent = ''; GL.list.forEach((g, i) => { const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), u = document.createElement('i'); li.className = GL.met(i) ? 'met' : ''; b.textContent = GL.text(g, LANG === 'en'); n.textContent = GL.met(i) ? '✓' : GL.left(i); u.style.width = Math.min(100, 100 * GL.have[i] / g.n) + '%'; li.append(u, b, n); ul.append(li); });
 }
 // the first rides' short prompts, one at a time, each gone once it is done (js/hudkit.js Lesson)
-const tut = { rides: 0, x: 0, tap: false, served: false }, LES = new HK.Lesson(); try { tut.rides = +localStorage.getItem('kickrani-rides') || 0; tut.served = tut.rides > 0; } catch (e) { }
+const tut = { rides: 0, x: 0, tap: false, served: false }, LES = new HK.Lesson(), AT = new AirTap({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) }); try { tut.rides = +localStorage.getItem('kickrani-rides') || 0; tut.served = tut.rides > 0; } catch (e) { }
 function tutNew() { sideWord = null; ML.clear(); goalKm = 0; scS = 0; if (zoneRide) { LES.end(); return; }   // a mission teaches nothing and counts as no ride
   tut.x = P.x - P.cx; tut.tap = false; tut.rides++; LES.begin(tut.rides); ridesKeep(); }
 // a first ride counts once a customer has been served: given up before that, the next one is the first again
@@ -1515,8 +1517,9 @@ function ridesKeep() { try { localStorage.setItem('kickrani-rides', tut.rides > 
 const TIPS = { jump: MOB ? '톡 치면 점프해요' : '스페이스를 누르면 점프해요', steer: MOB ? '손가락을 좌우로 밀어 보세요' : '← → 로 방향을 바꿔 보세요', boost: MOB ? '부스트를 눌러 보세요' : 'Shift를 누르면 부스트!', ok: '좋아요!' };
 function tutStep(dt) {
   if (OR.done > 0 && !tut.served && !run) { tut.served = true; ridesKeep(); }
+  const big = P.air && !RD.rail && !P.walk && !!(RD.big || RD.far); AT.step(big, tut.tap); if (run) tut.tap = false;   // big air: off a big ramp, or over a gap between two places
   if (run || auto || TW.active() || CR.busy || AIR.k && AIR.t < DIVE_GO) return;
-  if (RD.big && P.air && RD.air < .2) LES.ramp();
+  if (big && RD.air < .2 && !AT.here) { if (AT.due && !early(dist)) { if (LES.ramp('tap')) AT.ask(); } else if (RD.big) LES.ramp(); }   // the tap first; the flick once that is known. Not in the very first places
   if (camIntro < (first ? .8 : CAM_IN)) return;
   // steered: by a hand of their own, a metre and more. The words wait while the rider is in the air, and for the steering until the ramp is behind them
   const own = touch && touch.steerX !== undefined || glide || P.steer; if (!own) tut.x = P.x - P.cx;   // a quick swipe too: it carries on after the finger is lifted
@@ -2201,7 +2204,7 @@ function stepIn(dt) {
       if (!o.warned && !o.hid && warnDue(-g.position.z, speed - o.v)) { o.warned = 1; A.SFX.warn(); A.SFX.horn(.4); warn(o.wtxt || '배달 오토바이 역주행!', Math.abs(g.position.x - P.x) < .8 ? 0 : Math.sign(g.position.x - P.x)); }
       if (g.userData.poseRider && !(o.box && o.box.rotation.y)) g.userData.poseRider();
     }
-    else if (o.wtxt && !o.warned && !o.dead && warnDue(-g.position.z, speed - o.v)) { o.warned = 1; A.SFX.warn(); warn(o.wtxt, Math.abs(g.position.x - P.x) < .8 ? 0 : Math.sign(g.position.x - P.x)); }   // what a room says of a thing no eye finds in time (rows' told)
+    else if (o.wtxt && !o.warned && !o.dead && warnDue(-g.position.z, speed - o.v)) { o.warned = 1; A.SFX.warn(); const wx = o.wx ?? g.position.x; warn(o.wtxt, Math.abs(wx - P.x) < .8 ? 0 : Math.sign(wx - P.x)); }   // what a room says of a thing no eye finds in time (rows' told)
     if (o.t === 'gorani') {
       const legs = g.userData.legs; if (o.by !== undefined) g.position.y = o.by = deerFoot(g.position.x, g.position.z, o.by);
       if (!o.go && g.position.z > -speed * (Math.abs(g.position.x - (o.cx || 0)) / 7.5 + o.off + .25) && !shutAt(g.position.z)) { o.go = 1; A.SFX.warn(); A.SFX.gorani(); warn('고라니 출몰!', -o.dir); }
@@ -2936,7 +2939,7 @@ function drawHud(look) {
   const now = performance.now(), hdt = clamp((now - hudWas) / 1000, 0, .1), sq = HH < 500 && HW > HH, evUp = !$('evBanner').hidden, free = mode === 'play', tip = !run && LES.tip; hudWas = now;
   const cup = run && !run.hs.length && (run.def.cups?.at || run.def.tanCups || []).find(c => c[0] > dist + 2), order = hand && !hand.judged && !hand.gone ? hand : cup && cup[0] < dist + 330 ? { D: cup[0], x: CO.px(cup[0]) + cup[1], gold: 1 } : null, hint = CO.hintAt(dist);   // golden cups are shown the same way
   const say = [];
-  if (LES.flick) say.push({ kind: 'tip', look: 'ok', t: L(MOB ? '옆으로 휙 그으면 돌아요' : '← → 를 누르면 돌아요') }); else if (tip && tip !== 'ring') say.push({ kind: 'tip', look: tip === 'ok' ? 'ok' : 'tip', t: L(TIPS[tip]) });
+  if (LES.airtap) say.push({ kind: 'tip', look: 'ok', t: L(MOB ? '공중에서 톡!' : '공중에서 스페이스!') }); else if (LES.flick) say.push({ kind: 'tip', look: 'ok', t: L(MOB ? '옆으로 휙 그으면 돌아요' : '← → 를 누르면 돌아요') }); else if (tip && tip !== 'ring') say.push({ kind: 'tip', look: tip === 'ok' ? 'ok' : 'tip', t: L(TIPS[tip]) });
   if (P.walk) say.push({ kind: 'tip', look: 'walk', t: L(MOB ? '걷는 중이에요. 톡 치면 다시 타요' : '걷는 중이에요. ↓를 누르면 다시 타요') });
   if (warnT > 0) say.push({ kind: 'warn', t: L(warnTxt), side: warnS });
   if (order && dist < order.D) {
@@ -2950,7 +2953,7 @@ function drawHud(look) {
   { const mapR = MAP.box(); if (!wide) TW.active() ? tanHud(mapR.mini ? { x: HW - 124, y: 60, w: 110, h: 100 } : mapR) : mapR.mini ? nearHud(mapR, hdt) : MAP.draw(mapR); }   // something long goes right across a phone's top: the little map makes room for it
   draftHud();
   // the prompt's finger (or keys) beside the rider; under them when they are up in the air
-  if (free && LES.flick) drawGesture(hx, 'flick', LES.flick, mid, HH * (HH < 500 ? .84 : .8), MOB); else if (free && (tip === 'steer' || tip === 'jump')) drawGesture(hx, tip, LES.t, HW < HH ? HW * .24 : HW * .3, HH * (HH < 500 ? .6 : .63), MOB);
+  if (free && (LES.flick || LES.airtap)) drawGesture(hx, LES.airtap ? 'jump' : 'flick', LES.flick || LES.airtap, mid, HH * (HH < 500 ? .84 : .8), MOB); else if (free && (tip === 'steer' || tip === 'jump')) drawGesture(hx, tip, LES.t, HW < HH ? HW * .24 : HW * .3, HH * (HH < 500 ? .6 : .63), MOB);
   else if (free && tip === 'boost') { const [x, y] = boostAt(); drawGesture(hx, 'boost', LES.t, x, y - boostEl.offsetHeight / 2, MOB); }
   // a car passed by a hand: its points beside the wheels, on that side, under everything that lies ahead: whoever steps onto the road there is never behind them
   if (sideWord) { const w = sideWord, a = .8 - w.l, g = sm ? 1.3 : 1.6, fs = sm ? 21 : 26, k = a < .12 ? lerp(g, 1, a / .12) : 1; if (!w.w) { hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; w.w = hx.measureText(w.t).width + 6; }
@@ -3071,7 +3074,7 @@ function loop(now) {
   const rdt = Math.max(0, Math.min(.1, (now - last) / 1000)); if (mode === 'play') countTick(rdt);
   if (mode === 'play') { PF.t += Math.min(1000, now - last); PF.n++; if (PF.t >= 2000) { PF.fps = PF.n * 1000 / PF.t; PF.t = PF.n = 0; } }
   last = now; quality(rdt);
-  if (mode === 'play') LES.real(rdt, P.air && !RD.rail, !!MV.now || MV.done.length > 0);
+  if (mode === 'play') LES.real(rdt, P.air && !RD.rail, LES.airtap ? AT.did : !!MV.now || MV.done.length > 0);
   const dt = rdt * Math.min(LES.slow, mode === 'play' && RD.big && P.air && !RD.rail && P.y > 3 && CALM > .5 ? lerp(.66, 1, clamp(Math.abs(P.vy) / 3, 0, 1)) : 1, stop > 0 ? .12 : slow > 0 ? .38 + .62 * clamp(1 - slow / .2, 0, 1) : 1) * CT.k; stop = Math.max(0, stop - rdt);   // out of slow motion over its last moment, not at a stroke
   if (mode === 'play' && !CT.held && !(AIR.k && AIR.t < DIVE_GO)) { const t0 = performance.now(); advance(dt);
     if (window.__K && performance.now() - t0 > 30) (window.__hitch = window.__hitch || []).push([Math.round(dist), Math.round(performance.now() - t0)]); }
@@ -3224,7 +3227,7 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
   fx(n) { for (let i = 0; i < n; i++) burst(P.x, 1, -2, 20, 2); for (let i = 0; i < n; i++) updateParticles(1 / 60); },
   loopStep(ms) { if (mode === 'play') advance(ms / 1000); }, crashStep(dt) { updateCrash(dt); }, camStep(dt) { updateCamera(dt, dt); }, startMission, openMission, retryMission, CT, setSky, SKY, get sky() { return skyP; }, get SKYFX() { return SKYFX; }, get CS() { return CITYSKY; }, AIR, airOpen, airDone, get run() { return run; }, RIDE, EV, get isRetry() { return EV.isRetry; }, get starts() { return starts; }, get ghost() { return ghost; }, get hand() { return hand; }, get batt() { return batt; }, get cine() { return cine && { t: cine.t, rot: cine.rot, y: cineG.position.y, z: cineG.position.z }; },
   ringBell, get bellN() { return bellN; }, photo: () => TW.photo(), RS, REC, RG, get lastRide() { return lastRide; }, lapDone, get tz() { return TW.info(); }, get course() { return CO.COURSE; },
-  goal, WR, openLooks, LES, AC, HALL, get actLog() { return AC.log; }, get sideWord() { return sideWord; }, get warning() { return warnT > 0 ? { t: warnTxt, s: warnS } : null; }, spawnTraffic, bikeAt, deerAt,
+  goal, WR, openLooks, LES, AT, AC, HALL, get actLog() { return AC.log; }, get sideWord() { return sideWord; }, get warning() { return warnT > 0 ? { t: warnTxt, s: warnS } : null; }, spawnTraffic, bikeAt, deerAt,
   MV, RD, get LN() { return LN; }, trick, jump, hud: hudLog, hudText, get fly() { return fly; }, get wheels() { return WFX && WFX.info; }, get edge() { return edge; }, get combo() { return combo; }, get score() { return score; },
   get lastHit() { return lastHit; }, RV, get mood() { return [dimK, eyeK, MOOD]; }, RM, get speed() { return speed; }, get dist() { return dist; }, get coffee() { return coffee; },
   clearAhead() { for (let i = dyn.length - 1; i >= 0; i--) { const z = dyn[i].g.position.z; if (z > -120 && z < 15) { dropDyn(dyn[i]); dyn.splice(i, 1); } } nextObs = nextItem = 999; nextOurs = 999; nextOncoming = 99; }, layLeash, get auto() { return auto; }, get touch() { return touch; }, keys, get autoN() { return autoN; }, get boost() { return boost; }, get gauge() { return gauge; }, setGauge(v) { gauge = v; }, get pops() { return pops; }, get QL() { return QL; },
