@@ -14,7 +14,19 @@ let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {}, FOL
    drawn up in code, which keeps the street varied */
 // the pictures of the people are painted louder than cloth is: what is very colourful is brought nearer to grey (skin and hair stay)
 export const CALM = `{ vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( c, vec3( y ) * vec3( 1., 1., 1.04 ), .5 * smoothstep( .55, .95, sat ) * step( c.r * 1.05, c.b ) ); }`;
-const calm = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + CALM); }; m.customProgramCacheKey = () => 'folk'; };
+/* How the light lies on somebody: the side toward the sun warm and bright, the side away from it cool and dark, and a broad soft edge of light all
+   round when the sun stands ahead (cloth lets it through and is furred with it). In shade, indoors and after dark the sky's even light is held back, so
+   that what lamps there are show. How much sun reaches a point is read off the light as the street's shadow map has left it: no uniform, no texture */
+export const LIGHT = `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+	{ vec3 toSun = directionalLights[ 0 ].direction, sunC = directionalLights[ 0 ].color; float nl = dot( normal, toSun ), nv = clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. );
+		float lit = clamp( directLight.color.g / max( sunC.g, 1e-3 ), 0., 1. ) * smoothstep( .15, .8, sunC.g ), ahead = smoothstep( .1, .95, dot( - normalize( vViewPosition ), toSun ) );
+		vec3 away = mix( vec3( .5, .57, .72 ), vec3( 1.02, 1., .97 ), smoothstep( - .75, .55, nl ) );
+		vec3 even = mix( vec3( .7, .73, .78 ), away, lit ); reflectedLight.indirectDiffuse *= even; reflectedLight.indirectSpecular *= mix( .55, 1., lit );
+		float wrap = max( pow( clamp( ( nl + .5 ) / 1.5, 0., 1. ), 1.5 ) - clamp( nl, 0., 1. ), 0. ), edge = pow( 1. - nv, 1.25 ) * smoothstep( - .8, .4, nl );
+		reflectedLight.directDiffuse += sunC * lit * RECIPROCAL_PI * ( material.diffuseColor * wrap * .9 + ( material.diffuseColor * .75 + .05 ) * edge * ahead * 1.05 ); reflectedLight.directSpecular *= 1. - .75 * ahead; }   // (no hard line of sheen round the edge)
+#endif`;
+const calm = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + CALM).replace('#include <lights_fragment_end>', LIGHT); }; m.customProgramCacheKey = () => 'folk'; };
 export const FOLK_SET = { office_m: ['office', 1.76], office_f: ['office', 1.63], casual_m: ['casual', 1.75], casual_f: ['casual', 1.62], elder_f: ['park', 1.55], jog_m: ['jog', 1.76], jog_f: ['jog', 1.65], elder_m: ['park', 1.68], office_m2: ['office', 1.78], office_f2: ['office', 1.65], casual_m2: ['casual', 1.76], casual_f2: ['casual', 1.64], delivery_m: ['delivery', 1.80], staff_f: ['staff', 1.63], staff_m: ['staff', 1.75], delivery_m2: ['delivery', 1.78] };
 // how many of a kind are modelled people: more of them the more models the kind has to choose from (one .7, two .85, three or more .92)
 const FOLK_SHARE = n => Math.min(.92, .55 + .15 * n), FR = TX.rng(5150);   // its own dice: the course's (Math.random) stay as they were
@@ -65,13 +77,33 @@ function dressable(F) {
     part[i * 2] = b; if (h > .6) { F.src.getVertexPosition(i, v).applyMatrix4(F.src.matrixWorld); part[i * 2 + 1] = sst(ear - .01, ear + .015, v.y); } }
   g.setAttribute('part', new THREE.BufferAttribute(part, 2));
   F.mat.onBeforeCompile = dyed(WEAR); F.mat.customProgramCacheKey = () => 'rider';
+  whenIn(F.mat.map, () => tailor(F, names));
+}
+const whenIn = (t, f) => { if (t.image && t.image.width) f(); else (t.userData.clones = t.userData.clones || []).push({ set needsUpdate(v) { f(); } }); };   // once a picture has come (js/main.js TL)
+/* The rider's clothes, finished in code from the painted picture: its folds, which the picture only shows, get depth (a normal map worked out from the light
+   and dark of the cloth alone, broad folds and small ones), and the hoodie its armholes, the jeans their side seams, drawn along the body itself */
+function tailor(F, names) {
+  const img = F.mat.map.image, N = 512, g = F.src.geometry, uv = g.attributes.uv, cv = (n, draw, linear) => { const t = TX.canvasTex(n, n, draw, { repeat: 1, linear }); t.flipY = false; t.anisotropy = F.mat.map.anisotropy; return t; };
+  const nor = cv(N, c => {
+    c.drawImage(img, 0, 0, N, N); const D = c.getImageData(0, 0, N, N), p = D.data, n = N * N, l = new Float32Array(n), m = new Float32Array(n), t = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const r = p[i * 4], gr = p[i * 4 + 1], b = p[i * 4 + 2], hi = Math.max(r, gr, b), lo = Math.min(r, gr, b), x = i % N, y = i / N | 0, cloth = x < N * .795 && y < N * .795 && hi > 52 && (hi - lo < hi * .16 || b > r * 1.18); m[i] = cloth ? 1 : 0; l[i] = cloth ? (r * .3 + gr * .59 + b * .11) / 255 : 0; }
+    const blur = (a, r) => { for (let q = 0; q < 2; q++) { for (const [step, line] of [[1, N], [N, 1]]) for (let j = 0; j < N; j++) { let s = 0; const o = j * line; for (let i = -r; i < N; i++) { if (i + r < N) s += a[o + (i + r) * step]; if (i - r - 1 >= 0) s -= a[o + (i - r - 1) * step]; if (i >= 0) t[o + i * step] = s / (2 * r + 1); } for (let i = 0; i < N; i++) a[o + i * step] = t[o + i * step]; } } return a; };
+    const soft = r => { const a = blur(l.slice(), r), b = blur(m.slice(), r); for (let i = 0; i < n; i++) a[i] = b[i] > .02 ? a[i] / b[i] : 0; return a; }, h1 = soft(2), h2 = soft(7), H = (i, j) => m[j] ? h1[j] * 5 + h2[j] * 16 : h1[i] * 5 + h2[i] * 16;
+    for (let i = 0; i < n; i++) { let nx = 0, ny = 0; if (m[i]) { nx = H(i, i > 0 ? i - 1 : i) - H(i, i < n - 1 ? i + 1 : i); ny = H(i, i >= N ? i - N : i) - H(i, i < n - N ? i + N : i); } const k = 1 / Math.hypot(nx, ny, 1); p[i * 4] = 127.5 + 127.5 * nx * k; p[i * 4 + 1] = 127.5 + 127.5 * ny * k; p[i * 4 + 2] = 127.5 + 127.5 * k; p[i * 4 + 3] = 255; }
+    c.putImageData(D, 0, 0); }, 1);
+  const old = F.mat, dif = cv(img.width, (c, W) => {   // the seams: where a value kept at the body's points (how much an arm moves it; how far before or behind the leg's own middle it lies) goes through nought
+    c.drawImage(img, 0, 0); const n = uv.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, arm = new Float32Array(n), leg = new Float32Array(n).fill(9), v = new THREE.Vector3(), at = k => F.src.skeleton.bones[names.indexOf(k)].getWorldPosition(new THREE.Vector3()), J = ['Left', 'Right'].map(s => [at(s + 'UpLeg'), at(s + 'Leg'), at(s + 'Foot')]);
+    for (let i = 0; i < n; i++) { let a = 0, q = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k), b = names[si.getComponent(i, k)]; if (/Arm|Hand/.test(b)) a += w; if (/Leg$/.test(b)) q += w; } arm[i] = a - .5; if (q < .6) continue; F.src.getVertexPosition(i, v).applyMatrix4(F.src.matrixWorld); const [A, B, C] = J[v.x > 0 === J[0][0].x > 0 ? 0 : 1], up = v.y > B.y, P = up ? A : B, Q = up ? B : C, t = clamp((P.y - v.y) / (P.y - Q.y), 0, 1); if (Math.abs(v.x) > Math.abs(lerp(P.x, Q.x, t))) leg[i] = v.z - lerp(P.z, Q.z, t) + .012; }
+    const ix = g.index, line = f => { c.beginPath(); for (let i = 0; i < ix.count; i += 3) { const T = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (T.some(j => f[j] > 8)) continue; const e = []; for (let k = 0; k < 3; k++) { const a = T[k], b = T[(k + 1) % 3]; if (f[a] > 0 === f[b] > 0) continue; const s = f[a] / (f[a] - f[b]); e.push([lerp(uv.getX(a), uv.getX(b), s) * W, lerp(uv.getY(a), uv.getY(b), s) * W]); } if (e.length === 2 && Math.hypot(e[0][0] - e[1][0], e[0][1] - e[1][1]) < W * .05) { c.moveTo(...e[0]); c.lineTo(...e[1]); } } c.stroke(); };
+    c.lineCap = 'round'; for (const [f, dark, light] of [[arm, 'rgba(34,36,42,.6)', 'rgba(255,255,255,.16)'], [leg, 'rgba(10,18,40,.6)', 'rgba(190,205,235,.22)']]) { c.lineWidth = W / 190; c.strokeStyle = light; line(f); c.lineWidth = W / 380; c.strokeStyle = dark; line(f); } });
+  old.normalMap = nor; old.normalScale.set(.9, .9); old.map = dif; old.needsUpdate = true;
 }
 const dyed = W => sh => { sh.uniforms.wHood = W.hood; sh.uniforms.wHelm = W.helm; sh.uniforms.wOn = W.on;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 part; varying vec2 vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPart = part;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wHood, wHelm; uniform vec2 wOn; varying vec2 vPart;').replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 c = diffuseColor.rgb; float l = dot( c, vec3( .3, .59, .11 ) ), hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), grey = 1. - smoothstep( .28, .5, sat );
         float a = wOn.x * smoothstep( .35, .65, vPart.x ) * smoothstep( .035, .1, l ) * grey, b = wOn.y * vPart.y * smoothstep( .16, .34, l ) * grey;
-        c = mix( c, wHood * pow( l * 3.2, .8 ), a ); c = mix( c, wHelm * min( 1.25, l * 1.5 ), b ); diffuseColor.rgb = c; }`); };
+        c = mix( c, wHood * pow( l * 3.2, .8 ), a ); c = mix( c, wHelm * min( 1.25, l * 1.5 ), b ); diffuseColor.rgb = c; }`).replace('#include <lights_fragment_end>', LIGHT); };
 // the same person in clothes of their own: {mat, wear(hood, helmet)}. Nothing where the rider's model is missing
 export function another() {
   if (!HERO) return null; const W = { hood: { value: new THREE.Color() }, helm: { value: new THREE.Color() }, on: { value: new THREE.Vector2(1, 1) } }, mat = HERO.mat.clone(); mat.onBeforeCompile = dyed(W); mat.customProgramCacheKey = () => 'rider';

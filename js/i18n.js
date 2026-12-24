@@ -25,6 +25,8 @@ const EN = {
   '판교역로 횡단': 'Pangyoyeok-ro Crossing', '횡단보도 건너 차도 합류': 'Cross and rejoin the road',
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
   // the places of the new course (js/roomplan.js) and the line under each name
+  '지하상가': 'Underground Arcade', '계단 아래로': 'down the steps', '피아노 치는 모퉁이': 'the piano corner',
+  '하역장': 'Loading Dock', '셔터 밑으로': 'under the shutter', '화물차를 뛰어넘어': 'over the lorry',
   '컨테이너 시장': 'Container Market', '컨테이너 속으로': 'through the containers', '지붕 위로': 'over the roofs',
   '먹자골목': 'Food Alley', '김 나는 부엌 사이로': 'between steaming kitchens', '초롱 아래': 'under the lanterns', '노래방 통과': 'through the singing rooms', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
   '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '담장 골목': 'walled lanes', '전망 길': 'a view', '계단': 'steps',
@@ -52,13 +54,13 @@ const EN = {
   '화랑공원 산책로 진입': 'Into Hwarang Park', '카페거리 보행로 진입': 'Into the cafe street',
   // HUD
   '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '헬멧 ON': 'Helmet ON', '부스트!': 'BOOST!', '부스트 게이지': 'Boost gauge',
-  '골목 배달 오토바이!': 'Delivery bike in the alley!', '건너뛰기!': 'Gap cleared!', '코너 슬라이드!': 'Corner slide!', '코너 슬라이드': 'Corner slide', '부스트 준비!': 'Boost ready!', '앞 라이더를 따라가 봐요': 'Follow the rider ahead', '추월! 부스트 +': 'Overtaken! Boost +',
+  '골목 배달 오토바이!': 'Delivery bike in the alley!', '건너뛰기!': 'Gap cleared!', '코너 슬라이드!': 'Corner slide!', '코너 슬라이드': 'Corner slide', '부스트 준비!': 'Boost ready!', '체크무늬 줄까지 경주!': 'Race to the chequers!', '라이벌이 먼저!': 'The rival was first!',
   '카페 구경 중': 'Inside the cafe', '로비 구경 중': 'Inside the lobby', '킥보드는 손으로 끌고': 'pushing the scooter by hand',
   '화면을 끌어 걷기': 'Drag to walk', '입구로 나가면 다시 거리로': 'walk out the door to leave',
   '↑↓ 걷기': '↑↓ walk', '←→ 방향': '←→ turn', '입구로 나가면 거리로': 'exit through the door', 'E 바로 나가기': 'E to leave now',
   // pops and warnings
   '내려서 걷기': 'On foot', '인도 쪽 건물 앞에서 E로 입장': 'press E in front of a building to enter', '인도 쪽 건물 앞에서 버튼으로 입장': 'tap the button in front of a building to enter', '다시 탑승!': 'Back on the scooter!',
-  '다시 거리로': 'Back on the street', '↓ 킥보드 타기': '↓ to ride', '카페인 부스트!': 'Caffeine boost!', '커피 심부름': 'Coffee run', '커피 심부름 완료': 'Coffee run done', '아무 키나 눌러 건너뛰기': 'Press any key to skip', '탭하여 건너뛰기': 'Tap to skip', '배터리 부족': 'Battery low',
+  '다시 거리로': 'Back on the street', '↓ 킥보드 타기': '↓ to ride', '카페인 부스트!': 'Caffeine boost!', '커피 심부름': 'Coffee run', '커피 심부름 완료': 'Coffee run done', '아무 키나 눌러 건너뛰기': 'Press any key to skip', '탭하여 건너뛰기': 'Tap to skip', '또 넘어지면 끝!': 'One more fall ends it!', '배터리 부족': 'Battery low',
   '비가 내리기 시작해요': 'It is starting to rain', '부스트 돌파!': 'Boost smash!', '헬멧 방어!': 'Helmet save!', '헬멧 착용': 'Helmet on',
   '점프대!': 'Ramp!', '배달 오토바이 역주행!': 'Wrong-way delivery bike!', '고라니 출몰!': 'Water deer!', '무단횡단 주의!': 'Jaywalker!',
   '인도 위 배달 오토바이!': 'Delivery bike on the sidewalk!', '나가기': 'Leave',
@@ -124,7 +126,7 @@ const EN = {
 const RULES = [
   [/^찾은 장소 ([\d/]+)$/, (m, a) => `Places found ${a}`], [/^다음 장소까지 ([\d.]+)(k?m)?$/, (m, a, u) => `${a} ${u} to the next place`],
   [/^버스 넘기 \+([\d,]+)$/, (m, a) => `Over the bus +${a}`], [/^황금 컵 모두! \+([\d,]+)$/, (m, a) => `All the golden cups! +${a}`], [/^황금 컵 (\d+)\/(\d+) \+([\d,]+)$/, (m, a, b, c) => `Golden cup ${a}/${b} +${c}`], [/^무사 통과! \+([\d,]+)$/, (m, a) => `Safe and sound! +${a}`],
-  [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`], [/^컵 (\d+)\/(\d+)$/, (m, a, b) => `Cups ${a}/${b}`], [/^딸기 라떼 3잔! \+(\d+)$/, (m, a) => `3 berry lattes! +${a}`],
+  [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`], [/^컵 (\d+)\/(\d+)$/, (m, a, b) => `Cups ${a}/${b}`], [/^내가 먼저! \+([\d,]+)$/, (m, a) => `First! +${a}`], [/^공 차기! \+(\d+)$/, (m, a) => `Kick! +${a}`], [/^빛 길 완주! \+(\d+)$/, (m, a) => `All the lights! +${a}`], [/^딸기 라떼 3잔! \+(\d+)$/, (m, a) => `3 berry lattes! +${a}`],
   [/^가운데 = 배터리 \+(\d+)$/, (m, a) => `Middle = battery +${a}`],
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],
   ...UI_RULES,
