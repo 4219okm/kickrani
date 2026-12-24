@@ -121,11 +121,11 @@ const EN = {
 };
 const RULES = [
   [/^버스 넘기 \+([\d,]+)$/, (m, a) => `Over the bus +${a}`], [/^황금 컵 모두! \+([\d,]+)$/, (m, a) => `All the golden cups! +${a}`], [/^황금 컵 (\d+)\/(\d+) \+([\d,]+)$/, (m, a, b, c) => `Golden cup ${a}/${b} +${c}`], [/^무사 통과! \+([\d,]+)$/, (m, a) => `Safe and sound! +${a}`],
-  [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`],
+  [/^가운데 = 배터리 \+(\d+)$/, (m, a) => `Middle = battery +${a}`], [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`],
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],
   ...UI_RULES,
   [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} ${a === '1' ? 'pt' : 'pts'} to your best`],
-  [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^배터리 -(\d+)$/, (m, a) => `battery -${a}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
+  [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
   [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],
   [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`], [/^한 바퀴! \+([\d,]+)$/, (m, a) => `One lap! +${a}`], [/^오늘 최고까지 ([\d,.]+)점$/, (m, a) => `${a} pts to today's best`],
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],

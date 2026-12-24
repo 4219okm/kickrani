@@ -33,8 +33,8 @@ test('the flick goes once the trick has begun, or the wheels are down', () => { 
 test('from the second ride on there is nothing to ask for', () => { for (const n of [2, 3, 9]) { const l = new Lesson(); l.begin(n); assert.ok(ride(l, 20, { ring: true, gauge: true }).every(t => !t)); } });
 
 test('a fall is named by its cause, with what it cost', () => {
-  assert.equal(fallLine('pwalk', false, 14), '보행자와 부딪힘 · 배터리 -14'); assert.equal(fallLine('car', true, 0), '자동차와 부딪힘 · +3초'); assert.equal(fallLine('car', true, 14), '자동차와 부딪힘 · +3초 · 배터리 -14');   // an event on the ride costs both
-  assert.equal(fallLine('car', false, 0), '자동차와 부딪힘'); assert.equal(fallLine('who knows', false, 14), '넘어짐 · 배터리 -14');
+  assert.equal(fallLine('pwalk', false), '보행자와 부딪힘'); assert.equal(fallLine('car', true), '자동차와 부딪힘 · +3초');   // the battery it cost flies to the gauge as a figure, it is not told in words as well
+  assert.equal(fallLine('who knows', false), '넘어짐');
   for (const k in CAUSE) assert.ok(CAUSE[k].length <= 14, CAUSE[k]);
   // whatever can be run into says what it was: a hydrant is no bench
   assert.equal(CAUSE.hydrant, '소화전에 부딪힘'); assert.ok(Object.entries(CAUSE).every(([k, t]) => !t.includes('벤치') || k === 'bench')); assert.ok(!CAUSE.furn.includes('벤치'));

@@ -1,6 +1,7 @@
 // 킥라니 — engine: renderer, post-processing, world streaming, traffic, riding physics, HUD.
 import * as THREE from 'three';
 import { SIGNFONTS } from './signfont.js';
+import { Gauge, BOX as GBOX } from './gauge.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -38,7 +39,7 @@ import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './ro
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
+import { Orders, PICK, drain, thrift, low as lowAt, fallCost, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -1179,7 +1180,7 @@ let stop = 0, ringAt = null;   // stop: a blink of near standstill as something 
 let boost = 0, gauge = 0, combo = 0, slow = 0, shake = 0, flash = 0, hitFx = 0, warnT = 0, warnTxt = '', warnS = 0, pops = [];   // warnS: the side it comes from (-1 left, 1 right)
 // a pick-up shows round the edge of the screen and as its icon flying to its gauge, never as words across the road
 let fly = [], edge = 0, edgeC = '#fff', tags = [];
-let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
+const GA = new Gauge(); let battC = '#c8f25a'; const pulse = { batt: 0, helmet: 0, coffee: 0 }, hudT = { batt: [0, 0], helmet: [0, 0], coffee: [0, 0] }, _vf = new THREE.Vector3();
 const hudLog = location.hash === '#dev' ? [] : null;   // dev only: where the notices were drawn
 function gotItem(k, g, c) {
   const v = g.getWorldPosition(_vf), w = BEND.put(v.x, v.y, v.z); v.set(w.x, w.y, w.z).project(cam);
@@ -1226,7 +1227,7 @@ const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, ba
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
 const RS = { m: 0, dry: 0, falls: 0, fell: -99, lap: 1 };
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
-const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
+const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; fly.push({ k: 'batt', v: -v, x: HW / 2, y: HH * .62, t: 0 }); };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
 const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
 const linesOn = () => LN && (!run || run.ev) && !zoneRide && !TW.active() && !CR.busy;   // an event has them too; zoneRide: a mission's street is laid out before its run begins
 const GRAV = () => P.air && RD.big ? 15 : 20;
@@ -1774,7 +1775,7 @@ function showCard(def) {
 }
 $('cGo').onclick = cardGo; $('cBack').onclick = cardBack;
 // on the free ride a crash is a fall as on a mission, paid for in battery
-const fallNow = () => fallCost({ first: tut.rides < 2, n: RS.falls, since: T - RS.fell, was: RS.cost });
+const fallNow = () => fallCost({ first: tut.rides <= EASY_RIDES, n: RS.falls, since: T - RS.fell, was: RS.cost });
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !(CO.roomsOn() && !standable(D)) && !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
@@ -1805,7 +1806,7 @@ function clearFoot(h) {
 function deliver(gr, x, D, kind) {
   const e = OR.hand(gr, D, OR.gap(), kind), good = gr !== 'MISS'; if (!good) return;
   goal('order'); if (gr === 'PERFECT') goal('perfect', e.run);
-  MV.last = gr === 'PERFECT' ? '완벽한 전달' : '전달'; const b = MV.deliver(gr, e.pts, e.n); moveEvent(b); charge(run ? e.batt * 1.3 : e.batt); fill(.1); RD.kick = Math.max(RD.kick, e.kick);
+  MV.last = gr === 'PERFECT' ? '완벽한 전달' : '전달'; const b = MV.deliver(gr, e.pts, e.n); moveEvent(b); { const v = Math.round(run ? e.batt * 1.3 : e.batt); charge(v); if (v > 4 && ownRide() && !again()) fly.push({ k: 'batt', v, x: (x - P.x) * 40 + HW / 2, y: HH * .6, t: 0 }); } fill(.1); RD.kick = Math.max(RD.kick, e.kick);
   A.SFX.chain(Math.max(2, b.n)); if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); burst(x, P.gy + 1, 0, 30, 2, kind === 'car' ? 0xffb02e : 0x9dff3a); } else A.SFX.coffee();
   const pts = b.pts.toLocaleString('en-US'); if (!run || run.ev) RD.bankT = 0;   // the line below says what the chain brought: not twice
   if (run && run.ev && gr === 'PERFECT' && !hand.free) pop(`완벽 -0.5초 · +${pts}`, '#9dff3a', 1.35);
@@ -1880,7 +1881,7 @@ function doFall() {
   if (o) o.passed = 1;   // slid past what they ran into: no close call
   sideWord = null; pops.length = 0; RD.bankT = 0;   // and no good word left standing beside the fall
   if (o && o.t === 'cone') { o.dead = 1; o.dvy = 4.2; o.dvx = -side * 3.4; o.v = speed * .45; o.roll = 1; }   // a cone is light: it goes flying, the rider rolls on
-  camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(HK.fallLine(lastHit && lastHit.r, !!run, cost), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
+  camCarry.on = speed; stop = FALLT.stop; shake = .6; hitFx = .6; A.SFX.crash(); pop(HK.fallLine(lastHit && lastHit.r, !!run), '#ff7a8a'); try { navigator.vibrate?.([40, 30, 60]); } catch (e) { }
 }
 function endFall() { if (!P.fall) return; P.fall = null; P.clear = undefined; P.down = 0; A.SFX.grind(0); rider && rider.upright(); }
 // a step of the fall: the metres it goes on (or back)
@@ -2769,7 +2770,7 @@ const MAP = (() => {
   const col = k => { const s = CO.segAt(k * STEP + 1), r = CO.roomAt(k * STEP + 1); return r ? r.col : s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
   let layer = null, key = '';
   return {
-    box() { if (HW < 560) return { x: HW - 74, y: 48, w: 64, h: 96, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 76, w, h }; },
+    box() { if (HW < 560) return { x: HW - 74, y: 60, w: 64, h: 96, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 70, w, h }; },
     draw(r) {
       const dpr = Math.min(2, devicePixelRatio || 1), mini = r.mini, pad = mini ? 5 : 10, iw = r.w - pad * 2, ih = r.h - pad - (mini ? pad : 30), sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
       const kk = r.w + 'x' + r.h + '@' + dpr + CO.roomsOn(); if (key !== kk) {   // the parts that never change are drawn once per size
@@ -2865,15 +2866,11 @@ function drawHud(look) {
     otx((Math.max(0, dist - rideFrom) / 1000).toFixed(2) + 'km', tx, sm ? 58 : 60, 14, '#fff', 'left', 700);
   }
   // top right: the battery (a mission has none), a helmet beside it while one is worn
-  const bw = 62, bx = HW - bw - 14, by = 14, low = batt < 20;
-  if (!run || run.ev) {   // an event is part of the ride: its battery runs on
-    const k = low && Math.sin(T * 10) > 0; hx.fillStyle = 'rgba(8,12,24,.42)'; rr(bx - 2, by + 17, bw + 4, 9, 4.5); hx.fill();
-    hx.fillStyle = k ? '#fff' : low ? '#ff5a6e' : batt < 45 ? '#ffd23f' : '#c8f25a'; rr(bx, by + 19, Math.max(5, bw * batt / 100), 5, 2.5); hx.fill();
-    otx(Math.ceil(batt) + '%', bx + bw, by + 12, 15, low ? '#ff8a6a' : '#fff', 'right');
-  }
-  hudT.batt = [bx + bw / 2, by + 13]; hudT.helmet = [bx - 20, by + 13]; if (P.shield) icon('helmet', bx - 36, by - 3, 30);
+  const bx = HW - GBOX.w - 14;
+  if (!run || run.ev) { GA.tick(batt, 1 / 60); GA.draw(hx, HW, { b: batt, ridden: RS.m, toward: hand && !hand.judged ? hand.D - dist : 0, T, text: otx, rr }); }   // an event is part of the ride: its battery runs on
+  hudT.batt = [bx + GBOX.w / 2, GBOX.top + GBOX.h / 2]; hudT.helmet = [bx - 20, 27]; if (P.shield) icon('helmet', bx - 36, 11, 30);
   const mapR = MAP.box(); const evOn = !$('evBanner').hidden, wide = sm && (evOn || say && !(warnT > 0));   // a line right across a phone's top: the little map makes room for it
-  if (TW.active()) { if (!wide) tanHud(mapR.mini ? { x: HW - 124, y: 48, w: 110, h: 100 } : mapR); } else if (!wide) MAP.draw(mapR);
+  if (TW.active()) { if (!wide) tanHud(mapR.mini ? { x: HW - 124, y: 60, w: 110, h: 100 } : mapR); } else if (!wide) MAP.draw(mapR);
   // bottom left: the speed, a plain number
   if ($('evStrip').hidden) { const bo = boost > 0, y = HH - (sm ? 26 : 30); otx(String(Math.round(speed * 3.6)), 18, y, sm ? 38 : 50, bo ? '#ffd23f' : '#fff', 'left', 400, BHS); const w = hx.measureText(String(Math.round(speed * 3.6))).width; otx('km/h', 18 + w + 6, y, 14, '#fff', 'left', 700); }
   hudT.coffee = boostAt();
@@ -2901,7 +2898,7 @@ function drawHud(look) {
       hx.quadraticCurveTo(x + i, y + h - i, x + i, y + h - 9 - i); hx.lineTo(x + i, y + 9 + i); hx.quadraticCurveTo(x + i, y + i, x + 9 + i, y + i); hx.closePath(); };
     hx.globalAlpha = al; shape(0); hx.fillStyle = '#17357e'; hx.fill(); shape(3); hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.5; hx.stroke(); txt(z.name, x + 18, y + h / 2 + fs * .36, fs, '#fff', 'left', 400, BHS, w - 38); hx.globalAlpha = 1;
   } else if (order && dist < order.D) {
-    const m = Math.round(order.D - dist), sx = order.x - P.x, on = Math.abs(sx) < 1, rush = order.rush > 0, t = (tip === 'ring' && m < 140 ? L('초록 고리로!') + ' ' : '') + `${m}m` + (rush ? ` · ${secs(order.rush)}` : ''), h = 38; low1 = my + h; hx.font = '900 18px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 88, x = mid - w / 2;
+    const m = Math.round(order.D - dist), sx = order.x - P.x, on = Math.abs(sx) < 1, rush = order.rush > 0, t = tip === 'ring' && m < 75 ? L(`가운데 = 배터리 +${PAY.PERFECT.batt}`) : (tip === 'ring' && m < 140 ? L('초록 고리로!') + ' ' : '') + `${m}m` + (rush ? ` · ${secs(order.rush)}` : ''), h = 38; low1 = my + h; hx.font = '900 18px "Noto Sans KR",sans-serif'; const w = hx.measureText(t).width + 88, x = mid - w / 2;
     hx.fillStyle = on ? order.gold || rush ? '#ffd23f' : '#c8f25a' : 'rgba(8,12,24,.8)'; rr(x, my, w, h, h / 2); hx.fill(); hudText?.push(t); icon(run && !hand?.free && run.def.cargo || 'coffee', x + 9, my + 5, 27); txt(t, x + 40, my + 25.5, 18, on ? '#16210a' : '#fff');
     const ax = x + w - 24, ay = my + h / 2; hx.fillStyle = on ? '#16210a' : '#c8f25a'; hx.beginPath(); if (on) { hx.moveTo(ax, ay - 8); hx.lineTo(ax + 8, ay + 6); hx.lineTo(ax - 8, ay + 6); } else { const s = Math.sign(sx) * (1 + .15 * Math.sin(T * 9)); hx.moveTo(ax + 9 * s, ay); hx.lineTo(ax - 6 * s, ay - 8); hx.lineTo(ax - 6 * s, ay + 8); } hx.closePath(); hx.fill();
   } else if (hint && hint.m >= 10 && hint.m < 160) plate(`${hint.m}m 앞 · ${hint.txt}`, 'rgba(8,12,24,.8)', '#fff', 15);
@@ -2926,19 +2923,20 @@ function drawHud(look) {
     edge = Math.max(0, edge - 1 / 60 * 2.4);
   }
   for (const f of fly) {
-    const cup = f.k === 'coffee'; f.t += 1 / 60; const u = smooth(clamp(f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = cup ? lerp(20, 16, u) : lerp(34, 18, u);
+    const cup = f.k === 'coffee'; f.t += 1 / 60; const u = smooth(clamp(f.v < 0 ? (f.t - .3) / .5 : f.t / .5, 0, 1)), [tx2, ty2] = hudT[f.k], z = cup ? lerp(20, 16, u) : lerp(34, 18, u);
     if (cup && !f.off) { const l = Math.hypot(tx2 - f.x, ty2 - f.y) || 1, a = Math.min(l, HH * .11); f.off = 1; f.x += (tx2 - f.x) / l * a; f.y += (ty2 - f.y) / l * a; }   // a cup goes straight there, from beside the rider: never over their back
-    icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - (cup ? 0 : Math.sin(u * Math.PI) * 50) - z / 2, z);
-    if (f.t >= .5) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') battC = GAIN_C, tags.push({ t: `+${f.v || PICK}%`, x: tx2 - 42, y: ty2 + 5, b: 1, l: 1, c: '#c8f25a' }); }
+    if (f.v < 0) otx(String(f.v), lerp(f.x, tx2, u), lerp(f.y, ty2, u) - Math.sin(u * Math.PI) * 30 + 10, lerp(sm ? 40 : 52, 22, u), LOSS_C, 'center', 400, BHS);   // what a fall costs: a red figure that goes the same way
+    else icon(f.k, lerp(f.x, tx2, u) - z / 2, lerp(f.y, ty2, u) - (cup ? 0 : Math.sin(u * Math.PI) * 50) - z / 2, z);
+    if (f.t >= (f.v < 0 ? .8 : .5)) { f.done = 1; pulse[f.k] = 1; if (f.k === 'batt') battC = f.v < 0 ? LOSS_C : GAIN_C, tags.push({ t: f.v < 0 ? String(f.v) : `+${f.v || PICK}`, x: tx2 - GBOX.w / 2 - 6, y: 27, b: 1, l: 1, c: battC }); }
   }
   if (fly.length) fly = fly.filter(f => !f.done);
   if (run && !run.ev) pulse.batt = 0;   // no gauge on a mission: no ring round where it would be
   for (const k in pulse) if (pulse[k] > 0) {
     const [x, y] = hudT[k], q = pulse[k]; hx.globalAlpha = q; hx.strokeStyle = k === 'batt' ? battC : '#ffd23f'; hx.lineWidth = 3;
-    { const d = (1 - q) * 9; if (k === 'batt') rr(x - 34 - d, y - 16 - d, 68 + 2 * d, 32 + 2 * d, 9 + d); else { hx.beginPath(); hx.arc(x, y, (k === 'coffee' ? 38 : 14) + d, 0, 7); } }   // round the gauge, never over its figure
+    { const d = (1 - q) * 9; if (k === 'batt') rr(x - GBOX.w / 2 - 5 - d, y - GBOX.h / 2 - 4 - d, GBOX.w + 10 + 2 * d, GBOX.h + 8 + 2 * d, 9 + d); else { hx.beginPath(); hx.arc(x, y, (k === 'coffee' ? 38 : 14) + d, 0, 7); } }   // round the gauge, never over its figure
     hx.stroke(); hx.globalAlpha = 1; pulse[k] = Math.max(0, q - 1 / 60 * 2.5);
   }
-  for (const t of tags) { hx.globalAlpha = clamp(t.l * 2, 0, 1); txt(t.t, t.x - (t.b && P.shield ? 36 : 0), t.y - (1 - t.l) * 10, 13, t.c, 'right', 900); hx.globalAlpha = 1; t.l -= 1 / 60; }
+  for (const t of tags) { hx.globalAlpha = clamp(t.l * 2, 0, 1); txt(t.t, t.x - (t.b && P.shield ? 36 : 0), t.y - (1 - t.l) * 6, 17, t.c, 'right', 900); hx.globalAlpha = 1; t.l -= 1 / 60; }
   if (tags.length) tags = tags.filter(t => t.l > 0);
 }
 

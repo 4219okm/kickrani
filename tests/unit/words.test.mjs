@@ -21,7 +21,7 @@ function texts(src) {
 for (const f of readdirSync(new URL('rooms/', JS))) learn(Object.fromEntries([...read('rooms/' + f).matchAll(/'([^'\n]*[가-힣][^'\n]*)': ?(?:'([^'\n]*)'|"([^"\n]*)")/g)].map(m => [m[1], m[2] ?? m[3]])));
 // written twice where they stand, once in each tongue (LANG === 'en' ? ... : ...), or put together from such halves; and names on signs
 const BOTH = new Set(['한국어', '오전', '오후', '분당', '서울', '후드티', '헬멧', '바퀴 불빛', '다음: 7', '7초', '을', '를', '77 끝내면 열려요', '7까지 7초', '한', '두', '세', '네', '다섯', '여섯', '7 바퀴! +7 · 7', ' 들어가기', ' 로비 들어가기',
-  '다음 ', '바퀴째', '최고보다 77초', 'AI 연구소', '배터리 -', '셔틀']);
+  '다음 ', '바퀴째', '최고보다 77초', 'AI 연구소', '셔틀']);
 const SPEAK = ['main.js', 'hudkit.js', 'moves.js', 'mfeat.js', 'tanworld.js', 'bell.js', 'orders.js', 'slide.js', 'lines.js', 'rival.js', 'handoff.js', 'feel.js', 'rooms.js', 'roomplan.js', 'coffeerun.js', 'mission.js'];
 test('every Korean text in the modules that speak has its English', () => {
   const left = []; for (const f of SPEAK) for (const [s, at] of texts(read(f))) if (KO.test(s) && !BOTH.has(s) && KO.test(L(s))) left.push(`${f}:${read(f).slice(0, at).split('\n').length} ${s} -> ${L(s)}`);
