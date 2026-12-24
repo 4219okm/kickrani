@@ -19,6 +19,7 @@ const TIN = 12, OUT = 36.98, HT = 3.12, UP = 2.6, RAMP = [74, 86], GAP = [98.2, 
 // the plan: where the second and the third leg's line lies in the straight metres of the leg before
 const PL = H.plan(R), [[, B1], [, B2]] = R.corners, [A0, A1, A2] = [0, B1, B2].map(u => PL.at(u)), NORTH = A1[1] - A0[1], EAST = B1 + A2[0] - A1[0], IN1 = A1[0] - A0[0], IN2 = A2[1] - A1[1];
 const N1 = NORTH + 4.75, E2 = EAST + 5;   // the walls that close the two corners
+const DN = NORTH - 60.7, DE = EAST - 137.7;   // what stands about the corners was set out for tighter ones
 const L1 = x => B1 + x - IN1, L2 = x => B2 - IN2 - x;   // metres along the next leg of something x to the right in the one before (first corner), and the same for the second
 
 /* ---------- what is written and painted here ---------- */
@@ -230,7 +231,7 @@ function tunnel(P) {
 }
 
 /* ================= 41-86: the court, round to the right, the ramp ================= */
-const MAST = [6, 57.4];   // the pole all its strings hang from (x, u), inside the bend
+const MAST = [6, 60.8];   // the pole all its strings hang from (x, u), inside the bend
 // the ground of the market between two u, and the painted way over it
 function ground(P, a, b, xl = -26, xr = 26) {
   P.floor(a, b, xl, xr, .0, G.SLAB, C.floor);
@@ -238,31 +239,31 @@ function ground(P, a, b, xl = -26, xr = 26) {
 function way(P, a, b, c = C.way) { const hw = 3.35; P.floor(a, b, -hw, hw, .02, G.ASPH, c); for (const s of [-1, 1]) P.floor(a, b, s > 0 ? hw : -hw - .16, s > 0 ? hw + .16 : -hw, .026, G.GRAIN, C.cream); }
 function court(P) {
   const { H: B, D } = P; ground(P, 36.6, 86); way(P, OUT, 73.9);
-  for (const u of [47, 54, 61]) H.mark(P, S, 'up', 0, u, 1.7, 2.6, .034, [1, .95, .85]);
-  H.rigid(P, 20, 52, () => {
+  for (const u of [47, 54, 61, 68]) H.mark(P, S, 'up', 0, u, 1.7, 2.6, .034, [1, .95, .85]);
+  H.rigid(P, 20, 55, () => {
     // the west side: two lengths of stalls, two storeys and a bit over them
-    const x = -4.95; { const f = row(P, -1, x, 38.2, 0, C.org, { open: [-4.9, 4.6, Y0, Y1], v: 1, f: 'FLT' }); stall(P, f, -4.9, 4.6, 'b5', { flap: C.org, wall: hex('#e8c08a'), steam: 1, stools: [-3.6, -2.2, 1, 2.4], hood: .4 }); }
-    row(P, -1, x - 2.7, 50.6, 0, C.red, { f: 'FT' }); truck(P, P.frame(-1, x + .15, 53), 0, C.mint, 'b4', { awn: [C.red, C.cream], ay: 2.5, ad: 1.1, wall: hex('#f0d9a8'), steam: 1, stools: [-1.2, .2] });
-    row(P, -1, x - .5, 39.6, HIGH, C.cream, { v: 2, f: 'FRT' }); { const f = row(P, -1, x - 2.4, 52, HIGH, C.sun, { v: 1, f: 'FRTD' }); H.sign(P, S, 'id1', f, -4.8, 1.6, .9, .66, .03); H.sign(P, S, 'n3', f, 4.2, .6, .95, 1.3, .03); } row(P, -1, x - .2, 36.4, HIGH * 2, C.coral, { v: 3, f: 'FRTD' }); row(P, -1, x - 2.9, 48.8, HIGH * 2, C.blue, { v: 0, f: 'FRT' });
+    const x = -4.95, w1 = DN * .35, w2 = DN * .75; { const f = row(P, -1, x, 38.2 + w1, 0, C.org, { open: [-4.9, 4.6, Y0, Y1], v: 1, f: 'FLT' }); stall(P, f, -4.9, 4.6, 'b5', { flap: C.org, wall: hex('#e8c08a'), steam: 1, stools: [-3.6, -2.2, 1, 2.4], hood: .4 }); }
+    row(P, -1, x - 2.7, 50.6 + w2, 0, C.red, { f: 'FT' }); truck(P, P.frame(-1, x + .15, 53 + w2), 0, C.mint, 'b4', { awn: [C.red, C.cream], ay: 2.5, ad: 1.1, wall: hex('#f0d9a8'), steam: 1, stools: [-1.2, .2] });
+    row(P, -1, x - .5, 39.6 + w1, HIGH, C.cream, { v: 2, f: 'FRT' }); { const f = row(P, -1, x - 2.4, 52 + w2, HIGH, C.sun, { v: 1, f: 'FRTD' }); H.sign(P, S, 'id1', f, -4.8, 1.6, .9, .66, .03); H.sign(P, S, 'n3', f, 4.2, .6, .95, 1.3, .03); } row(P, -1, x - .2, 36.4 + w1, HIGH * 2, C.coral, { v: 3, f: 'FRTD' }); row(P, -1, x - 2.9, 48.8 + w2, HIGH * 2, C.blue, { v: 0, f: 'FRT' });
     // the north side, what one rides out of the dark towards: the great bowl over a row of stalls, and which way it goes on
     { const f = across(P, -5.3, N1, 0, C.navy, { open: [-3.6, 5.2, Y0, Y1], v: 1, f: 'FT' }); stall(P, f, -3.6, 5.2, 'b3', { awn: [C.sun, C.cream], wall: hex('#f0cf96'), steam: 1, menu: 'm1', ay: 2.6, ad: 1.2, stools: [-2.8, -1.6, -.4] }); }
     { const f = across(P, 7.1, N1, 0, C.coral, { open: [-5, 1.8, Y0, Y1], f: 'FT' }); stall(P, f, -5, 1.8, 'b6', { awn: [C.red, C.cream], ay: 2.6, ad: .95 }); }
     across(P, -5.3, N1 - .02, HIGH, C.cream, { v: 0, f: 'FLT' }); across(P, -5.3, N1 - .02, HIGH * 2, C.cream, { v: 3, f: 'FRLT' }); { const f = P.frame(0, .8, N1 - .02, HIGH); H.sign(P, S, 'mural', f, 0, .1, 8.5, 4.98, .075); }
     { const f = across(P, 7.1, N1 + .3, HIGH, C.teal, { v: 2, f: 'FRT' }); H.sign(P, S, 'go', f, -.4, .3, 4, 2.05, .04); } across(P, 5.4, N1 - .3, HIGH * 3, C.red, { v: 1, f: 'FRLTD' }); across(P, 9.4, N1 + .1, HIGH * 2, C.sun, { v: 0, f: 'FRT' });
     // those who cook
-    for (const [x, v, a, k] of [[-6.2, 41, .5, 4], [-6.2, 45.6, .56, 3], [-5.9, 52.6, .47, 4]]) STAND.push([x, 0, v, a * Math.PI, k]); for (const [x, k, a] of [[-1.2, 3, 0], [2.4, 4, .2], [9, 3, 0], [11, 4, -.1]]) STAND.push([x, 0, N1 + 1.2, a, k]);
+    for (const [x, v, a, k] of [[-6.2, 41 + w1, .5, 4], [-6.2, 45.6 + w1, .56, 3], [-5.9, 52.6 + w2, .47, 4]]) STAND.push([x, 0, v, a * Math.PI, k]); for (const [x, k, a] of [[-1.2, 3, 0], [2.4, 4, .2], [9, 3, 0], [11, 4, -.1]]) STAND.push([x, 0, N1 + 1.2, a, k]);
     // the corner itself: tables under parasols, green, a bin
-    for (const [a, u, c, n] of [[-2.7, 61.5, C.red, 4], [-3.1, 57.1, C.teal, 3], [1.7, 62.6, C.sun, 3]]) { parasol(P, a, u, 0, c, C.cream, 1.25, 2.3); table(P, a, u, 0, C.cream, n, a); } for (const [a, u, c] of [[-4.2, 63.6, C.teal], [-4.3, 50.2, C.sun], [-3.9, 38, C.coal]]) planter(P, a, u, 0, c, { tall: 1, r: .42 });
-    bulbs(P, [-4.8, 6.9, 37.4], [-1, 7.6, N1 - .2], .8, 16); for (const s of [...SEAT, ...STAND]) { const q = H.spot(P, 20, s[0], s[2], 57); s[0] = q[0]; s[2] = q[1]; s[3] -= q[2]; }
+    for (const [a, v, c, n] of [[-2.7, 61.5, C.red, 4], [-3.1, 57.1, C.teal, 3], [1.7, 62.6, C.sun, 3], [.9, 58.6, C.coral, 3]]) { parasol(P, a, v + DN, 0, c, C.cream, 1.25, 2.3); table(P, a, v + DN, 0, C.cream, n, a); } for (const [a, u, c] of [[-4.2, 63.6 + DN, C.teal], [-4.3, 48.4, C.sun], [-3.9, 38, C.coal]]) planter(P, a, u, 0, c, { tall: 1, r: .42 });
+    bulbs(P, [-4.8, 6.9, 37.4], [-1, 7.6, N1 - .2], .8, 16); for (const s of [...SEAT, ...STAND]) { const q = H.spot(P, 20, s[0], s[2], 61); s[0] = q[0]; s[2] = q[1]; s[3] -= q[2]; }
   });
   // the pole in the middle of the bend: bands of red and white, a round sign, strings and sails from its head to the stacks
   { const [x, u] = MAST, z = P.z(u), y = 8.6; for (let i = 0; i < 12; i++) B.rod([x, i * y / 12, z], [x, (i + 1) * y / 12, z], .13, W.PLAIN, i % 2 ? C.cream : C.red, 9); B.rod([x, y, z], [x, y + .3, z], .2, GLOW, C.bulb, 10, .05); B.rod([x, 0, z], [x, .5, z], .62, W.PLAIN, C.teal, 14); D.disc(x, .5, z, .62, W.WOOD, C.wood, 14); H.sign(P, S, 'turn', P.frame(0, x - .2, u - .3), 0, 2.4, 1.5, 1.5, .05); P.box(B, x - .2, u - .27, .77, .02, 2.38, 3.92, W.PLAIN, HC.black, 'FBRLTD');
-    const at = (a, v, y1, near) => { const q = H.spot(P, 20, a, v, near); return [q[0], y1, q[1]]; }, top = [x, y - .1, u]; for (const [q, g] of [[at(-4.7, 40, 7.4, 40), 13], [at(-4.6, 52, 7.6, 51), 14], [at(-1, N1, 7.7, 58), 14], [at(9, N1, 7.6, 66), 14]]) bulbs(P, top, q, .7, g);
+    const at = (a, v, y1, near) => { const q = H.spot(P, 20, a, v, near); return [q[0], y1, q[1]]; }, top = [x, y - .1, u]; for (const [q, g] of [[at(-4.7, 40, 7.4, 40), 13], [at(-4.6, 55, 7.6, 53), 14], [at(-1, N1, 7.7, 62), 14], [at(9, N1, 7.6, 70), 14]]) bulbs(P, top, q, .7, g);
     // the sails: three cloths round the pole, no lower than a second storey
-    const s1 = at(-4.6, 41, 6.9, 41), s2 = at(-4.4, 49.5, 6.9, 49), s3 = at(2, N1 - .3, 7, 60), s4 = at(12.5, N1 - .3, 7, 67); sail(P, [[x - .3, 7.9, u - 6], s1, s2, [x - .3, 8.2, u - .6]], C.org, C.cream, .7); sail(P, [[x - .3, 8.2, u + .6], s3, s4, [x - .6, 7.9, u + 9]], C.teal, mul(C.teal, 1.3), .7, 8);
-    patch(P, .6, 45.6, 6.4, 7.6, hex('#f7a24c'), .04); patch(P, .4, 65, 6.6, 7.4, hex('#5cc4b4'), .04); }
+    const s1 = at(-4.6, 41, 6.9, 41), s2 = at(-4.4, 52.5, 6.9, 52), s3 = at(2, N1 - .3, 7, 64), s4 = at(12.5, N1 - .3, 7, 72); sail(P, [[x - .3, 7.9, u - 6], s1, s2, [x - .3, 8.2, u - .6]], C.org, C.cream, .7); sail(P, [[x - .3, 8.2, u + .6], s3, s4, [x - .6, 7.9, u + 9]], C.teal, mul(C.teal, 1.3), .7, 8);
+    patch(P, .6, 45.6, 6.4, 7.6, hex('#f7a24c'), .04); patch(P, .4, 68.6, 6.6, 7.4, hex('#5cc4b4'), .04); }
   // low things inside the bend: a cart with juice, planters, slates
-  for (const [x, u, c] of [[4.5, 42.4, C.sun], [4.6, 49.6, C.coal], [4.6, 64.4, C.red]]) planter(P, x, u, 0, c, { tall: 1, r: .4 }); H.sign(P, S, 'm2', P.frame(0, 4.35, 40.2), 0, .1, .8, 1.1, .05); P.box(B, 4.35, 40.2, .43, .03, .05, 1.23, W.WOOD, C.wood, 'FBRLT'); { parasol(P, 4.9, 46, 0, C.coral, C.cream, 1.2, 2.3); table(P, 5, 46, 0, C.cream, 3, 1); }
+  for (const [x, u, c] of [[4.5, 42.4, C.sun], [4.6, 50.6, C.coal], [4.6, 68, C.red]]) planter(P, x, u, 0, c, { tall: 1, r: .4 }); H.sign(P, S, 'm2', P.frame(0, 4.35, 40.2), 0, .1, .8, 1.1, .05); P.box(B, 4.35, 40.2, .43, .03, .05, 1.23, W.WOOD, C.wood, 'FBRLT'); { parasol(P, 4.9, 46, 0, C.coral, C.cream, 1.2, 2.3); table(P, 5, 46, 0, C.cream, 3, 1); }
   ramp(P); right1(P); seated(P); steam(P);
 }
 // the ramp: plate of steel with ribs across, yellow at its sides, its cheeks closed
@@ -274,9 +275,9 @@ function ramp(P) {
 }
 // to the right of the ramp: a row of stalls, a second storey set back over them, a third
 function right1(P) {
-  const x = 4.95; { const f = row(P, 1, x, 71.2, 0, C.blue, { open: [-4.8, 4.9, Y0, Y1], doors: 'R', f: 'FRT' }); stall(P, f, -4.8, 4.9, 'b7', { awn: [C.teal, C.cream], ay: 2.6, ad: 1.05, wall: hex('#f2d8a0') }); }
-  row(P, 1, x + 1.5, 72.6, HIGH, C.sun, { doors: 'R', f: 'FRT', v: 1 }); row(P, 1, x + 3.4, 70.4, 0, C.teal, { doors: 'R', f: 'RT' }); row(P, 1, x + 3.2, 75.5, HIGH * 2, C.red, { doors: 'R', f: 'FRTD', v: 2 }); row(P, 1, x + 5.6, 71.4, HIGH, C.cream, { doors: 'R', f: 'RT' }); row(P, 1, x + 8.6, 70, 0, C.olive, { doors: 'R', f: 'RT' }); row(P, 1, x + 8.3, 72.4, HIGH, C.org, { doors: 'R', f: 'RT' });
-  for (let i = 0; i < 4; i++) planter(P, x + .5, 73.6 + i * 2.6, HIGH, some(P.r, [C.teal, C.coal, C.red]), { h: .4, r: .3 }); blade(P, 1, 4.9, 72.4, 2.75, 'b7');
+  const x = 4.95; { const f = row(P, 1, x, 76.2, 0, C.blue, { L: SHORT, open: [-2.4, 2.4, Y0, Y1], doors: 'R', f: 'FRT' }); stall(P, f, -2.4, 2.4, 'b7', { awn: [C.teal, C.cream], ay: 2.6, ad: 1.05, wall: hex('#f2d8a0') }); }
+  row(P, 1, x + 1.5, 79.4, HIGH, C.sun, { doors: 'R', f: 'FRT', v: 1 }); row(P, 1, x + 3.4, 79, 0, C.teal, { doors: 'R', f: 'RT' }); row(P, 1, x + 3.2, 80.4, HIGH * 2, C.red, { doors: 'R', f: 'FRTD', v: 2 }); row(P, 1, x + 5.6, 78.6, HIGH, C.cream, { doors: 'R', f: 'RT' }); row(P, 1, x + 8.6, 78, 0, C.olive, { doors: 'R', f: 'RT' }); row(P, 1, x + 8.3, 79.2, HIGH, C.org, { doors: 'R', f: 'RT' });
+  for (let i = 0; i < 2; i++) planter(P, x + .5, 74.6 + i * 2.6, HIGH, some(P.r, [C.teal, C.coal, C.red]), { h: .4, r: .3 }); blade(P, 1, 4.9, 75, 2.75, 'b7');
 }
 
 /* ================= 86-122: the roofs, the leap over the queue ================= */
@@ -288,7 +289,7 @@ function roofs(P) {
   for (const [i, c] of [[0, C.coral], [1, C.cream], [2, C.teal]]) ends(P, -2.48 + i * 2.48, GAP[1], 0, c, { f: 'R', h: UP }); P.wall(86, GAP[0], -3.74, 0, UP, 1, W.SEAM, C.teal); P.wall(86, GAP[0], 3.74, 0, UP, -1, W.SEAM, C.sun);
   warnEdge(P, GAP[0] - .72, UP + .03, -3.7, 3.7, .7); warnEdge(P, GAP[1], UP + .03, -3.7, 3.7, .5); H.mark(P, S, 'up', 0, 90.4, 1.9, 3, UP + .03, [1, .96, .86]); H.mark(P, S, 'up', 0, 95, 1.9, 3, UP + .03, [1, .96, .86]);
   // the left side: stalls below, a cafe at the height of the roofs, more over it
-  const xl = -4.75; row(P, -1, xl, L1(19.6), 0, C.olive, { f: 'FT' }); row(P, -1, xl, L1(32), 0, C.cream, { f: 'FT' }); { const f = row(P, -1, xl - .1, L1(19.4), HIGH, C.coral, { open: [-3.6, 4.8, .16, 2.3], v: 1, f: 'FRT' }); cafe(P, f, -3.6, 4.8, 0, {}); } { const f = row(P, -1, xl + .1, L1(31.8), HIGH, C.blue, { v: 0, f: 'FRT' }); H.sign(P, S, 'n4', f, 4.3, .5, 1, 1.4, .03); H.sign(P, S, 'id2', f, -4.6, 1.6, .9, .66, .03); }
+  const xl = -4.75; row(P, -1, xl, L1(19.6), 0, C.olive, { f: 'FT' }); row(P, -1, xl - .35, L1(31), 0, C.cream, { f: 'FT' }); { const f = row(P, -1, xl - .1, L1(19.4), HIGH, C.coral, { open: [-3.6, 4.8, .16, 2.3], v: 1, f: 'FRT' }); cafe(P, f, -3.6, 4.8, 0, {}); } { const f = row(P, -1, xl + .1, L1(31.8), HIGH, C.blue, { v: 0, f: 'FRT' }); H.sign(P, S, 'n4', f, 4.3, .5, 1, 1.4, .03); H.sign(P, S, 'id2', f, -4.6, 1.6, .9, .66, .03); }
   row(P, -1, xl - .4, L1(25), HIGH * 2, C.sun, { v: 2, f: 'FRLTD' }); { const f = row(P, -1, xl + .1, GAP[0] + .3, 0, C.red, { L: LONG - .6, open: [-4.6, 4.6, Y0, Y1], f: 'FT' }); stall(P, f, -4.6, 4.6, 'b1', { awn: [C.red, C.cream], ay: 2.6, ad: 1.5, steam: 1, wall: hex('#f3cf90'), stools: [] }); }
   { const f = row(P, -1, xl - .3, GAP[0] + .6, HIGH, C.cream, { v: 1, f: 'FRLT' }); H.sign(P, S, 'line', f, 2.8, .6, 3.2, 1.02, .04); } row(P, -1, xl - .1, GAP[1] + 1, 0, C.navy, { f: 'FT' }); { const f = row(P, -1, xl, GAP[1] + 1.2, HIGH, C.teal, { v: 3, f: 'FRLT' }); H.sign(P, S, 'wet', f, 4.6, .8, .8, .8, .03); } row(P, -1, xl - .5, GAP[1] - 1.4, HIGH * 2, C.red, { v: 0, f: 'FRLTD' });
   // the right side: a row one storey high with tables on its roof, higher stacks behind it
@@ -313,19 +314,19 @@ function deck(P) {
   const { K, H: B, D } = P; P.floor(122, len - 11, -26, 26, .0, G.SLAB, C.floor); P.floor(122.2, EDGE, -4.35, 4.6, UP, G.PLANK, C.deck); P.wall(122, EDGE, -4.35, UP - .3, UP, 1, W.WOOD, C.wood);
   for (const s of [-1, 1]) P.floor(122.4, EDGE - .8, s > 0 ? 3.3 : -3.46, s > 0 ? 3.46 : -3.3, UP + .014, G.GRAIN, C.cream); for (const u of [126, 133, 140, 147]) H.mark(P, S, 'up', 0, u, 1.6, 2.5, UP + .02, [1, .93, .78]);
   rail(P, [...span(122.6, EDGE - .4, 13).map(u => [-4.1, u])], UP, 1, C.dark);
-  H.rigid(P, 100, 135, () => {
+  H.rigid(P, 100, 139, () => {
     // boards of the outer corner, a hair lower; the stacks that close it, from the deck up
-    for (const [x0, x1, u0, u1] of [[-3, 5, 126, E2 + .1], [-16, -3, EAST + 1, E2 + .1]]) for (let x = x0; x < x1; x += 2.6) P.floor(u0, u1, x, Math.min(x1, x + 2.6), UP - .02, G.PLANK, mul(C.deck, .93));
-    const x = 5; { const f = row(P, 1, x, 122.4, UP, C.cream, { open: [-4.4, 4.6, .16, 2.3], v: 1, f: 'FT' }); cafe(P, f, -4.4, 4.6, 0, {}); } row(P, 1, x + .3, 134.8, UP, C.org, { f: 'FT' }); { const f = row(P, 1, x + .2, 125, UP + HIGH, C.blue, { v: 2, f: 'FRT' }); H.sign(P, S, 'n2', f, 4, .55, 1, 1.4, .03); } row(P, 1, x - .1, 131, UP + HIGH * 2, C.coral, { v: 0, f: 'FRTD' });
+    for (const [x0, x1, u0, u1] of [[-3, 5, B2 - 34, E2 + .1], [-10.8, -3, EAST - 3.4, E2 + .1], [-21.2, -10.8, EAST + .4, E2 + .1]]) for (let x = x0; x < x1; x += 2.6) P.floor(u0, u1, x, Math.min(x1, x + 2.6), UP - .02, G.PLANK, mul(C.deck, .93));
+    const x = 5; { const f = row(P, 1, x, 122.4 + DE, UP, C.cream, { open: [-4.4, 4.6, .16, 2.3], v: 1, f: 'FT' }); cafe(P, f, -4.4, 4.6, 0, {}); } row(P, 1, x + .3, 134.8 + DE, UP, C.org, { f: 'FT' }); { const f = row(P, 1, x + .2, 125 + DE, UP + HIGH, C.blue, { v: 2, f: 'FRT' }); H.sign(P, S, 'n2', f, 4, .55, 1, 1.4, .03); } row(P, 1, x - .1, 131 + DE, UP + HIGH * 2, C.coral, { v: 0, f: 'FRTD' });
     { const f = across(P, -7.3, E2, UP, C.teal, { open: [-3.4, 5.2, Y0, Y1], f: 'FT', v: 0 }); stall(P, f, -3.4, 5.2, 'b8', { flap: C.teal, wall: hex('#f2cf94'), steam: 1, menu: 'm3', stools: [-2.6, -1.4, 1.2, 2.4] }); } { const f = across(P, -19.7, E2, UP, C.navy, { open: [-4, 4.6, .16, 2.3], f: 'FT', v: 3 }); cafe(P, f, -4, 4.6, 0, { wall: hex('#f0c890') }); }
     // which way it goes on, written over the whole width
     { const f = across(P, -6.6, E2 - .1, UP + HIGH, C.red, { f: 'FRLTD', v: 1 }), s = S(), M = P.own(s.mat, { cast: false }), [a, b, c, d] = s.uv.go; P.on(f, () => M.quad([-4.4, .3, .05], [-.4, .3, .05], [-.4, 2.35, .05], [-4.4, 2.35, .05], 0, WHITE, [c, d, a, d, a, b, c, b]), [M]); H.sign(P, S, 'b2', f, 3.4, .2, 1.76, 2.2, .06); }
     across(P, -18.9, E2 + .3, UP + HIGH, C.sun, { f: 'FRLT', v: 2 }); across(P, -11.6, E2 + .2, UP + HIGH * 2, C.cream, { f: 'FRLTD', v: 0 }); across(P, -4.6, E2 + .4, UP + HIGH * 3, C.teal, { f: 'FRLTD', v: 3 });
-    for (const [a, u, c, n] of [[2.8, 139.6, C.sun, 4], [3.2, 133.6, C.red, 3], [-1.8, 140.6, C.teal, 3]]) { parasol(P, a, u, UP, c, C.cream, 1.25, 2.3); table(P, a, u, UP, C.cream, n, a); } for (const [a, u, c] of [[4.3, 142, C.teal], [4.4, 129.6, C.sun], [-6.6, 142, C.coal]]) planter(P, a, u, UP, c, { tall: 1, r: .4 });
-    STAND.push([-6.4, UP, E2 + 1.2, 0, 3], [-3.6, UP, E2 + 1.2, .1, 4], [-8.6, UP, E2 + 1.2, -.1, 4]); for (const s of [...SEAT, ...STAND]) { const q = H.spot(P, 100, s[0], s[2], 135); s[0] = q[0]; s[2] = q[1]; s[3] -= q[2]; }
+    for (const [a, v, c, n] of [[2.8, 139.6, C.sun, 4], [3.2, 133.6, C.red, 3], [-1.8, 140.6, C.teal, 3], [-.6, 136, C.coral, 3]]) { parasol(P, a, v + DE, UP, c, C.cream, 1.25, 2.3); table(P, a, v + DE, UP, C.cream, n, a); } for (const [a, v, c] of [[4.3, 142, C.teal], [4.4, 129.6, C.sun], [-6.6, 142, C.coal]]) planter(P, a, v + DE, UP, c, { tall: 1, r: .4 });
+    STAND.push([-6.4, UP, E2 + 1.2, 0, 3], [-3.6, UP, E2 + 1.2, .1, 4], [-8.6, UP, E2 + 1.2, -.1, 4]); for (const s of [...SEAT, ...STAND]) { const q = H.spot(P, 100, s[0], s[2], 139); s[0] = q[0]; s[2] = q[1]; s[3] -= q[2]; }
   });
-  const at = (a, v, y, near) => { const q = H.spot(P, 100, a, v, near); return [q[0], y, q[1]]; }, top = [-5.2, UP + 6.6, 135]; B.rod([-5.2, 0, P.z(135)], [-5.2, UP + 6.7, P.z(135)], .12, W.PLAIN, C.cream, 9); B.rod([-5.2, UP + 6.7, P.z(135)], [-5.2, UP + 7, P.z(135)], .2, GLOW, C.bulb, 10, .05);
-  for (const q of [at(4.8, 124, UP + 5.1, 123), at(4.8, 134, UP + 7.4, 131), at(2, E2 - .2, UP + 7.4, 136), at(-9, E2 - .2, UP + 7.3, 142), [4.9, 7.6, 158]]) bulbs(P, top, q, .8, 14); sail(P, [[-5, UP + 6.1, 134], at(4.6, 132, UP + 5.4, 129), at(4.4, E2 - .3, UP + 5.4, 134.6), [-5, UP + 6.1, 136]], C.org, C.cream, .5); sail(P, [[-5, UP + 6.2, 136.4], at(-3, E2 - .3, UP + 5.4, 140), at(-13, E2 - .3, UP + 5.3, 147), [-4.9, UP + 5.6, 147]], C.red, C.cream, .6, 8); patch(P, 1.2, 131, 6, 7, hex('#f7b45c'), UP + .03); patch(P, .4, 143.5, 6.2, 7.4, hex('#ee8a70'), UP + .03);
+  const UM = 138.8, at = (a, v, y, near) => { const q = H.spot(P, 100, a, v, near); return [q[0], y, q[1]]; }, top = [-5.2, UP + 6.6, UM]; B.rod([-5.2, 0, P.z(UM)], [-5.2, UP + 6.7, P.z(UM)], .12, W.PLAIN, C.cream, 9); B.rod([-5.2, UP + 6.7, P.z(UM)], [-5.2, UP + 7, P.z(UM)], .2, GLOW, C.bulb, 10, .05);
+  for (const q of [at(4.8, 124 + DE, UP + 5.1, 127), at(4.8, 134 + DE, UP + 7.4, 135), at(2, E2 - .2, UP + 7.4, 139), at(-9, E2 - .2, UP + 7.3, 146), [4.9, 7.6, 160]]) bulbs(P, top, q, .8, 14); sail(P, [[-5, UP + 6.1, UM - 1], at(4.6, 132 + DE, UP + 5.4, 133), at(4.4, E2 - .3, UP + 5.4, 138), [-5, UP + 6.1, UM + 1]], C.org, C.cream, .5); sail(P, [[-5, UP + 6.2, UM + 1.4], at(-3, E2 - .3, UP + 5.4, 143), at(-13, E2 - .3, UP + 5.3, 150), [-4.9, UP + 5.6, UM + 12]], C.red, C.cream, .6, 8); patch(P, 1.2, 131, 6, 7, hex('#f7b45c'), UP + .03); patch(P, .4, 143.5, 6.2, 7.4, hex('#ee8a70'), UP + .03);
   // what one looks down on over the rail: parasols in a row, the near end of the stacks along the last street
   for (const [u, c, d] of [[125, C.red, C.cream], [129, C.sun, C.cream], [139.6, C.teal, C.cream], [143.6, C.coral, C.cream], [147.6, C.blue, C.cream]]) parasol(P, -5.9, u, 0, c, d, 1.3, 2.4);
   last(P); seated(P); steam(P);
@@ -333,10 +334,10 @@ function deck(P) {
 function last(P) {
   const { K, H: B, D } = P; way(P, EDGE + .3, len - 9); warnEdge(P, EDGE - .72, UP + .02, -4.3, 4.6, .7); P.box(B, .1, EDGE - .06, 4.48, .06, 0, UP, W.WOOD, C.wood, 'B'); for (const u of [161, 166.4]) H.mark(P, S, 'up', 0, u, 1.7, 2.6, .034, [1, .95, .85]);
   // right: stalls below, two storeys over them. Left the same, lower
-  const xr = 5; { const f = row(P, 1, xr, L2(-19.9), 0, C.sun, { open: [-2, 5, Y0, Y1], f: 'FT', v: 1 }); stall(P, f, -2, 5, 'b4', { awn: [C.teal, C.cream], ay: 2.6, ad: 1.3, steam: 1, wall: hex('#f0d4a0'), stools: [-1, .4, 2.6] }); } { const f = row(P, 1, xr, L2(-32.3), 0, C.red, { L: SHORT, open: [-2.2, 1.6, Y0, Y1], f: 'FLT' }); stall(P, f, -2.2, 1.6, 'b6', { flap: C.red }); }
-  row(P, 1, xr + .3, L2(-20.3), HIGH, C.blue, { f: 'FRLT', v: 2 }); row(P, 1, xr - .1, L2(-25), HIGH * 2, C.coral, { f: 'FRLTD', v: 0 }); row(P, 1, xr + .1, L2(-32.7), HIGH, C.cream, { f: 'FLT', L: SHORT });
-  const xl = -5; { const f = row(P, -1, xl, 153, 0, C.teal, { doors: 'L', open: [-3.2, 5, Y0, Y1], f: 'FLT', v: 1 }); stall(P, f, -3.2, 5, 'b5', { flap: C.teal, steam: 1, stools: [-2, -.6, 2, 3.2] }); } row(P, -1, xl - .3, 153.6, HIGH, C.cream, { doors: 'L', f: 'FLRT', v: 0 }); row(P, -1, xl - 2.8, 151, HIGH, C.red, { doors: 'L', f: 'FLT' }); row(P, -1, xl - 3, 150, 0, C.olive, { doors: 'L', f: 'LT' }); row(P, -1, xl - 3.6, 154, HIGH * 2, C.sun, { doors: 'L', f: 'FLT', v: 2 }); row(P, -1, xl - 6, 148, 0, C.coral, { doors: 'L', f: 'LT' }); row(P, -1, xl - 6.2, 149, HIGH, C.navy, { doors: 'L', f: 'LT' });
-  { const f = row(P, -1, xl, 165.6, 0, C.org, { L: SHORT, f: 'FRT' }); H.sign(P, S, 'wet', f, -1.6, 1.1, .8, .8, .03); } row(P, -1, xl, 165.9, HIGH, C.blue, { L: SHORT, f: 'FRT', v: 2 }); blade(P, 1, 4.9, 157.2, 2.9, 'b4'); blade(P, -1, -4.8, 161, 2.9, 'b5');
+  const xr = 5; H.rigid(P, 166, 155, () => { { const f = row(P, 1, xr, L2(-19.9), 0, C.sun, { open: [-2, 5, Y0, Y1], f: 'FT', v: 1 }); stall(P, f, -2, 5, 'b4', { awn: [C.teal, C.cream], ay: 2.6, ad: 1.3, steam: 1, wall: hex('#f0d4a0'), stools: [-1, .4, 2.6] }); } { const f = row(P, 1, xr, L2(-32.3), 0, C.red, { L: SHORT, open: [-2.2, 1.6, Y0, Y1], f: 'FLT' }); stall(P, f, -2.2, 1.6, 'b6', { flap: C.red }); }
+  row(P, 1, xr + .3, L2(-20.3), HIGH, C.blue, { f: 'FRLT', v: 2 }); row(P, 1, xr - .1, L2(-25), HIGH * 2, C.coral, { f: 'FRLTD', v: 0 }); row(P, 1, xr + .1, L2(-32.7), HIGH, C.cream, { f: 'FLT', L: SHORT }); });
+  const xl = -5; { const f = row(P, -1, xl, 159, 0, C.teal, { doors: 'L', open: [-3.2, 5, Y0, Y1], f: 'FLT', v: 1 }); stall(P, f, -3.2, 5, 'b5', { flap: C.teal, steam: 1, stools: [-2, -.6, 2, 3.2] }); } row(P, -1, xl - .3, 159.6, HIGH, C.cream, { doors: 'L', f: 'FLRT', v: 0 }); row(P, -1, xl - 2.8, 157, HIGH, C.red, { doors: 'L', f: 'FLT' }); row(P, -1, xl - 3, 156, 0, C.olive, { doors: 'L', f: 'LT' }); row(P, -1, xl - 3.6, 160, HIGH * 2, C.sun, { doors: 'L', f: 'FLT', v: 2 }); row(P, -1, xl - 6, 154, 0, C.coral, { doors: 'L', f: 'LT' }); row(P, -1, xl - 6.2, 155, HIGH, C.navy, { doors: 'L', f: 'LT' });
+  { const f = row(P, -1, xl, 168.2, 0, C.org, { L: SHORT, f: 'FRT' }); H.sign(P, S, 'wet', f, -1.6, 1.1, .8, .8, .03); } row(P, -1, xl, 168.4, HIGH, C.blue, { L: SHORT, f: 'FRT', v: 2 }); blade(P, 1, 4.9, 157.2, 2.9, 'b4'); blade(P, -1, -4.8, 161, 2.9, 'b5');
   // the last gate: one laid across on two stacks, and what it says
   for (const s of [-1, 1]) { ends(P, s * 6.2, PORT + .1, 0, s > 0 ? C.teal : C.red, { L: SHORT, f: 'RT' }); ends(P, s * 6.2, PORT, HIGH, s > 0 ? C.sun : C.cream, { L: SHORT, f: 'RT' }); P.wall(PORT, PORT + SHORT, s * 4.98, 0, HIGH * 2, s, W.SEAM, s > 0 ? C.teal : C.red); }
   { const f = across(P, -LONG / 2, PORT - .2, HIGH * 2, C.navy, { f: 'FRLTD', v: 1 }); H.sign(P, S, 'bye', f, 0, .35, 6.9, 1.85, .05); H.sign(P, S, 'next', P.frame(0, 0, PORT - .3), 0, HIGH * 2 - 1.02, 4.4, .88, .05); P.on(P.frame(0, 0, PORT - .3), () => B.box(-2.24, 2.24, HIGH * 2 - 1.06, HIGH * 2 - .1, -.06, .03, W.PLAIN, HC.black, 'FBRLD'), [B]); } bulbs(P, [-4.9, 5.1, 160], [4.9, 5.2, PORT - .4], .5, 12); bulbs(P, [4.9, 7.6, 158], [-4.9, 7.6, PORT - .4], .8, 14);
@@ -359,10 +360,10 @@ export const folk = [
   { u: 107.4, x: 9, y: 0, lo: 5.5, hi: 14 }, { u: 100.4, x: 8, y: 0, lo: 4.6, hi: 20 },
   { u: 10.5, x: -10, y: .13, lo: -22, hi: -6 }, { u: 10.8, x: 14, y: .13, lo: 8, hi: 24 }, { u: 10.6, x: -6.6, y: .13, at: 's', yaw: Math.PI }, { u: 10.7, x: 9.2, y: .13, at: 's', yaw: Math.PI }, { u: 10.7, x: 10.4, y: .13, at: 's', yaw: Math.PI },
   // the court: behind the counters, before them, about the tables
-  ...[[-1.9, 0], [-1, .3], [2.7, -.2], [3.6, .2], [10.4, 0], [11.3, .4]].map(([x, a]) => T1(x, N1 - .95, x > 6 ? 67 : 60, Math.PI + a)), ...[[-4.3, 41.8, -1.5], [-4.35, 44.4, -1.7], [-4.2, 53.2, -1.4], [-4.3, 54.1, -1.7], [-3.4, 59.4, .6], [-1.4, 58.9, 2.6], [-2, 59.9, -2]].map(([x, u, a]) => T1(x, u, u > 50 ? 54 : u, a)),
+  ...[[-1.9, 0], [-1, .3], [2.7, -.2], [3.6, .2], [10.4, 0], [11.3, .4]].map(([x, a]) => T1(x, N1 - .95, x > 6 ? 71 : 64, Math.PI + a)), ...[[-4.3, 43.2, -1.5], [-4.35, 45.8, -1.7], [-4.2, 56.2, -1.4], [-4.3, 57.1, -1.7], [-3.4, 59.4 + DN, .6], [-1.4, 58.9 + DN, 2.6], [-2, 59.9 + DN, -2]].map(([x, u, a]) => T1(x, u, u > 50 ? 57 : u, a)),
   // the deck: at the counter and behind it, at the rail of the roof opposite
-  ...[[-2.4, 0], [-1.5, .4], [1.5, -.3], [3.2, .2]].map(([x, a]) => T2(x, E2 - 1.05, 137, Math.PI + a)), ...[[4.2, 126.4, 1.4], [4.25, 127.4, 1.8], [1.6, 138, .5], [.9, 138.8, 2.9]].map(([x, u, a]) => T2(x, u, u > 130 ? 133 : u, a)), { u: 89.6, x: 4.85, y: HIGH, at: 's', yaw: -1.4 }, { u: 93.4, x: 4.9, y: HIGH, at: 's', yaw: -1.8 }, { u: 97, x: 4.9, y: HIGH, at: 's', yaw: .4 },
-  { u: 104.6, x: -5.9, y: 0, at: 's', yaw: 1.5 }, { u: 102, x: -5.9, y: 0, at: 's', yaw: 1.7 }, { u: 108.9, x: 8.4, y: 0, at: 's', yaw: 3 }, { u: 76, x: 6.2, at: 's', yaw: -1.5 }, { u: 159.4, x: -6.2, at: 's', yaw: 1.5 }, { u: 158, x: 6.2, at: 's', yaw: -1.5 }, { u: 161.6, x: 6.2, at: 's', yaw: -1.6 }, { u: 71, x: 4.35, at: 's', yaw: 1.5 }, { u: 160, x: -4.3, at: 's', yaw: -1.5 }, { u: 163, x: 4.25, at: 's', yaw: 1.6 }, { u: 177.6, x: 9, y: .13, lo: 6, hi: 18 }, { u: 177.4, x: -9, y: .13, lo: -20, hi: -6 }
+  ...[[-2.4, 0], [-1.5, .4], [1.5, -.3], [3.2, .2]].map(([x, a]) => T2(x, E2 - 1.05, 137, Math.PI + a)), ...[[4.2, 126.4, 1.4], [4.25, 127.4, 1.8], [1.6, 138, .5], [.9, 138.8, 2.9]].map(([x, u, a]) => T2(x, u + DE, u > 130 ? 138 : u + DE, a)), { u: 89.6, x: 4.85, y: HIGH, at: 's', yaw: -1.4 }, { u: 93.4, x: 4.9, y: HIGH, at: 's', yaw: -1.8 }, { u: 97, x: 4.9, y: HIGH, at: 's', yaw: .4 },
+  { u: 104.6, x: -5.9, y: 0, at: 's', yaw: 1.5 }, { u: 102, x: -5.9, y: 0, at: 's', yaw: 1.7 }, { u: 108.9, x: 8.4, y: 0, at: 's', yaw: 3 }, { u: 76.6, x: 6.2, at: 's', yaw: -1.5 }, { u: 159.4, x: -6.2, at: 's', yaw: 1.5 }, { u: 158, x: 6.2, at: 's', yaw: -1.5 }, { u: 161.6, x: 6.2, at: 's', yaw: -1.6 }, { u: 75, x: 4.35, at: 's', yaw: 1.5 }, { u: 160, x: -4.3, at: 's', yaw: -1.5 }, { u: 163, x: 4.25, at: 's', yaw: 1.6 }, { u: 177.6, x: 9, y: .13, lo: 6, hi: 18 }, { u: 177.4, x: -9, y: .13, lo: -20, hi: -6 }
 ];
 
 /* ---------- what is in the way ---------- */

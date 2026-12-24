@@ -48,4 +48,8 @@ test('the pace of a corner: braked for in time, free again before it ends, and a
 test('the rider never leaves the picture, and nothing jumps as the camera takes them along', () => {
   const m = .22; assert.equal(within(.05, m), .05); let was = 0; for (let a = 0; a < 2; a += .01) { const w = within(a, m); assert.ok(w < m + 1e-9 && w >= was && w - was <= .01 + 1e-9); assert.equal(within(-a, m), -w); was = w; } assert.ok(was > m * .97);
 });
+test('a corner may keep a pace of its own: longer at the same pace turns calmer; without one it is ridden the faster the longer it is', () => {
+  const at = t => new Corners([t], 7788).pace(110), top = ([a, b, r, v]) => { const C = new Corners([[a, b, r, v]], 7788), W = new Way([], 7788, { turns: [[a, b, r, v]] }), e = d => W.heading(d) + glance(x => W.heading(x), d, C.even(d)); let m = 0; for (let d = a - 20; d < b + 10; d += .5) m = Math.max(m, Math.abs(e(d + .5) - e(d)) / .5 * Math.min(42, C.pace(a + 1))); return m; };
+  assert.ok(at([100, 142, Q]) > 44 && Math.abs(at([100, 142, Q, 27.5]) - 27.5) < 1e-9 && at([100, 126, Q, 99]) < 28); assert.ok(top([100, 142, Q, 27.5]) < top([100, 126, Q]) * .8, `${top([100, 142, Q, 27.5])} ${top([100, 126, Q])}`);
+});
 test('the side of the next corner is known in time to go round to it', () => { const C = new Corners([[100, 130, Q], [200, 230, -Q]], 7788); assert.equal(C.next(0), 0); assert.equal(C.next(20), 1); assert.equal(C.next(115), 1); assert.equal(C.next(135), -1); assert.equal(C.next(240), 0); });
