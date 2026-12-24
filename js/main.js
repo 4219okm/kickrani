@@ -117,17 +117,17 @@ const kindAt = d => ZONES[zoneIdx(d)].kind;
 // The sun stands ahead and to one side for most of the day (right in the morning, left from noon on), never behind: what the rider
 // sees is lit from the side and from behind, with the long shadows of trees and towers lying toward the lens.
 const DAY = [ // t, sunElevDeg, sunAz, sunCol, sunI, hemiI, fog, envI, expo
-  [0, 13, 40, '#ffcf96', 3.4, .3, '#c9c2bc', 1.05, 1.2],
-  [.16, 30, 56, '#fff0d6', 5.2, .3, '#b9cbe0', 1, .92],
-  [.34, 37, 54, '#fff6e6', 5.6, .3, '#b4c9e4', 1, .88],
-  [.46, 30, -40, '#ffeccc', 5.2, .3, '#bccbdc', 1, .92],
-  [.56, 16, -17, '#ffc98a', 4.2, .42, '#c9c0b0', 1.35, 1.1],
-  [.64, 4, -13, '#ff9350', 2.6, .42, '#c98f76', 1.5, 1.3],
+  [0, 13, 40, '#ffcf96', 3.4, .3, '#b9b8ba', 1.05, .84],
+  [.16, 30, 56, '#fff0d6', 5.2, .3, '#a9bfda', 1, .7],
+  [.34, 37, 54, '#fff6e6', 5.6, .3, '#a4bddc', 1, .7],
+  [.46, 30, -40, '#ffeccc', 5.2, .3, '#a8bcd2', 1, .7],
+  [.56, 16, -17, '#ffc98a', 4.4, .36, '#a9a8a6', 1.25, .76],
+  [.64, 4, -13, '#ff9350', 2.8, .38, '#a87e78', 1.45, .98],
   [.70, -5, -13, '#8a6aa0', .3, .2, '#4a3a55', 1.3, 1.45],
   [.78, -20, -20, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
   [.92, -20, 34, '#9fb6ff', .5, .04, '#121a2c', 1, 1.35],
   [.97, -3, 40, '#c08a90', .5, .4, '#7a6470', 1.6, 1.5],
-  [1, 13, 40, '#ffcf96', 3.4, .3, '#c9c2bc', 1.05, 1.2]
+  [1, 13, 40, '#ffcf96', 3.4, .3, '#b9b8ba', 1.05, .84]
 ];
 const tmpC1 = new THREE.Color(), tmpC2 = new THREE.Color();
 let skyP = null;   // the mission's fixed sky (js/sky.js), or null: the classic ride's day that turns over one lap
@@ -2312,7 +2312,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 // that asks for more of it gets it (and what asks for none, none); the duller ones were painted without and stay as they are
 const ENVB = { v: 1 };
 THREE.MeshStandardMaterial.prototype.onBeforeRender = function (r, sc) { if (sc === scene) { const k = this.envMapIntensity; sc.environmentIntensity = ENVB.v * (k > 1 || k === 0 ? k : 1); } };
-const LK = { sun: 1.8, hemi: 1.3, env: 1.3, expo: .93, lift: .82 };
+const LK = { sun: 1.8, hemi: 1.3, env: 1.3, expo: .93, lift: .5 };
 function updateLook(dt, rdt) {
   const ds = dayState(dist), sp = ds.sky;
   // weather blend
