@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SIGNFONTS } from './signfont.js';
 import { Gauge, BOX as GBOX } from './gauge.js';
 import { Places } from './found.js';
-import { MsgLine, NEAR } from './msgline.js'; import { lineView } from './lineview.js';
+import { MsgLine, NEAR } from './msgline.js'; import { lineView } from './lineview.js'; import { NearMap, AHEAD } from './nearmap.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1388,7 +1388,7 @@ function countTick(rdt) {
 }
 function setPause(on) {
   if (CT.card) return;   // a card is up: nothing runs that could be paused
-  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; document.body.classList.add('paused'); $('resume').focus(); $('perfLine').hidden = location.hash !== '#dev';
+  if (on && mode === 'play') { userPause = true; mode = 'pause'; A.suspend(1); $('pauseOv').hidden = false; document.body.classList.add('paused'); pauseMap(); $('resume').focus(); $('perfLine').hidden = location.hash !== '#dev';
     // how the game is running here: the quality step (the top one the best), the frame rate, the size it draws at, its draw calls
     const c = R.domElement; $('perfLine').textContent = L(`화질 ${QUAL.length - QL}/${QUAL.length} · 초당 ${PF.fps ? Math.round(PF.fps) : '-'}프레임 · 해상도 ${c.width}×${c.height} · 드로콜 ${R.info.render.calls.toLocaleString('en-US')}회`); }
   else if (!on && userPause) { userPause = false; $('pauseOv').hidden = true; document.body.classList.remove('paused'); A.suspend(0); if (mode === 'pause') { mode = 'play'; last = performance.now(); if (!P.walk) hold(QUICK); } }
@@ -2774,15 +2774,14 @@ const MAP = (() => {
   const col = k => { const s = CO.segAt(k * STEP + 1), r = CO.roomAt(k * STEP + 1); return r ? r.col : s.park ? '#2e9b57' : s.mall ? '#c9a2ff' : s.kind === 'road' ? 'rgba(255,255,255,.42)' : '#f4c96b'; };
   let layer = null, key = '';
   return {
-    box() { if (HW < 560) return { x: HW - 74, y: 60, w: 64, h: 96, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 70, w, h }; },
+    box() { if (HW < 560) return { x: HW - 80, y: 58, w: 72, h: 104, mini: 1 }; if (MOB) return { x: HW - 100, y: 60, w: 86, h: 124, mini: 1 }; const w = Math.round(clamp(Math.min(HW, HH * 1.4) * .17, 110, 150)), h = Math.round(clamp(Math.min(HH * .27, HW * .42), 110, 210)) + 30; return { x: HW - w - 14, y: 70, w, h }; },
     draw(r) {
-      const dpr = Math.min(2, devicePixelRatio || 1), mini = r.mini, pad = mini ? 5 : 10, iw = r.w - pad * 2, ih = r.h - pad - (mini ? pad : 30), sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
+      const dpr = Math.min(2, devicePixelRatio || 1), pad = 10, iw = r.w - pad * 2, ih = r.h - pad - 30, sc = Math.min(iw / AW, ih / AH), ox = pad + (iw - AW * sc) / 2, oy = pad + (ih - AH * sc) / 2, at = k => [ox + U[k] * sc, oy + V[k] * sc];
       const kk = r.w + 'x' + r.h + '@' + dpr + CO.roomsOn(); if (key !== kk) {   // the parts that never change are drawn once per size
         key = kk; layer = document.createElement('canvas'); layer.width = Math.round(r.w * dpr); layer.height = Math.round(r.h * dpr);
         const g = layer.getContext('2d'); g.scale(dpr, dpr);
-        if (!mini) { g.fillStyle = 'rgba(10,12,18,.5)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill(); }
+        { g.fillStyle = 'rgba(10,12,18,.5)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, r.w, r.h, 12) : g.rect(0, 0, r.w, r.h); g.fill(); }
         g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = r.w < 140 ? 3 : 4;
-        if (mini) { g.lineWidth = 6; g.strokeStyle = OUTL; g.beginPath(); for (let k = 0; k <= N; k++) g.lineTo(...at(k)); g.closePath(); g.stroke(); g.lineWidth = 2.6; }
         for (let k = 0; k < N;) { const c = col(k); g.beginPath(); g.moveTo(...at(k)); let j = k; while (j < N && col(j) === c) g.lineTo(...at(++j)); g.strokeStyle = c; g.stroke(); k = j; }
         { const [x0, y0] = at(K1), [x1, y1] = at(K1 + 1), [x2, y2] = at(K1 - 1), tx = x1 - x2, ty = y1 - y2, l = Math.hypot(tx, ty) || 1, nx = -ty / l * 6, ny = tx / l * 6;   // start line across the route
           g.beginPath(); g.moveTo(x0 - nx, y0 - ny); g.lineTo(x0 + nx, y0 + ny); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.lineCap = 'butt'; g.stroke(); }
@@ -2791,13 +2790,12 @@ const MAP = (() => {
       const m = CO.wrap(dist), k = Math.min(N, Math.floor(m / STEP)), o = (x, y) => [r.x + x, r.y + y];
       hx.save(); hx.lineCap = 'round'; hx.lineJoin = 'round'; hx.lineWidth = r.w < 140 ? 3 : 4; hx.strokeStyle = '#a6d608';
       hx.beginPath(); { let i = K1; hx.moveTo(...o(...at(i))); if (k < K1) { while (++i <= N) hx.lineTo(...o(...at(i))); i = -1; } while (++i <= k) hx.lineTo(...o(...at(i))); } hx.stroke();
-      if (!mini) for (const z of ZONES) { const [x, y] = o(...at(Math.round(z.at / STEP))); hx.beginPath(); hx.arc(x, y, 2.6, 0, 7); hx.fillStyle = '#fff'; hx.fill(); hx.lineWidth = 1.2; hx.strokeStyle = '#0c0e13'; hx.stroke(); }
+      for (const z of ZONES) { const [x, y] = o(...at(Math.round(z.at / STEP))); hx.beginPath(); hx.arc(x, y, 2.6, 0, 7); hx.fillStyle = '#fff'; hx.fill(); hx.lineWidth = 1.2; hx.strokeStyle = '#0c0e13'; hx.stroke(); }
       const nz = (zoneIdx(dist) + 1) % ZONES.length, za = ZONES[nz].at, left = Math.round(((za - m) % LOOP + LOOP) % LOOP || LOOP);
       { const [x, y] = o(...at(Math.round(za / STEP))); hx.beginPath(); hx.arc(x, y, 5, 0, 7); hx.lineWidth = 1.5; hx.strokeStyle = '#fff'; hx.stroke(); }
       const [x, y] = o(...at(k)), pu = 6.5 + Math.sin(T * 6) * 1.5;
-      hx.beginPath(); hx.arc(x, y, (pu + 2) * (mini ? .75 : 1), 0, 7); hx.fillStyle = 'rgba(166,214,8,.35)'; hx.fill();
+      hx.beginPath(); hx.arc(x, y, pu + 2, 0, 7); hx.fillStyle = 'rgba(166,214,8,.35)'; hx.fill();
       hx.beginPath(); hx.arc(x, y, 4.5, 0, 7); hx.fillStyle = '#c8f25a'; hx.fill(); hx.lineWidth = 2; hx.strokeStyle = '#fff'; hx.stroke();
-      if (mini) { hx.restore(); return; }
       const ty = r.y + r.h - 11, big = r.w >= 150, d = left >= 1000 ? (left / 1000).toFixed(1) + 'km' : left + 'm';
       hx.font = `700 ${big ? 12 : 11}px "Noto Sans KR",sans-serif`; const dw = hx.measureText(d).width;
       txt(d, r.x + r.w - pad, ty, big ? 12 : 11, '#c8f25a', 'right', 700);
@@ -2807,6 +2805,11 @@ const MAP = (() => {
     }
   };
 })();
+// a phone's corner: only the way just ahead (js/nearmap.js), with the places on it and the customer
+const NEARM = new NearMap(), aheadBy = z => ((z.at - CO.wrap(dist)) % LOOP + LOOP) % LOOP;
+function nearHud(r, dt) { if (!bends()) return; const places = CO.COURSE === 'pangyo' ? ZONES.map(z => ({ s: aheadBy(z), name: z.name })).filter(o => o.s > 0 && o.s < AHEAD).sort((a, b) => a.s - b.s) : []; NEARM.draw(hx, r, { way: bends(), d: dist, dt, T, places, ring: hand && !hand.judged && !hand.gone ? hand.D - dist : null, text: otx }); }
+// the whole loop on the pause panel: drawn on the figures' own canvas, which is hidden there, and taken over
+function pauseMap() { const c = $('pauseMap'), q = hud.width / HW, w = 150, h = 190; if (c.hidden = CO.COURSE !== 'pangyo' || TW.active()) return; hx.clearRect(0, 0, HW, HH); MAP.draw({ x: 0, y: 0, w, h }); c.width = Math.round(w * q); c.height = Math.round(h * q); c.getContext('2d').drawImage(hud, 0, 0, c.width, c.height, 0, 0, c.width, c.height); hx.clearRect(0, 0, HW, HH); }
 // zone 2's corner: the bridges ridden under (the boost chain), the deer photos, the golden cups
 function tanHud(r) {
   const I = TW.info(); if (!I) return;
@@ -2891,8 +2894,8 @@ function drawHud(look) {
   if (RD.draft >= .55) say.push({ kind: 'cue', t: L('지금 옆으로!') });
   const evOn = evUp && !(warnT > 0); $('evBanner').style.visibility = evUp && !evOn ? 'hidden' : '';   // a danger takes the place of an event's banner too
   const line = free ? ML.tick(hdt, say, evOn) : null, my = !$('mClock').hidden ? 60 : sm ? 80 : 14; let wide = evOn && sm;
-  if (line) { const b = lineAt(line, { mid, y: my, max: HW - (sm ? 164 : sq ? 460 : 560), full: Math.min(HW - 32, 440), T, sm }); wide ||= sm && b[2] > HW - 78; hudLog?.push({ k: 'line', kind: line.kind, t: line.t, x0: b[0], x1: b[2], y0: b[1], y1: b[3], y: b[1] + 18, size: b[4], rows: b[5] }); }
-  { const mapR = MAP.box(); if (!wide) TW.active() ? tanHud(mapR.mini ? { x: HW - 124, y: 60, w: 110, h: 100 } : mapR) : MAP.draw(mapR); }   // something long goes right across a phone's top: the little map makes room for it
+  if (line) { const b = lineAt(line, { mid, y: my, max: HW - (sm ? 164 : sq ? 460 : 560), full: Math.min(HW - 32, 440), T, sm }); wide ||= sm && b[2] > HW - 80; hudLog?.push({ k: 'line', kind: line.kind, t: line.t, x0: b[0], x1: b[2], y0: b[1], y1: b[3], y: b[1] + 18, size: b[4], rows: b[5] }); }
+  { const mapR = MAP.box(); if (!wide) TW.active() ? tanHud(mapR.mini ? { x: HW - 124, y: 60, w: 110, h: 100 } : mapR) : mapR.mini ? nearHud(mapR, hdt) : MAP.draw(mapR); }   // something long goes right across a phone's top: the little map makes room for it
   draftHud();
   // the prompt's finger (or keys) beside the rider; under them when they are up in the air
   if (free && LES.flick) drawGesture(hx, 'flick', LES.flick, mid, HH * (HH < 500 ? .84 : .8), MOB); else if (free && (tip === 'steer' || tip === 'jump')) drawGesture(hx, tip, LES.t, HW < HH ? HW * .24 : HW * .3, HH * (HH < 500 ? .6 : .63), MOB);
@@ -3176,5 +3179,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.assign(window.__K, { ML });   // setZone(): as if a place were just being reached
-if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
+if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)

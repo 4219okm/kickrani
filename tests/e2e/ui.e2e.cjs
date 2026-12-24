@@ -83,3 +83,11 @@ for (const lang of ['ko', 'en']) test(`pagesWhole ${lang}: on every page nothing
   await go(p, () => { __K.setAuto(true); __K.startMission('1-4'); __K.sim(150); __K.setAuto(false); }); await p.waitForSelector('#result', { state: 'visible', timeout: 30000 }); await each('result');
   assert.deepEqual(all, []);
 }, phone));
+test('nearMap: a phone\'s corner shows the way just ahead with its corners, inside its place; the whole course stands on the pause panel', () => withGame(async p => {
+  for (const [w, h] of [[390, 844], [375, 667], [844, 390]]) {
+    await p.setViewportSize({ width: w, height: h }); const r = await p.evaluate(async () => { const K = __K, b = K.MAP.box(); K.start(1000); K.airDone(); K.settle(); K.LES.end(); K.clearAhead(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const at = K.NEARM.p.map(q => K.NEARM.put(q)); document.getElementById('pauseBtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); const c = document.getElementById('pauseMap'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; const q = c.getBoundingClientRect(), out = { b, at, n, c: [q.left, q.top, q.right, q.bottom], on: [...document.querySelectorAll('#pauseOv button,#pauseOv h2')].filter(e => e.offsetWidth).map(e => { const b = e.getBoundingClientRect(); return [e.id, b.left, b.top, b.right, b.bottom]; }) }; document.getElementById('resume').click(); return out; });
+    assert.ok(r.b.mini, 'the near one'); for (const [x, y] of r.at) assert.ok(x > -1 && y > -1 && x < r.b.w + 1 && y < r.b.h + 1); assert.ok(r.b.x + r.b.w <= w - 6); assert.ok(r.n > 300, 'the course is drawn: ' + r.n);
+    assert.ok(r.c[2] > r.c[0] && r.c[0] >= 0 && r.c[1] >= 0 && r.c[3] <= h, `${w}x${h}: ${r.c}`); for (const [id, l, t, z, b] of r.on) assert.ok(l >= r.c[2] - 1 || z <= r.c[0] + 1 || t >= r.c[3] - 1 || b <= r.c[1] + 1, `${w}x${h}: the map on ${id || 'the heading'}`);
+  }
+  await p.setViewportSize({ width: 1280, height: 720 });
+}, phone));
