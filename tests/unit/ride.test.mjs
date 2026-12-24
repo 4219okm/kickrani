@@ -96,3 +96,8 @@ test('a big leap set down straight pushes on, set down across the way it wobbles
   for (const vx of [5, -5]) { const b = touchdown(-9, vx, 1.2, 1); assert.equal(b.k, 'crooked'); assert.equal(b.kick, 0); assert.ok(Math.abs(b.keep - .9) < .02 && b.wob > .4); }
   assert.equal(touchdown(-9, 2.5, 1.2, 1), null); assert.equal(touchdown(-7.6, 0, .76, 0), null, 'a jump'); assert.equal(touchdown(-10.2, 0, 1.2, 0), null, 'two jumps'); assert.equal(touchdown(-13, 0, 1, 0).k, 'straight', 'a drop'); assert.equal(touchdown(-3, 0, .3, 1), null);
 });
+test('speed is gathered, not given: no shove over 1.6 g on the free ride, a boost no more than 3 g; braking and a mission as they were', async () => {
+  const { gather, GATHER } = await import('../../js/ride.js'); const run = (v, to, rate, most, T) => { let top = 0; for (let t = 0; t < T; t += DT) { const n = v + gather(to - v, rate, DT, most); assert.ok(n >= v && n <= to + 1e-9); top = Math.max(top, (n - v) / DT); v = n; } return [v, top]; };
+  const [v, a] = run(26, 45, 3.4, GATHER.ride, 1.2); assert.ok(a <= 1.6 * 9.81, `${(a / 9.81).toFixed(1)} g`); assert.ok(v > 40, 'and yet it is there after a second: ' + v.toFixed(1)); assert.ok(run(30, 50, 4.6, GATHER.boost, .5)[1] <= 3.1 * 9.81);
+  const same = (x, y, m) => assert.ok(Math.abs(x - y) < 1e-9, m); same(gather(-10, 5, DT, GATHER.ride), -10 * 5 * DT, 'braked as hard as before'); same(gather(3, 1.6, DT, GATHER.ride), 3 * 1.6 * DT, 'the last bit eases in'); same(gather(20, 3.4, DT), 20 * 3.4 * DT, 'no limit given: as before');
+});
