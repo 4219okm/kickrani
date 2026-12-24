@@ -377,10 +377,10 @@ export class Post {
     this.U = { tScene: { value: null }, tBloom: { value: black }, tAO: { value: white }, tRays: { value: black }, expo: { value: 1 }, raysCol: { value: new THREE.Color(0, 0, 0) },
       amt: { value: 0 }, ca: { value: 0 }, vig: { value: .3 }, time: { value: 0 }, flash: { value: 0 }, wet: { value: 0 }, lens: { value: 0 }, hit: { value: 0 }, warm: { value: 0 }, night: { value: 0 },
       sunUV: { value: new THREE.Vector2(-9, -9) }, sunI: { value: 0 }, aspect: { value: 1.7 }, aoK: { value: 0 },
-      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, lift: { value: 0 }, liftK: { value: 1 }, uPix: { value: new THREE.Vector2(.001, .001) }, sharp: { value: .5 }, wetK: { value: 0 }, camW: { value: new THREE.Matrix3() }, camH: { value: 1.6 }, gN: { value: new THREE.Vector3(0, 1, 0) } };
+      tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, .1, 1000) }, mb: { value: new THREE.Vector3() }, foe: { value: new THREE.Vector2(.5, .56) }, depthK: { value: 0 }, dread: { value: 0 }, skyA: { value: 1 }, lift: { value: 0 }, liftK: { value: 1 }, uPix: { value: new THREE.Vector2(.001, .001) }, sharp: { value: .5 }, wetK: { value: 0 }, camW: { value: new THREE.Matrix3() }, camH: { value: 1.6 }, gN: { value: new THREE.Vector3(0, 1, 0) } };
     this.film = mat(this.U, `#define SMEAR ${mobile ? 9 : 20}
 #define SMEARB ${mobile ? 12 : 26}   // looks along a smear: a big screen shows the steps between them as a hatch
-uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; uniform mat3 camW; uniform vec3 gN; uniform vec2 uPix; uniform float sharp; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
+uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; uniform mat3 camW; uniform vec3 gN; uniform vec2 uPix; uniform float sharp, skyA; uniform vec4 uProj; uniform vec3 mb; uniform vec2 foe; uniform float depthK, dread, lift, liftK; uniform float amt, ca, vig, time, flash, wet, lens, hit, warm, night, sunI, aspect, expo, aoK; uniform vec2 sunUV; uniform vec3 raysCol; varying vec2 vUv;
   float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   float ign( vec2 p ){ return fract( 52.9829189 * fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }   // finer grain in the blur than plain noise
   vec3 fit( vec3 v ){ vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
@@ -475,7 +475,7 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
     // sun glare: only when the sun itself is in view (behind a building -> no glare)
     if ( sunI > 0. ) {
       vec4 sp = texture2D( tScene, clamp( sunUV, 0., 1. ) );
-      float vis = smoothstep( 1.5, 5., dot( sp.rgb, vec3( .33 ) ) ) * step( 0., sunUV.x ) * step( sunUV.x, 1. ) * step( 0., sunUV.y ) * step( sunUV.y, 1. );
+      float vis = smoothstep( 1.5, 5., dot( sp.rgb, vec3( .33 ) ) ) * ( skyA > .5 ? 1. : clamp( 1. - sp.a, 0., 1. ) ) * step( 0., sunUV.x ) * step( sunUV.x, 1. ) * step( 0., sunUV.y ) * step( sunUV.y, 1. );
       vec2 sd = ( vUv - sunUV ) * vec2( aspect, 1. ); float sr = length( sd );
       vec3 sc = mix( vec3( 1., .93, .8 ), vec3( 1., .62, .35 ), warm );
       col += sc * ( exp( -sr * 7. ) * .3 + exp( -sr * 25. ) * .42 ) * vis * sunI;

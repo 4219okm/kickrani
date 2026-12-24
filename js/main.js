@@ -3089,7 +3089,7 @@ function drawFrame(dt, rdt) {
   hitFx = Math.max(0, hitFx - rdt * .8); FX.uniforms.hit.value = hitFx; FX.uniforms.wet.value = rainAmt; FX.uniforms.wetK.value = TW.active() ? wet * .6 : AIR.k ? 0 : Math.max(wet * (1 - indoorK) * (1 - .5 * look.nightK), indoorK, glossK); FX.uniforms.camW.value.setFromMatrix4(cam.matrixWorld); FX.uniforms.camH.value = Math.max(.5, cam.position.y - P.gy); FX.uniforms.gN.value.set(0, 1, CO.slopeY(dist + 12)).normalize(); FX.uniforms.lens.value = rainAmt * clamp(1.2 - speed / 45, .35, 1) * (1 - indoorK);
   FX.uniforms.vig.value = (.18 + (boost > 0 ? .08 : 0)) * (cam.aspect < 1 ? .7 : 1); FX.uniforms.dread.value = FEEL.dan * (.82 + .18 * Math.sin(T * 9)) * CALM;
   { const sv = _v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); FX.uniforms.sunUV.value.set(sv.x * .5 + .5, sv.y * .5 + .5); FX.uniforms.aspect.value = cam.aspect;
-    FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
+    FX.uniforms.skyA.value = SU.alpha.value; FX.uniforms.sunI.value = sv.z < 1 && sunDir.y > -.02 ? clamp(sunDir.y * 6 + .3, 0, 1) * (1 - weatherK.cloud * .9) : 0;
     // light shafts: strongest with a low sun in view; none under cloud, indoors or after dark
     const off = Math.max(Math.abs(sv.x), Math.abs(sv.y)), vis = sv.z < 1 ? clamp(1.9 - off, 0, 1) : 0;
     POST.U.raysCol.value.copy(sun.color).multiplyScalar(vis * clamp(sunDir.y * 8 + .2, 0, 1) * (1 - weatherK.cloud * .95) * (1 - indoorK) * lerp(1.5, .6, clamp(sunDir.y / .6, 0, 1)) * RAYK); }
