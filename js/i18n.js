@@ -11,7 +11,7 @@ const EN = {
   ...UI,
   // missions: the list and the result
   '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
-  '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
+  '탄천': 'Tancheon', '골목·옥상 코스': 'Alleys & Rooftops', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
   '첫 완주!': 'First finish!', '최고 기록!': 'New best!', '가장 높은 메달이에요': 'The highest medal there is', '다시 도전하세요': 'Try again', '앞 임무를 마치면 열려요': 'Finish the one before',
   // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
   '묘기! -2초': 'Trick! -2 s', '황금 컵 -1초': 'Golden cup -1 s', '놓침 · 셔틀이 앞서 가요': 'Missed · the shuttle pulls ahead', '황금 컵 배지': 'Golden cup badge',
