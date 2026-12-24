@@ -2318,6 +2318,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 // that asks for more of it gets it (and what asks for none, none); the duller ones were painted without and stay as they are
 const ENVB = { v: 1 };
 THREE.MeshStandardMaterial.prototype.onBeforeRender = function (r, sc) { if (sc === scene) { const k = this.envMapIntensity; sc.environmentIntensity = ENVB.v * (k > 1 || k === 0 ? k : 1); } };
+let townK = 0;
 const LK = { sun: 1.8, hemi: 1.3, env: 1.3, expo: .93, lift: .82 };
 function updateLook(dt, rdt) {
   const ds = dayState(dist), sp = ds.sky;
@@ -2362,6 +2363,8 @@ function updateLook(dt, rdt) {
   hemi.intensity = ds.hemiI * lerp(1, 1.15, cl); hemi.color.copy(fogCol).lerp(tmpC2.set(0xffffff), .4);
   scene.environmentIntensity = ds.envI * (1 - indoorK * .35); hemi.intensity *= (1 - indoorK * .3) * lerp(1, LK.hemi, dayK * (1 - cl * .6)); scene.environmentIntensity *= lerp(1, LK.env, dayK * (1 - cl * .6)); ENVB.v = scene.environmentIntensity;
   R.toneMappingExposure = lerp(ds.expo * lerp(1, 1.12, cl), Math.min(ds.expo * lerp(1, 1.12, cl), 1), cl * (1 - nightK)) * (1 - indoorK * .4) * lerp(1, LK.expo, dayK); R.toneMappingExposure = lerp(R.toneMappingExposure, .5, indoorK);
+  // the rooms out of doors by night (from the second lap on): the town's own light, so that what is in the way is seen as early as by day
+  townK += ((!md && nightK > .3 && !AIR.k && CO.roomAt(dist + 3) ? nightK : 0) - townK) * Math.min(1, rdt * 2.2); if (townK > .01) { hemi.intensity += .95 * townK; hemi.color.lerp(tmpC2.set(0x9fb4e6), .6 * townK); scene.environmentIntensity *= 1 + .6 * townK; ENVB.v = scene.environmentIntensity; R.toneMappingExposure *= 1 + .12 * townK; }
   scene.userData.day = 1 - nightK;   // for the rooms below ground (js/rooms/deep.js)
   if (dimK > .004 || eyeK > .004) {
     const m = MOOD, day = 1 - .85 * nightK; sun.intensity *= 1 - dimK; hemi.intensity = lerp(hemi.intensity, m.abs ? m.hemi : hemi.intensity * (m.hemi ?? .3), dimK); scene.environmentIntensity *= lerp(1, m.env ?? .22, dimK); ENVB.v = scene.environmentIntensity;
@@ -2406,7 +2409,7 @@ function updateLook(dt, rdt) {
   for (const m of CITY.night.signs) m.emissiveIntensity = (.22 + lampOn * .62) * (1 - indoorK * .6);
   for (const m of CITY.night.inner) m.color.setScalar(lerp(.5, 1.12, lampOn)); // shop interiors: dim behind the glass by day, lit after dark
   HERO.mats.innerMall.color.setScalar(lerp(lerp(.8, 1.1, lampOn), 1.5, indoorK));
-  headLight.intensity = (lampOn * 60 + rainAmt * 10) * (1 - wet * .55);
+  headLight.intensity = (lampOn * (60 + 45 * townK) + rainAmt * 10) * (1 - wet * .55);
   for (const k in itemGlow) itemGlow[k].opacity = lerp(.8, .5, lampOn);
   bloom.strength = lerp(.07, .3, lampOn) + rainAmt * .06 + (boost > 0 ? .08 : 0);
   bloom.threshold = lerp(1.7, .95, lampOn);
