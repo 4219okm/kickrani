@@ -45,9 +45,9 @@ export class Slide {
 }
 // an angle that must not pass m: as it is up to two fifths of it, then ever less of what is more
 export const within = (a, m) => { const k = m * .4, o = Math.abs(a) - k; return o <= 0 ? a : Math.sign(a) * (k + (m - k) * Math.tanh(o / (m - k))); };
-// the square corners of a way. turns: [from, to, rad]; loop: a lap's length
+// the square corners of a way. turns: [from, to, rad, pace (m/s) at most, or none]; loop: a lap's length
 export class Corners {
-  constructor(turns, loop) { this.loop = loop; this.list = turns.filter(([a, b, r]) => Math.abs(r) / (b - a) / .72 >= SLIDE.k).map(([a, b, r]) => ({ a, b, r, v: SLIDE.turn * (b - a) / Math.abs(r) })); }
+  constructor(turns, loop) { this.loop = loop; this.list = turns.filter(([a, b, r]) => Math.abs(r) / (b - a) / .72 >= SLIDE.k).map(([a, b, r, v = 99]) => ({ a, b, r, v: Math.min(v, SLIDE.turn * (b - a) / Math.abs(r)) })); }
   // the pace to have at d for what lies ahead: braked down to the corner's own, free again in its last third (99: nothing near)
   pace(d) { const m = ((d % this.loop) + this.loop) % this.loop; let v = 99; for (const c of this.list) { const s = c.a - m; if (m < c.a + (c.b - c.a) * SLIDE.done && s < 120) v = Math.min(v, s <= 0 ? c.v : Math.sqrt(c.v * c.v + 2 * SLIDE.brake * s)); } return v; }
   // the side of the next corner within s metres (or the one ridden through), 0: none
