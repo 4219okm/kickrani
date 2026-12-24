@@ -268,6 +268,8 @@ export const en = {};
 
 /* ---------- what is in the way ---------- */
 export const things = {
+  // it crosses the yard on some visits (js/surprise.js 'forklift'); its middle is the thing's
+  forklift: { dim: [1.5, .62, 2], n: 1, say: '지게차와 부딪힘', why: ['지게차 충돌', '짐을 든 지게차는 바로 서지 못해요. 뒤로 돌아가세요.'], en: ['Hit a forklift', 'Hit a forklift', 'A loaded forklift cannot stop at once. Go round behind it.'], make(K) { lifter(K, .3, 1); } },
   rollcage: { dim: [.45, .55, 1.7], n: 3, say: '롤테이너에 부딪힘', why: ['롤테이너 충돌', '통로에 세워 둔 롤테이너는 옆으로 피해 가세요.'], en: ['Hit a roll cage', 'Hit a roll cage', 'Ride round the roll cages left in the passage.'], make(K, r) { cage(K, r, 1, 4); } },
   pallets: { dim: [.62, .62, .42], n: 2, say: '팔레트에 걸림', why: ['팔레트에 걸림', '빈 팔레트 더미는 낮아서 뛰어넘을 수 있어요.'], en: ['Tripped on pallets', 'Tripped on pallets', 'A low stack of empty pallets can be jumped.'], make(K, r) { for (let i = 0; i < 3; i++) { const c = mul(hex('#b9905a'), .9 + r() * .2), y = i * .14, e = (r() - .5) * .06; for (const x of [-.5, 0, .5]) K.box(x - .06 + e, x + .06 + e, y, y + .09, -.58, .58, W.WOOD, mul(c, .8), 'FBRL'); for (let j = 0; j < 6; j++) K.box(-.6 + e, .6 + e, y + .09, y + .125, -.58 + j * .2, -.44 + j * .2, W.WOOD, c, 'FBRLT'); } } }
 };

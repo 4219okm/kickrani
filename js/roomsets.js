@@ -4,6 +4,7 @@
    in PLACES, measured from what the rooms really build; a room may bring its own (its module's `places`), one that has none keeps its first set. Pure (tests/unit/roomsets.test.mjs) */
 import { lineAt } from './roomplan.js'; import { inTime, stands, pace } from './roomsight.js';
 export const PLACES = {
+  market: [[10, 50], [122, 128]], dock: [[20, 57], [127, 171]], link: [[67, 103]],
   alley: [[10, 66], [118, 130], [142, 174], [226, 231]], estate: [[10, 33], [105, 113], [147, 155], [190, 212], [224, 231]], garage: [[9, 14], [86, 88], [271, 280]], hill: [[10, 40], [50, 54], [118, 148], [201, 211]],
   roofs: [[9, 28], [83, 94], [198, 217], [252, 254]], park: [[120, 163], [198, 206], [312, 438]], under: [[9, 11], [70, 83]], site: [[16, 90], [236, 248], [342, 351]], campus: [[9, 39], [52, 58], [71, 82], [114, 118], [179, 262]],
   sky: [[9, 20], [112, 132], [167, 206], [328, 332]], sunken: [[9, 20], [76, 162], [193, 236]], grove: [[9, 23], [30, 46], [52, 67], [146, 152], [180, 185], [303, 311]], metro: [[82, 92], [157, 180], [246, 270]],

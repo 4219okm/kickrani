@@ -19,6 +19,8 @@ export const SHOWS = {
   sky: { u: 186, clear: [162, 208], say: '빛을 따라가요!', en: 'Follow the lights!', own: 'panes', x: 0 },
   sunken: { u: 140, clear: [126, 158], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
   grove: { u: 112, clear: [84, 166], say: '불이 나가요!', en: 'Lights out!', own: 'dark', x: 0, cups: 0 },
+  dock: { u: 27, clear: [14, 34], say: '지게차 조심!', en: 'Forklift!', own: 'forklift', x: 2.1, cups: -1.6 },
+  link: { u: 82, clear: [67, 98], say: '풍선이 날려요!', en: 'Balloons!', own: 'balloons', x: 0, cups: 0 },
   metro: { u: 164, clear: [150, 186], say: '열차 도착!', en: 'Train is in!', cups: -1.9, rows: [[0, .7], [1.7, 2.2], [3.3, 1.3], [5, 2.7], [6.6, .6], [8.2, 1.9]].map(([u, x], i) => [u, 'walk', x, { to: 1, who: 'office' }]) },
 };
 // is it there on this visit: by turns, and not in two rooms running. i: which room of the ride, ride: its seed, lap: 0, 1, ...
