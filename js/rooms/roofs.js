@@ -193,10 +193,10 @@ export const things = {
 };
 export function rows(r) {
   const any = H.any, q = () => r() < .5 ? 1 : -1, out = [[15, 'cups', 0, { n: 6 }], [33.5, 'cups', 0, { n: 4, gap: 2, hop: 1 }]];
-  { const s = any(r, [-1, 0, 1]); out.push([47.4, any(r, ['acUnits', 'smalltank', 'paintcans']), s ? s * 2.2 : 2.3], [47, 'cups', s ? -s * 1.4 : -1.2, { n: 4 }], [56, any(r, ['pipes', 'acUnits']), s ? -s * 1.7 : -1.8]); } out.push([66.5, 'cups', 0, { n: 5, gap: 2.3, hop: 1 }], [83.5, 'cups', 1, { n: 3 }], [100, 'cups', 1.3, { n: 6, gap: 2.6 }]);
-  out.push([121.6, 'cups', 0, { n: 5 }]); { const s = q(); out.push([131.4, any(r, ['paintcans', 'beds', 'cone']), s * 2], [147, 'cups', -1.3, { n: 6, gap: 2.6 }]); } out.push([182, 'cups', 0, { n: 7, gap: 2.4, hop: 1 }]);
+  { const s = any(r, [-1, 0, 1]); out.push([24, any(r, ['acUnits', 'smalltank', 'paintcans']), s ? s * 2.2 : 2.3], [47, 'cups', s ? -s * 1.4 : -1.2, { n: 4 }], [94, any(r, ['pipes', 'acUnits']), -1.9]); } out.push([66.5, 'cups', 0, { n: 5, gap: 2.3, hop: 1 }], [83.5, 'cups', 1, { n: 3 }], [100, 'cups', 1.3, { n: 6, gap: 2.6 }]);
+  out.push([121.6, 'cups', 0, { n: 5 }]); { const s = q(); out.push([142.5, any(r, ['paintcans', 'beds', 'cone']), 1.9], [147, 'cups', -1.3, { n: 6, gap: 2.6 }]); } out.push([182, 'cups', 0, { n: 7, gap: 2.4, hop: 1 }]);
   { const s = q(); out.push([205.5, any(r, ['beds', 'paintcans', 'smalltank']), s * 2.1], [206, 'cups', -s * 1.4, { n: 4 }], [214.5, 'cups', 0, { n: 4 }]); } out.push([236, 'cups', 0, { n: 6, gap: 2.2, hop: 1 }]);
-  { const s = q(); out.push([258.8, 'cups', s * 1.4, { n: 4 }]); } out.push([274, 'cups', 0, { n: 5, gap: 2.4, hop: 1 }], [288.5, 'cups', 0, { n: 3 }]);
+  { const s = q(); out.push([250.5, any(r, ['beds', 'paintcans', 'cone']), -s * 2], [251, 'cups', s * 1.4, { n: 4 }]); } out.push([274, 'cups', 0, { n: 5, gap: 2.4, hop: 1 }], [288.5, 'cups', 0, { n: 3 }]);
   return out;
 }
 export const en = { '옥상 카페': 'Roof Cafe', '화랑공원': 'Hwarang Park', '노을이 가장 먼저 닿는 곳': 'Where the sunset arrives first', '어서 오세요': 'Welcome', '추락 주의': 'Mind the edge', '뛰어!': 'Jump!', '옥상 텃밭': 'Roof garden', '노을 보러 가는 길': 'This way to the sunset', '옥상 난간': 'Roof railing', '텃밭 배관': 'Garden pipe', '마지막 난간': 'The last railing' };

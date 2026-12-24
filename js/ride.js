@@ -20,15 +20,35 @@ export const flightTime = r => (r.up + Math.sqrt(r.up * r.up + 2 * r.G * r.h)) /
 export const giveWay = (x, rx) => Math.abs(x - rx) < 1.8 ? (Math.sign(x - rx) || 1) * .55 : 0;
 // a cup's height t seconds after the lip, for a run of them along the flight
 export const arcY = (r, t) => r.h + r.up * t - r.G / 2 * t * t;
+// how steep the way is under the wheels: the gentler of what lies behind and what lies ahead of them, so that a ledge, which breaks off within a
+// metre, tips nobody over. y: its height by the metre
+export const bedSlope = (y, d) => { const a = (y(d - .9) - y(d - 2.2)) / 1.3, b = (y(d + 2.2) - y(d + .9)) / 1.3; return Math.abs(a) < Math.abs(b) ? a : b; };
+// how much room there is over the way at d. top: the ceiling over the floor by the metre (undefined: none), y: the floor's height. One that begins
+// further on, or steps down there, is felt from 8 m before it: the rider comes down to it, not through its edge
+export function headroom(top, y, d) { let m = 99; const y0 = y(d); for (let s = 0; s <= 8; s++) { const t = top(d + s); if (t !== undefined) m = Math.min(m, t + y(d + s) - y0 + s * .35); } return m; }
+// under a ceiling: y the height just reached, was the one a step ago, lim the highest there is room for. It ends a jump; where it is the ceiling that
+// has come down (measured from a floor that falls away at an edge) it eases the rider under it, at 7 m/s at most
+export const underTop = (y, was, lim, dt = 1 / 60) => y <= lim ? y : Math.max(lim, Math.min(y, was) - 7 * dt);
+// the height of the way ahead as the eye has it: a slope as it is, a ledge taken over about a third of a second
+export class EyeLead {
+  constructor() { this.y = null; this.o = this.v = 0; }
+  step(y, dz, dt) {   // y: that height now, dz: metres ridden since the last
+    if (this.y === null || Math.abs(dz) > 12) { this.o = this.v = 0; this.y = y; return y; }
+    const up = y - this.y, slope = clamp(up, -Math.abs(dz) * .5, Math.abs(dz) * .5); this.o -= up - slope; this.y = y;
+    const w = 9, n = Math.max(1, Math.ceil(dt / .01)), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-w * w * this.o - 2 * w * this.v) * h; this.o += this.v * h; } return y + this.o;
+  }
+}
+// the lean (rad, to the left positive) there is room for beside a wall. left, right: metres from the rider to where the way ends on each side
+export const leanRoom = (lean, left, right) => { const m = q => Math.asin(clamp((q + .36) / 1.55, 0, .9)); return clamp(lean, -m(right), m(left)); };
 export const airPitch = vy => clamp(vy * .0145, -.14, .2);   // nose up as it leaves, 8 degrees down as it lands
 
 /* ---------- the kerb ----------
    The nearer the edge the less speed towards it: what is left of the way is what is left to brake in. v: speed towards the edge */
-export const KERB = { a: 38, touch: .12, drag: .128, hard: 5, back: 1.4 };
+export const KERB = { a: 38, touch: .12, drag: .128, hard: 5, back: 1.4, bump: .92, wide: .55 };   // bump, wide: what is left of the speed at the first touch of a corner's outer wall, and the drag along it
 export const kerbHold = (v, room) => Math.min(v, Math.sqrt(2 * KERB.a * Math.max(0, room)));
 // left alone against it, the wheel is let off again
 export const kerbBack = room => KERB.back * clamp(1 - room / .3, 0, 1);
-export const kerbDrag = (speed, dt) => speed * Math.exp(-KERB.drag * dt);
+export const kerbDrag = (speed, dt, wide) => speed * Math.exp(-(wide ? KERB.wide : KERB.drag) * dt);
 
 /* ---------- a trick asked for in the air ---------- need: seconds it takes, left: seconds the running one still wants, air: seconds until the ground */
 export const TRICK_ROOM = .84;   // .8 of it is what lands clean (js/moves.js), and a step or two
@@ -48,6 +68,15 @@ export function shove(ox, x, w, len) {   // ox, w, len: the car's middle, width 
   return { t: 0, side, by: clamp(need, SHOVE.by, 3.4), turn: side * turn };
 }
 export const shoveAt = s => { const u = clamp(s.t / SHOVE.t, 0, 1), e = 1 - (1 - u) ** 3; return { x: s.side * s.by * e, yaw: s.turn * (1 - (1 - u) ** 2) }; };
+
+/* ---------- down again after a big leap ---------- the wheels straight along the way push on, set down while still going across they slip: a wobble and a
+   tenth of the speed. vy, vx: how fast down and across, air: seconds in the air, far: off a ramp or over a gap (else only a drop higher than two jumps
+   counts, so hopping about on the flat wins nothing). kick: m/s on top, keep: the share of the speed kept, wob: how much it shakes */
+export const LAND = { drop: 10.9, straight: 1.8, across: 3.2, keep: .9 };
+export function touchdown(vy, vx, air, far) {
+  const o = Math.abs(vx); if (!(far && air > .6) && -vy < LAND.drop) return null;
+  return o > LAND.across ? { k: 'crooked', kick: 0, keep: LAND.keep, wob: .7 } : o < LAND.straight ? { k: 'straight', kick: clamp(2.6 + air * 1.6, 3, 6), keep: 1, wob: 0 } : null;
+}
 
 /* ---------- a fall ----------
    stop: the blink of standstill as it hits (real time); brake: the slide to a halt; roll: the tumble; up: back on the scooter; guard: how long

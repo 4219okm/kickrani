@@ -289,16 +289,17 @@ export const things = {
   dam: { dim: [1.15, .12, .5], n: 1, say: '물막이판에 걸림', why: ['물막이판에 걸림', '비 올 때 쓰는 물막이판은 무릎 높이라 살짝 뛰면 넘어갑니다.'], en: ['Caught on the flood board', 'Caught on the flood board', 'The flood board is knee-high: a small jump clears it.'], make(K) { for (let i = 0; i < 2; i++) K.box(-1.15, 1.15, i * .25, i * .25 + .235, -.035, .035, 0, hex('#aab2b6'), 'FBTRL'); for (const x of [-1.15, 0, 1.15]) { K.box(x - .05, x + .05, 0, .52, -.06, .06, 0, hex('#5d666a'), 'FBRLT'); K.rod([x, .4, -.06], [x, 0, -.45], .02, 0, HC.zinc, 4); } for (let i = 0; i < 6; i++) K.quad([-1.1 + i * .38, .3, .037], [-.9 + i * .38, .3, .037], [-.8 + i * .38, .44, .037], [-1.0 + i * .38, .44, .037], 0, i % 2 ? HC.black : hex('#e0b52a')); } },
   arm: { dim: [1.55, .08, 1.05], n: 1, say: '차단기에 부딪힘', why: ['차단기 충돌', '초록불이 켜진 쪽 차단기가 올라갑니다.'], en: ['Hit the barrier', 'Hit the barrier', 'The arm with the green light goes up.'], make() { } }
 };
+export const en = { '차가 후진해요!': 'Car backing out!', '차단기!': 'Barrier!' };
 export function rows(r) {
   const out = [], X = [-2.1, 0, 2.1], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]); let s = sd();
-  out.push([60.5, 'trolley', s * (1.1 + r() * .6)], [60, 'cups', -s * 1.9, { n: 5 }]);   // once the eyes have come round: one thing to go round, cups on the clean side
-  out.push([REV.u, 'own', REV.from, { make: back }], [75, 'cups', -2.3, { n: 5 }]);
-  s = sd(); out.push([122.5, 'walk', s * 1.6, { to: sd() }], [122, 'cups', -s * 1.6, { n: 4 }], [134, 'cups', 0, { n: 4, hop: 1 }]);
-  { const c = any([0, 2]); out.push([141.5, any(['wetsign', 'trolley']), X[2 - c]], [141, 'cups', X[c], { n: 4 }]); }
+  out.push([60, 'cups', -s * 1.9, { n: 5 }], [92, 'trolley', s * (1.1 + r() * .6)], [92, 'cups', -s * 1.7, { n: 4 }]);   // nothing on the way down, where nobody sees it: the first thing to go round stands in the corner
+  out.push([REV.u, 'own', REV.from, { make: back, told: '차가 후진해요!' }], [75, 'cups', -2.3, { n: 5 }]);
+  s = sd(); out.push([122, 'cups', -s * 1.6, { n: 4 }], [134, 'cups', 0, { n: 4, hop: 1 }]);
+  { const c = any([0, 2]); out.push([147.5, any(['wetsign', 'trolley']), X[2 - c]], [147, 'cups', X[c], { n: 4 }]); }
   out.push([160, 'cups', -2, { n: 5, gap: 3 }], [181, 'cups', 2, { n: 5, gap: 3 }]);
-  s = sd(); out.push([217, 'dam', s * 1.35], [217, 'wetsign', -s * (2.4 + r() * .4)], r() < .5 ? [217, 'cups', s * 1.35, { n: 4, hop: 1 }] : [217, 'cups', -s * .9, { n: 4 }]);
-  s = sd(); out.push([232.4, 'own', s * 1.95, { make: c => arm(c, s, 1) }], [232.4, 'own', -s * 1.95, { make: c => arm(c, -s, 0) }], [232, 'cups', s * 1.6, { n: 4 }]);
-  s = sd(); out.push([253, 'walk', s * 1.8, { to: -1 }], [253, 'cups', -s * 1.5, { n: 5 }], [272, 'cups', any(X), { n: 6 }]); return out;
+  s = sd(); out.push([217, 'cups', -s * .9, { n: 4 }]);
+  s = sd(); out.push([232.4, 'own', s * 1.95, { make: c => arm(c, s, 1), told: 1 }], [232.4, 'own', -s * 1.95, { make: c => arm(c, -s, 0), told: '차단기!' }], [232, 'cups', s * 1.6, { n: 4 }]);
+  s = sd(); out.push([253, 'cups', -s * 1.5, { n: 5 }], [272, 'dam', s * 1.35], [272.5, 'wetsign', -s * (2.4 + r() * .4)], r() < .5 ? [272, 'cups', s * 1.35, { n: 4, hop: 1 }] : [272, 'cups', -s * .9, { n: 4 }]); return out;
 }
 // a car that backs out of its bay as the rider comes: white lights first, then it creeps out across the right half of the aisle
 let CAR = null;

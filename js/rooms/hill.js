@@ -181,10 +181,10 @@ export const things = {
 export function rows(r) {
   const any = H.any, q = () => r() < .5 ? 1 : -1, out = [[11.5, 'cups', 0, { n: 4 }]];
   { const s = q(); out.push([22, any(r, ['planters', 'jarsWay', 'cone']), s * 1.9], [24, 'cups', -s * 1.4, { n: 5 }]); out.push([33, any(r, ['paper', 'gasbottles', 'jarsWay']), -s * 1.9]); if (r() < .6) out.push([31, 'walk', s * 2.4, { stand: 1 }]); }
-  out.push([44.6, 'cups', 0, { n: 5, gap: 2.2, hop: 1 }]); { const s = q(); out.push([54.5, any(r, ['peppers', 'planters']), s * 1.6], [54.5, 'cups', -s * 1.7, { n: 4 }]); }
-  out.push([73, 'cups', 1.3, { n: 6, gap: 2.6 }]); { const s = q(); out.push([101, any(r, ['jarsWay', 'gasbottles', 'cone']), s * 1.9], [103, 'cups', -s * 1.3, { n: 4 }]); } out.push([111, 'cups', 0, { n: 4, gap: 2, hop: 1 }]);
-  out.push([129, 'cups', 0, { n: 7, gap: 2.4, hop: 1 }], [157, 'cups', -1.3, { n: 6, gap: 2.6 }]);
-  { const s = q(); out.push([186.5, 'car', s * 2.05, { model: 'truck', yaw: 0 }], [187, 'cups', -s * 1.5, { n: 5 }], [197, any(r, ['peppers', 'planters', 'paper']), any(r, [-1.8, 0, 1.8])]); } out.push([211, 'cups', 0, { n: 5 }]);
+  out.push([44.6, 'cups', 0, { n: 5, gap: 2.2, hop: 1 }]); out.push([72, any(r, ['gasbottles', 'planters']), -1.9]);
+  out.push([73, 'cups', 1.3, { n: 6, gap: 2.6 }]); { const s = q(); out.push([103, 'cups', -s * 1.3, { n: 4 }]); } out.push([111, 'cups', 0, { n: 4, gap: 2, hop: 1 }]);
+  out.push([129, 'cups', 0, { n: 7, gap: 2.4, hop: 1 }], [157, 'cups', -1.3, { n: 6, gap: 2.6 }]); { const s = q(); out.push([139, any(r, ['jarsWay', 'gasbottles', 'cone']), s * 1.9], [140, 'cups', -s * 1.3, { n: 4 }]); }
+  { const s = q(); out.push([187, 'cups', -s * 1.5, { n: 5 }], [205.5, 'car', s * 2.05, { model: 'truck', yaw: 0 }]); } out.push([208, 'cups', 0, { n: 5 }]);
   return out;
 }
 export const en = { '언덕 슈퍼': 'Hill Mart', '쌀 · 과일 · 음료': 'Rice · Fruit · Drinks', '세탁소': 'Laundry', '미용실': 'Hairdresser', '아이스크림': 'Ice cream', '일방통행 ↑': 'One way ↑', '주차금지': 'No parking', '전망 길 →': 'View walk →', '공사 중 · 돌아가세요': 'Works: go round', '옥상 ↑': 'Roofs ↑', '전망 길 난간': 'Terrace railing', '담장 위': 'Top of the wall' };
