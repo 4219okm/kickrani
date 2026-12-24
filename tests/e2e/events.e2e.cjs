@@ -27,7 +27,7 @@ test('rideEvent: 출발 offers the run over the roofs as an event, the bot finis
   assert.ok(await until(p, "!document.getElementById('evStrip').hidden", 120), 'no result strip');
   const r = await p.evaluate(() => ({ mode: __K.st.mode, run: __K.run, batt: __K.batt, d: __K.st.dist, retry: __K.RIDE.canRetry }));
   assert.equal(r.mode, 'play'); assert.equal(r.run, null); assert.equal(r.retry, true);
-  assert.match(await p.textContent('#evText'), /옥상 컵 줍기 · \d+\.\d초 · /);
+  assert.match(await p.textContent('#evText'), /^옥상 컵 줍기 · 컵 \d\/5 · /);
   assert.equal(await vis(p, 'result'), false, 'no result screen: the ride goes on');
   const after = await p.evaluate(() => { __K.sim(6); return { mode: __K.st.mode, d: __K.st.dist, batt: __K.batt }; });
   assert.equal(after.mode, 'play'); assert.ok(after.d > r.d + 100); assert.ok(after.batt < r.batt, 'the battery drains again after it');
