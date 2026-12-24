@@ -11,6 +11,7 @@ import * as HERO from './hero.js';
 import * as ACT from './actors.js';
 import * as PZ from './plaza.js';
 import * as TX from './tex.js';
+import * as UM from './umbrellas.js';
 
 const { d0: D0, d1: D1 } = CO.CAFE, Y = CO.CAFE_Y, FACE = 11.8, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const NEAR = D0 - 7.4, FAR = D1 + 7, HALF = 6.5;   // the middles of the two streets that cross at its ends, and half their width
@@ -609,13 +610,14 @@ function chunk(i) {
   { const kerb = (d0, d1) => { for (const [x0, x1, y] of [[-FACE - .6, 4.45, .028], [4.45, FACE + .6, .2]]) T.K.quad([x0, y, dc - d0], [x1, y, dc - d0], [x1, y, dc - d1], [x0, y, dc - d1], G.GRAIN, COL.kerb); }; if (i === 0) kerb(NEAR + HALF, D0); if (i === CH.length - 2) kerb(D1, FAR - HALF); }
   paving(T, Math.max(a, D0), Math.min(b, D1));
   for (const o of green()) if ((o.d0 + o.d1) / 2 >= a && (o.d0 + o.d1) / 2 < b) { plantIsland(T, o); if (o.gap) gapAt(T, o); }
-  reeds(T, a, b); strings({ S: H, dc }, a, b, D0 + 12, S1 - 6, 11);
+  reeds(T, a, b); strings({ S: H, dc }, a, b, D0 + 12, UM.GATE[0] - 7, 11);
   /* houses */
   const TH = { K: H, D, GL, L: T.L }; LIST.forEach((q, k) => { if (q.d < a || q.d >= b) return; const f = q.s > 0 ? { x: FACE, y: Y, z: dc - q.d, ux: 0, uz: 1, wx: -1, wz: 0 } : { x: -FACE, y: Y, z: dc - q.d, ux: 0, uz: -1, wx: 1, wz: 0 }; q.h.hero ? heroHouse(TH, f, q.h.hero, q.h.sign, [[HC.white, 0], [hex('#33503f'), 0], [hex('#8a3b34'), 0], [hex('#31425a'), 0]][k % 4]) : house(TH, f, q.h, k); });
   for (const q of LIST) {   // where two houses meet, a long planter keeps their terraces apart
     const d = q.d + q.h.W / 2; if (d < Math.max(a, D0 + 12) || d >= b || d > D1 - 12) continue; const r = TX.rng(Math.round(d * 10)), z = dc - d, x0 = q.s * 9.1, x1 = q.s * 10.7; H.box(Math.min(x0, x1), Math.max(x0, x1), Y, Y + .5, z - .23, z + .23, r() < .5 ? W.CONC : W.WOOD, r() < .5 ? HC.conc : HC.woodDark, 'FBRLT');
     for (const u of [.2, .5, .8]) T.L.dome(lerp(x0, x1, u), Y + .6, z, .36, .3 + r() * .28, .3, MOB ? 14 : 26, r() < .22 ? 2 : 1, .36, r, { seg: 5, ring: 2, base: -.3 });
   }
+  { const trees = []; for (let d = Math.ceil((a - 15) / 23) * 23 + 11; d < b + 8; d += 23) trees.push([CO.cafeRight(d) > .5 ? -8.05 : 8.25, d]); UM.across(T, H, D, a, b, { KIT, Y, FACE, mob: MOB, trees }); }   // its second picture (js/umbrellas.js)
   ends(T, H, i);
   const near = new THREE.Group(), far = new THREE.Group(), add = (m, to = g, o) => { if (m) { m.geometry.computeBoundingSphere(); if (o) Object.assign(m, o); to.add(m); } return m; };
   add(T.K.mesh(M.ground, true)); add(H.mesh(M.wall, true)); add(T.L.mesh(M.leaf, true), near); add(T.L.thin().mesh(M.leaf, false), far); add(D.mesh(M.wall, false), near); add(GL.mesh(M.glass, false, false), near, { renderOrder: 2 });
@@ -685,7 +687,9 @@ function extras(c, i) {
     stand.push([s * (own ? 10.3 : 10.6), q.d + (s > 0 ? 1.5 : -1.5), .4, .4]); prop('pmBoard', s * (own ? 10.3 : 10.6), q.d + (s > 0 ? 1.5 : -1.5), s > 0 ? -.35 - (r() < .5 ? 0 : 1.2) : .35 + (r() < .5 ? 0 : 1.2), 60, .8);
   }
   // crowns that reach over the walk: slim street trees on the far side of the stream from the way
-  for (let d = Math.ceil((c.a - 11) / 23) * 23 + 11; d < c.b; d += 23) { if (d < D0 + 6 || d > D1 - 6) continue; const R = CO.cafeRight(d); if (R > .02 && R < .98) continue; const t = CITY.tree(0, .96 + r() * .12, d % 2 ? 0 : 1, false, false); t.userData.tree.ry = r() * 6; put(t, R > .5 ? -8.05 : 8.25, Y - .05, d); stand.push([R > .5 ? -8.05 : 8.25, d, .3, .3]); }
+  for (let d = Math.ceil((c.a - 11) / 23) * 23 + 11; d < c.b; d += 23) { if (d < D0 + 6 || d > D1 - 6 || d > UM.GATE[0] - 3 && d < UM.GATE[1] + 3) continue; const R = CO.cafeRight(d); if (R > .02 && R < .98) continue; const t = CITY.tree(0, .96 + r() * .12, d % 2 ? 0 : 1, false, false); t.userData.tree.ry = r() * 6; put(t, R > .5 ? -8.05 : 8.25, Y - .05, d); stand.push([R > .5 ? -8.05 : 8.25, d, .3, .3]); }
+  // the piers of the house across the street
+  for (const [x, d, hx, hz] of UM.solids()) if (d >= c.a && d < c.b) { const o = new THREE.Object3D(); o.userData.cols = [{ hx, hz, h: 99, why: 'wall' }]; put(o, x, Y, d); stand.push([x, d, hx, hz]); }
   // trees behind the hedges of the streets across
   if (i === 0 || i === CH.length - 2) for (const s of [-1, 1]) for (let x = i ? 30 : 46; x < 126; x += 9.5) { const t = CITY.tree(0, 1.05 + r() * .2, undefined, true, false); put(t, s * (x + r() * 3), 0, (i ? FAR : NEAR) - HALF - 4.2 - r() * 2); }
   if (i === 0 || i === CH.length - 2) { const d = i ? D1 - 13 : D0 + 13; const m = CITY.labelMesh('백현동 카페거리', 5.2, .74, '#23282a', '#f2ead8', null, true); const a = new THREE.Group(); a.add(m); a.userData.prom = 1; put(a, px(d), Y + 4.44 + .37, d - .1); }

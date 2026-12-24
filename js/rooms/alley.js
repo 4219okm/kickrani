@@ -71,7 +71,7 @@ function crates(P, x, z, n, r = P.r) { for (let i = 0; i < n; i++) { const c = a
 const bottles = (P, x, z, n = 2) => { for (let i = 0; i < n; i++) { const X = x + i * .36; P.D.rod([X, 0, z], [X, 1.06, z], .15, W.PLAIN, hex('#83888a'), 9); P.D.rod([X, 1.06, z], [X, 1.24, z], .15, W.PLAIN, hex('#83888a'), 9, .05); P.D.rod([X, 1.24, z], [X, 1.36, z], .08, W.PLAIN, hex('#5c4c3a'), 7); } P.D.rod([x, 1.3, z], [x + .5, 1.6, z - .14], .012, W.PLAIN, C.orange, 4); };
 const kegs = (P, x, z, n) => { for (let i = 0; i < n; i++) { const X = x + (i % 2) * .44, y = Math.floor(i / 2) * .6; P.D.rod([X, y, z], [X, y + .58, z], .2, W.PLAIN, i % 3 ? hex('#b2b6b6') : hex('#8f9494'), 11); P.D.rod([X, y + .18, z], [X, y + .22, z], .212, W.PLAIN, hex('#7d8282'), 11); P.D.rod([X, y + .38, z], [X, y + .42, z], .212, W.PLAIN, hex('#7d8282'), 11); } };
 // a red paper lantern on its cable
-function lantern(P, x, y, z, c = C.red, k = 1) { const { D } = P, R = [[0, .1], [.07, .19], [.2, .24], [.33, .19], [.4, .1]]; for (let i = 0; i < 4; i++) D.rod([x, y - R[i + 1][0] * k, z], [x, y - R[i][0] * k, z], R[i + 1][1] * k, LAMP, mul(c, [1, 1.25, 1.25, 1][i]), 9, R[i][1] * k); D.rod([x, y, z], [x, y + .05, z], .09 * k, W.PLAIN, HC.black, 7); D.rod([x, y - .46 * k, z], [x, y - .4 * k, z], .09 * k, W.PLAIN, HC.black, 7); }
+function lantern(P, x, y, z, c = C.red, k = 1) { const { D } = P, R = [[0, .1], [.07, .19], [.2, .24], [.33, .19], [.4, .1]]; for (let i = 0; i < 4; i++) D.rod([x, y - R[i + 1][0] * k, z], [x, y - R[i][0] * k, z], R[i + 1][1] * k, LAMP, mul(c, [.54, .66, .66, .54][i]), 9, R[i][1] * k); D.rod([x, y, z], [x, y + .05, z], .09 * k, W.PLAIN, HC.black, 7); D.rod([x, y - .46 * k, z], [x, y - .4 * k, z], .09 * k, W.PLAIN, HC.black, 7); }
 const lanterns = (P, a, b, n, sag, k = 1) => { P.cable(a, b, sag, .013, HC.black, 9); for (let i = 1; i <= n; i++) { const t = i / (n + 1); lantern(P, lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t) - .06, P.z(lerp(a[2], b[2], t)), i % 3 ? C.red : hex('#e8a22c'), k); } };
 
 /* ---------- one house ---------- */
@@ -157,7 +157,7 @@ function covered(P) {
   for (let v = COVER[0] + 1; v < COVER[1]; v += 3.4) { lanterns(P, [-FACE + .1, 3.75, v], [FACE - .1, 3.75, v + .8], 5, .22, .92); for (const x of [-1.7, 0, 1.7]) streak(P, x + (r() - .5) * .5, v + .4, .34, 1.7, [.34, .1, .035]); }
   for (const [v, l] of [[95, [['pot', .6], ['gas', -1.6]]], [106.6, [['pot', -1]]], [115, [['kegs', 0, 6]]], [125, [['pot', .8], ['stools', -1, 8]]]]) before(P, lf(P, v), l); for (const [v, l] of [[100, [['pot', -.4], ['board', 1.3, 'm1']]], [112, [['crates', 0, 6]]], [119.4, [['pot', 0]]], [129, [['gas', -.4, 3], ['stools', 1, 10]]]]) before(P, rf(P, v), l); across(P, 'gogi', 97, 3.4, 3.3, .7);
 }
-const NEON = [hex('#ff4fb8'), hex('#3fd8ff'), hex('#b46bff'), hex('#ffd23f')];
+const NEON = ['#ff2fa8', '#22c8ff', '#9a48ff', '#ffbe1c'].map(c => hex(c, .62));
 // 4: the singing rooms are built right across: one rides through their hall of neon frames. Then the corner to the left with the charcoal grills
 function songs(P) {
   const { H, D, r } = P, [a, b] = SONG, y = 3.65; ground(P, 134, 170); const dark = hex('#221a33'), z0 = P.z(a), z1 = P.z(b);
