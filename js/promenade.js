@@ -270,7 +270,7 @@ class Leaves {
 
 /* ================= the ground ================= */
 const COL = {
-  path: hex('#bdb0a5'), cream: hex('#c4bba9'), char: hex('#7b756e'), weave: hex('#a89788'), sett: hex('#99948c'), walk: hex('#b7a598'), kerb: hex('#ad8678'), kerbDark: hex('#6b584c'), bed: hex('#86745a'), rock: hex('#8a8070'), grass: hex('#7f8f5c'), deck: hex('#a08a70'), beam: hex('#6f5f4e'), stone: hex('#a39d92')
+  path: hex('#9a8d82'), cream: hex('#c4bba9'), char: hex('#7b756e'), weave: hex('#a89788'), sett: hex('#99948c'), walk: hex('#a29184'), kerb: hex('#ad8678'), kerbDark: hex('#6b584c'), bed: hex('#86745a'), rock: hex('#8a8070'), grass: hex('#7f8f5c'), deck: hex('#a08a70'), beam: hex('#6f5f4e'), stone: hex('#a39d92')
 };
 const wallX = FACE + .6;
 // the lines the paving changes at, across the street (each a function of d); what lies between two of them is told by its middle

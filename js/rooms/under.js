@@ -55,14 +55,14 @@ KIDS.forEach((fn, i) => art.push(['kid' + i, 4 + i * 68, 732, 64, 64, (g, w, h) 
 
 /* ---------- its light ---------- */
 const NIGHT = [.05, .06, .1], DUSK = [2.1, 1.25, .72], DAWN = [3.4, 2.5, 1.5];
-const S = new Space({ id: 'under', art: { size: 2048, list: art }, ground: base, head: 1.7, reach: 9, rows: [[0, .13, 6, .1, 78], [-1.2, .04, 3.6, .62], [1.2, .04, 3.6, .62]], rowH: 3.2, rowK: 5, rowCut: JOINT, rowCol: [1, .58, .2], shiny: () => true,
+const S = new Space({ id: 'under', art: { size: 2048, list: art }, ground: base, head: 1.7, reach: 9, rows: [[0, .13, 6, .1, 78], [-1.2, .04, 3.6, .94], [1.2, .04, 3.6, .94]], rowH: 3.2, rowK: 5, rowCut: JOINT, rowCol: [1, .58, .2], shiny: () => true,
   dayAt: (u, k) => u > 150 ? DAWN : NIGHT.map((v, i) => lerp(v, DUSK[i], Math.max(.55, k))),   // at the far end it is morning by the time one is there
   amb(x, yr, u, nx, ny, nz, o) { const a = Math.abs(ny) < .7 ? 1 - .5 * Math.exp(-yr * 2.4) : 1, c = u > 111 && u < 126 ? [.035, .055, .085] : u > 125 && u < 168 ? [.11, .13, .13] : [.13, .088, .046], k = a * (u < IN ? 1.2 : ny < -.5 ? 1.35 : 1); for (let i = 0; i < 3; i++) o[i] = c[i] * k; },
   day(x, yr, u, nx, ny, nz) { if (u < IN + .3) return nz > .5 ? .22 : .3; const f = ny > .5 ? .34 : ny < -.5 ? .05 : .2; return u < 110 ? f * Math.exp(-(u - IN) / 5) : u > OUT ? .5 : (ny > .5 ? .7 : ny < -.5 ? .14 : .4) * Math.exp(-(OUT - u) / 9); } });
 const SOD = [], LED = []; {
   const c = k => [3.3 * k, 1.95 * k, .72 * k]; for (let u = IN + 4, i = 0; u < 62; u += 6, i++) { const x = i % 2 ? 1.7 : -1.7, k = i === 4 ? .35 : 1; SOD.push([x, u, k]); S.lamp([x, base(u) + top(u, x) - .24, u], null, c(k), 10, .07); }
-  for (let u = 72; u < 110; u += 6) { SOD.push([0, u, 1]); S.lamp([0, base(u) + 3.86, u], null, [4.4, 2.4, .8], 10.5, .12); }
-  for (let u = 128.6; u < 166; u += 3.6) for (const x of [-1.2, 1.2]) { LED.push([x, u]); S.lamp([x, base(u) + 2.98, u - 1.1], [x, base(u) + 2.98, u + 1.1], [.8, .92, .88], 8.5, .05); }
+  for (let u = 72; u < 110; u += 6) { SOD.push([0, u, 1]); S.lamp([0, base(u) + 3.3, u], null, [2.8, 1.53, .51], 10.5, .12); S.lamp([0, base(u) + 3.2, u + 3], null, [2.3, 1.26, .42], 10.5, .12); }   // the light sits lower than the lamp, with nearly as much of it halfway to the next: close under the steel it threw a glaring hoop at every lamp, seven a second
+  for (let u = 128.6; u < 166; u += 3.6) for (const x of [-1.2, 1.2]) { LED.push([x, u]); S.lamp([x, base(u) + 2.98, u - 1.7], [x, base(u) + 2.98, u + 1.7], [.54, .62, .59], 8.5, .05); }   // two all but unbroken lines: with gaps of a metre and a half the whole vault blinked twelve times a second
   for (let u = 173, i = 0; u < OUT - 6; u += 6, i++) { const x = i % 2 ? -1.7 : 1.7; SOD.push([x, u, .9]); S.lamp([x, base(u) + top(u, x) - .24, u], null, c(.75), 10, .07); }
   for (const x of [-1.6, 0, 1.6]) S.lamp([x, base(JOINT) + 3.6, JOINT], null, [1.15, 1.6, 2.05], 9, .05);   // the cold light of the road overhead, down the joint
   for (const x of [-4.4, 4.4]) S.lamp([x, 5.6, IN - 2.6], null, [3.6, 3.1, 2.4], 9);   // what lights the rabbit's face
@@ -121,7 +121,7 @@ export const pieces = [
     skin(d, 126, 131, 1, W.CONC, (p, h) => mul(C.conc, p === 'arch' ? .8 : .9)); skin(d, 131, 164, 1.1, p => p === 'arch' ? GLOSS + W.STUCCO : GLOSS + W.BRICK, (p, h, i, s) => p === 'arch' ? hex('#cfd6d2') : h < .55 ? C.tileG : h < 1.0 ? mul(C.tileG, 1.25) : h < 1.35 ? bands[(i >> 1) % 5] : C.tile); skin(d, 164, 171, 1, W.CONC, (p, h) => mul(C.conc, p === 'arch' ? .8 : .95));
     for (const u of [131, 164]) ring(d, u, hex('#e6eae6'));
     for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const u = 133 + i * 2.05; if (s > 0 && u > 140 && u < 163 && i % 2) { onSkin(d, 1, u - .5, u + 1.4, 1.2, 1.86, 'bend', { step: 1, read: 1, off: .05 }); continue; } onSkin(d, s, u, u + .62, 1.16, 1.78, 'kid' + (i * 3 + (s > 0 ? 4 : 0)) % 8, { off: .03, read: 1, rows: 1 }); }
-    for (const [x, u] of LED) { const y = base(u) + 2.98, z = K.dc - u; K.box(x - .05, x + .05, y - .03, y + .03, z - 1.1, z + 1.1, TUBE, [.8, .95, .92], 'DRLF'); } for (const x of [-1.2, 1.2]) for (let u = 131; u < 163; u += 1.3) N.box(x - .07, x + .07, base(u) + 3.01, base(u) + 3.06, N.dc - u - 1.3, N.dc - u, 0, hex('#c9ccca'), 'DRL');
+    for (const [x, u] of LED) { const y = base(u) + 2.98, z = K.dc - u; K.box(x - .05, x + .05, y - .03, y + .03, z - 1.7, z + 1.7, TUBE, [.8, .95, .92], 'DRLF'); } for (const x of [-1.2, 1.2]) for (let u = 131; u < 163; u += 1.3) N.box(x - .07, x + .07, base(u) + 3.01, base(u) + 3.06, N.dc - u - 1.3, N.dc - u, 0, hex('#c9ccca'), 'DRL');
     mirror(d, 2.9, 2.45, 152, -1); onSkin(d, 1, 131.6, 134.2, 2.05, 2.6, 'kids', { read: 1, off: .04, step: 1.3 }); mark(d, 0, 131.5, 1.4, 2.8, 'share'); })],
   // up: pictures again, a rail along the wall, the morning at the end
   [171, 220, P => S.dig(P, d => {

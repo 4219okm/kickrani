@@ -233,7 +233,7 @@ function wash(P) {   // the trough that washes the wheels; the gate, the road
   P.floor(351, LEN + .05, -60, 60, .008, G.ASPH, hex('#7a746a'), 5); for (const s of [-1, 1]) P.floor(351, 353.4, s > 0 ? 5.2 : -60, s > 0 ? 60 : -5.2, .14, G.WEAVE, hex('#a59a8b')); tracks(P, 351, 359.8, () => -1.2, .62, () => .012); tracks(P, 351, 359.8, () => 1.2, .62, () => .012); for (let x = -5; x < 5; x += 2.5) D.rod([x, 0, P.z(352)], [x, .001, P.z(352)], .01, W.PLAIN, C.steel, 3);
 }
 export const pieces = [[0, 62, gateIn], [62, 106, pipeRow], [106, 150, turnIn], [150, 197, ramp], [197, 257, frame], [257, 284, sandpit], [284, 330, nets], [330, LEN, wash]];
-export const roof = u => u > PIPE[0] && u < PIPE[1] ? 4.6 : u > FRAME[0] && u < FRAME[1] ? 3.0 : u > TUN[0] && u < TUN[1] ? 4.3 : undefined;
+export const roof = u => u > PIPE[0] && u < PIPE[1] ? 4.6 : u > FRAME[0] && u < FRAME[1] - 2 ? 3.0 : u > TUN[0] && u < TUN[1] ? 4.3 : undefined;   // over the slab, whose edge falls away from FRAME[1] - 2 on
 export const mood = u => u > 60 && u < 107 ? { k: .82 * sm((u - 60) / 4) * sm((107 - u) / 5) * (Math.abs(u - 83.5) < 2.4 ? .5 : 1), expo: 1.5, hemi: .5, env: .4, tint: 0xf0d8b8, fog: 0x6a5238, near: 14, far: 120, lamp: { gap: 9.6, y: 3.6, x: 2.4, k: 11, col: 0xffc98a, far: 13 } } : u > 198 && u < 257 ? { k: .22, expo: 1.1, hemi: .9, env: .85, tint: 0xf4dfc0, fog: 0xc9a578, near: 30, far: 190 } : u > 284 && u < 329 ? { k: .3, expo: 1.12, hemi: .9, env: .8, tint: 0xcfe6cc, fog: 0xb0a878, near: 26, far: 170 } : null;
 export const rails = [{ u: 332, len: 12, x: 4.35, h: .8, name: '세륜장 턱', kind: 'steel' }, { u: 332, len: 12, x: -4.35, h: .8, name: '세륜장 턱', kind: 'steel' }, { u: 110, len: 36, x: -5.35, h: .8, name: '안전 방벽', kind: 'steel' }];
 export const things = {

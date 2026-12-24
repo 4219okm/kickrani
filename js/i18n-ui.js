@@ -10,5 +10,5 @@ export const UI = {
 };
 export const UI_RULES = [
   [/^판교를 불러오고 있어요 (\d+)%$/, (m, a) => `Loading Pangyo ${a}%`], [/^판교를 불러오지 못했어요\. 새로고침해 주세요\. (.*)$/, (m, a) => `Could not load the game. Please reload. ${a}`],
-  [/^내 기록 ([\d.]+)초$/, (m, a) => `Your best ${a} s`], [/^([\d.]+)km 달리며 (\d+)번 배달했어요$/, (m, a, b) => `${a} km · ${b === '1' ? '1 delivery' : b + ' deliveries'}`],
+  [/^내 기록 ([\d.]+)초$/, (m, a) => `Your best ${a} s`],
 ];
