@@ -44,7 +44,7 @@ const wornOff = (g, w, h, r, n) => { g.globalCompositeOperation = 'destination-o
 // what is painted over folded steel shows the folds: p dots from one to the next
 const folded = (g, w, h, p) => { for (let x = 0; x < w; x += p) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(18,16,14,.3)'; g.fillRect(x + p * .26, 0, p * .24, h); g.fillStyle = 'rgba(18,16,14,.14)'; g.fillRect(x + p * .5, 0, p * .26, h); } g.globalCompositeOperation = 'source-over'; };
 const S0 = sheet([
-  ['title', 1024, 178, (g, w, h, r) => { g.fillStyle = '#22262b'; word(g, '컨테이너 시장', 0, 0, w, h, .96, 900); folded(g, w, h, 27); wornOff(g, w, h, r, 50); }],
+  ['title', 1024, 178, (g, w, h, r) => { g.lineJoin = 'round'; for (const [dx, dy, c] of [[7, 7, '#22262b'], [0, 0, '#22262b'], [0, 0, '#fff3da']]) { g.save(); g.translate(dx, dy); g.fillStyle = g.strokeStyle = c; if (c === '#22262b') { const f = g.fillText; g.lineWidth = 17; g.fillText = (...a) => g.strokeText(...a); word(g, '컨테이너 시장', 10, 8, w - 34, h - 26, .96, 900); g.fillText = f; } else word(g, '컨테이너 시장', 10, 8, w - 34, h - 26, .96, 900); g.restore(); } folded(g, w, h, 27); wornOff(g, w, h, r, 50); }],
   ['si', 200, 212, paint('시', '#f2e9d4', { worn: 30, big: 1 })], ['jang', 200, 212, paint('장', '#f2e9d4', { worn: 30, big: 1 })],
   // the great picture on the first corner's wall: a steaming bowl
   ['mural', 760, 440, (g, w, h, r) => { g.fillStyle = '#f1e4c6'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8a83a'; g.beginPath(); g.arc(w * .5, h * .62, h * .56, 0, 7); g.fill(); g.fillStyle = '#d9502f'; for (let i = 0; i < 24; i += 2) { const a = i / 24 * 6.283, b = (i + 1) / 24 * 6.283; g.beginPath(); g.moveTo(w * .5, h * .62); g.lineTo(w * .5 + Math.cos(a) * 700, h * .62 + Math.sin(a) * 700); g.lineTo(w * .5 + Math.cos(b) * 700, h * .62 + Math.sin(b) * 700); g.globalAlpha = .9; g.fill(); } g.globalAlpha = 1; g.fillStyle = '#f1c65a'; g.beginPath(); g.arc(w * .5, h * .6, h * .47, 0, 7); g.fill();
@@ -113,7 +113,10 @@ const ends = (P, x, u, y, col, o = {}) => row(P, 1, x - DEEP / 2, u, y, col, { d
 /* what is behind an open hatch, x0..x1 of the front of the frame f (its foot at the container's): a warm small kitchen, a counter with what it sells on it,
    a flap held up or a striped awning, a board over it. o: k which trade, wall its inner walls, awn its two colours, flap the container's colour */
 const Y0 = .98, Y1 = 2.3;
+// after dark: warm light lying on the ground before what is lit (x, z: its middle in the frame f, half as wide and deep)
+function pool(P, f, x, z, w, l, y = .06) { const K = P.own(CITY.C.poolMat, { cast: false, recv: false, near: true, order: 2 }); P.on(f, () => K.quad([x - w, y, z + l], [x + w, y, z + l], [x + w, y, z - l], [x - w, y, z - l], 0, WHITE, [0, 0, 1, 0, 1, -1, 0, -1]), [K]); }
 function stall(P, f, x0, x1, k, o = {}) {
+  pool(P, f, (x0 + x1) / 2, 1.9, (x1 - x0) * .66, 3.1);
   const { H: B, D, r } = P, w = x1 - x0, zb = -1.95, c = o.wall || C.warm, RM = ROOM + W.PLAIN; P.on(f, () => {
     const q = (a, b, e, g, L, col) => B.quad(a, b, e, g, L, col), lo = mul(c, .62), hi = c;
     q([x0, Y0, zb], [x1, Y0, zb], [x1, Y1, zb], [x0, Y1, zb], ROOM + (o.tile ? W.STONE : W.WOOD), [lo, lo, hi, hi]); q([x0, Y0, 0], [x0, Y0, zb], [x0, Y1, zb], [x0, Y1, 0], RM, [lo, lo, hi, hi]); q([x1, Y0, zb], [x1, Y0, 0], [x1, Y1, 0], [x1, Y1, zb], RM, [lo, lo, hi, hi]);
@@ -239,15 +242,15 @@ function court(P) {
   H.rigid(P, 20, 52, () => {
     // the west side: two lengths of stalls, two storeys and a bit over them
     const x = -4.95; { const f = row(P, -1, x, 38.2, 0, C.org, { open: [-4.9, 4.6, Y0, Y1], v: 1, f: 'FLT' }); stall(P, f, -4.9, 4.6, 'b5', { flap: C.org, wall: hex('#e8c08a'), steam: 1, stools: [-3.6, -2.2, 1, 2.4], hood: .4 }); }
-    { const f = row(P, -1, x, 50.6, 0, C.red, { open: [-5, 2.2, Y0, Y1], f: 'FT' }); stall(P, f, -5, 2.2, 'b4', { flap: C.red, wall: hex('#f0d9a8'), tile: 1, steam: 1, stools: [-3.8, -2.6, .4] }); }
-    row(P, -1, x - .5, 39.6, HIGH, C.cream, { v: 2, f: 'FRT' }); { const f = row(P, -1, x + .35, 52, HIGH, C.sun, { v: 1, f: 'FRTD' }); H.sign(P, S, 'id1', f, -4.8, 1.6, .9, .66, .03); H.sign(P, S, 'n3', f, 4.2, .6, .95, 1.3, .03); } row(P, -1, x - .2, 36.4, HIGH * 2, C.coral, { v: 3, f: 'FRTD' }); row(P, -1, x - .8, 48.8, HIGH * 2, C.blue, { v: 0, f: 'FRT' });
+    row(P, -1, x - 2.7, 50.6, 0, C.red, { f: 'FT' }); truck(P, P.frame(-1, x + .15, 53), 0, C.mint, 'b4', { awn: [C.red, C.cream], ay: 2.5, ad: 1.1, wall: hex('#f0d9a8'), steam: 1, stools: [-1.2, .2] });
+    row(P, -1, x - .5, 39.6, HIGH, C.cream, { v: 2, f: 'FRT' }); { const f = row(P, -1, x - 2.4, 52, HIGH, C.sun, { v: 1, f: 'FRTD' }); H.sign(P, S, 'id1', f, -4.8, 1.6, .9, .66, .03); H.sign(P, S, 'n3', f, 4.2, .6, .95, 1.3, .03); } row(P, -1, x - .2, 36.4, HIGH * 2, C.coral, { v: 3, f: 'FRTD' }); row(P, -1, x - 2.9, 48.8, HIGH * 2, C.blue, { v: 0, f: 'FRT' });
     // the north side, what one rides out of the dark towards: the great bowl over a row of stalls, and which way it goes on
     { const f = across(P, -5.3, N1, 0, C.navy, { open: [-3.6, 5.2, Y0, Y1], v: 1, f: 'FT' }); stall(P, f, -3.6, 5.2, 'b3', { awn: [C.sun, C.cream], wall: hex('#f0cf96'), steam: 1, menu: 'm1', ay: 2.6, ad: 1.2, stools: [-2.8, -1.6, -.4] }); }
     { const f = across(P, 7.1, N1, 0, C.coral, { open: [-5, 1.8, Y0, Y1], f: 'FT' }); stall(P, f, -5, 1.8, 'b6', { awn: [C.red, C.cream], ay: 2.6, ad: .95 }); }
     across(P, -5.3, N1 - .02, HIGH, C.cream, { v: 0, f: 'FLT' }); across(P, -5.3, N1 - .02, HIGH * 2, C.cream, { v: 3, f: 'FRLT' }); { const f = P.frame(0, .8, N1 - .02, HIGH); H.sign(P, S, 'mural', f, 0, .1, 8.5, 4.98, .075); }
     { const f = across(P, 7.1, N1 + .3, HIGH, C.teal, { v: 2, f: 'FRT' }); H.sign(P, S, 'go', f, -.4, .3, 4, 2.05, .04); } across(P, 5.4, N1 - .3, HIGH * 3, C.red, { v: 1, f: 'FRLTD' }); across(P, 9.4, N1 + .1, HIGH * 2, C.sun, { v: 0, f: 'FRT' });
     // those who cook
-    for (const [x, v, a, k] of [[-6.2, 41, .5, 4], [-6.2, 45.6, .56, 3], [-6.2, 54.6, .44, 4], [-6.2, 58, .5, 3]]) STAND.push([x, 0, v, a * Math.PI, k]); for (const [x, k, a] of [[-1.2, 3, 0], [2.4, 4, .2], [9, 3, 0], [11, 4, -.1]]) STAND.push([x, 0, N1 + 1.2, a, k]);
+    for (const [x, v, a, k] of [[-6.2, 41, .5, 4], [-6.2, 45.6, .56, 3], [-5.9, 52.6, .47, 4]]) STAND.push([x, 0, v, a * Math.PI, k]); for (const [x, k, a] of [[-1.2, 3, 0], [2.4, 4, .2], [9, 3, 0], [11, 4, -.1]]) STAND.push([x, 0, N1 + 1.2, a, k]);
     // the corner itself: tables under parasols, green, a bin
     for (const [a, u, c, n] of [[-2.7, 61.5, C.red, 4], [-3.1, 57.1, C.teal, 3], [1.7, 62.6, C.sun, 3]]) { parasol(P, a, u, 0, c, C.cream, 1.25, 2.3); table(P, a, u, 0, C.cream, n, a); } for (const [a, u, c] of [[-4.2, 63.6, C.teal], [-4.3, 50.2, C.sun], [-3.9, 38, C.coal]]) planter(P, a, u, 0, c, { tall: 1, r: .42 });
     bulbs(P, [-4.8, 6.9, 37.4], [-1, 7.6, N1 - .2], .8, 16); for (const s of [...SEAT, ...STAND]) { const q = H.spot(P, 20, s[0], s[2], 57); s[0] = q[0]; s[2] = q[1]; s[3] -= q[2]; }
@@ -295,6 +298,7 @@ function roofs(P) {
   P.floor(GAP[0] + .3, GAP[1] - .2, -4.8, 26, .015, G.ASPH, hex('#7e776c')); for (let i = 0; i < 9; i++) P.floor(103.6, 104.2, -3 + i * 1.1, -2.4 + i * 1.1, .03, G.GRAIN, C.sun); { const f = across(P, 4.5, GAP[1] + .1, 0, C.sun, { open: [-5, 2.6, Y0, Y1], f: 'FRT', v: 1 }); stall(P, f, -5, 2.6, 'b3', { awn: [C.sun, C.cream], ay: 2.6, ad: 1.3, steam: 1, menu: 'm1', stools: [-4, -2.8, -.6, .6] }); } across(P, 4.9, GAP[1] + .4, HIGH, C.olive, { f: 'FRLT', v: 2 }); across(P, 17, GAP[1] + .6, 0, C.teal, { f: 'FT' }); across(P, 14.6, GAP[1], HIGH * 2, C.blue, { f: 'FRLTD', v: 0 });
   row(P, 1, 25, 98.4, 0, C.coral, { f: 'FT' }); row(P, 1, 25.3, 97.6, HIGH, C.cream, { f: 'FT', v: 1 }); row(P, 1, 24.8, 99.4, HIGH * 2, C.red, { f: 'FTRL', v: 2 }); for (const [x, u, c] of [[9.6, 101.6, C.coral], [14.2, 102.6, C.teal], [18.8, 101.4, C.sun]]) { parasol(P, x, u, 0, c, C.cream, 1.3); table(P, x, u, 0, C.cream, 3, x); }
   { const s = P.frame(0, 3.9, 108.6); P.on(s, () => { D.rod([0, 0, 0], [0, 2.2, 0], .03, W.PLAIN, HC.zinc, 5); }, [D]); H.sign(P, S, 'line', s, 0, 1.6, 1.5, .48, .04); }
+  for (const x of [-2.4, 2.6]) pool(P, P.frame(0, x, 104.4), 0, 0, 3.6, 3.4);
   // the queue, right across under the leap: they stand and look up
   [-3.6, -2.75, -1.9, -1.2, -.2, .6, 1.5, 2.3, 3.2, 3.9, 5, 6.1].forEach((x, i) => STAND.push([x, 0, 103.8 + (i * 7 % 5) * .16, -Math.PI / 2 + [.1, .9, -.25, .3, 1.3, -.1, .5, -.6, .2, 1.1, 0, .3][i], [0, 1, 2, 1, 0, 2, 1, 0, 1, 2, 0, 1][i]])); STAND.push([-6.3, 0, 101.4, Math.PI / 2, 3], [2, 0, 111.4, 0, 3], [5.2, 0, 111.4, .2, 3]);
   // the right side of the second roofs: the cafe's floor begins

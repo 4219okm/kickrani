@@ -51,7 +51,7 @@ import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
-import * as RM from './rooms.js';
+import * as RM from './rooms.js'; import * as SQ from './squareplay.js';
 import { cornersOf } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
@@ -534,7 +534,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페'); g.userData.lobby = { side: 1, d, name: '카페', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.push(...PZ.init({ mob: MOB, tex: { asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
-  PIECES.push(...PR.init({ mob: MOB }), ...RM.init({ mob: MOB }));   // the cafe street, the rooms of the free ride
+  PIECES.push(...PR.init({ mob: MOB }), ...RM.init({ mob: MOB }), ...SQ.pieces());   // the cafe street, the rooms of the free ride
   STREET.init(MOB);
   PIECES.sort((a, b) => a.d - b.d);
 }
@@ -3115,7 +3115,7 @@ const n0G = scene.children.length; buildGround(); ROAD.init({ scene, from: n0G, 
 CO.initCourse({ pavers: blocks });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
-LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d) || AC.busy(d) || early(d, FR.SAFE) || CO.roomAt(d, 62)), more: () => RM.rails(dist),
+LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d) || AC.busy(d) || early(d, FR.SAFE) || CO.roomAt(d, 62)), more: () => [...RM.rails(dist), ...SQ.ledges(dist)],
   mat: { steel: new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: .52, metalness: .55, envMapIntensity: .7 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,
