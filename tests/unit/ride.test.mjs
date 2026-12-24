@@ -94,7 +94,7 @@ test('beside a wall the rider does not lean into it', () => {
 test('a big leap set down straight pushes on, set down across the way it wobbles and costs a tenth; a hop on the flat gives nothing', async () => {
   const { touchdown } = await import('../../js/ride.js'); const a = touchdown(-9, .4, 1.2, 1); assert.equal(a.k, 'straight'); assert.ok(a.kick >= 3 && a.kick <= 6 && a.keep === 1);
   for (const vx of [5, -5]) { const b = touchdown(-9, vx, 1.2, 1); assert.equal(b.k, 'crooked'); assert.equal(b.kick, 0); assert.ok(Math.abs(b.keep - .9) < .02 && b.wob > .4); }
-  assert.equal(touchdown(-9, 2.5, 1.2, 1), null); assert.equal(touchdown(-7.6, 0, .76, 0), null, 'a jump'); assert.equal(touchdown(-10.2, 0, 1.2, 0), null, 'two jumps'); assert.equal(touchdown(-13, 0, 1, 0).k, 'straight', 'a drop'); assert.equal(touchdown(-3, 0, .3, 1), null);
+  assert.equal(touchdown(-9, 2.5, 1.2, 1), null); assert.equal(touchdown(-7.6, 0, .76, 0), null, 'a jump'); assert.equal(touchdown(-10.2, 0, 1.2, 0), null, 'two jumps'); assert.equal(touchdown(-11.2, 4.5, 1.1, 0), null, 'two jumps on the flat while steering cost nothing'); assert.equal(touchdown(-9, 3.6, 1.2, 1), null); assert.equal(touchdown(-13, 0, 1, 0).k, 'straight', 'a drop'); assert.equal(touchdown(-3, 0, .3, 1), null);
 });
 test('speed is gathered, not given: no shove over 1.6 g on the free ride, a boost no more than 3 g; braking and a mission as they were', async () => {
   const { gather, GATHER } = await import('../../js/ride.js'); const run = (v, to, rate, most, T) => { let top = 0; for (let t = 0; t < T; t += DT) { const n = v + gather(to - v, rate, DT, most); assert.ok(n >= v && n <= to + 1e-9); top = Math.max(top, (n - v) / DT); v = n; } return [v, top]; };
