@@ -57,7 +57,7 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
 import * as RM from './rooms.js'; import * as SQ from './squareplay.js';
-import { cornersOf, noCars, ROOMS } from './roomplan.js';
+import { cornersOf, noCars, ROOMS, wayOut } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
 import * as NM from './names.js';
@@ -2170,7 +2170,7 @@ function stepIn(dt) {
     g.position.z += dz - o.v * dt;
     if (o.mv && !o.dead) o.mv(o, -g.position.z, dt);
     if (o.path && !o.dead) { const d = dist - g.position.z; g.position.x = CO.px(d) + o.off; g.position.y = CO.py(d) + (o.hop ? o.hop(d) : 0); g.rotation.y = o.face - Math.atan(CO.slopeX(d)); o.x = g.position.x; }
-    if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
+    if (g.userData.mixer) { const vis = g.position.z > -170 && !o.hid && !o.fold; g.visible = vis; if (vis) g.userData.mixer.update(dt * (o.t === 'walker' || o.t === 'ped' ? 1.1 : 1)); }
     if (g.userData.wheels) { const wv = (o.t === 'oncoming' ? -o.v : o.v) * dt * 3; for (const w of g.userData.wheels) w.rotation.x -= wv; }
     if ((o.t === 'taxi' || o.t === 'car' && !run && !o.cups && (lapInfo(RS.lap).swerve || AC.cut)) && !o.lc && cutIn(-g.position.z, g.userData.len / 2, speed - o.v) && sim.rand() < dt * 2) { // a lane change, blinking first: early enough to be read
       const opts = LANES.filter(l => Math.abs(l - o.x) === 3 && spotFree(l, g.position.z - 9, g.position.z + 9, 1.2) && !(hand && !hand.judged && ownRide() && Math.abs(l - hand.x) < 1.9 && seeRing(o)));   // never in before a ring
@@ -3102,13 +3102,26 @@ function speedFilm(look, rdt) {
   if (FLOW) { const sg = CO.segAt(dist); FLOW.update({ d: dist + viewZ, x: P.cx, y: P.gy, sx, sy, t: T, pull: Math.min(1.6, v * (boost > 0 ? 1 / 34 : 1 / 48)), leaf: sg.park || sg.trail ? 1 : sg.pl ? .35 : .6, k: on && !P.indoor ? clamp((speed - 6) / 14, 0, 1) * lerp(1, .35, look.nightK) * (1 - rainAmt) : 0, light: _fl.copy(sun.color).multiplyScalar(sun.intensity * .16).add(tmpC2.copy(scene.fog.color).multiplyScalar(.45)) }); }
 }
 // rooms turn square corners, so the way may come back past itself: what stands along its far part is not shown while it would stand on or beside the near part
-let foldAt = 1e9; const _fb = new THREE.Box3(), _fw = [];
+let foldAt = 1e9; const _fb = new THREE.Box3(), _fw = [], _we = new THREE.Vector2(), _wl = new THREE.Vector2(), _wr = new THREE.Vector2();
+const footOf = (o, z) => { _fb.setFromObject(o); return _fb.isEmpty() ? [0, 0, 0, 0] : [_fb.min.x, _fb.max.x, _fb.min.z - z, _fb.max.z - z]; };
+// does it stand wholly behind the walls round a room's way out (js/roomplan.js wayOut)? 10 m are left at both sides, and the eye is taken some metres further on than it is, so that nothing comes up late
+function beyond(u, z, way, o) {
+  const [a, b, c, d] = u.room ? [-45, 45, -u.span, u.span] : u.foot || (u.foot = footOf(o, z)); if (z + d > -way.ahead) return false; if (way.shut) return true;
+  const n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1, off = (e, x, y) => ((e.x - _we.x) * (y - _we.y) - (e.y - _we.y) * (x - _we.x)) / e.distanceTo(_we);   // metres right of the line of sight past a jamb
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const p = BEND.put(a + (b - a) * i / n, 0, z + c + (d - c) * j / m); if (off(_wr, p.x, p.z) < 10 && off(_wl, p.x, p.z) > -10) return false; } return true;
+}
 function unfold() {
   const on = !!bends() && CO.roomsOn() && !!CO.roomAt(dist, 60); if (on && Math.abs(dist - foldAt) < 3) return; foldAt = dist; _fw.length = 0; if (on) for (let s = -24; s < 300; s += 9) { const p = BEND.put(0, 0, -s); _fw.push(p.x, p.z); }
-  for (const o of scenery) { const z = o.position.z, u = o.userData; if (u.room || !on || z > -100) { if (u.folded) { o.visible = true; u.folded = 0; } continue; }
-    if (!u.foot) { _fb.setFromObject(o); u.foot = _fb.isEmpty() ? [0, 0, 0, 0] : [_fb.min.x, _fb.max.x, _fb.min.z - z, _fb.max.z - z]; } const [a, b, c, d] = u.foot, n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1; let hit = 0;
+  const rm = on && CO.roomAt(dist), way = rm && wayOut(rm, RM.into(rm, dist)); if (way) { const x = CO.px(dist + way.ahead); for (const [o, a, z] of [[_we, P.x, -3], [_wl, x - way.w, -way.ahead], [_wr, x + way.w, -way.ahead]]) { const q = BEND.put(a, 0, z); o.x = q.x; o.y = q.z; } }
+  for (const o of scenery) { const z = o.position.z, u = o.userData;
+    if (way && z < -way.ahead && !(u.room && (!u.span || CO.roomAt(dist - z) === rm)) && beyond(u, z, way, o)) { o.visible = false; u.folded = 1; continue; }
+    if (u.room || !on || z > -100) { if (u.folded) { o.visible = true; u.folded = 0; } continue; }
+    if (!u.foot) u.foot = footOf(o, z); const [a, b, c, d] = u.foot, n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1; let hit = 0;
     for (let i = 0; i <= n && !hit; i++) for (let j = 0; j <= m && !hit; j++) { const w = z + c + (d - c) * j / m, p = BEND.put(a + (b - a) * i / n, 0, w), x = p.x, y = p.z; for (let k = 0; k < _fw.length && k * 4.5 - 24 < -w - 90; k += 2) if ((_fw[k] - x) ** 2 + (_fw[k + 1] - y) ** 2 < 400) { hit = 1; break; } }
     if (hit) { o.visible = false; u.folded = 1; } else if (u.folded) { o.visible = true; u.folded = 0; } }
+  // what is met on the way likewise; and on a phone no cup further off than it is two points wide: each is two draws, and up to sixty of them lay ahead
+  for (const o of dyn) { const g = o.g, z = g.position.z, x = g.position.x, off = MOB && o.t === 'item' && z < -150 || way && z < -way.ahead - 4 && beyond({ foot: [x - 1.5, x + 1.5, -3, 3] }, z, way, g);
+    if (off) { if (g.visible) { g.visible = false; o.fold = 1; } } else if (o.fold) { g.visible = true; o.fold = 0; } }
 }
 function drawFrame(dt, rdt) {
   const odt = mode === 'over' ? updateCrash(rdt) : rdt;   // the crash plays in slow motion: everything moving in it on that clock
