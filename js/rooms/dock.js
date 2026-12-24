@@ -273,10 +273,11 @@ export const things = {
 };
 export function rows(r, lap) {
   const out = [], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]); let s = sd();
-  out.push([22, 'cups', 0, { n: 5, gap: 2.8 }]); s = sd(); out.push([48, 'rollcage', s * 2.3], [47, 'cups', -s * 1.3, { n: 5 }]);
-  out.push([73, 'cups', -1.8, { n: 6, gap: 2.8 }], [95.6, 'cups', 0, { n: 4, gap: 2.4 }], [106.4, 'cups', 0, { n: 5, gap: 2.8, y: 2.3 }]);
-  s = sd(); out.push([136, lap ? any(['pallets', 'rollcage']) : 'pallets', s * 2.2], [135, 'cups', -s * 1.4, { n: 4 }]); if (lap) out.push([31, 'cone', sd() * 2.4]);
-  out.push([163, 'cups', 0, { n: 6, gap: 2.8 }]); return out;
+  // the yard, the passage as far as the corner, the last stretch and the yard behind: there a thing is seen in time (js/roomsight.js); round the corner and behind the lorry stand cups only
+  out.push([16, 'cups', px(16), { n: 5, gap: 2.8 }], [29, 'cone', 2.5]); if (lap) out.push([30, any(['pallets', 'cone']), -2.4]);
+  out.push([48, 'rollcage', s * 2.4], [47, 'cups', -s * 1.3, { n: 5 }], [74, 'cups', -1.8, { n: 6, gap: 2.8 }], [95.6, 'cups', 0, { n: 4, gap: 2.4 }], [106.4, 'cups', 0, { n: 5, gap: 2.8, y: 2.3 }]);
+  s = sd(); out.push([129, lap ? any(['pallets', 'rollcage']) : 'pallets', s * 2.3], [130, 'cups', -s * 1.4, { n: 5 }]);
+  s = sd(); out.push([158, 'cone', s * 2.6], [158, any(['cone', 'pallets']), -s * 2.6], [160, 'cups', 0, { n: 6, gap: 2.8 }]); return out;
 }
 export const folk = [
   { u: 25, x: 12.6, y: 0, at: 's', yaw: -1.3 }, { u: 26.2, x: -4.6, y: .02, at: 's', yaw: .6 }, { u: 11, x: -12, y: .13, lo: -30, hi: -3 }, { u: 116.8, x: -6, y: 0, at: 's', yaw: 1 }, { u: 97.2, x: -8.6, y: 0, at: 's', yaw: 1.4 }, { u: 154.6, x: -6.4, y: 0, at: 's', yaw: .6 }, { u: 174, x: 12, y: 0, lo: 6, hi: 26 }

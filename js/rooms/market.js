@@ -373,12 +373,12 @@ export const things = {
 };
 export function rows(r, lap) {
   const out = [], q = () => r() < .5 ? 1 : -1, any = a => a[Math.floor(r() * a.length)], still = ['stools', 'drums', 'coolers', 'crates', 'board'];
-  // one thing at a time, the clear way shown by its cups; the first time through a little less
-  { const s = lap ? q() : 1; out.push([15, 'cups', 0, { n: 3 }], [28.6, any(['crates', 'drums']), s * 2.35], [28, 'cups', -s * 1.1, { n: 5 }]); if (lap && r() < .5) out.push([20.4, any(still), -s * 2.35]); }
-  out.push([56, 'cups', 1.5, { n: 7, gap: 2.8 }], [80, 'cups', 0, { n: 4, gap: 2.6 }]); if (lap) out.push([48, any(['stools', 'coolers', 'table']), -2.4]);
-  { const s = q(); out.push([92.4, any(['stools', 'coolers']), -2.3 * (lap ? s : 1)]); }
-  out.push([104.4, 'cups', 0, { n: 6, gap: 2.2, hop: 1 }], [134, 'cups', -1.4, { n: 7, gap: 2.8 }]); if (lap) out.push([137, any(['table', 'stools', 'drums']), 2.4]);
-  out.push([160.4, 'cups', 0, { n: 5, gap: 2.3, hop: 1 }]); { const s = q(); out.push([176, any(still), s * 2.4], [177, 'cups', -s * 1.2, { n: 4 }]); }
+  // one thing at a time, where it is seen in time (js/roomsight.js: not round the corners, not behind a crest), the clear way shown by its cups; the first time through a little less
+  { const s = lap ? q() : 1; out.push([15, 'cups', 0, { n: 3 }], [28.6, any(['crates', 'drums']), s * 2.35], [28, 'cups', -s * 1.1, { n: 5 }]); if (lap) { if (r() < .5) out.push([19.6, any(still), -s * 2.35]); out.push([50.4, any(['stools', 'coolers', 'table']), -2.4]); } }
+  out.push([57, 'cups', 1.5, { n: 6, gap: 2.8 }], [80, 'cups', 0, { n: 4, gap: 2.6 }], [104.4, 'cups', 0, { n: 6, gap: 2.2, hop: 1 }]);
+  out.push([127.2, any(['stools', 'drums', 'coolers']), 2.4], [131, 'cups', -1.4, { n: 7, gap: 2.8 }], [160.4, 'cups', 0, { n: 5, gap: 2.3, hop: 1 }]);
+  // the way out stands between two things, wide apart
+  out.push([180.4, any(['crates', 'drums']), -2.75], [180.4, any(['board', 'stools', 'coolers']), 2.75], [178, 'cups', 0, { n: 4 }]);
   return out;
 }
 export const en = { '컨테이너 시장': 'Container Market', '지붕 난간': 'Roof rail', '떡볶이': 'Tteokbokki', '커피': 'Coffee', '국수': 'Noodles', '만두': 'Dumplings', '어묵': 'Fish cakes', '호떡': 'Sweet pancakes', '주스': 'Juice', '붕어빵': 'Fish-shaped buns', '줄 서는 곳': 'Queue here', '또 오세요!': 'Come again!' };
