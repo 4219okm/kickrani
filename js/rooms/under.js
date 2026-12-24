@@ -199,7 +199,7 @@ export const roof = u => u > IN && u < OUT ? sec(u)[2] + sec(u)[3] * .92 : undef
 export const mood = u => u > IN - 1 && u < OUT + 3 ? { k: 1, abs: 1, expo: 1.7, env: .14, hemi: u > 111 && u < 126 ? .7 : .6, tint: u > 111 && u < 126 ? 0xb9d6ff : u > 126 && u < 168 ? 0xe6f2ee : 0xffcf96, lamp: { gap: 6, y: 2.7, k: 5, far: 11, col: u > 112 && u < 126 ? 0xb9dcff : u > 126 && u < 168 ? 0xe9fff8 : 0xffa648 }, ...(u > 158 ? { out: OUT + 3 - u, reach: 50 } : { fog: 0x14100c, near: 40, far: 170 }) } : null;
 const RAIL = { u: 176, len: 24, x: 2.95, h: .95 };
 export const rails = [{ ...RAIL, name: '벽 손잡이', kind: 'steel' }];
-export const en = { '벽 손잡이': 'Wall handrail' };
+export const en = { '벽 손잡이': 'Wall handrail', '맞은편 자전거!': 'Bike coming!' };
 
 /* ---------- what is in the way ---------- */
 export const things = {
@@ -210,10 +210,10 @@ const cyclist = (v, off) => ({ ACT, CITY }) => { const g = ACT.cyclist('any', CI
 export function rows(r) {
   const out = [], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]); let s = sd();
   out.push([12.6, 'bollard', -1.25, { turn: 0 }], [12.6, 'bollard', 1.25, { turn: 0 }], [25, 'cups', 0, { n: 4 }]);
-  out.push([36, 'walk', s * 1.7, { to: sd() }], [36, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([53, 'own', s * 1.5, { make: cyclist(-3.4, s * 1.5) }], [54, 'cups', -s * 1.8, { n: 4 }]);
+  out.push([36, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([53, 'own', s * 1.5, { make: cyclist(-3.4, s * 1.5), told: '맞은편 자전거!', toward: 3.4 }], [54, 'cups', -s * 1.8, { n: 4 }]);
   out.push([73, 'sandbag', 0, { turn: 0 }]);   // in the middle of the pipe: over it, or up the side
   for (const [u, x, n] of [[79, -2.5, 5], [97, -2.75, 9], [133, 2.4, 5], [153, 2.75, 9]]) out.push([u, 'cups', x, { n, gap: 2.2, y: bank(u, x)[0] }]);   // the outer side of each corner, half way up
-  s = sd(); out.push([121, 'walk', s * 1.9, { to: 1, stand: r() < .5 }], [120, 'cups', -s * 1.2, { n: 3 }]);
-  s = sd(); out.push([186, r() < .5 ? 'sandbag' : 'walk', -1.2 + r() * .6, { to: -1 }], [188, 'cups', 2.95, { n: 6, gap: 2.4, y: .95 }], [198, 'own', -1.6, { make: cyclist(-3.2, -1.6) }], [213, 'cups', s * .8, { n: 4 }]); return out;
+  s = sd(); out.push([89, 'walk', 1.7, { to: 1, stand: r() < .5 }], [120, 'cups', -s * 1.2, { n: 3 }], [149, r() < .5 ? 'sandbag' : 'walk', -1.7, { to: -1 }]);   // both in the first of a corner, where they are seen from the straight
+  s = sd(); out.push([188, 'cups', 2.95, { n: 6, gap: 2.4, y: .95 }], [198, 'own', -1.6, { make: cyclist(-3.2, -1.6), told: '맞은편 자전거!', toward: 3.2 }], [213, 'cups', s * .8, { n: 4 }]); return out;
 }
 export const folk = [{ u: 5, x: -14, v: 1, y: 0 }, { u: 13.4, x: 12, y: .15, lo: 9, hi: 30 }, { u: 13, x: -7, y: .15, at: 's' }, { u: 13.6, x: -18, y: .15, lo: -34, hi: -10 }, { u: 215, x: -4.1, y: .05, at: 's' }];

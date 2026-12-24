@@ -81,11 +81,12 @@ function bridge(P, a, b) {
     for (const x of [-1.6, 1.6]) D.box(x - .5, x + .5, y0 - .06, y0, P.z(b) + 3, P.z(a) - 3, GLOW, hex('#ffe9c4'), 'D'); }
 }
 /* ---------- what is in the way ---------- */
+export const en = { '골목 배달 오토바이!': 'Delivery bike ahead!' };
 export function rows(r) {
   const out = [], L = [-2.1, 0, 2.1], any = a => a[Math.floor(r() * a.length)]; let free = 1;
   const still = ['crates', 'board', 'table', 'bins', 'kegs'];
-  // every 21 m two of three lanes are taken; the clear one, marked by its cups, is never the last one again
-  for (const u of [34, 55, 77, 99, 119, 146, 165, 187, 207]) {
+  // about every 20 m two of three lanes are taken (none where a corner hides the way: the next one comes when it is seen in time); the clear one, marked by its cups, is never the last one again
+  for (const u of [33, 53, 73, 122, 145, 163, 180, 229]) {
     const c = free === 1 ? (r() < .5 ? 0 : 2) : r() < .65 ? 1 : 2 - free; free = c; const t = [0, 1, 2].filter(i => i !== c), hop = r() < .3;
     out.push([u, any(still), L[t[0]] + (r() - .5) * .3]); out.push(r() < .4 ? [u + 2, 'walk', L[t[1]] * 1.05, { to: r() < .5 ? 1 : -1 }] : [u + (r() - .5) * 3, any(still), L[t[1]] + (r() - .5) * .3]);
     if (hop) out.push([u, 'pallet', L[c]]); out.push([u, 'cups', L[c], { n: 4, hop: hop ? 1 : 0 }]);

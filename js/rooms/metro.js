@@ -119,7 +119,7 @@ export const pieces = [
   [205, 252, P => S.dig(P, d => platform(P, d, 205, 252))],
   [252, 308, P => S.dig(P, d => leave(P, d))]
 ];
-const GATE = 58, WALKS = [119, 172];
+const GATE = 78, WALKS = [119, 172];
 
 /* ---------- the hall between the columns ---------- */
 function hall(d, a, b) {
@@ -240,11 +240,11 @@ function lane({ THREE }, w, open) {
 }
 export function rows(r) {
   const out = [], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]), M = [-2.31, 0, 2.31]; let s = sd();
-  out.push([22, 'cups', 0, { n: 5, gap: 2.8, y: 1.6 }], [42, any(['sweeper', 'case']), s * 1.9], [42, 'cups', -s * 1.4, { n: 4 }]);
+  out.push([22, 'cups', 0, { n: 5, gap: 2.8, y: 1.6 }], [48, 'cups', -s * 1.4, { n: 5 }]);
   { const shut = Math.floor(r() * 3), go = any([0, 1, 2].filter(i => i !== shut)); for (const x of CAB) out.push([GATE, 'turnstile', x, { turn: 0 }]); for (let i = 0; i < 3; i++) out.push([GATE, 'own', M[i], { make: c => lane(c, i === 1 ? 1.17 : 1.14, i !== shut) }]); out.push([GATE, 'cups', M[go], { n: 5, gap: 2.4 }]); }
-  s = sd(); out.push([79, 'walk', s * 1.8, { to: sd() }], [78, 'cups', -s * 1.6, { n: 4 }], [100, 'cups', 1.9, { n: 6 }]);
-  s = sd(); out.push([128, 'case', s * 1.2], [128, 'walk', s * 2.4, { stand: 1, to: 1 }], [128, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([143, 'walk', s * 1.4, { to: 1, jog: r() < .5 }], [143, 'cups', -s * 1.8, { n: 4 }]); out.push([158, any(['wetsign', 'sweeper']), -s * 1.3], [158, 'cups', s * 1.6, { n: 5 }], [190, 'cups', 1.9, { n: 6 }]);
-  s = sd(); out.push([216, 'walk', s * 1.9, { to: -1 }], [216, 'cups', -s * 1.3, { n: 4 }], [230, 'case', -s * 1.6], [230, 'case', -s * 2.4], [231, 'cups', s * 1.5, { n: 4 }]); s = sd(); out.push([246, 'walk', s * 1.7, { to: 1 }], [262, 'cups', -s * 1.2, { n: 5 }], [284, 'cups', 0, { n: 5, gap: 3, y: 1.1 }]); return out;
+  s = sd(); out.push([97, 'walk', 1.6, { to: 1 }], [100, 'cups', -1.5, { n: 5 }]);
+  s = sd(); out.push([128, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([143, 'cups', -s * 1.8, { n: 4 }], [159, any(['wetsign', 'sweeper']), -s * 1.3], [159, 'cups', s * 1.6, { n: 5 }], [176, 'walk', -s * 1.5, { to: 1, jog: r() < .5 }], [190, 'cups', 1.9, { n: 6 }]);
+  s = sd(); out.push([216, 'cups', -s * 1.3, { n: 4 }], [231, 'cups', s * 1.5, { n: 4 }], [249, 'case', -s * 1.6], [249, 'case', -s * 2.4]); s = sd(); out.push([268, 'walk', s * 1.7, { to: -1 }], [264, 'cups', -s * 1.2, { n: 5 }], [284, 'cups', 0, { n: 5, gap: 3, y: 1.1 }]); return out;
 }
 export const folk = [
   { u: 4, x: -6.5, y: .02, at: 's' }, { u: 7, x: 9, y: .02, v: -1 }, { u: 38, x: -9.4, y: Y0, at: 's', yaw: -1.57 }, { u: 50, x: 9.4, y: Y0, at: 's', yaw: 1.57 }, { u: 46, x: -7, y: Y0, v: 1 }, { u: 64, x: 7.4, y: Y0, v: -1 }, { u: 71, x: -7, y: Y0, at: 's', yaw: 0 }, { u: 78, x: 8.9, y: Y0, at: 's', yaw: -1.57 },

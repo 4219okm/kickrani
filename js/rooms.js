@@ -3,7 +3,8 @@
    five draws), the hooks that keep the old street out of them, the light inside, and the rows of things in the rider's way.
 
    A room's module: export const pieces = [[u0, u1, build(P)], ...] (metres from the room's start), optionally
-     rows(rnd, lap) -> [[u, kind, off, opts], ...]   what stands or moves in the way (see roomThing in js/main.js)
+     rows(rnd, lap) -> [[u, kind, off, opts], ...]   what stands or moves in the way (see roomThing in js/main.js); a row that would come into sight too late (js/roomsight.js: less than
+                                                     1.2 s at the pace ridden there, behind a corner, over a crest) is put further on or left out. opts.told: it announces itself
      mood(u) -> { k, expo, fog, near, far, env, hemi, sun, lamp } or null: how closed in it is there and how it is lit
      roof(u) -> the ceiling's height above the ground, or undefined
      rails: [{ u, len, x, h, name, kind }]         edges to slide along (already drawn by the room): x from the way's middle, h over it; rise: 1 it is ridden onto from the front
@@ -14,6 +15,7 @@
 import * as THREE from 'three';
 import * as CO from './course.js';
 import { ROOMS, lineAt } from './roomplan.js';
+import { lay } from './roomsight.js';
 import { KIT } from './promenade.js';
 import * as BEND from './bend.js';
 import * as TX from './tex.js';
@@ -135,12 +137,14 @@ export function roofAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].roof; 
 
 /* ---------- what is in the way ---------- */
 // the rows of all rooms between two distances: [d, kind, off, opts]; drawn anew each lap
-const LAID = new Map();
+const LAID = new Map(), ceil = d => { const h = roofAt(d); return h === undefined ? undefined : CO.py(d) + h; };
+// how big each kind is (js/main.js DIM, for what is not in js/rooms/things.js)
+export const SIZE = { cone: [.25, .25, .8], walk: [.3, .3, 1.8], pbike: [.4, 1, 1.7], robot: [.3, .38, .9], car: [.95, 2.4, 1.5], own: [.8, .8, 1.3], ...Object.fromEntries(Object.entries(THINGS).map(([k, t]) => [k, t.dim])) };
 export function rows(a, b, seed) {
   const out = []; if (!CO.roomsOn()) return out; const lap = CO.LOOP;
   for (let k = Math.floor(a / lap); k <= Math.floor(b / lap); k++) for (const r of ROOMS) {
     const d0 = r.d0 + k * lap; if (d0 > b || r.d1 + k * lap < a || !MAKERS[r.id].rows) continue;
-    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); LAID.set(key, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k).sort((p, q) => p[0] - q[0])); }
+    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); LAID.set(key, lay(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), SIZE, ceil)); }
     for (const [u, ...x] of LAID.get(key)) { const d = d0 + u; if (d > a && d <= b) out.push([d, ...x]); }
   }
   return out;
