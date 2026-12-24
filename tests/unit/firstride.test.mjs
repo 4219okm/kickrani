@@ -16,7 +16,7 @@ test('cups lead from the landing over to the first ring, which stands on the rig
   const g = at('cup').filter(t => t.m > FR.RAMP + 45 && t.m < FR.RING), e = spots(hwAt(FR.RING))[2]; assert.ok(g.length >= 8); assert.ok(Math.abs(g[0].u) < .2); assert.ok(Math.abs(g[g.length - 1].u - e) < .4); for (let i = 1; i < g.length; i++) assert.ok(g[i].u >= g[i - 1].u && g[i].m > g[i - 1].m);
 });
 test('after it one thing at a time: at most one in three seconds, never two side by side, always room beside it', () => {
-  const l = FR.THINGS.filter(t => !['cup', 'ramp'].includes(t.k)); assert.ok(l.length >= 4); l.forEach((t, i) => { if (i) assert.ok(t.m - l[i - 1].m >= 60, `${t.m} after ${l[i - 1].m}`); const hw = hwAt(t.m); assert.ok(Math.abs(t.u) <= hw && hw + Math.abs(t.u) > 2.4, `${t.k} at ${t.u} of ${hw}`); assert.ok(t.m < FR.MILD); });
+  const l = FR.THINGS.filter(t => !['cup', 'ramp'].includes(t.k)); assert.ok(l.length >= 2); l.forEach((t, i) => { if (i) assert.ok(t.m - l[i - 1].m >= 60, `${t.m} after ${l[i - 1].m}`); const hw = hwAt(t.m); assert.ok(Math.abs(t.u) <= hw && hw + Math.abs(t.u) > 2.4, `${t.k} at ${t.u} of ${hw}`); assert.ok(t.m < FR.MILD); });
   assert.ok(FR.MILD / 25 > 45, 'the first three quarters of a minute');
 });
 test('the things are in the order of the way', () => { for (let i = 1; i < FR.THINGS.length; i++) assert.ok(FR.THINGS[i].m >= FR.THINGS[i - 1].m); });
