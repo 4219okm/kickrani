@@ -119,7 +119,7 @@ export class Plot {
 /* ---------- the pieces, for main.js PIECES: made one at a time before they are needed, shown again each lap ---------- */
 export function init({ mob }) {
   MOB = mob; SETS = []; fleet(mob);
-  for (const r of ROOMS) (MAKERS[r.id].pieces || []).forEach(([a, b, make], i) => { const s = { r, a, b, make, i, o: null }; SETS.push(s); });
+  for (const r of [...ROOMS].sort((p, q) => CO.wrap(p.d0 - CO.START) - CO.wrap(q.d0 - CO.START))) (MAKERS[r.id].pieces || []).forEach(([a, b, make], i) => { const s = { r, a, b, make, i, o: null }; SETS.push(s); });   // in the order a ride from the start comes to them: so they are made
   return SETS.map(s => ({ d: s.r.d0 + s.a, room: 1, make: () => made(s) }));
 }
 function made(s) { if (!s.o) { const p = new Plot(s.r, s.a, s.b, s.i); s.make(p); s.o = p.done(); } return s.o; }

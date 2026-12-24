@@ -20,9 +20,10 @@ export const CALM = `{ vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g,
 export const LIGHT = `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 	{ vec3 toSun = directionalLights[ 0 ].direction, sunC = directionalLights[ 0 ].color; float nl = dot( normal, toSun ), nv = clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. );
-		float lit = clamp( directLight.color.g / max( sunC.g, 1e-3 ), 0., 1. ) * smoothstep( .15, .8, sunC.g ), ahead = smoothstep( .1, .95, dot( - normalize( vViewPosition ), toSun ) );
+		float up = smoothstep( .15, .8, sunC.g ), lit = clamp( directLight.color.g / max( sunC.g, 1e-3 ), 0., 1. ) * up, ahead = smoothstep( .1, .95, dot( - normalize( vViewPosition ), toSun ) );
 		vec3 away = mix( vec3( .5, .57, .72 ), vec3( 1.02, 1., .97 ), smoothstep( - .75, .55, nl ) );
-		vec3 even = mix( vec3( .7, .73, .78 ), away, lit ); reflectedLight.indirectDiffuse *= even; reflectedLight.indirectSpecular *= mix( .55, 1., lit );
+		vec3 even = mix( mix( vec3( .86, .88, .92 ), vec3( .7, .73, .78 ), up ), away, lit );   // (after dark there is little enough of it)
+		reflectedLight.indirectDiffuse *= even; reflectedLight.indirectSpecular *= mix( .55, 1., lit );
 		float wrap = max( pow( clamp( ( nl + .5 ) / 1.5, 0., 1. ), 1.5 ) - clamp( nl, 0., 1. ), 0. ), edge = pow( 1. - nv, 1.25 ) * smoothstep( - .8, .4, nl );
 		reflectedLight.directDiffuse += sunC * lit * RECIPROCAL_PI * ( material.diffuseColor * wrap * .9 + ( material.diffuseColor * .75 + .05 ) * edge * ahead * 1.05 ); reflectedLight.directSpecular *= 1. - .75 * ahead; }   // (no hard line of sheen round the edge)
 #endif`;

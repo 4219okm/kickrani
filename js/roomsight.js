@@ -5,7 +5,7 @@ import { Way } from './bend.js';
 import { ROOMS, lineAt, cornersOf } from './roomplan.js';
 export const SIGHT = 1.2;   // s: the least a thing on the way must be in sight for
 // m/s: the pace really ridden in each room (the middle one of many rides of practised players: faster than its vmax, with flow and boosts)
-export const PACE = { market: 34, dock: 34, link: 34, alley: 33, estate: 34, garage: 44, hill: 36, roofs: 44, park: 41, under: 44, site: 41, stream: 45, weir: 45, campus: 43, sky: 46, sunken: 47, grove: 49, metro: 46 };
+export const PACE = { market: 34, dock: 38, link: 34, alley: 33, estate: 34, garage: 44, hill: 36, roofs: 44, park: 41, under: 44, site: 41, stream: 45, weir: 45, campus: 43, sky: 46, sunken: 47, grove: 49, metro: 46 };
 export const pace = r => r ? PACE[r.id] || 1.35 * r.vmax : 40;
 // how far beyond the way's edge the view is shut at the sides: walls, or how near what is built there comes on the whole. A room not named is open, unless it is walled (js/roomplan.js wall)
 const SIDES = { market: u => u < 37 ? .3 : u < 74 ? 3 : 1.2, dock: u => u < 37 ? 30 : u > 92 && u < 126 ? 4 : u < 146 ? 1.2 : 9, link: u => u > 13 && u < 118 ? .8 : 30, alley: 1, garage: u => u < 200 ? 2.4 : .6, hill: u => u < 197 ? .6 : u > 216 && u < 246 ? 1.2 : u > 244 ? 1 : 14, under: .2, sunken: u => u > 14 && u < 98 ? .75 : u >= 98 && u < 134 ? 2 : u < 164 ? 3 : 30, campus: u => u > 104 && u < 160 ? 1.3 : 30, grove: u => u > 122 && u < 160 ? 30 : 2.2, metro: 1.3 };

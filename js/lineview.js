@@ -4,7 +4,7 @@ import { rows } from './msgline.js';
 const SANS = '"Noto Sans KR",sans-serif', BHS = '"Black Han Sans",sans-serif', DARK = 'rgba(8,12,24,.84)', LIME = '#c8f25a', INK = '#16210a', LEAST = 16;
 const STYLE = {
   tip: { bg: 'rgba(8,12,24,.9)', size: 20 }, ok: { bg: LIME, fg: INK, size: 20 }, walk: { bg: DARK, size: 17 }, warn: { bg: '#d8263f', size: 19 }, fall: { bg: DARK, fg: '#ff9aa5', size: 18 }, news: { bg: DARK, size: 17 },
-  points: { bg: 'rgba(8,12,24,.7)', size: 17 }, cue: { bg: DARK, fg: '#9affd0', size: 17 }, far: { bg: 'rgba(8,12,24,.8)', size: 17 }
+  points: { bg: 'rgba(8,12,24,.84)', size: 17 }, cue: { bg: DARK, fg: '#9affd0', size: 17 }, far: { bg: DARK, size: 17 }
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // hx: the 2d context, rr: a rounded box, icon: a small picture, note(t): what was said (dev)
