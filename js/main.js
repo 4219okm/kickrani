@@ -1013,8 +1013,8 @@ function hallRows(dz) {
   }
 }
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
-let roomSeed = 1;
-function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { if (first && d < FR.QUIET && k === 'own' && o && o.show) continue; /* a first ride has enough that is new: a room's surprise from the next one on */ const n = dyn.length; roomThing(d, k, off, o || {}); if (o && o.told && dyn.length > n) { const q = dyn[dyn.length - 1]; if (typeof o.told === 'string') q.wtxt = o.told; else if (o.by) q.wtxt = ''; /* one of a bunch: the first one's word is enough */ } } }
+let roomSeed = 1, loneAt = -1e9;
+function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { if (first && d < FR.QUIET && k === 'own' && o && o.show) continue; /* a first ride has enough that is new: a room's surprise from the next one on */ if (early(d)) { if (!FR.alone(loneAt, d, k)) continue; if (!FR.BUILT.has(k)) loneAt = d; } const n = dyn.length; roomThing(d, k, off, o || {}); if (o && o.told && dyn.length > n) { const q = dyn[dyn.length - 1]; if (typeof o.told === 'string') q.wtxt = o.told; else if (o.by) q.wtxt = ''; /* one of a bunch: the first one's word is enough */ } } }
 const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c) => pop(t, c, 1.1), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
@@ -1554,7 +1554,7 @@ function start(d0) {
   // the street of the day: the same for everyone who rides on this date (a mission has its own)
   // a player's first one has a street of its own (js/firstride.js)
   if (tut.rides === 1 && !tut.served) tut.rides = 0;
-  const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0;
+  const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0; loneAt = -1e9;
   if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
   Object.assign(RS, { m: 0, eco: 0, dry: 0, falls: 0, lap: 1 }); FC.reset(); BWARN.said = 0; GL.newRide();
