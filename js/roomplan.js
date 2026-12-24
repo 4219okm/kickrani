@@ -30,7 +30,7 @@ export const ROOMS = [
     corners: [[158, 191, Q, 27.5], [232, 265, -Q, 27.5]], leaps: [[108, 136, 5, .75]] },
 
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
-  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
+  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6, 129], col: '#ef7f8e',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [15, 0, 0, 3.5], [26, 0, -3.4, 3.5, 'l'], [60, 0, -3.4, 3.5], [104, 0, -3.4, 3.5], [116, 0, 0, 3.6, 'l'], [124, 0, 0, 3.8], [135, 0, 0, 4]],
     corners: [], swing: [[32, 58, .45], [66, 92, -.45]] },
 
@@ -148,5 +148,5 @@ export function hourAt(d, loop = 7788, out = []) {
 // between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width, and how far beyond it rooms are still in sight]): what lies beyond is seen through
 // the way out alone, or not at all (shut). ahead: metres to it; null: anything may be seen (js/main.js unfold hides the rest: a phone need not draw a town behind a wall)
 export const wayOut = (r, u) => { const o = r && r.out; return !o || u < o[0] || u > o[2] - 12 ? null : { ahead: o[2] - u, w: o[3], shut: u < o[1] }; };
-// metres ahead beyond which no room is in sight from this one (1e9: all may be)
-export const roomsTill = (r, u) => r && r.out && r.out[4] ? r.out[2] + r.out[4] - u : 1e9;
+// metres ahead beyond which no other room is in sight from this one: none past the way out before that is seen itself, then as far as said (1e9: all may be)
+export const roomsTill = (r, u) => r && r.out && r.out[4] ? r.out[2] + (u < r.out[1] ? 0 : r.out[4]) - u : 1e9;

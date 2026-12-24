@@ -3189,7 +3189,7 @@ function unfold() {
   const rm = on && CO.roomAt(dist), way = rm && wayOut(rm, RM.into(rm, dist)); if (way) { const x = CO.px(dist + way.ahead); for (const [o, a, z] of [[_we, P.x, -3], [_wl, x - way.w, -way.ahead], [_wr, x + way.w, -way.ahead]]) { const q = BEND.put(a, 0, z); o.x = q.x; o.y = q.z; } }
   const till = rm ? roomsTill(rm, RM.into(rm, dist)) : 1e9;
   for (const o of scenery) { const z = o.position.z, u = o.userData;
-    if (u.room && z < -till) { o.visible = false; u.folded = 1; continue; }
+    if (u.room && z < -till && CO.roomAt(dist - z) !== rm) { o.visible = false; u.folded = 1; continue; }
     if (way && z < -way.ahead && !(u.room && (!u.span || CO.roomAt(dist - z) === rm)) && beyond(u, z, way, o)) { o.visible = false; u.folded = 1; continue; }
     if (u.room || !on || z > -100) { if (u.folded) { o.visible = true; u.folded = 0; } continue; }
     if (!u.foot) u.foot = footOf(o, z); const [a, b, c, d] = u.foot, n = Math.ceil((b - a) / 16) || 1, m = Math.ceil((d - c) / 16) || 1; let hit = 0;
