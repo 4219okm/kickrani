@@ -484,8 +484,8 @@ function flowBuild() {
 const fput = (p, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { if (p.n >= p.m.instanceMatrix.count) return; p.m.setMatrixAt(p.n++, im.compose(iv.set(x, y, z), iq.setFromAxisAngle(Y1, ry), it.set(sx, sy, sz))); };
 // how far along its stretch a place is, and the stretch's length (null between stretches)
 // (where a room stands the stream turns off before it, and comes out of the street behind it)
-let ROOMED = null;
-const stretches = () => { if (!CO.roomsOn()) return STRETCH; if (!ROOMED) { ROOMED = STRETCH; for (const q of ROOMS) for (const o of [0, LAP()]) ROOMED = ROOMED.flatMap(([a, b]) => q.d1 + o <= a || q.d0 + o >= b ? [[a, b]] : [[a, q.d0 + o + 6], [q.d1 + o - 6, b]].filter(([x, y]) => y - x > 60)); }   // (o: a stretch may run on over the end of the lap, where the first room is) return ROOMED; };
+let ROOMED = null;   // o below: a stretch may run on over the end of the lap, where the first room is
+const stretches = () => { if (!CO.roomsOn()) return STRETCH; if (!ROOMED) { ROOMED = STRETCH; for (const q of ROOMS) for (const o of [0, LAP()]) ROOMED = ROOMED.flatMap(([a, b]) => q.d1 + o <= a || q.d0 + o >= b ? [[a, b]] : [[a, q.d0 + o + 6], [q.d1 + o - 6, b]].filter(([x, y]) => y - x > 60)); } return ROOMED; };
 function stretchAt(d) { const w = CO.wrap(d); for (const [a, b] of stretches()) { const r = ((w - a + 60) % LAP() + LAP()) % LAP() - 60; if (r < b - a + 60) return [r, b - a]; } return null; }
 export function flow(dist, dt, busy, shade) {
   if (!O || !on()) { if (FP) for (const p of [...FP.flatMap(f => [f.N, f.F]), FX.shade, FX.lamp]) { p.n = p.m.count = 0; p.m.visible = false; } return; }   // off the loop (the river zone): the last picture's cars must not ride along on the lawn
