@@ -51,7 +51,7 @@ import * as SH from './share.js';
 import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
-import * as RM from './rooms.js';
+import * as RM from './rooms.js'; import * as SQ from './squareplay.js';
 import { cornersOf } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
@@ -393,6 +393,8 @@ function along(o) { o.updateMatrixWorld(true); o.traverse(c => { if (!c.isMesh |
 // a player's first ride (js/firstride.js): early(d): is d on the part of its street that is made by hand, or on its first m metres
 let first = false, firstK = 0; const early = (d, m = FR.MILD) => first && d - rideFrom < m;
 const onPath = (o, d, cols) => !!cols && cols.some(c => c.hx < 3 && Math.abs(o.position.x + (c.x || 0) - CO.px(d)) < c.hx + CO.phw(d) + .3);
+// a room's tunnel, corner, ramp or leap is on or right ahead: no time for a lesson
+const tight = d => { if (!CO.roomAt(d, 40)) return false; for (let k = 0; k <= 40; k += 8) if (CO.roomAt(d + k) && !standable(d + k)) return true; return false; };
 // what it has, set out as it comes over the horizon
 function firstStep() {
   for (; first && firstK < FR.THINGS.length && rideFrom + FR.THINGS[firstK].m < dist - SP; firstK++) {
@@ -532,7 +534,7 @@ const PIECES = []; let MALL_G = null;   // the department store, built once (at 
   PIECES.push({ d: CO.CAFE_AT - 6, make: () => { const { g, d } = HERO.cafeHouse(1, '카페'); g.userData.lobby = { side: 1, d, name: '카페', kind: 'cafe' }; return { g, d0: CO.CAFE_AT }; } });
   PIECES.push(...PZ.init({ mob: MOB, tex: { asphalt, grass, planks, pavers }, uneven: GFX.uneven }));   // the square, the pond park and the offices the ride starts among
   PIECES.push(...ROAD.pieces());   // the junctions, the blue signs
-  PIECES.push(...PR.init({ mob: MOB }), ...RM.init({ mob: MOB }));   // the cafe street, the rooms of the free ride
+  PIECES.push(...PR.init({ mob: MOB }), ...RM.init({ mob: MOB }), ...SQ.pieces());   // the cafe street, the rooms of the free ride
   STREET.init(MOB);
   PIECES.sort((a, b) => a.d - b.d);
 }
@@ -909,7 +911,7 @@ function spawnTraffic(ours, z = SP, lane) {
 }
 // the road ends at the station square and at the pond park: cars going there turn off to their right into the street across (js/plaza.js)
 function leaveRoad(o, dt) {
-  const g = o.g, on = o.t === 'oncoming', w = CO.wrap(dist - g.position.z); let left = 1e9; for (const at of [CO.S(PZ.TURN_S[on ? 1 : 0]), ...RM.ends(on)]) { const l = on ? w - at : at - w; if (l > -30 && l < left) left = l; }   // or in front of a room, and behind it
+  const g = o.g, on = o.t === 'oncoming', w = CO.wrap(dist - g.position.z); let left = 1e9; for (const at of [CO.S(PZ.TURN_S[on ? 1 : 0]), ...RM.ends(on)]) { let l = on ? w - at : at - w; if (l < -LOOP / 2) l += LOOP; if (l > -30 && l < left) left = l; }   // or in front of a room, and behind it
   if (o.off === undefined) { const b = g.userData.blink; if (left < 60 && left > -8 && b && b[1]) b[1].visible = Math.floor(T * 3) % 2 === 0; if (left > 7 || left < -30) return; o.off = 0; o.v0 = 6; }
   o.off = Math.min(Math.PI / 2, o.off + dt * .95); const s = on ? -1 : 1;
   g.rotation.y = (on ? Math.PI : 0) - o.off; o.v = s * o.v0 * Math.cos(o.off); g.position.x += s * o.v0 * Math.sin(o.off) * dt; o.x = o.tx = g.position.x;
@@ -1500,7 +1502,7 @@ function tutStep(dt) {
   // steered: by a hand of their own, a metre and more. The words wait while the rider is in the air, and for the steering until the ramp is behind them
   const own = touch && touch.steerX !== undefined || glide || P.steer; if (!own) tut.x = P.x - P.cx;   // a quick swipe too: it carries on after the finger is lifted
   if (LES.tip === 'boost' && !(boost > 0)) { gauge = 1; fullNoted = true; }
-  LES.tick(dt, { jumped: tut.tap, steered: own && Math.abs(P.x - P.cx - tut.x) > 1.1, ring: !!hand && !hand.judged && dist > hand.D - 130, done: OR.done > 0, boosted: boost > 0, gauge: !run && OR.done > 0, wait: P.air || LES.step === 1 && early(dist, FR.RAMP + 1) }); tut.tap = false;
+  LES.tick(dt, { jumped: tut.tap, steered: own && Math.abs(P.x - P.cx - tut.x) > 1.1, ring: !!hand && !hand.judged && dist > hand.D - 130, done: OR.done > 0, boosted: boost > 0, gauge: !run && OR.done > 0, wait: P.air || LES.step === 1 && early(dist, FR.RAMP + 1) || tight(dist) }); tut.tap = false;
 }
 // a line or two in the message place at the top for a few seconds: a mission's task
 const warn = (t, side, l = 1.6) => { warnT = l; warnTxt = t; warnS = side; };
@@ -3148,7 +3150,7 @@ const n0G = scene.children.length; buildGround(); ROAD.init({ scene, from: n0G, 
 CO.initCourse({ pavers: blocks });
 SKYFX = makeSkyFx(scene, GFX.GROUND.noise.value || GFX.noiseTex(), makeCumulus(R, MOB ? 1536 : 2048, MOB ? 256 : 320, MOB ? 64 : 32));
 FLOW = makeFlow(scene, MOB ? 170 : 320);
-LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d) || AC.busy(d) || early(d, FR.SAFE) || CO.roomAt(d, 62)), more: () => RM.rails(dist),
+LN = createLines({ junctions: ROAD.JUNCTIONS, CO, THREE, place, addDyn, addItem, ACT, SP, spotFree, get dist() { return dist; }, open: d => !(EV_BUSY(d) || AC.busy(d) || early(d, FR.SAFE) || CO.roomAt(d, 62)), more: () => [...RM.rails(dist), ...SQ.ledges(dist)],
   mat: { steel: new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: .52, metalness: .55, envMapIntensity: .7 }), beam: new THREE.MeshStandardMaterial({ color: 0xaab0b5, roughness: .5, metalness: .7, side: THREE.DoubleSide }), wood: new THREE.MeshStandardMaterial({ map: TX.bark(), color: 0xd8b48c, roughness: .85 }), eye: new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff8a00, emissiveIntensity: .5, roughness: .4 }) } });
 CITYSKY = makeSkyCity({ scene, cut: STREAM.cut, mob: MOB, noise: GFX.GROUND.noise.value || GFX.noiseTex(), front, label: L, square: PZ.fromAir });
 TW.init({ scene, cam, P, SP, groundPlane, uneven: GFX.uneven, tex: { grass, pavers, asphalt }, place, addDyn, addItem, pop, gotItem,

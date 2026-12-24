@@ -13,6 +13,12 @@
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
 export const ROOMS = [
+  /* ---- 판교역로 again, where the lap closes: the first room of a ride, half a minute from the start. Wide, two square corners, the first leap ---- */
+  { id: 'market', d0: 0, d1: 190, name: '컨테이너 시장', sub: '컨테이너 속으로 · 지붕 위로', vmax: 31, wall: 1, col: '#e2703a',
+    // through two containers, round the court to the right, up a ramp onto the roofs, over the lane where people queue, a deck round to the left, down again
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
+    corners: [[45, 71, Q], [122, 148, -Q]], leaps: [[98.2, 110, 5.2]] },
+
   /* ---- 판교역로: a lane, a housing estate, the car park under it; up again onto the cafe street ---- */
   { id: 'alley', d0: 1000, d1: 1240, name: '먹자골목 뒷길', sub: '좁은 골목 · 직각 모퉁이', vmax: 31, wall: 1, col: '#e2803a',
     keys: [[0, 0, 0, 4], [14, 0, 0, 3.3], [40, .3, 0, 3], [62, 0, 0, 3.3], [94, 0, 0, 3.3], [120, -.4, 0, 2.9], [150, .4, 0, 3], [170, 0, 0, 3.3], [202, 0, 0, 3.3], [226, 0, 0, 3.4], [240, 0, 0, 4]],
@@ -88,7 +94,7 @@ export function cutIn(segs, rooms = ROOMS) {
 export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => (r.corners || []).map(([a, b, q]) => [r.d0 + a, r.d0 + b, q]))].sort((p, q) => p[0] - q[0]);
 // can a customer stand at d (metres along the ride): on level ground, clear of gaps and ledges, not in the bend of a corner
 export function standable(d, loop = 7788, rooms = ROOMS) {
-  const w = ((d % loop) + loop) % loop, r = rooms.find(q => w >= q.d0 && w < q.d1); if (!r) return !rooms.some(q => Math.abs(w - q.d0) < 6 || Math.abs(w - q.d1) < 6); const u = w - r.d0, L = r.d1 - r.d0; if (u < 6 || u > L - 6) return false;
+  const w = ((d % loop) + loop) % loop, r = rooms.find(q => w >= q.d0 && w < q.d1); if (!r) return !rooms.some(q => Math.abs(w - q.d0) < 6 || Math.abs(w - q.d1) < 6 || loop - w + q.d0 < 6); const u = w - r.d0, L = r.d1 - r.d0; if (u < 6 || u > L - 6) return false;
   if ((r.corners || []).some(([a, b]) => u > a - 5 && u < b + 7) || (r.leaps || []).some(([a, b]) => u > a - 9 && u < b + 16) || r.keys.some(k => k[4] === 'j' && u > k[0] - 9 && u < k[0] + 24)) return false;
   return Math.abs(lineAt(r, u + 2)[1] - lineAt(r, u - 2)[1]) < .3;
 }

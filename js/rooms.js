@@ -8,7 +8,7 @@
      roof(u) -> the ceiling's height above the ground, or undefined
      rails: [{ u, len, x, h, name, kind }]         edges to slide along (already drawn by the room): x from the way's middle, h over it; rise: 1 it is ridden onto from the front
      folk: [{ u, x, y, at, yaw, v, lo, hi }]       people who only make up the crowd (never in the riders' way): at 's' stands, 'w' walks, 'j' jogs, 'e' elderly;
-                                                   v along the way, or lo..hi: goes to and fro across
+                                                   v along the way, or lo..hi: goes to and fro across; low: 1 stands below the riders' way, where it leaps
      bank(u, x) -> [height, slope]: sides that rise like a pipe's, ridden up
      things: { id: ... } more of what is in js/rooms/things.js; en: { '한국어': 'English' } for every text of its own */
 import * as THREE from 'three';
@@ -17,6 +17,7 @@ import { ROOMS, lineAt } from './roomplan.js';
 import { KIT } from './promenade.js';
 import * as BEND from './bend.js';
 import * as TX from './tex.js';
+import * as market from './rooms/market.js';
 import * as alley from './rooms/alley.js';
 import * as estate from './rooms/estate.js';
 import * as garage from './rooms/garage.js';
@@ -32,7 +33,7 @@ import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
 import { THINGS } from './rooms/things.js';
 
-const MAKERS = { alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro };
+const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
 export const EN = Object.assign({}, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
