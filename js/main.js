@@ -42,7 +42,7 @@ import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
 import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js'; import { SHOW } from './roomshows.js';
-import { Orders, PICK, drain, thrift, settle, low as lowAt, Falls, EASY_RIDES, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
+import { Orders, PICK, drain, thrift, settle, low as lowAt, Falls, gentle, SIPS, CLEAN, PAY, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
 import { Moves, railCatch, carveLevel, FLOW as FL } from './moves.js';
@@ -735,7 +735,7 @@ function autoDrive(cx, hw, vLat, dt) {
   const land = landT;
   const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
   const safe = boost - .3, free = RD.prot > 0 ? 0 : P.inv - .1, nose = wet > .5 ? 5 : 3;   // until then: boost smashes through / still untouchable; time steps of early clearance
-  const tEmpty = batt / (drain(RS.m) * Math.max(speed, 10));   // seconds of battery left: a pick-up further away than that will never be reached
+  const tEmpty = batt / (drain(RS.m, tut.rides) * Math.max(speed, 10));   // seconds of battery left: a pick-up further away than that will never be reached
   // 2. what it costs to be in each cell: off the course, in or next to an obstacle, minus what a pick-up is worth
   for (let k = 0; k <= K; k++) { const lim = HWK[k] - .14, row = k * M; for (let i = 0; i < M; i++) { const a = Math.abs((i - half) * CELL); C[row + i] = a > lim ? 3000 : a > lim - .4 ? (a - lim + .4) * 1.5 : 0; } }
   // cells lo..hi (metres from the course centre) at time step k: add the cost; up to 1 m either side: a little, so it keeps its distance when it can,
@@ -1261,7 +1261,7 @@ function rivalShow(dt) {
 }
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0, sent: 0, sentBefore: 0 };
 // the ride so far: metres ridden (a retried event counts them again), metres since the last boost, falls and when the last one was, the lap
-const RS = { m: 0, eco: 0, dry: 0, falls: 0, lap: 1 }, FC = new Falls();
+const RS = { m: 0, eco: 0, dry: 0, falls: 0, lap: 1, clean: 0, sips: 0 }, FC = new Falls();
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
 const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; fly.push({ k: 'batt', v: -v, x: HW / 2, y: HH * .62, t: 0 }); };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
 const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
@@ -1459,7 +1459,7 @@ $('lobbyBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopP
 $('go').onclick = () => { if (!run) start(); }; $('again').onclick = () => { if (!run) start(); }; $('overHome').onclick = () => { if (!run) home('go'); }; $('overMissions').onclick = () => { if (!run) { document.body.classList.remove('over'); openZones(); } };   // a focused start button must not end a mission's result
 let userPause = false;
 // what a tap does, on the pause panel: on the ground, in the air, in big air
-$('tapHelp').innerHTML = [[MOB ? '톡' : '스페이스', '점프'], [MOB ? '공중에서 톡' : '공중에서 스페이스', '내렸다 다시 타기'], [MOB ? '크게 날 때 톡' : '크게 날 때 스페이스', '킥보드 먼저 보내기']].map(([k, t]) => `<li><b>${L(k)}</b><span>${L(t)}</span></li>`).join('');
+$('tapHelp').innerHTML = [[MOB ? '톡' : '스페이스', '점프'], [MOB ? '공중에서 톡' : '공중에서 스페이스', '한 번 더 뛰며 묘기'], [MOB ? '크게 날 때 톡' : '크게 날 때 스페이스', '킥보드 먼저 보내기'], [MOB ? '옆으로 휙' : '공중에서 ← →', '공중 돌기'], [MOB ? '아래로 휙' : '↓', '내려서 걷기']].map(([k, t]) => `<li><b>${L(k)}</b><span>${L(t)}</span></li>`).join('');
 // 3, 2, 1, go (js/count.js): the picture stands still, no step is ridden and the mission's clock waits; heldV: the speed it sets off with again
 const CT = new Count(), countEl = $('count'); let heldV = null, countT = 0;
 function hold(beat) { if (heldV === null) { heldV = speed; speed = 0; } beat ? CT.go(beat) : CT.hold(); }
@@ -1526,7 +1526,8 @@ function ringBell() {
   if (r.n) { bellEl.classList.remove('ok'); void bellEl.offsetWidth; bellEl.classList.add('ok'); }   // somebody stepped aside: a tick on the bell, no words
 }
 function bellChain() { bellN++; if (run) { run.chain++; run.bestChain = Math.max(run.bestChain, run.chain); } }
-function useBoost() { if (P.fall || CT.held) return; if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.classList.add('no'); A.SFX.low(); pop('커피를 더 모아요', '#fff', .9); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RS.dry = 0; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
+// (too early: said on the button itself; near a ring the line of words is taken)
+function useBoost() { if (P.fall || CT.held) return; if (mode === 'play' && gauge < 1 && !(boost > 0) && !P.walk) { boostEl.classList.remove('no'); void boostEl.offsetWidth; boostEl.dataset.no = L('커피를 더 모아요'); boostEl.classList.add('no'); clearTimeout(boostEl.t0); boostEl.t0 = setTimeout(() => boostEl.classList.remove('no'), 1300); A.SFX.low(); return; } if (mode !== 'play' || gauge < 1 || boost > 0 || P.walk) return; boost = 4.5; RS.dry = 0; RD.sq = 1; FEEL.z.kick(-.5 * CALM); gauge = 0; A.SFX.boost(); flash = .25; pop('카페인 부스트!', '#ffd23f', 1.3); }
 // what is said for a moment on the one line over the road (js/msgline.js). pops: the last two, for the lobby, where there is no such line
 const ML = new MsgLine();
 function pop(t, c = '#fff', s = 1, kind = 'points') { t = L(t); if (mode !== 'lobby') ML.push(kind, { t, c, s }); const o = pops.find(p => p.t === t); if (o) { o.l = 1.2; return; } pops.push({ t, c, s, l: 1.2, t0: T }); if (pops.length > 2) pops.shift(); }
@@ -1610,7 +1611,7 @@ function start(d0) {
   const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0; loneAt = -1e9;
   if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
-  Object.assign(RS, { m: 0, eco: 0, dry: 0, falls: 0, lap: 1 }); FC.reset(); BWARN.said = 0; GL.newRide();
+  Object.assign(RS, { m: 0, eco: 0, dry: 0, falls: 0, lap: 1, clean: 0, sips: 0 }); FC.reset(); BWARN.said = 0; GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); SL.reset(); RV.off(); rvAt = -1e9; Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), bk: 0, bs: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
@@ -1720,7 +1721,7 @@ $('overOn').onclick = () => { if (mode !== 'over' || !goRoom) return; ride(goRoo
 function ride(d) { goOn = d; start(d); camSet(); }
 function nextWorth() {
   goRoom = CO.roomsOn() ? PL.from(dist - CO.START) : null; $('overOn').hidden = !goRoom; if (goRoom) $('overOn').textContent = L(`${goRoom.name}부터 이어서`);
-  const open = MISSIONS.filter(canPlay), n = open.find(m => SV.get(m.id).best == null) || open.find(m => !['gold', 'dev'].includes(SV.get(m.id).medal)); worthId = n ? n.id : null;
+  const open = MISSIONS.filter(canPlay), n = CO.roomsOn() ? null : open.find(m => SV.get(m.id).best == null) || open.find(m => !['gold', 'dev'].includes(SV.get(m.id).medal)); worthId = n ? n.id : null;
   $('overNext').hidden = !n || !!goRoom; if (n) $('overNext').textContent = nextName(n);
 }
 const nextName = m => LANG === 'en' ? `Next: ${m.name.en}` : `다음: ${m.name.ko}`;
@@ -1871,7 +1872,9 @@ function showCard(def) {
 }
 $('cGo').onclick = cardGo; $('cBack').onclick = cardBack;
 // on the free ride a crash is a fall as on a mission, paid for in battery
-const fallNow = () => FC.next(T, tut.rides <= EASY_RIDES);
+// a little battery, for a spell without a fall or for some cups of a newcomer: said by a small figure beside the gauge
+function drip(v) { charge(v); if (hudT.batt[0]) tags.push({ t: `+${v}`, x: hudT.batt[0] - GBOX.w / 2 - 6, y: 27, b: 1, l: 1, c: GAIN_C }); }
+const fallNow = () => FC.next(T, tut.rides, RS.m);
 function freeFall() { freePending = null; if (P.walk) setWalk(false); doFall(); }
 // the free ride's customers (js/orders.js): the next one ahead, its ring, the hand-off
 const orderOk = D => { const s = CO.segAt(D); return !(CO.roomsOn() && !standable(D)) && !s.bridge && !s.cross && !s.mall && s.kind !== 'curb' && s.kind !== 'door' && !s.deck && [102, 306].every(x => Math.abs(CO.wrap(D) - CO.S(x)) > 26) && !(LN && LN.covers && LN.covers(D, 14)) && !(run && !run.hs.length && EV_BUSY(D)) && !AC.busy(D); };
@@ -1906,7 +1909,7 @@ function deliver(gr, x, D, kind) {
   A.SFX.chain(Math.max(2, b.n)); if (gr === 'PERFECT') { slow = .25; camPunch = 1; A.SFX.near(); burst(x, P.gy + 1, 0, 30, 2, kind === 'car' ? 0xffb02e : 0x9dff3a); } else A.SFX.coffee();
   const pts = b.pts.toLocaleString('en-US'); if (!run || run.ev) RD.bankT = 0;   // the line below says what the chain brought: not twice
   if (run && run.ev && gr === 'PERFECT' && !hand.free) pop(`완벽 -0.5초 · +${pts}`, '#9dff3a', 1.35);
-  else if (!run || run.ev) pop(gr === 'PERFECT' ? (e.run > 1 ? `완벽 ${e.run}연속! +${pts}` : `완벽한 전달! +${pts}`) : gr === 'GOOD' || kind ? `전달 +${pts}` : `전달 +${pts} · 가운데면 더 많이`, gr === 'PERFECT' ? '#9dff3a' : '#7ff0ff', gr === 'PERFECT' ? 1.35 : 1.1);
+  else if (!run || run.ev) pop(b.n > 3 ? gr === 'PERFECT' ? `완벽한 전달! 연속 ×${b.n} +${pts}` : `전달! 연속 ×${b.n} +${pts}` : gr === 'PERFECT' ? (e.run > 1 ? `완벽 ${e.run}연속! +${pts}` : `완벽한 전달! +${pts}`) : gr === 'GOOD' || kind ? `전달 +${pts}` : `전달 +${pts} · 가운데면 더 많이`, gr === 'PERFECT' ? '#9dff3a' : '#7ff0ff', gr === 'PERFECT' ? 1.35 : 1.1);
 }
 function orderStep(dt) {
   if (freePending) freeFall();
@@ -1967,7 +1970,7 @@ let SCAT = null; const scatter = (o, v, side, up) => { if (!SCAT) return; o.dead
 function doFall() {
   // the rider is thrown off where it happened (js/ride.js fallStep): on past what they hit or back off it, never through it, and never taken
   // back to the middle of the way; then up, on the scooter again and off from there, with two seconds in which nothing hurts
-  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(FC.add(T, tut.rides <= EASY_RIDES)); RS.falls++; }   // before anything else: what it costs
+  const cost = !TW.active() && (!run || run.ev) ? fallNow() : 0; if (cost) { lose(FC.add(T, tut.rides, RS.m)); RS.falls++; RS.clean = 0; }   // before anything else: what it costs
   if (run) MS.fall(run); TW.fell(); RD.fellT = T;
   const h = lastHit && lastHit.o, o = h && h.g ? h : null, ox = o ? o.g.position.x : h && h.at ? h.at.position.x + (h.col.x || 0) : null;
   const side = ox != null && Math.abs(P.x - ox) > .02 ? Math.sign(P.x - ox) : Math.abs(P.vx) > .5 ? Math.sign(P.vx) : (P.x > P.cx ? 1 : -1) * (CO.phw(dist) - Math.abs(P.x - P.cx) > 1.6 ? 1 : -1);   // nothing to be thrown off: outward where there is room, not to the middle
@@ -2131,7 +2134,7 @@ function stepIn(dt) {
   RD.guard = null; if (RD.prot > 0 && !fell) { RD.prot = Math.max(0, RD.prot - dt); if (!P.walk && !(boost > 0)) { const c = CO.px(dist), w = CO.phw(dist), q = guardStep(P.x, speed, dt, boxesNear(), c - w, c + w, .16); speed = q[1]; if (q[2] !== P.x) RD.guard = q[2]; } }   // round what is in the way: steered there, below
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
-  if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { RS.eco = settle(RS.eco, MV.flow, dt); batt -= dz * drain(RS.m) * thrift(RS.eco); RS.m += dz; }
+  if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { RS.eco = settle(RS.eco, MV.flow, dt); batt -= dz * drain(RS.m, tut.rides) * thrift(RS.eco); RS.m += dz; if (ownRide() && !P.fall && (RS.clean += dt) >= CLEAN.s) { RS.clean -= CLEAN.s; if (batt > 0) drip(CLEAN.batt); } }
   if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff8a97', 1, 'news'); } }   // up again after a fall as well
   if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt > 5 && run) run.dry = 0;
@@ -2300,7 +2303,7 @@ function stepIn(dt) {
         const c = cam.position, q = mode === 'play' && g.position.z > 0 ? clamp((Math.hypot(g.position.x - c.x, g.position.y - c.y, g.position.z - c.z) - .35) / 2.4, 0, 1) : 1; g.scale.setScalar(q || 1e-3); f.halo ? f.ring.visible = q > .98 : f.on = q > .98; }   // one that was missed gets no bigger in the picture as it comes to the lens: it never stands before the rider
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < (o.set ? TIGHT.TAKE : .9) && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
-        if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
+        if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); if (gentle(tut.rides, RS.m) && ownRide() && ++RS.sips % SIPS.n === 0) drip(SIPS.batt); }
         if (o.kind === 'berry') { const w = TIGHT.PAY, all = ++o.set.n === TIGHT.N; coffee++; gain(w.pts * (1 + MV.flow) + (all ? w.all : 0)); charge(w.batt + (all ? w.allBatt : 0)); fill(w.fill); A.SFX.coffee(); gotItem('coffee', g, BERRY.CSS); if (all) { A.SFX.batt(); A.SFX.chain(4); pop(`딸기 라떼 3잔! +${w.all}`, BERRY.CSS, 1.15); pulse.batt = 1; } }
         if (o.kind === 'batt') { batt = Math.min(again() ? run.cap : 100, batt + PICK); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
@@ -2725,8 +2728,8 @@ function fadeCar(o, k) {
 function nearFade() {
   const c = cam.position; for (const o of faded) if (o.gone) { fadeCar(o, 1); }
   for (const o of dyn) { const g = o.g, u = g.userData;
-    if (!u.len && fallK > .02 && isPerson(o.t)) {   // the camera is down with the rider: whoever was bumped neither fills it nor stands before the rider
-      const X = g.position.x, Z = g.position.z, d = Math.hypot(Math.max(0, Math.abs(X - c.x) - .3), Math.max(0, Math.abs(Z - c.z) - .3)), t = Z / c.z, off = t > .12 && t < 1 ? Math.abs(X - lerp(P.x, c.x, t)) : 9;
+    if (!u.len && (fallK > .02 || o.faded) && (isPerson(o.t) || WSOLID[o.t] && DIM[o.t][2] > .5)) {   // the camera is down with the rider: whoever was bumped, or what was run into, neither fills it nor stands before the rider
+      const X = g.position.x, Z = g.position.z, w = isPerson(o.t) ? .3 : DIM[o.t][0], d = Math.hypot(Math.max(0, Math.abs(X - c.x) - w), Math.max(0, Math.abs(Z - c.z) - .3)), t = Z / c.z, off = t > .12 && t < 1 ? Math.abs(X - lerp(P.x, c.x, t)) + .3 - w : 9;
       fadeCar(o, 1 - fallK * (1 - Math.min(clamp((d - .7) / 1.5, 0, 1), clamp((off - .3) / .6, .12, 1)))); continue; }
     if (!u.len || Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; }
     const a = g.rotation.y, dx = g.position.x - c.x, dz = g.position.z - c.z, lx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - u.w / 2, lz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - u.len / 2, up = c.y - g.position.y - tall(o);
@@ -2950,7 +2953,7 @@ function chainHud(sm, x) {
     hx.fillStyle = 'rgba(8,12,24,.5)'; rr(x, y + 5, w, 4, 2); hx.fill(); hx.fillStyle = u < .3 && P.y <= 0 ? '#ff5a6e' : hot; rr(x, y + 5, Math.max(3, w * (P.air ? 1 : u)), 4, 2); hx.fill();
     if (own && MV.pot > 0) otx('+' + Math.round(chS).toLocaleString('en-US'), run ? x + w + 7 : x, run ? y : sm ? 60 : 62, 14, '#fff', 'left', 700);   // (in an event the second line says how many cups or customers)
     hudLog?.push({ k: 'chain', x0: x, x1: x + w, y0: y - s * .78, y1: y + 9, y });
-  } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(!own ? RD.bank.sec > .04 ? `-${RD.bank.sec.toFixed(1)}초` : '' : `+${RD.bank.pts.toLocaleString('en-US')}`, x, y - (1 - q) * 8, sm ? 20 : 26, '#c8f25a', 'left', 400, BHS); hx.globalAlpha = 1; }
+  } else if (RD.bankT > 0 && RD.bank && RD.bank.n > 1) { const q = clamp(RD.bankT * 2, 0, 1); hx.globalAlpha = q; otx(!own ? RD.bank.sec > .04 ? `-${RD.bank.sec.toFixed(1)}초` : '' : `+${RD.bank.pts.toLocaleString('en-US')}`, x, y - (1 - q) * 8, sm ? 20 : 26, '#c8f25a', 'left', 400, BHS); if (own) otx(`${Math.round(RD.bank.pts / RD.bank.n).toLocaleString('en-US')} ×${RD.bank.n}`, x, sm ? 60 : 62, 14, '#fff', 'left', 700); hx.globalAlpha = 1; }   // how it came to that: what was gathered, times the chain
 }
 // tucked in behind a car a circle fills under the rider; full, the arrows beside it say to pull out
 function draftHud() {
@@ -2989,11 +2992,10 @@ function drawHud(look) {
   } else {
     if (score > scS + 50) scP = Math.min(1, scP + .6); scS += (score - scS) * .3; if (score < scS) scS = score; scP = Math.max(0, scP - 1 / 60 * 4);
     otx(Math.floor(scS + .5).toLocaleString(), tx, 37, (sm ? 26 : 32) * (1 + scP * .22), scP > .1 ? '#c8f25a' : '#fff', 'left', 400, BHS); { hx.font = `400 ${sm ? 26 : 32}px ${BHS}`; chainHud(sm, tx + Math.max(62, hx.measureText(Math.floor(scS + .5).toLocaleString()).width * 1.2 + 10)); }
-    otx((Math.max(0, dist - rideFrom) / 1000).toFixed(2) + 'km', tx, sm ? 58 : 60, 14, '#fff', 'left', 700);
   }
   // top right: the battery (a mission has none), a helmet beside it while one is worn
   const bx = HW - GBOX.w - 14;
-  if (!run || run.ev) { GA.tick(batt, 1 / 60); GA.draw(hx, HW, { b: batt, ridden: RS.m, toward: hand && !hand.judged ? hand.D - dist : 0, T, text: otx, rr }); }   // an event is part of the ride: its battery runs on
+  if (!run || run.ev) { GA.tick(batt, 1 / 60); GA.draw(hx, HW, { b: batt, ridden: RS.m, ride: tut.rides, toward: hand && !hand.judged ? hand.D - dist : 0, T, text: otx, rr }); }   // an event is part of the ride: its battery runs on
   hudT.batt = [bx + GBOX.w / 2, GBOX.top + GBOX.h / 2]; hudT.helmet = [bx - 20, 27]; if (P.shield) icon('helmet', bx - 36, 11, 30);
   // bottom left: the speed, a plain number
   if ($('evStrip').hidden) { const bo = boost > 0, y = HH - (sm ? 26 : 30); otx(String(Math.round(speed * 3.6)), 18, y, sm ? 38 : 50, bo ? '#ffd23f' : '#fff', 'left', 400, BHS); const w = hx.measureText(String(Math.round(speed * 3.6))).width; otx('km/h', 18 + w + 6, y, 14, '#fff', 'left', 700); }
@@ -3269,6 +3271,7 @@ Promise.all(loads).then(async () => {
     () => ACT.coffeeCup(), () => BERRY.make(itemGlow.coffee.map), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
   for (const f of each) { try { const g = f(), o = { g }; cast.add(g); thinDyn(o); for (const q of o.thin || []) if (q[3].t) cast.add(new THREE.Mesh(FARG, q[4])); } catch (e) { } }   // what they wear far off is made ready too
   for (const M of Object.values(CITY.PROPS)) if (M && M.mat) cast.add(new THREE.InstancedMesh(M.geo, M.mat, 1));   // the street furniture as it is drawn: many at a time
+  { const g = thing('crates', 0); g.traverse(q => { if (q.material) q.material = fadeMat(q.material); }); cast.add(g); }   // what a fall is seen through
   MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g, STREAM.warm());
   scene.add(cast);
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
