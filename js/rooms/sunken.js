@@ -152,9 +152,9 @@ export const things = {
 };
 export function rows(r) {
   const out = [], any = a => a[Math.floor(r() * a.length)], L = [-2.3, 0, 2.3], put = (u, open, list, o = {}) => { for (const i of [0, 1, 2]) if (i !== open) { const k = any(list); out.push(k === 'walk' ? [u + 1.5, 'walk', L[i], { to: r() < .5 ? 1 : -1, who: 'casual' }] : [u + (r() - .5) * 2, k, L[i] + (r() - .5) * .3]); } out.push([u, 'cups', L[open], { n: 4, ...o }]); };
-  out.push([32, 'cups', any(L), { n: 6 }]); put(59, any([0, 1, 2]), ['walk', 'walk', 'stool']); out.push([79, 'cups', 0, { n: 8 }]);
+  out.push([32, 'cups', any(L), { n: 6 }]); out.push([56, 'cups', any(L), { n: 5 }]); put(80, any([0, 1, 2]), ['walk', 'walk', 'stool']);
   put(101, any([0, 2]), ['stool', 'trays', 'walk']); { const h = any([0, 1, 2]); put(119, h, ['trays', 'walk', 'stool', 'board']); if (r() < .5) out.push([119, 'stool', L[h], { turn: 0 }], [119, 'cups', L[h], { n: 3, hop: 1 }]); }
   out.push([148, 'cups', 0, { n: 3 }]); { const h = any([0, 2]); for (const i of [0, 1, 2]) if (i !== h) out.push([160 + r() * 2, any(['wedge', 'case']), L[i] * .95, { turn: 0 }]); out.push([162, 'cups', L[h] * .9, { n: 4 }]); }
-  put(186, any([0, 1, 2]), ['walk', 'trays', 'stool', 'robot']); out.push([200, 'cups', 0, { n: 3 }], [219, 'cups', any([-1.9, 0, 1.9]), { n: 5 }]); if (r() < .5) out.push([252, 'walk', any([-2.6, 2.6]), { to: 1 }]); return out;
+  put(195, any([0, 1, 2]), ['walk', 'trays', 'stool', 'robot']); out.push([200, 'cups', 0, { n: 3 }], [219, 'cups', any([-1.9, 0, 1.9]), { n: 5 }]); if (r() < .5) out.push([233, 'walk', any([-2.4, 2.4]), { to: 1 }]); return out;
 }
 export const en = { '계단 옆 화강석': 'granite cheek' };
