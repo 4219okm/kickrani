@@ -40,15 +40,15 @@ function chain(d) {
     a = b; w = w2; h = h2;
   }
 }
-// The colour brings the picture down to the town's trees (their leaves throw back .11 of the green light, these .15: a willow is a little lighter than they are, by day and by night).
+// The colour brings the picture down to the town's trees (their leaves throw back .11 of the green light, these .19 before their own shade: a willow is a little lighter than they are, by day and by night).
 // aH: how many metres of twig lie between here and the bough (it swings by that), when in the swing it is, how much sky it sees
 export const material = wind => once('mat', () => {
   const mips = chain(paint()), t = new THREE.DataTexture(mips[0].data, W, H); Object.assign(t, { mipmaps: mips, generateMipmaps: false, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, needsUpdate: true });
-  const m = leafMat(t, null, null, new THREE.Color(.66, .6, .5), wind, { key: 'willow', vert: ' attribute vec3 aH; varying float vOpen;', frag: ' varying float vOpen;',
+  const m = leafMat(t, null, null, new THREE.Color(.79, .72, .6), wind, { key: 'willow', vert: ' attribute vec3 aH; varying float vOpen;', frag: ' varying float vOpen;',
     sway: `vOpen = aH.z; float ph = wx * .7 + position.x * .22 + position.z * .16 + aH.y, k = aH.x * sqrt( aH.x ) * .03, slow = sin( uWind * .8 + ph ) + .5 * sin( uWind * .37 + ph * .6 );
         transformed.x += slow * k + sin( uWind * 2.1 - aH.x * 1.3 + aH.y * 3. ) * aH.x * .012; transformed.z += cos( uWind * .66 + ph * 1.4 ) * k * .7 + cos( uWind * 1.8 - aH.x * 1.1 + aH.y * 2. ) * aH.x * .012; transformed.y += abs( slow ) * k * .12;`,
     // a curtain of twigs is no wall: the shade on it is that of what stands 8 m and more before it (houses, other trees), its own crown's is reckoned by how open it hangs
-    past: 80, thru: `reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.12, 1.26, .4 ) * ( pow( thr, 3. ) * .7 + wrap * .26 ) * RECIPROCAL_PI * vOpen; directLight.color *= .4 + .6 * vOpen;` });
+    past: 80, thru: `reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.12, 1.26, .4 ) * ( pow( thr, 3. ) * .55 + wrap * .21 ) * RECIPROCAL_PI * vOpen; directLight.color *= .4 + .6 * vOpen;` });
   m.roughness = .95; m.alphaTest = CUT * .8; m.userData.depth.alphaTest = CUT; return m; });
 
 /* ---------- a mesh of bent strips ---------- */
