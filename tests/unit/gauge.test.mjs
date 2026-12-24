@@ -1,6 +1,6 @@
 // The battery's gauge (js/gauge.js): how far it still reaches is what the ride will really do, and a loss is seen.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { range, far, Gauge, LOW } from '../../js/gauge.js'; import { drain } from '../../js/orders.js';
+import { range, far, Gauge, Warn, LOW } from '../../js/gauge.js'; import { drain } from '../../js/orders.js';
 const ride = (b, m0) => { let m = 0; while (b > 0) { b -= drain(m0 + m); m++; } return m; };
 test('the metres it shows are the metres it lasts', () => {
   for (const [b, m] of [[100, 0], [100, 3000], [42, 800], [7, 5000], [1, 0]]) assert.ok(Math.abs(range(b, m) - ride(b, m)) < 4, `${b} % after ${m} m: ${range(b, m)} and really ${ride(b, m)}`);
@@ -14,4 +14,8 @@ test('a loss stands in it for a moment and then runs out; what rides away by the
 });
 test('red when little is left, or when it does not reach the next customer', () => {
   const g = new Gauge(); assert.equal(g.low(LOW - 1, 0), true); assert.equal(g.low(LOW + 1, 0), false); assert.equal(g.low(25, 0, 300), false); assert.equal(g.low(25, 9000, 330), true);
+});
+test('low, and one fall from the end: each is said once, also when a fall took the battery there in one step, and again after it was filled', () => {
+  const W = new Warn(), say = (b, next = 16) => W.step(b, next); assert.equal(say(100), 0); assert.equal(say(LOW - 1), 1); assert.equal(say(18), 0); assert.equal(say(15), 2); assert.equal(say(9), 0);
+  assert.equal(say(45), 0); assert.equal(say(12), 2, 'straight from 45'); assert.equal(say(12, 8), 0, 'the next one is cheaper right after a fall'); assert.equal(say(12), 2, 'and dear again');
 });

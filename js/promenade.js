@@ -113,17 +113,22 @@ function textures(tex) {
 }
 
 /* ================= materials ================= */
-const U = { uOn: { value: 0 } };   // how far the lights are on
+const U = { uOn: { value: 0 }, uPixH: { value: 1 / 900 } };   // how far the lights are on; the height of one pixel of the picture
+export const pixel = v => { U.uPixH.value = v; };
 // a material whose colour comes from the layer each face names (attribute tx: u, v, layer + what the face is) times the colour at its corners
 function layerMat(t, rough, o, before) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...o }); if (before) before(m);
   const night = before ? '\n\tdiffuseColor.rgb *= 1. - .5 * uOn; if ( abs( vGX ) < 12. ) selfC += diffuseColor.rgb * vec3( 1., .68, .36 ) * uOn * 2.6 * exp( ( abs( vGX ) - 11.8 ) * .5 );' : '';
-  const pre = m.onBeforeCompile, n = t.avg.length, U2 = { tA: { value: t.map }, tN: { value: t.nor }, uAvg: { value: t.avg }, uR: { value: rough }, uOn: U.uOn };
+  const pre = m.onBeforeCompile, n = t.avg.length, U2 = { tA: { value: t.map }, tN: { value: t.nor }, uAvg: { value: t.avg }, uR: { value: rough }, uOn: U.uOn, uPixH: U.uPixH };
   m.onBeforeCompile = sh => {
     if (before) pre(sh); Object.assign(sh.uniforms, U2);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 tx; varying vec3 vTx; varying float vGX;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvTx = tx; vGX = position.x;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vTx; varying float vGX; uniform mediump sampler2DArray tA; uniform vec3 uAvg[ ${n} ]; uniform float uR[ ${n} ]; uniform float uOn;${t.nor ? ' uniform mediump sampler2DArray tN;' : ''}`)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 tx; varying vec3 vTx; varying float vGX, vThin; uniform float uPixH;').replace('#include <begin_vertex>', `#include <begin_vertex>
+	vTx = tx; vGX = position.x; vThin = 1.;
+	// a wire, a rail, a rope (Kit.rod: its radius lies behind the point of its layer): never drawn thinner than 1.4 pixels, or it breaks into dots and dashes; what it
+	// is too thick by, it is the paler for, where it hangs before the sky
+	{ float r = ( tx.z - floor( tx.z + .5 ) ) / 9.; if ( r > .0005 ) { float w = - ( modelViewMatrix * vec4( position, 1. ) ).z * uPixH * 1.4 / projectionMatrix[ 1 ][ 1 ]; if ( w > r ) { transformed += objectNormal * ( w - r ); vThin = max( .2, r / w ); } } }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, ( 1. - vThin ) * smoothstep( 0., .06, normalize( vFogRay ).y ) );\n#endif\n#include <fog_fragment>').replace('#include <common>', `#include <common>
+varying vec3 vTx; varying float vGX, vThin; uniform mediump sampler2DArray tA; uniform vec3 uAvg[ ${n} ]; uniform float uR[ ${n} ]; uniform float uOn;${t.nor ? ' uniform mediump sampler2DArray tN;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 	float tk = floor( vTx.z + .5 ), kind = floor( tk / 32. ), tl = tk - kind * 32.; int li = int( tl ); vec3 selfC = vec3( 0. );
 	if ( kind != 2. ) diffuseColor.rgb *= texture( tA, vec3( vTx.xy, tl ) ).rgb * ( kind == 4. ? vec3( 1. ) : uAvg[ li ] );
@@ -209,7 +214,7 @@ class Kit {
   rod(a, b, r, L, c, n = 5, r2 = r) {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = Math.hypot(...d), w = d.map(v => v / q), s = Math.abs(w[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
     const u = [w[1] * s[2] - w[2] * s[1], w[2] * s[0] - w[0] * s[2], w[0] * s[1] - w[1] * s[0]], ul = Math.hypot(...u); for (let i = 0; i < 3; i++) u[i] /= ul; const v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]];
-    const k = this.p.length / 3; for (let e = 0; e < 2; e++) for (let i = 0; i <= n; i++) { const t = i / n * 6.2832, cs = Math.cos(t), sn = Math.sin(t), nn = [0, 1, 2].map(j => u[j] * cs + v[j] * sn), o = e ? b : a, rr = e ? r2 : r; this.vert(o[0] + nn[0] * rr, o[1] + nn[1] * rr, o[2] + nn[2] * rr, nn[0], nn[1], nn[2], c, i / n, e * q, L); }
+    const thin = Math.max(r, r2) < .046 ? 9 : 0, k = this.p.length / 3; for (let e = 0; e < 2; e++) for (let i = 0; i <= n; i++) { const t = i / n * 6.2832, cs = Math.cos(t), sn = Math.sin(t), nn = [0, 1, 2].map(j => u[j] * cs + v[j] * sn), o = e ? b : a, rr = e ? r2 : r; this.vert(o[0] + nn[0] * rr, o[1] + nn[1] * rr, o[2] + nn[2] * rr, nn[0], nn[1], nn[2], c, i / n, e * q, L + rr * thin); }
     for (let i = 0; i < n; i++) this.i.push(k + i, k + i + 1, k + n + 2 + i, k + i, k + n + 2 + i, k + n + 1 + i);
   }
   disc(x, y, z, r, L, c, n = 10) { const k = this.p.length / 3; this.vert(x, y, z, 0, 1, 0, c, .5, .5, L); for (let i = 0; i <= n; i++) { const t = i / n * 6.2832; this.vert(x + Math.cos(t) * r, y, z - Math.sin(t) * r, 0, 1, 0, c, .5, .5, L); } for (let i = 0; i < n; i++) this.i.push(k, k + 1 + i, k + 2 + i); }

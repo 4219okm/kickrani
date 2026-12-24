@@ -6,6 +6,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import * as FC from '../facade.js';
 import * as CITY from '../city.js';
 import * as BEND from '../bend.js';
+import * as HOMES from './homes.js';
 import * as TX from '../tex.js';
 import { GROUND, noiseTex } from '../gfx.js';
 import { KIT } from '../promenade.js';
@@ -90,10 +91,12 @@ export function guard(P, u0, u1, x, y, h = 1.08, o = {}) {
 }
 // the same across the way
 export function guardX(P, x0, x1, u, y, h = 1.08) { across(P, x0, x1, u, y + .06, y + h - .03, mat.pane(), { cast: false, recv: false, near: true, order: 3 }); const st = own(P, mat.steel(), { near: true }), c = hex('#c9ced1'), z = P.z(u); st.rod([x0, y + h, z], [x1, y + h, z], .026, 0, c, 5); for (let x = x0; x <= x1 + .01; x += 1.9) st.box(x - .02, x + .02, y, y + h, z - .025, z + .025, 0, c, 'FBRL'); }
-// one of the towers of the quarter (js/facade.js): its outline x0..x1, u0..u1, foot at y, h tall
+// one of the towers of the quarter (js/facade.js): its outline x0..x1, u0..u1, foot at y, h tall; leg: beside a corner it stands square to the straight stretch
+// that metre lies in, and its outline is given in that stretch carried on (near: about where along the bent way it then stands)
 let seed = 60;
 export function tower(P, x0, x1, u0, u1, h, fam, o = {}) {
   FC.init(P.mob); const m = (u0 + u1) / 2, z0 = m - u1, z1 = m - u0, g = FC.office([x0, z0, x1, z0, x1, z1, x0, z1], h, o.seed ?? seed++, fam, { rich: o.rich ?? false, road: o.door ? [o.door, 0] : null, out: 1.6, ends: o.ends ?? true });
+  if (o.leg !== undefined) { g.traverse(q => { if (q.isMesh) { q.geometry = HOMES.squared(P, o.leg, o.near ?? m, q.geometry, m); q.castShadow = o.cast ?? true; q.geometry.computeBoundingSphere(); } }); g.userData.tower = 1; return P.stand(g, 0, o.y || 0, P.dc); }
   g.traverse(q => { if (q.isMesh) { if (P.max < 5) q.geometry = BEND.split(q.geometry, 4); q.castShadow = o.cast ?? true; q.geometry.computeBoundingSphere(); } }); g.userData.tower = 1; return P.stand(g, 0, o.y || 0, m);
 }
 // a room's pieces with the towers of each drawn together: one mesh a material instead of two a tower

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Orders, PAY, drain, thrift, low, FIRST, FALL, fallCost, spots, grade, clearLine, inWay, hides, atRing, meetAt, keepOff } from '../../js/orders.js';
+import { Orders, PAY, drain, thrift, low, FIRST, FALL, EASY, STUMBLE, Falls, spots, grade, clearLine, inWay, hides, atRing, meetAt, keepOff } from '../../js/orders.js';
 test('a customer is planned only where one can stand, and only once in sight', () => {
   const o = new Orders(); o.reset(-830); assert.equal(o.plan(-830, 100, () => true), null); assert.equal(o.plan(-830, 340, () => true), -830 + FIRST);
   o.reset(0); const D = o.plan(0, 400, d => d > 260); assert.ok(D > 260 && D <= 400);
@@ -49,9 +49,12 @@ test('nothing solid stands within 1.2 m of the way to a ring, from 16 m before i
 test('a car is in the way of a ring when it would be right there as the rider comes', () => {
   assert.equal(inWay({ d: 400, D: 500, gap: 300, v: 30, cv: 10 }), true); assert.equal(inWay({ d: 470, D: 500, gap: 300, v: 30, cv: 10 }), false, 'long past it'); assert.equal(inWay({ d: 300, D: 500, gap: 300, v: 30, cv: 10 }), false, 'behind it still');
 });
-test('a fall costs 14, each one of a player\'s first ride 7; a second one within 20 s 22', () => {
-  assert.equal(fallCost({ n: 0, since: 99 }), FALL); assert.equal(fallCost({ n: 1, since: 12 }), 22); assert.equal(fallCost({ n: 1, since: 21 }), FALL); assert.equal(fallCost({ n: 2, since: 4, was: 22 }), FALL, 'the third of a row');
-  assert.equal(fallCost({ first: true, n: 2, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 3, since: 3 }), 7); assert.equal(fallCost({ first: true, n: 9, since: 60 }), 7);
+// (was: 14, and 22 for a second one within 20 s, so that two stumbles took 36 and three 50: half a battery to nothing in 12 s. Now a stumble costs once)
+test('a fall costs FALL, each one of a player\'s first rides half of that; a row of them has a limit: no more than a third of the battery in 12 s', () => {
+  const F = new Falls(), run = (at, first) => { F.reset(); return at.map(t => F.add(t, first)); }; assert.deepEqual(run([0]), [FALL]); assert.deepEqual(run([0, 13, 26]), [FALL, FALL, FALL]); assert.deepEqual(run([5, 6, 60], true), [EASY, EASY, EASY]);
+  assert.deepEqual(run([0, 3]), [FALL, STUMBLE.most - FALL]); assert.equal(run([0, 3, 6])[2], STUMBLE.least); assert.ok(run([0, 11, 22])[2] > FALL * .6, 'who falls all the time pays for it');
+  for (const every of [3.4 /* no sooner: down and guarded for so long */, 4, 5, 6.5, 9, 11]) { const at = Array.from({ length: 30 }, (_, i) => i * every), c = run(at); for (let i = 0; i < 30; i++) { let n = 0; for (let j = i; j < 30 && at[j] < at[i] + 12; j++) n += c[j]; const metres = 24 * Math.max(0, 12 - 1.7 * Math.ceil(12 / every)); assert.ok(n <= 30 && n + metres * drain(6000) <= 40, `a fall every ${every} s: ${n} and ${(metres * drain(6000)).toFixed(0)} for the way`); } }
+  F.reset(); assert.equal(F.next(0), FALL); F.add(0); assert.equal(F.next(1), STUMBLE.most - FALL); assert.equal(F.next(1), STUMBLE.most - FALL, 'asking costs nothing');
 });
 test('nothing is set out from 30 m before a ring to 14 m behind it, whichever ring of a run it is', () => {
   for (const [d, v] of [[969, false], [971, true], [1013, true], [1015, false], [1290, true]]) assert.equal(atRing(d, [1000, 1300]), v, String(d)); assert.equal(atRing(1000, []), false);
