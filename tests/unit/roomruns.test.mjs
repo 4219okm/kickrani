@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { ROOMS, standable, lineAt } from '../../js/roomplan.js';
-import { SLOTS, SECONDS, next, runs } from '../../js/roomruns.js'; import { NOTICE, stripText } from '../../js/events.js'; import { createRun, tick, cup, fall, handoff, finish, target, cupMedal } from '../../js/mission.js';
+import { SLOTS, SECONDS, next, runs } from '../../js/roomruns.js'; import { NOTICE, stripText } from '../../js/events.js'; import { createRun, tick, cup, fall, handoff, finish, target, cupMedal, CHAIN_MAX } from '../../js/mission.js';
 const LOOP = 7788, all = SLOTS.flat();
 test('nobody can stand over a gap, in a corner, on a ramp or right behind a ledge', () => {
   for (const r of ROOMS) { for (const [a, b] of r.leaps || []) for (const u of [a - 2, a + 1, (a + b) / 2, b + 4]) assert.equal(standable(r.d0 + u), false, `${r.id} ${u}`); for (const [a, b] of r.corners || []) assert.equal(standable(r.d0 + (a + b) / 2), false, r.id); for (const k of r.keys) if (k[4] === 'j') assert.equal(standable(r.d0 + k[0] + 2), false, r.id); }
@@ -15,7 +15,9 @@ test('the runs of a lap lie one after the other, clear of the cafe street, with 
 test('what is done in a run stands where one can stand, inside it, far enough apart', () => {
   for (const m of all) { const P = [...m.handoffs, ...(m.cups ? m.cups.at.map(c => c[0]) : [])]; assert.ok(P.length >= 2 || m.clock, m.id); let was = m.d0; for (const d of P) { assert.ok(d - was >= 38 && d <= m.d1 - 15, `${m.id} ${d}`); was = d; assert.ok(standable(d), `${m.id} ${d}`); }
     for (const [d, x] of m.cups ? m.cups.at : []) { const r = ROOMS.find(q => d >= q.d0 && d < q.d1); if (r) assert.ok(Math.abs(x) <= lineAt(r, d - r.d0)[2] - .7, `${m.id} ${d}`); }
-    assert.ok(m.name.ko && m.name.en); const t = m.medals; assert.ok(t.dev < t.gold && t.gold < t.silver && t.silver < t.bronze, m.id); assert.ok((m.d1 - m.d0) / t.bronze > 14 && (m.d1 - m.d0) / t.dev < 52, m.id + ' pace'); }
+    assert.ok(m.name.ko && m.name.en); const t = m.medals; assert.ok(t.dev < t.gold && t.gold < t.silver && t.silver < t.bronze, m.id); 
+    // what perfect rings, a chain and cups take off the clock is not ridden: with it put back, the developer's time is one the street can be ridden in
+    const off = m.cups ? m.cups.at.length : m.handoffs.length * .5 + CHAIN_MAX; assert.ok((m.d1 - m.d0) / t.bronze > 14 && (m.d1 - m.d0) / (t.dev + off) < 42, `${m.id} pace ${(m.d1 - m.d0) / (t.dev + off)}`); }
 });
 test('what comes first in a run is seen in time: its ring and cups are set out at its start line, more than two seconds before the rider is there', () => {
   for (const m of all) { const d = Math.min(...m.handoffs, ...(m.cups ? m.cups.at.map(c => c[0]) : [])); assert.ok(d - m.d0 >= 92, `${m.id} ${d - m.d0}`); }
