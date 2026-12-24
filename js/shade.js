@@ -11,7 +11,7 @@ export function init(scene) {
   const g = new THREE.InstancedBufferGeometry(); { const p = new THREE.PlaneGeometry(1, 1, 1, 4).rotateX(-Math.PI / 2); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('normal', p.attributes.normal); g.setAttribute('uv', p.attributes.uv); }
   A = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); B = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); for (const a of [A, B]) a.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('sA', A); g.setAttribute('sB', B);   // sA: half its width and length, height, how high it is off the ground; sB: sin and cos of its turn, how dark, kind
-  const mat = new THREE.ShadowMaterial({ color: 0x05070c, opacity: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });   // what it gives is how much light is taken away; the rider's own is marked as theirs (alpha), so that the motion blur of the ground does not wipe it out: it rides along
+  const mat = new THREE.ShadowMaterial({ color: 0x05070c, opacity: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });   // what it gives is how much light is taken away; the rider's own is kept in the alpha too, so that the motion blur of the ground does not wipe it out: it rides along (js/gfx.js, LIT)
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, BEND.uniforms()); Object.assign(sh.uniforms, U);
     sh.vertexShader = '#define HAS_BEND\n' + sh.vertexShader.replace('#include <common>', '#include <common>\n' + BEND.GLSL + '\nattribute vec4 sA, sB; varying vec4 vA, vB; varying vec2 vP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvA = sA; vB = sB; vP = position.xz * vec2( length( instanceMatrix[0].xyz ), length( instanceMatrix[2].xyz ) );');
@@ -36,7 +36,7 @@ float bx( vec2 p, vec2 h, float r ){ vec2 q = abs( p ) - h + r; return length( m
 		else d = bx( q, vA.xy, .12 );   // a bus, a truck: one box
 		k = max( k, 1. - smoothstep( - soft, soft, d - s * ( hi - lo ) / 34. ) ); }
 	k *= vB.z * getShadowMask(); gl_FragColor = vec4( 0. );`)
-      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\n\tk *= 1. - fogFactor;\n#endif\n\tgl_FragColor = vec4( vec3( k ), vB.w > 2.5 ? 15. * smoothstep( .2, .5, k ) : 0. );'); };
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\n\tk *= 1. - fogFactor;\n#endif\n\tgl_FragColor = vec4( vec3( min( k, .85 ) ), vB.w > 2.5 ? min( k, .85 ) * vB.x : 0. );'); };
   mat.customProgramCacheKey = () => 'sunshade';
   M = new THREE.InstancedMesh(g, mat, CAP); M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.receiveShadow = true; M.frustumCulled = false; M.renderOrder = 1.5; M.visible = false; M.count = 0; M.name = 'sunshade'; scene.add(M); return M;
 }
@@ -49,12 +49,12 @@ export function put(x, y, z, yaw, hw, hl, h, lift = 0, kind = 0, a = 1) {   // y
   A.setXYZW(n, hw, hl, h, lift); B.setXYZW(n, Math.sin(yaw), Math.cos(yaw), K * a, kind); n++;
 }
 // the rider's limbs: [ax, ay, az, bx, by, bz, radius] each, in the world; (x, y, z): a point on the ground near them. The patch is cut to what they cover
-export function limbs(list, x, y, z, a = 1) {
+export function limbs(list, x, y, z, keep = true) {   // keep: sharp however fast (not on polished or soaked ground, whose gloss stands in the same alpha)
   if (K < .02 || n >= CAP) return; const h = Math.hypot(L.x, L.z) || 1e-5, dx = -L.x / h, dz = -L.z / h, c = h / Math.max(L.y, .16); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < LIMBS; i++) { const s = list[i], w = U.uW.value[i]; if (!s) { w.set(-9, 1); continue; }
     const X = s[0] - x, Z = s[2] - z, X1 = s[3] - x, Z1 = s[5] - z, ax = X * dz - Z * dx, az = (X * dx + Z * dz + c * (s[1] - y)) * L.y, bx = X1 * dz - Z1 * dx, bz = (X1 * dx + Z1 * dz + c * (s[4] - y)) * L.y, soft = .014 + Math.max(0, (s[1] + s[4]) / 2 - y) * .028, m = s[6] + soft;
     U.uS.value[i].set(ax, az, bx, bz); w.set(s[6], soft); x0 = Math.min(x0, ax - m, bx - m); x1 = Math.max(x1, ax + m, bx + m); z0 = Math.min(z0, az - m, bz - m); z1 = Math.max(z1, az + m, bz + m); }
-  z0 /= L.y; z1 /= L.y; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; m4.compose(p3.set(x + dz * cx + dx * cz, y + .035, z - dx * cx + dz * cz), q4.setFromAxisAngle(up, ry), s3.set(x1 - x0, 1, z1 - z0)); M.setMatrixAt(n, m4); A.setXYZW(n, cx, cz, 0, 0); B.setXYZW(n, 0, 1, K * a, 3); n++;
+  z0 /= L.y; z1 /= L.y; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; m4.compose(p3.set(x + dz * cx + dx * cz, y + .035, z - dx * cx + dz * cz), q4.setFromAxisAngle(up, ry), s3.set(x1 - x0, 1, z1 - z0)); M.setMatrixAt(n, m4); A.setXYZW(n, cx, cz, 0, 0); B.setXYZW(n, keep ? 1 : 0, 1, K, 3); n++;
 }
 export function end() { if (!M) return; M.count = n; M.visible = n > 0; if (n) { M.instanceMatrix.needsUpdate = A.needsUpdate = B.needsUpdate = true; } }
 export const count = () => n;
