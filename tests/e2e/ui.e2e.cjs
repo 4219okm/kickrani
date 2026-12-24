@@ -24,9 +24,22 @@ test('pauseWaysOut: go on, start over, quit: from a mission to its list, from a 
   await p.goto('about:blank'); await p.goto('http://kick.test/index.html?lang=ko&noair'); await p.waitForFunction(() => !document.getElementById('startPanel').hidden, null, { timeout: 240000 }); await p.click('#go'); await p.waitForTimeout(500); await pause(); await p.waitForSelector('#resume', { state: 'visible' }); assert.equal(await p.isVisible('#perfLine'), false);
 }, phone));
 // (the first ride's own lesson: tests/e2e/first.e2e.cjs). The flick comes after it, so here on a second ride
+// (the tap in big air is known here: until then that comes first, airTapHint)
 test('flickLesson: off the first big ramp time slows and the flick is shown; a flick ends it', () => withGame(async p => {
-  const r = await go(p, () => { const K = __K; K.tut.rides = 1; K.tut.served = true; const f = K.LN.L.find(f => f.k === 'ramp' && f.big && f.d > 865); K.start(f.d - 60); K.airDone(); K.settle(); for (let i = 0; i < 300 && !K.P.air; i++) { K.P.inv = 9; K.P.x = K.P.cx + f.off; K.sim(1 / 60); } K.sim(1 / 60); return { big: K.RD.big, slow: K.LES.slow }; });
+  const r = await go(p, () => { const K = __K; K.tut.rides = 1; K.tut.served = true; K.AT.did = true; const f = K.LN.L.find(f => f.k === 'ramp' && f.big && f.d > 865); K.start(f.d - 60); K.airDone(); K.settle(); for (let i = 0; i < 300 && !K.P.air; i++) { K.P.inv = 9; K.P.x = K.P.cx + f.off; K.sim(1 / 60); } K.sim(1 / 60); return { big: K.RD.big, slow: K.LES.slow }; });
   assert.deepEqual(r, { big: 1, slow: .4 }); await p.waitForFunction(() => __K.hudText.includes('옆으로 휙 그으면 돌아요'), null, { timeout: 5000 }); await go(p, () => { __K.LES.air = .2; __K.trick('spinL'); }); await p.waitForFunction(() => __K.LES.slow === 1 && !__K.hudText.includes('옆으로 휙 그으면 돌아요'), null, { timeout: 5000 });
+}, phone));
+// the tap in big air: asked for at the first big leap, gone with the tap, never again after it; one who lets it be is asked at the next leap; not in the first places of a first ride
+test('airTapHint: at a big leap the tap is shown until it has been done once, and then the flick has its turn', () => withGame(async p => {
+  const fly = (d = 865) => go(p, d => { const K = __K; K.tut.rides = 1; K.tut.served = true; const f = K.LN.L.find(f => f.k === 'ramp' && f.big && f.d > d); K.start(f.d - 60); K.airDone(); K.settle(); for (let i = 0; i < 300 && !K.P.air; i++) { K.P.inv = 9; K.P.x = K.P.cx + f.off; K.sim(1 / 60); } K.sim(1 / 60); return { big: K.RD.big, slow: K.LES.slow, tap: K.LES.airtap > 0, flick: K.LES.flick > 0, asked: K.AT.asked, did: K.AT.did }; }, d);
+  assert.deepEqual(await fly(), { big: 1, slow: .4, tap: true, flick: false, asked: 1, did: false }); await p.waitForFunction(() => __K.hudText.includes('공중에서 톡!'), null, { timeout: 20000 });
+  await go(p, () => { const K = __K; for (let i = 0; i < 400 && K.P.air; i++) { K.P.inv = 9; K.sim(1 / 60); } }); await p.waitForFunction(() => __K.LES.slow === 1 && !__K.hudText.includes('공중에서 톡!'), null, { timeout: 20000 });
+  assert.deepEqual(await fly(), { big: 1, slow: .4, tap: true, flick: false, asked: 2, did: false }, 'not done: shown at the next leap');
+  await go(p, () => { const K = __K, h = document.getElementById('hud'), e = (k, id, x) => h.dispatchEvent(new PointerEvent(k, { pointerId: id, clientX: x, clientY: 420, bubbles: true, cancelable: true, pointerType: 'touch' })); h.setPointerCapture = () => { }; e('pointerdown', 1, 200); e('pointerup', 1, 200); K.sim(1 / 60); });
+  assert.equal(await go(p, () => __K.AT.did), true); assert.equal(await go(p, () => localStorage.getItem('kickrani-airtap')), 'y'); await p.waitForFunction(() => __K.LES.slow === 1 && !__K.hudText.includes('공중에서 톡!'), null, { timeout: 20000 });
+  assert.deepEqual(await fly(), { big: 1, slow: .4, tap: false, flick: true, asked: 2, did: true }, 'and now the flick');
+  const early = await go(p, () => { const K = __K; K.AT.did = false; K.AT.asked = 0; K.tut.rides = 0; K.tut.served = false; K.start(); K.airDone(); K.LES.end(); K.setAuto(false); let n = 0; for (let i = 0; i < 60 * 40 && K.st.dist < -830 + 1100; i++) { K.P.inv = 9; K.setBatt(90); K.P.x = K.P.cx; K.sim(1 / 60); if (K.LES.airtap) n++; } return { n, d: Math.round(K.st.dist), asked: K.AT.asked }; });
+  assert.equal(early.n, 0, JSON.stringify(early)); assert.equal(early.asked, 0);
 }, phone));
 // everything at once: a new place, a job's news, points, a car passed, then a danger. (It took the place of wordsApart: there are no longer several lines to keep apart)
 test('oneLine: never more than one line of words stands over the road; it is clear of the figures and the buttons and never under 16 px', () => withGame(async p => {
