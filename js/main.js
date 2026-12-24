@@ -719,7 +719,7 @@ function autoDrive(cx, hw, vLat, dt) {
     const t = k * DT, d = dist + s;
     S[k] = s; V[k] = v; CX[k] = CO.px(d); HWK[k] = CO.phw(d); GY[k] = CO.py(d); Y[k] = !fly ? 0 : t < t0 ? rq.y : Math.max(0, y0 + v0 * (t - t0) - grav / 2 * (t - t0) * (t - t0) + (rooms ? P.gy - GY[k] : 0));
     W = Math.max(W, HWK[k]); R[k] = Math.max(1, Math.floor(clamp(2.2 + HWK[k] * .9, 3.6, 5.8) * (wet > .5 ? .7 : .85) * DT / CELL + .05));
-    const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : .9)); s += v * DT;
+    const tg = cruise(d, v) + (boost > t ? 14 : 0); v += (tg - v) * Math.min(1, DT * (tg > v ? 1.6 : tg === cornerPace(d) ? 5 : .9)); s += v * DT;
   }
   const land = landT;
   const half = Math.min(63, Math.ceil(W / CELL)), M = 2 * half + 1;
@@ -755,7 +755,7 @@ function autoDrive(cx, hw, vLat, dt) {
     }
     if (k0 < 0) return;
     // can it be jumped? the jump has to carry the rider over its whole length
-    const km = clamp(Math.round(kz), 0, K), top = rel ? h : y0 + h - GY[km], need = top + .12, tMid = kz * DT, half2 = (hz + .75) / Math.max(1, V[km] - vz), tIn = tMid - half2, tOut = tMid + half2;
+    const km = clamp(Math.round(kz), 0, K), top = rel ? h : y0 + h - GY[km], kj = P.air ? 0 : clamp(Math.round(kz - .38 / DT), 0, km), climb = rooms ? Math.max(0, GY[km] - GY[kj] - (P.air ? 0 : clamp(kj ? (GY[kj] - GY[kj - 1]) / DT : RD.gv || 0, -3, 6)) * (km - kj) * DT) : 0, need = top + .12 + climb, tMid = kz * DT, half2 = (hz + .75) / Math.max(1, V[km] - vz), tIn = tMid - half2, tOut = tMid + half2;
     // 1: one jump. 2: already in the air, jump again. 3: two jumps from the ground, the second at the top of the first (clears cars and people)
     let jmp = 0, tj = 0;
     if (!P.walk && top <= 2.05) {
@@ -839,7 +839,7 @@ function autoDrive(cx, hw, vLat, dt) {
     if (on && j.tj < tj) { tj = j.tj; air = j.air; }
   }
   if (tj <= dt * .5 && !P.walk && !rq && (air ? P.air && P.jumps < 2 : !P.air)) jump();
-  if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99)) useBoost();   // also as a way out when nothing else is left
+  if (gauge >= 1 && boost <= 0 && (worst >= 700 || batt > 50 && worst < 100 && CO.vmaxAhead(dist, (speed + 14) * 6.5) >= 99 && (run || !dyn.some(o => isPerson(o.t) && !o.hid && o.g.position.z < 0 && o.g.position.z > -90 && Math.abs(o.g.position.x - P.x) < 2.6)))) useBoost();   // also as a way out when nothing else is left
   if (autoX) { autoX.u0 = +u0.toFixed(2); autoX.cost = Math.round(G[i0]); autoX.worst = Math.round(worst); autoX.tj = +tj.toFixed(2); autoX.cell = R[0]; autoX.path = Array.from(U.subarray(0, K + 1)).filter((_, k) => k % 4 === 0).map(x => +x.toFixed(2)); }
   // steer at the pace of the planned route (its first step), easing the rider onto the centre of its cell meanwhile.
   // Sideways speed follows the stick with a lag (longer in the rain): ask for as much more as cancels it, so the rider is where the plan expects
@@ -2455,16 +2455,6 @@ function updateLook(dt, rdt) {
   return { lampOn, nightK };
 }
 
-// the floors of the rooms carry a little grit: scuffs and crumbs that lie still, so a pale, even floor is seen to run away under the wheels. More of it along the edges
-const GRIT = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b2722, transparent: true, opacity: 0, depthWrite: false }), 84), hash1 = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }, _ge = new THREE.Euler(), _gs = new THREE.Vector3(), _gq = new THREE.Quaternion(), mtx1 = new THREE.Matrix4();
-GRIT.frustumCulled = false; GRIT.visible = false; GRIT.instanceMatrix.setUsage(THREE.DynamicDrawUsage); GRIT.renderOrder = 1; scene.add(GRIT);
-function gritTick() {
-  const k = mode === 'play' && !AIR.k && CO.roomsOn() && CO.roomAt(dist) ? clamp((speed - 14) / 16, 0, 1) : 0; GRIT.visible = k > .02; if (!GRIT.visible) return; GRIT.material.opacity = .34 * k;
-  const a = dist + viewZ, n0 = Math.floor((a - 4) / .7); let n = 0;
-  for (let i = 0; i < 84; i++) { const c = n0 + i, d = c * .7 + hash1(c) * .7, h = hash1(c + .37), s = hash1(c + .71); if (!CO.roomAt(d) || RM.leap(d) || RM.leap(d - 1) || Math.abs(CO.py(d + .5) - CO.py(d - .5)) > .5) continue;
-    const e = 1 - h * h * .9; mtx1.compose(_v.set(CO.px(d) + (s < .5 ? -1 : 1) * e * (CO.phw(d) + .1), CO.py(d) + .014, a - d), _gq.setFromEuler(_ge.set(Math.atan(CO.py(d + .5) - CO.py(d - .5)), (s - .5) * .5, 0)), _gs.set(.025 + hash1(c + .13) * .05, 1, .16 + h * .5)); GRIT.setMatrixAt(n++, mtx1); }
-  GRIT.count = n; GRIT.instanceMatrix.needsUpdate = true;
-}
 function updateParticles(dt) {
   if (ringAt) { ringAt.t += dt; const u = ringAt.t / .5, r = 1 + 4.6 * (1 - (1 - Math.min(1, u)) ** 2) * ringAt.k; dustRing.visible = u < 1; dustRing.position.set(ringAt.x, P.gy + .06, dist - ringAt.d + viewZ); dustRing.scale.set(r, 1, r); dustRing.material.opacity = .3 * ringAt.k * (1 - Math.min(1, u)); if (u >= 1) ringAt = null; }
   // speed lines
@@ -2477,7 +2467,6 @@ function updateParticles(dt) {
     mtx.makeRotationX(-Math.PI / 2); mtx.setPosition(d.x, d.y, d.z); speedLines.setMatrixAt(i, mtx);
   }
   speedLines.instanceMatrix.needsUpdate = true; speedLines.visible = sl > .01;
-  gritTick();
   // rain: streaks fall and slant toward the camera with speed
   const inK = Math.max(indoorK, MOOD && MOOD.dry !== 0 ? dimK : 0); rain.visible = rainAmt > .02 && inK < .9; rain.material.opacity = rainAmt * .75 * (1 - inK);
   if (rain.visible) {
