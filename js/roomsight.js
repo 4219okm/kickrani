@@ -48,15 +48,17 @@ export const timeTo = (r, [u, k, off, o = {}], dims, ceil) => { const d = dims[k
 export const inTime = (r, q, dims, ceil) => FREE.has(q[1]) || q[1] === 'pbike' || !!(q[3] && q[3].told) || timeTo(r, q, dims, ceil) >= SIGHT - 1e-6;
 const JOIN = 4.6, APART = 14, REACH = 20;   // m: what belongs together; from one row to the next; how far on a row may be put
 const stands = (r, u, off) => u < r.d1 - r.d0 - 5 && !(r.corners || []).some(([a, b]) => u > a + 6 && u < b + 2) && !(r.leaps || []).some(([a, b]) => u > a - 12 && u < b + 5) && Math.abs(off) <= lineAt(r, u, L)[2] + .2;
+// a gap at the edge of the way that looks open but takes a rider's skin off: what leaves one stands right at the edge instead
+const TIGHT = [.15, .6], toEdge = (r, q, dims) => { const d = dims[q[1]]; if (!d || FREE.has(q[1]) || FIXED.has(q[1])) return q; const g = lineAt(r, q[0], L)[2] - Math.abs(q[2]) - d[0]; return g > TIGHT[0] && g < TIGHT[1] ? [q[0], q[1], q[2] + Math.sign(q[2]) * (g - .05), ...q.slice(3)] : q; };
 /* the rows of a room as they may stand: a row that would come too suddenly is put a little further on, where it is seen in time; where there is no room for it, what
    comes too suddenly is left out and its cups stay. Nothing is drawn by lot here: the same rows give the same rows */
 export function lay(r, list, dims, ceil) {
-  const row = [...list].sort((p, q) => p[0] - q[0]), sets = []; for (const q of row) { const s = sets[sets.length - 1]; if (s && q[0] - s[s.length - 1][0] < JOIN) s.push(q); else sets.push([q]); }
+  const row = list.map(q => toEdge(r, q, dims)).sort((p, q) => p[0] - q[0]), sets = []; for (const q of row) { const s = sets[sets.length - 1]; if (s && q[0] - s[s.length - 1][0] < JOIN) s.push(q); else sets.push([q]); }
   const hard = s => s.filter(q => !FREE.has(q[1])), out = [];
   sets.forEach((s, i) => {
     const h = hard(s); if (h.length && h.some(q => !inTime(r, q, dims, ceil))) {
       let by = 0; if (!h.some(q => FIXED.has(q[1]) || q[3] && q[3].told)) { const next = Math.min(...sets.slice(i + 1).flatMap(hard).map(q => q[0]), 1e9), last = h[h.length - 1][0]; for (let m = 1; m <= REACH && last + m <= next - APART; m++) if (h.every(q => stands(r, q[0] + m, q[2]) && inTime(r, [q[0] + m, ...q.slice(1)], dims, ceil))) { by = m; break; } }
-      if (by) s = s.map(q => [q[0] + by, ...q.slice(1)]); else { const gone = h.filter(q => !inTime(r, q, dims, ceil)); s = s.filter(q => !gone.includes(q)).map(q => q[1] === 'cups' && q[3] && q[3].hop && gone.some(g => Math.abs(g[2] - q[2]) < 1) ? [q[0], q[1], q[2], { ...q[3], hop: 0 }] : q); }
+      if (by) s = s.map(q => toEdge(r, [q[0] + by, ...q.slice(1)], dims)); else { const gone = h.filter(q => !inTime(r, q, dims, ceil)); s = s.filter(q => !gone.includes(q)).map(q => q[1] === 'cups' && q[3] && q[3].hop && gone.some(g => Math.abs(g[2] - q[2]) < 1) ? [q[0], q[1], q[2], { ...q[3], hop: 0 }] : q); }
     }
     out.push(...s); });
   return out.sort((p, q) => p[0] - q[0]);

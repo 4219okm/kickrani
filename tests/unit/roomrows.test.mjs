@@ -28,3 +28,10 @@ test('who moves on the way is met where their row lies, whatever pace the rider 
     assert.ok(Math.abs(met - 340) < (Math.abs(own) > 3.2 ? 9 : 4), `${own} m/s, ridden at ${speed}: met ${(met - 340).toFixed(1)} m off, set out ${(start - 340).toFixed(1)}`);
   }
 });
+test('no gap at the edge of the way that looks open and is not: what stands near the edge stands at it, or leaves room for a rider', () => {
+  each((r, list, s) => { for (const q of list.filter(hard)) { const d = DIM[q[1]]; if (!d || ['own', 'car', 'turnstile', 'flap', 'bollard'].includes(q[1])) continue; const hw = lineAt(r, q[0])[2], g = hw - Math.abs(q[2]) - d[0]; assert.ok(g < .16 || g > .59, `${r.id} ${q[1]} at ${q[0].toFixed(1)}, ${q[2].toFixed(2)}: ${g.toFixed(2)} m to the edge (seed ${s})`); } });
+});
+test('the hurdles on the roof stand edge to edge across the way, but for one lane without', () => {
+  const r = ROOMS.find(q => q.id === 'sky'); for (let s = 1; s <= SEEDS; s++) { const h = RS.lay(r, MOD.sky.rows(rng(s * 31 + r.d0), 0), DIM, ceil).filter(q => q[1] === 'hurdle').map(q => q[2]).sort((a, b) => a - b), hw = lineAt(r, 184)[2], w = DIM.hurdle[0]; assert.equal(h.length, 3);
+    const gaps = []; let x = -hw; for (const c of [...h, hw + w]) { if (c - w - x > .12) gaps.push(c - w - x); x = c + w; } assert.equal(gaps.length, 1, h.join()); assert.ok(gaps[0] > 1.5, gaps.join()); }
+});
