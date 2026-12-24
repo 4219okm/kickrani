@@ -26,3 +26,10 @@ test('the hours of the lap: they only go on, the light changes in a jump only be
   for (let d = 4; d < 7788; d += 4) { const h = hourAt(d); assert.ok(h[0] >= was[0] - 1e-9, d); if (!dark(d) && !dark(d - 4)) { assert.ok(h[0] - was[0] < .007, `${d} hour ${h[0] - was[0]}`); assert.ok(Math.abs(h[1] - was[1]) < .5, `${d} sun ${h[1] - was[1]}`); } was = h; }
   const t = d => hourAt(d)[0] % 1; assert.ok(t(2450) > .4 && t(2540) < .5, 'a clear afternoon on the hill'); assert.ok(t(2700) > .59 && t(2880) < .64, 'sunset over the roofs'); assert.ok(t(3000) > .65 && t(3300) < .69, 'the last pink light in the park'); assert.ok(t(3720) < .1, 'morning at the building site'); assert.ok(t(5500) > .5 && t(5600) < .58, 'the low sun on the glass bridge'); assert.ok(t(6300) > .75 && t(6300) < .93, 'night in the wood'); assert.ok(HOURS.length > 8);
 });
+
+test('no car is sent to a room it could not turn off in front of: a room without a street across it (street: 0) has none coming up to it', async () => {
+  const { noCars } = await import('../../js/roomplan.js'), R = [{ id: 'a', d0: 100, d1: 300 }, { id: 'b', d0: 700, d1: 900, street: 0 }];
+  assert.ok(noCars(690, false, R) && noCars(520, false, R) && !noCars(480, false, R) && !noCars(690, true, R), 'ours stay away from its near end');
+  assert.ok(noCars(910, true, R) && !noCars(1110, true, R) && !noCars(910, false, R), 'and those that come toward the rider from its far end');
+  assert.ok(!noCars(90, false, R) && !noCars(310, true, R), 'a room with a street before it keeps its cars'); assert.equal(ROOMS.find(r => r.id === 'sunken').street, 0);
+});

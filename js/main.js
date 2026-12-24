@@ -57,7 +57,7 @@ import { createCoffeeRun } from './coffeerun.js';
 import * as PZ from './plaza.js';
 import * as PR from './promenade.js';
 import * as RM from './rooms.js'; import * as SQ from './squareplay.js';
-import { cornersOf, ROOMS } from './roomplan.js';
+import { cornersOf, noCars, ROOMS } from './roomplan.js';
 import { thing, teach } from './rooms/things.js';
 import * as BR from './backrow.js';
 import * as NM from './names.js';
@@ -896,7 +896,7 @@ const LANES = [-3, 0, 3];
 function curbRightAhead(d) { for (let k = -60; k <= 420; k += 15) { const sg = CO.segAt(d + k); if (sg.kind === 'curb' && sg.bR) return true; } return false; }
 function spawnTraffic(ours, z = SP, lane) {
   if (TW.active() || CR.busy) return null;
-  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170) || CO.roomAt(dist - z, 24)) return null;   // no road there, or it ends just ahead
+  if (CO.inPlaza(dist - z, 24) || ours && CO.inPlaza(dist - z + 170) || CO.roomAt(dist - z, 24) || CO.roomsOn() && noCars(CO.wrap(dist - z), !ours)) return null;   // no road there, or it ends just ahead
   // ours: same direction in our lanes (obstacles you overtake); else oncoming scenery traffic
   if (ours) {
     const calm = early(dist - z), bu = calm ? 9 : sim.rand() / .14, isBus = bu < 1, isTaxi = !isBus && !calm && sim.rand() < .25;
@@ -3128,7 +3128,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play', shut: airNow(rdt) }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);
