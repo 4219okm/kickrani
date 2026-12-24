@@ -8,7 +8,7 @@
      roof(u) -> the ceiling's height above the ground, or undefined
      rails: [{ u, len, x, h, name, kind }]         edges to slide along (already drawn by the room): x from the way's middle, h over it; rise: 1 it is ridden onto from the front
      folk: [{ u, x, y, at, yaw, v, lo, hi }]       people who only make up the crowd (never in the riders' way): at 's' stands, 'w' walks, 'j' jogs, 'e' elderly;
-                                                   v along the way, or lo..hi: goes to and fro across
+                                                   v along the way, or lo..hi: goes to and fro across; low: 1 stands below the riders' way, where it leaps
      bank(u, x) -> [height, slope]: sides that rise like a pipe's, ridden up
      things: { id: ... } more of what is in js/rooms/things.js; en: { '한국어': 'English' } for every text of its own */
 import * as THREE from 'three';

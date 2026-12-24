@@ -47,7 +47,7 @@ function make(mob) {
   const tex = (d, w, hh, srgb) => { const t = new THREE.DataTexture(d, w, hh, THREE.RGBAFormat); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = mob ? 4 : 8; t.needsUpdate = true; return t; };
   const q = new THREE.MeshStandardMaterial({ map: tex(new Uint8Array(out.buffer), TW, TH, true), normalMap: tex(no, nw, nh, false), vertexColors: true, roughness: .55, metalness: 0, envMapIntensity: .75 });
   q.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 stx = texture2D( map, vMapUv ); float still = stx.a; diffuseColor.rgb *= stx.rgb;')
-    .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix( vec3( min( 1., 1.6 * max( vColor.r, max( vColor.g, vColor.b ) ) ) ), vColor.rgb, still );').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( .95, roughnessFactor, still );'); };
+    .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix( vec3( min( 1., 1.6 * max( vColor.r, max( vColor.g, vColor.b ) ) ) ), vColor.rgb, still );').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( .95, vMapUv.y < .25 && vMapUv.x > .25 ? .9 : roughnessFactor, still );'); };
   q.customProgramCacheKey = () => 'marketsteel'; return q;
 }
 
