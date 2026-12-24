@@ -11,15 +11,17 @@ import * as MS from './mission.js';
 import { L, LANG } from './i18n.js';
 import { stopBus, ringBeside } from './mfeat-logic.js';
 import { RAMPS } from './ride.js';
+import { soft } from './handoff.js';
 
 const GOLD = 0xffc83a;
 const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: .85, roughness: .25, emissive: 0x6a4300 });
 const hoopMat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: .95, toneMapped: false });
-const beamMat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+const beamMat = soft(new THREE.MeshBasicMaterial({ color: GOLD, vertexColors: true, transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
 const ambMat = new THREE.MeshBasicMaterial({ color: 0xffa020, toneMapped: false });
 const cupGeo = new THREE.LatheGeometry([new THREE.Vector2(0, -.26), new THREE.Vector2(.16, -.26), new THREE.Vector2(.22, .24), new THREE.Vector2(0, .24)], 24);
-const lidGeo = new THREE.CylinderGeometry(.23, .23, .06, 24), beamGeo = new THREE.CylinderGeometry(.45, .45, 8, 20, 1, true);
+const lidGeo = new THREE.CylinderGeometry(.23, .23, .06, 24), beamGeo = new THREE.CylinderGeometry(.45, .45, 8, 20, 5, true);
 const hoopGeo = new THREE.TorusGeometry(1.3, .11, 10, 48), lampGeo = new THREE.BoxGeometry(.14, .12, .1);
+{ const p = beamGeo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.fill(Math.pow(1 - (p.getY(i) + 4) / 8, 1.3), i * 3, i * 3 + 3); beamGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }   // it thins out upward
 for (const g of [cupGeo, lidGeo, beamGeo, hoopGeo, lampGeo]) g.userData.shared = 1;
 
 // a golden takeaway cup (no print, no logo), with a light pillar so it reads from afar

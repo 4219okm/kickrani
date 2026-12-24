@@ -6,7 +6,7 @@ const ringMat = new THREE.MeshBasicMaterial({ color: 0x9dff3a, transparent: true
 const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, toneMapped: false });
 const beamMat = new THREE.MeshBasicMaterial({ color: 0x9dff3a, vertexColors: true, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
 // light has no edge: the pillar is brightest where one looks through the middle of it, and thins out as the rider comes near, so that the ring itself is what is left to aim at
-const soft = m => { m.onBeforeCompile = sh => {
+export const soft = m => { m.onBeforeCompile = sh => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBeam;').replace('#include <project_vertex>', '#include <project_vertex>\nvBeam = vec2( abs( normalize( normalMatrix * normal ).z ), -mvPosition.z );');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vBeam;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= pow( vBeam.x, 2.4 ) * mix( .1, 1., smoothstep( 10., 48., vBeam.y ) );');
 }; m.customProgramCacheKey = () => 'beam'; return m; };

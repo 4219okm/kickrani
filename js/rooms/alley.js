@@ -9,7 +9,7 @@ import * as TX from '../tex.js';
 import * as GR from './greens.js';
 import * as HM from './homes.js';
 const { G, W, HC, hex, mul, LAMP, GLOW, CLOTH } = KIT, { lerp } = GR, any = HM.any;
-const FACE = 3.05, len = 240, R0 = 30 / (Math.PI / 2), CUT = R0 - 2.95, F1 = 62 + R0, F2 = 170 + R0, COVER = [100, 131], SONG = [134, 147];   // the fronts; a corner's radius, the slant of its inner house; where the way turns off (in the metres of the leg before); the tarpaulins; the singing rooms
+const FACE = 3.05, len = 240, R0 = 30 / (Math.PI / 2), F1 = 62 + R0, F2 = 170 + R0, COVER = [100, 131], SONG = [134, 147];   // the fronts; a corner's radius; where the way turns off (in the metres of the leg before); the tarpaulins; the singing rooms
 const C = { lane: hex('#6f6d6a'), slab: hex('#8f8b84'), kerb: hex('#a5a29b'), asph: hex('#6a6a6c'), line: hex('#d8d4c8'), gas: hex('#c9a23a'), pipe: hex('#b9b7b0'), duct: hex('#a9adad'), red: hex('#c0362a'), blue: hex('#2f5f96'), green: hex('#3f7a4c'), orange: hex('#d9742a'), steel: hex('#9fa3a3'), lamp: hex('#ff8a3c'), warm: hex('#ffe3b0') };
 /* ---------- signs: trades, nothing but trades ---------- */
 const up = (t, bg, fg, o = {}) => (g, w, h, r) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = o.edge || fg; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = fg; const L = [...t], q = (h - 36) / L.length; L.forEach((c, i) => HM.word(g, c, 0, 18 + q * i, w, q, .9, 900)); g.globalAlpha = .12; g.fillStyle = '#2a1c10'; for (let i = 0; i < 16; i++) g.fillRect(r() * w, r() * h, 1 + r() * 3, h * .2 * r()); g.globalAlpha = 1; };
@@ -142,12 +142,16 @@ function court(P) {
     const F = F1 + FACE; let x = -FACE; for (const [w, o] of [[6.6, { t: 'jeon', k: 5, n: 2, open: 1, awn: C.green }], [5.8, { t: 'gogi', k: 6, n: 3, duct: 1, blade: -1 }], [7, { t: 'hoe', k: 3, n: 2, open: 1 }]]) { house(P, HM.frame(x + w / 2, .02, P.z(F), 0), w, { ...o, dep: .6 }); x += w; }
     tent(P, -2.5, 1.7, 80.3, 83.4, C.orange, 'pocha'); const f = HM.frame(-.4, .02, P.z(81.9), 0); P.on(f, () => { table(P, f, -1.1, 0, { n: 4, full: .9 }); table(P, f, 1, .1, { n: 3, full: .9, top: hex('#c78a4a') }); }); const g = HM.frame(-2.2, .02, P.z(77), 0); P.on(g, () => { table(P, g, 0, 0, { n: 3, drum: 1, full: .9 }); steam(P, 0, .8, 0, 1.2, 2, .5); });
     before(P, HM.frame(-FACE, .02, P.z(72.6), Math.PI / 2), [['crates', -.8, 6], ['gas', .7, 3]]); before(P, HM.frame(5, .02, P.z(F), 0), [['pot', 0], ['stools', 1.4, 9]]); lanterns(P, [-FACE, 4.2, 73], [4.2, 4.2, F], 8, .6); lanterns(P, [-FACE, 4.6, 66], [8.6, 4.4, F], 11, .8); });
-  slant(P, leg, near, 62, 1, F1, [{ t: 'sun', k: 1, n: 3, blade: 1 }, { t: 'norae', k: 7, n: 3, more: ['two'], blade: -1 }]);
+  slant(P, leg, near, 62, 1, [{ t: 'sun', k: 1, n: 3, blade: 1 }, { t: 'norae', k: 7, n: 3, more: ['two'], blade: -1 }]);
 }
-// the inner house of a corner, cut off at 45 degrees: u: where the corner begins, s: to which side it turns, FF: where the way turns off
-function slant(P, leg, near, u, s, FF, two) { const a = CUT, b = CUT * Math.SQRT2 * 1 - CUT, X = s * R0, L = (a - b) * Math.SQRT2, w = L / 2; void FF; HM.rigid(P, leg, near, () => { for (const i of [0, 1]) { const t = (i + .5) / 2, x = X - s * lerp(a, b, t), F = u + lerp(b, a, t); house(P, HM.frame(x, .02, P.z(F), -s * Math.PI / 4), w, { ...two[i], dep: .4 }); if (i === 0) before(P, HM.frame(x, .02, P.z(F), -s * Math.PI / 4), [['stools', 0, 7]]); }
-  // the bits of straight front up to the slant, on both sides of it
-  const f = b; if (f > .4) house(P, HM.frame(s * FACE, .02, P.z(u + f / 2), -s * Math.PI / 2), f, { t: 'sun', k: 3, n: 2, dep: .4 }); }); }
+// the inner side of a corner, seen from above a piece of an octagon round the corner's middle: a bit of straight front, two houses slantwise, the same bit again. All its edges
+// stand on one round line INNER from that middle, so that none comes nearer to the way than the fronts of the legs. u: where the corner begins, s: to which side it turns
+const INNER = R0 - 2.7;
+function slant(P, leg, near, u, s, two) {
+  const c = s * R0, r = R0 - FACE, f = Math.sqrt(INNER * INNER - r * r), e = Math.PI / 4 - Math.atan(f / r), w = INNER * Math.sin(e), d = INNER * Math.cos(e), q = Math.SQRT1_2;
+  HM.rigid(P, leg, near, () => {
+    for (const i of [0, 1]) { const t = (i - .5) * w, F = HM.frame(c + s * (t - d) * q, .02, P.z(u + (t + d) * q), -s * Math.PI * .75); house(P, F, w, { ...two[i], dep: .4 }); if (i === 0) before(P, F, [['stools', 0, 7]]); }
+    house(P, HM.frame(s * FACE, .02, P.z(u + f / 2), -s * Math.PI / 2), f, { t: 'sun', k: 3, n: 2, dep: .4 }); house(P, HM.frame(c - s * f / 2, .02, P.z(u + r), Math.PI), f, { t: 'jeon', k: 7, n: 2, dep: .4 }); }); }
 // 3: under the tarpaulins
 function covered(P) {
   const { H, D, r } = P, a = 92, b = 134; ground(P, a, b); row(P, left, a, [[6, { t: 'jeon', k: 1, n: 2, open: 1, awn: C.green }], [5.4, { t: 'gukbap', k: 6, n: 2, blade: 1 }], [6.6, { t: 'gop', k: 2, n: 3, open: 1, duct: 1 }], [5.6, { t: 'hof', k: 8, n: 2, open: 1 }], [6, { t: 'dak', k: 4, n: 2, awn: C.orange }], [6.4, { t: 'jok', k: 0, n: 2, open: 1 }], [6, { t: 'hae', k: 3, n: 3 }]]);
@@ -176,7 +180,7 @@ function grills(P) {
   HM.rigid(P, leg, near, () => { row(P, right, 170, [[6.2, { t: 'gogi', k: 5, n: 2, open: 1, duct: 1, dep: .6 }], [5.8, { t: 'hof', k: 2, n: 3, blade: -1, awn: C.orange, dep: .6 }], [F - 182, { t: 'gop', k: 8, n: 2, open: 1, duct: -1, dep: .6 }]]);
     let x = FACE; for (const [w, o] of [[7, { t: 'gogi', k: 2, n: 3, open: 1, duct: 1, awn: C.red }], [6, { t: 'jeon', k: 1, n: 2, blade: 1 }], [6.4, { t: 'hae', k: 4, n: 2, open: 1 }]]) { house(P, HM.frame(x - w / 2, .02, P.z(F), 0), w, { ...o, dep: .6 }); x -= w; }
     for (const [X, u, n] of [[-.6, F - 1.5, 4], [1.6, F - 2.8, 4], [1.3, F - .95, 3]]) { const f = HM.frame(X, .02, P.z(u), 0); P.on(f, () => { table(P, f, 0, 0, { drum: 1, n, full: .95 }); steam(P, 0, .78, 0, 1.3, 2.3, .6); }); } before(P, HM.frame(FACE, .02, P.z(180), -Math.PI / 2), [['crates', -.6, 6], ['gas', .8, 3]]); lanterns(P, [FACE, 4.2, 180], [-4.4, 4.2, F], 8, .6); lanterns(P, [FACE, 4.6, 172], [-8.6, 4.4, F], 11, .8); });
-  slant(P, leg, near, 170, -1, F2, [{ t: 'hae', k: 6, n: 3, blade: -1 }, { t: 'sun', k: 0, n: 2, blade: 1 }]);
+  slant(P, leg, near, 170, -1, [{ t: 'hae', k: 6, n: 3, blade: -1 }, { t: 'sun', k: 0, n: 2, blade: 1 }]);
 }
 // 5: the beer house, and out onto the street
 function last(P) {

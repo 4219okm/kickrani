@@ -433,6 +433,7 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
         sm = mix( sm, lm, smoothstep( 0., .75, n ) ); }
       keep = smoothstep( 5., 11., a0 );
       len = max( len, sm * ( 1. - keep ) );
+      len *= 1. - .5 * smoothstep( .05, .24, - d.y ) * ( 1. - smoothstep( .16, .44, abs( d.x ) ) );   // right under the wheels one looks for the way, not for speed: half as much there
     }
     vec3 col;
     // the rider's shade rides along with them: how much light it leaves stands in the alpha (js/shade.js), so the ground under it is smeared as if it lay in the light and the shade is laid on again, sharp. Looked for on the ground only: the sky's alpha is 0
