@@ -6,6 +6,7 @@ import { ROOMS, lineAt } from '../roomplan.js';
 import * as T from './glass.js';
 import * as TX from '../tex.js';
 import * as GR from './greens.js';
+import * as BB from './bamboo.js';
 export const DOWN = 120;
 const { KIT, G, W, HC, hex, mul, GLOW, mat, laid, strip, own, tower, tree, bench, sign } = T, { lerp, sm } = GR, R = ROOMS.find(r => r.id === 'sunken'), Y = u => lineAt(R, u)[1], F = -4.5;
 const MOUTH = 38, OUT = 97, CX = 4.5, TX0 = 4.15, EYE = 64, WALL = 7.2, COURT = 11, UP = 1.6, END = 182;   // where the tunnel begins, where it ends; half the cut, half the tunnel; the round eye; half the way along the falls; half the bamboo court; how high the court's walls stand over the street; where the old part begins
@@ -49,19 +50,18 @@ function below(P) {
   for (const x of [-2.9, -2.6, 2.75]) for (let u = a + 1; u < b - 2; u += 2) { if (Math.abs(u + 1 - EYE) < 3) continue; D.rod([x, ceil(u) - .28, P.z(u)], [x, ceil(u + 2) - .28, P.z(u + 2)], x > 0 ? .09 : .06, W.PLAIN, x > 0 ? hex('#a33a2a') : HC.zinc, 6); } sign(P, P.frame(0, 0, 87.4, 0), 7, -.8, .8, ceil(88) - .62, ceil(88) - .22, 0, true);
 }
 /* ---------- 3: the court of bamboo ---------- */
-// stems that lean a little (lean: over the way, metres at the top), green and gold, their leaves high up
-function bamboo(P, x, u, y, h, k, lean = 0) { const { H } = P, r = P.r, z = P.z(u), dx = (r() - .5) * 1.1 + lean, dz = (r() - .5) * 1.1, c = mul([hex('#6f8f3c'), hex('#8aa04a'), hex('#5c7d38'), hex('#a8a555')][Math.floor(r() * 4)], .9 + r() * .4), at = t => [x + dx * t * t, y + h * t, z + dz * t * t]; for (let i = 0; i < 4; i++) H.rod(at(i / 4), at((i + 1) / 4), .055 - i * .009, W.PLAIN, mul(c, i % 2 ? 1 : .93), 5, .055 - (i + 1) * .009); for (let i = 0; i < k; i++) { const t = .5 + .52 * (i + r()) / k, p = at(Math.min(1, t)), a = r() * 6.28, q = .35 + r() * .55; GR.egg(P, p[0] + Math.cos(a) * q, p[1], p[2] + Math.sin(a) * q, .6, .34, 2, .66, [1.25, 1.35, .5]); } }
 const court = P => {
-  const { K, H, D } = P, r = P.r, a = OUT, b = 134; P.floor(a, b, -COURT, COURT, F, G.PEB, C.peb, 2.6); laid(P, mat.floor('street'), a, b, -3.7, 3.7, F + .02, [1.75, 1.66, 1.5], 4); for (let u = a + 2; u < b - 1; u += 3) P.floor(u, u + .34, -3.7, 3.7, F + .034, G.GRAIN, C.pale, 4); for (const s of [-1, 1]) for (let u = a; u < b; u += 3) strip(P, s * 3.82 - .05, s * 3.82 + .05, F + .02, F + .05, u, u + .9, C.warm, 'T');
+  const { K, H, D } = P, r = P.r, a = OUT, b = 134; P.floor(a, b, -COURT, COURT, F, G.PEB, C.peb, 2.6); P.floor(a, b, -3.7, 3.7, F + .02, G.SLAB, hex('#d8cdb8'), 3); for (let u = a + 2; u < b - 1; u += 3) P.floor(u, u + .16, -3.7, 3.7, F + .034, G.GRAIN, hex('#93897a'), 4); BB.dapple(P, a + 5, b, 3.7, F + .05); for (const s of [-1, 1]) for (let u = a; u < b; u += 3) strip(P, s * 3.82 - .05, s * 3.82 + .05, F + .02, F + .05, u, u + .9, C.warm, 'T');
   // the wall one flies out of: board-marked concrete, moss from its top; the street's edge over it
   const z = P.z(OUT), c = ceil(OUT); for (const [x0, x1, y0, y1] of [[-COURT, -TX0 - .2, F, UP], [TX0 + .2, COURT, F, UP], [-TX0 - .2, TX0 + .2, c, UP]]) H.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], W.CONC, C.conc); H.quad([TX0 + .2, F, z], [-TX0 - .2, F, z], [-TX0 - .2, Y(96) + .02, z], [TX0 + .2, Y(96) + .02, z], W.STONE, C.basalt);
   for (const s of [-1, 1]) { plates(P, a, b, s * COURT, F, UP, s, 4); P.box(H, s * (COURT + .15), (a + b) / 2, .3, (b - a) / 2, UP, UP + .12, W.STONE, C.basalt, 'RLTD'); P.floor(a - 8, b, s > 0 ? COURT : -40, s > 0 ? 40 : -COURT, .02, G.GRASS, hex('#6c7a45'), 8); }
-  for (let i = 0; i < (P.mob ? 108 : 150); i++) { const s = i % 2 ? 1 : -1, x = s * (5.1 + r() * r() * 5.6), u = a + 1.5 + r() * (b - a - 3); if (s > 0 && x < 6.6 && u > 108 && u < 131) continue; { const over = u > 113 && Math.abs(x) < 8; bamboo(P, x, u, F, over ? 7.6 + r() * 2 : 6.4 + r() * 4.2, over ? 5 : 4, over ? -s * (2 + r() * 2.6) : 0); } }
+  // four rows of bamboo to each side; from the middle of the court on the front ones hang over the way
+  { const d = P.mob ? 1.35 : 1.05, clear = (x, y) => Math.abs(x) > 4.4 || y > F + 3.7; for (const s of [-1, 1]) for (const [k, X] of [5.2, 6.5, 8, 9.6].entries()) for (let u = a + 1 + r() * d; u < b - .8; u += d * (.7 + r() * .6)) { if (s > 0 && !k && u > 108 && u < 131) continue; const over = u > 113 && k < 3, x = s * (X + (r() - .5) * .9); BB.culm(P, Math.abs(x) < 4.75 ? s * 4.75 : x, u, F, over ? 7.4 + r() * 1.8 + k * .9 : 6.2 + r() * 3.4 + k * 1.7, { lean: over ? -s * (1.6 + r() * 2.4 + k * .7) : 0, n: 10 + k, from: .36 + k * .05, clear }); } }
   for (const [x, u, k] of [[-5.1, 103, .5], [-5.6, 114, .8], [6.9, 106, .7], [-5, 126, .55], [7.4, 121, .6]]) { const q = P.frame(0, x, u, F); P.on(q, () => { for (let i = 0; i < 3; i++) { const e = k * (1 - i * .28); D.rod([i * .1 - .1, i * k * .3, 0], [i * .08 - .06, (i + 1) * k * .3, .02], e, W.STONE, mul(HC.stone || C.pale, .55 + r() * .3), 9, e * .8); } }); }
   // lanterns of stone in it, a low bench of oak along the right: one can slide on its edge
   for (const [x, u] of [[-4.7, 108], [-4.7, 120], [-4.7, 132]]) { P.box(H, x, u, .16, .16, F, F + .7, W.STONE, C.pale, 'FBRL'); P.box(H, x, u, .24, .24, F + 1.02, F + 1.12, W.STONE, C.pale, 'FBRLTD'); strip(P, x - .13, x + .13, F + .72, F + 1, u - .13, u + .13, C.warm, 'FBRL'); }
   P.box(H, 4.55, 119.5, .3, 10.5, F, F + .46, W.STONE, C.basalt, 'FBRL'); P.box(H, 4.55, 119.5, .34, 10.6, F + .46, F + .54, W.WOOD, C.wood, 'FBRLT'); P.hard(4.55, 119.5, .3, 10.5, F, F + .5, 'bench'); strip(P, 4.24, 4.26, F + .4, F + .44, 109, 130, C.warm, 'L');
-  GR.motes(P, { n: P.mob ? 40 : 80, x0: -8, x1: 8, y0: F, y1: 5, u0: a, u1: b, col: [[.8, .78, .3], [.9, .8, .42]], size: .11, fall: .5, drift: .6 }); GR.done(P, GR.leafy('green', 0xffffff));
+  GR.motes(P, { n: P.mob ? 40 : 80, x0: -8, x1: 8, y0: F, y1: 5, u0: a, u1: b, col: [[.8, .78, .3], [.9, .8, .42]], size: .11, fall: .5, drift: .6 }); BB.done(P);
 };
 /* ---------- 4: along the falling water ---------- */
 function falls(P) {
@@ -73,8 +73,10 @@ function falls(P) {
   for (const s of [-1, 1]) { P.box(H, s * (WALL + .15), (a + b) / 2, .3, (b - a) / 2, UP, UP + .12, W.STONE, C.basalt, 'RLTD'); P.floor(a, b, s > 0 ? WALL : -13, s > 0 ? 40 : -WALL, .02, G.WEAVE, C.walk, 2.4);
     // the walls step back to the wide square
     const x = [Math.min(s * WALL, s * 13), Math.max(s * WALL, s * 13)]; H.quad([x[1], F, P.z(b)], [x[0], F, P.z(b)], [x[0], UP, P.z(b)], [x[1], UP, P.z(b)], W.BRICK, hex('#a5683f')); P.wall(b, e, s * 13, F, -.55, s, W.BRICK, hex('#a5683f'), H, 4); P.floor(b, e, s > 0 ? 13.2 : -27, s > 0 ? 27 : -13.2, .02, G.WEAVE, C.walk, 6); P.floor(b, e, s > 0 ? 27 : -95, s > 0 ? 95 : -27, 0, G.GRASS, hex('#6c7a45'), 9); P.box(H, s * 13.1, (b + e) / 2, .28, (e - b) / 2, -.55, .32, W.STONE, HC.pale, 'RLTD'); T.guard(P, b, e, s * 12.98, .32, .95, { len: 2.4, bare: 1 }); strip(P, s * 12.94 - .03, s * 12.94 + .03, F + 2.6, F + 2.68, b + 1, e - 1, C.warm, 'RL'); for (const u of [170, 178]) { tree(P, s * (9.4 + r()), u, F, .62, s > 0 ? 3 : 0); P.box(H, s * 9.6, u, .9, .9, F, F + .45, W.STONE, HC.pale, 'FBRLT'); } }
+  // over the falling water the bamboo goes on, up in the street: it shuts out what stands behind
+  for (const [k, X] of [8.1, 9.6, 11.4].entries()) for (let u = a + .3 + r(); u < b; u += (P.mob ? 1.15 : .9) * (.7 + r() * .6)) BB.culm(P, X + (r() - .5) * .8, u, .02, 8 + r() * 3 + k * 2.6, { n: 11 + k * 2, from: .13 + k * .07, lean: k ? 0 : -(.4 + r()) }); BB.done(P);
   // what stands over the bend: the towers of the quarter
-  tower(P, -34, 30, 168, 196, 52, 'grid', { leg: 120, near: 150, rich: !P.mob }); tower(P, -76, -44, 150, 190, 64, 'sky', { leg: 120, near: 150 }); tower(P, 29, 66, 160, 182, 44, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, 'navy', { door: 1 });
+  tower(P, -76, -44, 150, 190, 64, 'sky', { leg: 120, near: 150 }); tower(P, 33, 66, 160, 180, 11, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, 'navy', { door: 1 });
 }
 export const pieces = [[0, MOUTH, cut], [MOUTH, OUT, below], [OUT, 134, court], [134, END, falls]];
 export const roof = u => u > MOUTH && u < OUT ? ceil(u) - Y(u) - .1 : undefined;
