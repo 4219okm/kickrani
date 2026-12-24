@@ -13,12 +13,13 @@ export class Saddle {
   // the wheels are down after a drop of v m/s: the knees take it, the chest and the arms come after them and the head last
   landed(v) { const k = clamp((v - 3) * SADDLE.land[0], 0, SADDLE.land[1]); if (k > this.deep * hit(this.down)) { this.deep = k; this.down = 0; } }
   jumped() { this.hop = 0; }
-  // v: how fast; rise: how fast the ground under the wheels rises (m/s); air; soon: a leap is near (0 or 1); busy: round a corner or in a trick: no tuck.
+  // v: how fast; rise: how fast the ground under the wheels rises (m/s); air; soon: a leap is near (0 or 1); busy: round a corner or in a trick: no tuck;
+  // real: s that went by for whoever watches, where the game all but stands still as the wheels hit: the knees give all the same.
   // Returns { low 0..1: how far tucked, give: m the hips are lower, sway: m to the right, back: m behind their place, roll: rad the shoulders tip (right positive), bow, nod: 0..1 the chest and the arms, the head gone down with a landing }
-  step(dt, { v, rise = 0, air = false, soon = 0, busy = 0 }) {
+  step(dt, { v, rise = 0, air = false, soon = 0, busy = 0, real = dt }) {
     if (dt <= 0) return this.out; this.t += dt; if (this.v === null) this.v = v; const T = this.t, q = clamp(v / 38, 0, 1.1), a = clamp((v - this.v) / dt, -14, 14); this.v = v;
     this.acc += (a - this.acc) * Math.min(1, dt * 7); this.low += (tuckAt(v) * (1 - busy) * (air ? .55 : 1) - this.low) * Math.min(1, dt * 3.2); this.load += ((air ? 0 : soon) - this.load) * Math.min(1, dt * 11);
-    if (!air) this.knees.kick(clamp((rise - this.up) * .03, -.07, .07)); this.up = rise; this.hop += dt; this.down += dt; const h = this.hop, push = h < SADDLE.dip ? Math.sin(h / SADDLE.dip * Math.PI / 2) : h < .5 ? Math.cos(Math.min(1, (h - SADDLE.dip) / .16) * Math.PI) * (1 - smooth((h - .23) / .27)) : 0;
+    if (!air) this.knees.kick(clamp((rise - this.up) * .03, -.07, .07)); this.up = rise; this.hop += dt; this.down += real; const h = this.hop, push = h < SADDLE.dip ? Math.sin(h / SADDLE.dip * Math.PI / 2) : h < .5 ? Math.cos(Math.min(1, (h - SADDLE.dip) / .16) * Math.PI) * (1 - smooth((h - .23) / .27)) : 0;
     // the road is never quite flat: a tremble that grows with the pace, over a slow wander from foot to foot
     const buzz = air ? 0 : (Math.sin(T * 39) * .5 + Math.sin(T * 57 + 1) * .3 + Math.sin(T * 23 + 2) * .7) * .0045 * q * q, breath = Math.sin(T * 2.1) * .006 + (air ? 0 : Math.sin(T * 6.3 + Math.sin(T * 1.7)) * .009 * q), o = this.out;
     o.low = this.low; o.give = clamp(this.knees.step(dt) + this.load * .085 + push * .075, -.07, SADDLE.give) + this.deep * hit(this.down) + buzz + breath; o.bow = this.deep / SADDLE.land[1] * hit((this.down - .03) * .85); o.nod = this.deep / SADDLE.land[1] * hit((this.down - .07) * .8);

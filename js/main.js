@@ -2619,7 +2619,7 @@ function glowRider(r, k) {
 // does the ground end, or a ramp begin to throw, within the next quarter of a second? They sink for it
 const soonUp = () => { if (P.air) return false; if (RD.ramp) return RD.ramp.z > -speed * .25; if (!CO.roomAt(dist)) return false; const d = dist + speed * .25; return !!RM.leap(d) || CO.py(d) < P.gy + bedSlope(CO.py, dist) * speed * .25 - .5; };
 const tipped = a => { const s = Math.abs(a); return s < .55 ? a : Math.sign(a) * (.55 + .25 * Math.tanh((s - .55) / .25)); };
-function updatePlayerVisual(dt, look) {
+function updatePlayerVisual(dt, look, rdt = dt) {
   wheelFx(dt, look);
   if (!rider || cine) return;   // the crash moves the rider itself
   const r = rider.root; if (P.fall) return fallVisual(dt, r);
@@ -2634,7 +2634,7 @@ function updatePlayerVisual(dt, look) {
   if (MV.pitch) { const c = .95, a = MV.pitch; r.rotation.x += a; r.position.y += c * (1 - Math.cos(a)); r.position.z -= c * Math.sin(a); }   // over their own middle, not over the wheels
   // carving: the wheels throw light, the longer the brighter
   { const l = carveLevel(MV.carve); if (l && mode === 'play' && !P.air) burst(P.x + MV.side * .12, P.gy + .05, viewZ + .5, l, .9 + l * .35, CARVE_COL[l]); }
-  if (mode === 'play' && !P.walk) SAD.step(dt, { v: speed, rise: P.air ? 0 : (RD.gv || 0), air: P.air, soon: soonUp() ? 1 : 0, busy: Math.max(SL.on, MV.now ? 1 : 0, RD.rail ? 1 : 0) }); else SAD.rest();
+  if (mode === 'play' && !P.walk) SAD.step(dt, { v: speed, rise: P.air ? 0 : (RD.gv || 0), air: P.air, soon: soonUp() ? 1 : 0, busy: Math.max(SL.on, MV.now ? 1 : 0, RD.rail ? 1 : 0), real: stop > 0 ? Math.max(dt, rdt) : dt }); else SAD.rest();
   for (const w of rider.scooter.userData.wheels) w.rotation.x -= (mode === 'play' ? speed : 0) * dt / .13;
   if (P.walk && !P.air) { if (rider.walkPose(dt, speed, true)) A.SFX.scuff(); }
   else rider.pose(dt, { lean: P.lean, over, tip: tilt, airborne: P.air, boost: boost > 0, crouch: clamp((speed - 14) / 46, 0, .3) * (1 - .45 * SL.on) + (turning ? .16 : 0) + (RD.rail ? .1 : 0) + (P.air && !RD.rail && !MV.now ? clamp(P.y * .09, 0, .2) : 0) + Math.min(.12, Math.abs(P.lean) * .2), push: clamp(P.sv / 7, -1, 1), tuck: turning ? 1 : 0, squash: RD.sq || 0, rail: RD.rail ? 1 : 0, slide: SL.dir * SL.on, ...SAD.out, am, wheels: !P.air, skim: RD.skim = window.__nomoves ? 0 : smooth(clamp((SL.on - .6) / .4, 0, 1)) * clamp((-SL.dir * over - .28) / .16, 0, 1) });
@@ -3216,7 +3216,7 @@ function drawFrame(dt, rdt) {
   BEND.set(bends(), dist + viewZ); unfold();
   const look = updateLook(dt, rdt); shadowTick();
   updateParticles(mode === 'play' ? dt : mode === 'over' && cine ? odt * .6 : rdt * .2);
-  updatePlayerVisual(mode === 'play' ? dt : rdt, look); rivalShow(mode === 'play' ? dt : 0);
+  updatePlayerVisual(mode === 'play' ? dt : rdt, look, rdt); rivalShow(mode === 'play' ? dt : 0);
   feelTick(mode === 'play' ? rdt : odt); updateCamera(dt, odt);
   CR.frame(rdt);   // the coffee run's shots on the street take the rider and the camera
   if (mode !== 'play') for (const o of dyn) o.g.userData.mixer?.update(odt);
