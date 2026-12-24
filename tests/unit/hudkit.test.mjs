@@ -1,6 +1,6 @@
 // The first rides' prompts, what a fall and a result say, where words on the picture stand (js/hudkit.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide } from '../../js/hudkit.js';
+import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, liftOff } from '../../js/hudkit.js';
 const ride = (l, sec, s = {}) => { const seen = []; for (let i = 0; i < sec * 60; i++) { l.tick(1 / 60, s); seen.push(l.tip); } return seen; };
 
 const taught = (l, sec = 1) => { for (const s of [{ jumped: true }, { steered: true }, { ring: true, done: true }, { gauge: true, boosted: true }]) { ride(l, sec, { ring: s.ring, gauge: s.gauge }); l.tick(1 / 60, s); ride(l, sec); } };
@@ -52,4 +52,8 @@ test('the result says what was reached and how far the next medal is, never "no 
 });
 test('a word at the side stays whole on the screen at its largest', () => {
   for (const side of [-1, 1]) for (const x of [-50, 20, 200, 380, 500]) for (const w of [60, 130, 220]) { const r = fitSide(x, w, side, 390, 1.6), k = r.k * 1.6, a = side > 0 ? r.x : r.x - w * k, b = side > 0 ? r.x + w * k : r.x; assert.ok(a >= 11.9 && b <= 378.1, `${a}..${b}`); }
+});
+test('a word beside the wheels goes up over a round button in its place, and stays where it is beside or over one', () => {
+  const bell = [12, 532, 70, 590]; assert.equal(liftOff(541, 21, 29, 89, [bell]), 526); assert.equal(liftOff(541, 21, 80, 140, [bell]), 541, 'beside it'); assert.equal(liftOff(528, 21, 29, 89, [bell]), 526); assert.equal(liftOff(500, 21, 29, 89, [bell]), 500, 'over it'); assert.equal(liftOff(620, 21, 29, 89, [bell, [12, 466, 70, 524]]), 620, 'under it');
+  assert.equal(liftOff(541, 21, 29, 89, [bell, [12, 466, 70, 524]]), 460, 'over both, one after the other');
 });

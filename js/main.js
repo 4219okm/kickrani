@@ -3043,7 +3043,7 @@ function drawHud(look) {
   else if (free && tip === 'boost') { const [x, y] = boostAt(); drawGesture(hx, 'boost', LES.t, x, y - boostEl.offsetHeight / 2, MOB); }
   // a car passed by a hand: its points beside the wheels, on that side, under everything that lies ahead: whoever steps onto the road there is never behind them
   if (sideWord) { const w = sideWord, a = .8 - w.l, g = sm ? 1.3 : 1.6, fs = sm ? 21 : 26, k = a < .12 ? lerp(g, 1, a / .12) : 1; if (!w.w) { hx.font = `900 ${fs}px "Noto Sans KR",sans-serif`; w.w = hx.measureText(w.t).width + 6; }
-    _v.set(P.x + w.side * .75, P.gy + .1, viewZ).project(cam); const f = HK.fitSide((_v.x * .5 + .5) * HW, w.w, w.side, HW, k), W = w.w * f.k * k, l = w.side > 0 ? f.x : f.x - W, y = Math.min((.5 - _v.y * .5) * HH + fs * f.k * (1.25 - a * .4), HH - 84);
+    _v.set(P.x + w.side * .75, P.gy + .1, viewZ).project(cam); const f = HK.fitSide((_v.x * .5 + .5) * HW, w.w, w.side, HW, k), W = w.w * f.k * k, l = w.side > 0 ? f.x : f.x - W, y = HK.liftOff(Math.min((.5 - _v.y * .5) * HH + fs * f.k * (1.25 - a * .4), HH - 84), fs * f.k * k * .95, l, l + W, [boostEl, bellEl, photoEl].filter(e => e.offsetWidth).map(e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]));
     hx.globalAlpha = clamp(w.l * 5, 0, 1); otx(w.t, f.x, y, fs * f.k * k, w.c, w.side > 0 ? 'left' : 'right'); hx.globalAlpha = 1; hudLog?.push({ k: 'side', x0: l, x1: l + W, y0: y - fs * f.k * k * .95, y1: y, y }); }
   if (hudLog && hudLog.length > 200) hudLog.splice(0, 100);
   // pick-ups: a glow round the edge of the screen, the icon flying to its gauge, a ring where it lands

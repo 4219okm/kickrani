@@ -58,3 +58,5 @@ export function fitSide(x, w, side, W, grow, pad = 12) {
   const k = Math.min(1, (W - 2 * pad) / (w * grow)), full = w * k * grow;
   return { k, x: side > 0 ? Math.max(pad, Math.min(x, W - pad - full)) : Math.min(W - pad, Math.max(x, pad + full)) };
 }
+// its foot y (h: its height; x0, x1: its sides) taken up over the buttons that lie in its place. boxes: [left, top, right, bottom], the lowest first
+export const liftOff = (y, h, x0, x1, boxes) => { for (const [a, b, c, d] of boxes) if (x0 < c + 4 && x1 > a - 4 && y > b - 6 && y - h < d + 4) y = b - 6; return y; };
