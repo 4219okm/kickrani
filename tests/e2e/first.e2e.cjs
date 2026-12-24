@@ -31,7 +31,7 @@ test('firstStreet: the same on every day, nothing in the way before the first de
   assert.deepEqual(r.map(o => o.m), [r[0].m, r[0].m, r[0].m, r[0].m]);
 }, kit));
 test('firstHand: a hand .3 to .4 s late falls at most once in the first 45 seconds and serves a customer; jump, steering, ring and boost come in that order', () => withGame(async (p, errs) => {
-  const r = await go(p, () => [[9, 28], [10, 34], [11, 31], [12, 40], [12, 28], [10, 25]].map(([late, see]) => newcomer({ late, see }))); assert.deepEqual(errs, []);
+  const r = await go(p, () => [[9, 28], [10, 34], [11, 31], [12, 40], [12, 28], [10, 25], [9, 40], [11, 26], [12, 34], [10, 30], [11, 38], [9, 24]].map(([late, see]) => newcomer({ late, see }))); assert.deepEqual(errs, []);
   for (const o of r) { assert.ok(o.falls.length <= 1, JSON.stringify(o.falls)); assert.ok(o.rings >= 2, 'served ' + o.rings); assert.ok(o.ring1 < 14, 'the first after ' + o.ring1); assert.deepEqual(o.near, []); const at = k => o.words.findIndex(w => w[0] === k); assert.equal(at('jump'), 0); assert.ok(at('ring') > 0); assert.ok(at('boost') > at('ring')); assert.ok(at('steer') < at('ring')); assert.ok(o.words.every(w => !w[3] || w[0] === 'flick'), 'no word in the air ' + JSON.stringify(o.words)); }
 }, kit));
 test('ownJump: the ramp thrown over without a tap is no jump; it is asked for again. The steering waits until the ramp is behind the rider', () => withGame(async p => {

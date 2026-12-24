@@ -50,7 +50,7 @@ function ramp(P, a, b) {
   B.bank(P, a, b, 4.6, u => Y(u) - .1, .02, 1, { cope: 1 }); P.hard(4.85, (a + b) / 2, .3, (b - a) / 2, WL, 1.2, 'wall'); B.top(P, a, b, 1, 5.1, 7.6, 30, { trees: 7 });
   // its own wall down to the stream, the railing on it
   B.bank(P, a, b, u => -HW(u) - .45, WL - .5, u => Y(u) + .1, 1, { green: 4 }); P.hard(-HW(30) - .75, (a + b) / 2, .12, (b - a) / 2, WL, 1.2, 'fence'); B.railing(P, a, 46, u => -HW(u) - .72, u => Y(u) + .24);
-  far(P, a, b); for (let u = a + 3; u < b; u += 6) L.tuft(-HW(u) - 1.6, WL - .1, P.z(u + r() * 3), .8, 1 + r() * .7, r() < .3 ? 6 : 1, [.62, .8, .38], r, .7); GR.willow(P, -9.5, WL + .2, 41, 9, 4.2, TINT.willow, { boughs: 9, strands: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.2 : WL + .6 });
+  far(P, a, b); for (let u = a + 3; u < b; u += 6) L.tuft(-HW(u) - 1.6, WL - .1, P.z(u + r() * 3), .8, 1 + r() * .7, r() < .3 ? 6 : 1, [.62, .8, .38], r, .7); GR.willow(P, -9.5, WL + .2, 41, 9, 4.2, TINT.willow, { boughs: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.2 : WL + .6 });
 }
 // the bank across the water, its walk and trees; the houses behind
 function far(P, a, b, o = {}) { B.bank(P, a, b, wallL, WL - .4, .02, -1); B.riprap(P, a, b, u => wallL(u) + .9, WL, 1.4, .25, .7); B.top(P, a, b, -1, u => wallL(u) - .3, u => wallL(u) - 3.4, -40, { trees: 7, ...o }); }
@@ -73,11 +73,11 @@ const lively = { cells: 16, step: 1.3, foam: (x, u) => clamp(nearStone(x, u) * .
 function seats(P, a, b) { const n = 5; for (let i = 0; i < n; i++) { const x = u => wallR(u) - .5 - (n - 1 - i) * .85, y = WL + .25 + i * .52; P.wall(a, b, x, i ? y - .52 : WL - .5, y, 1, W.STONE, mul(C.cope, .8 + .06 * (i % 2)), P.H, 5); P.floor(a, b, x, u => x(u) + .85, y, G.GRAIN, mul(C.cope, .95), 5); } }
 function reeds(P, a, b, at, n, o = {}) { GR.herbs(P, F => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, r()), [x, y, h] = at(u, r); const v = .5 + r() * .35; F.tuft(x, y - .05, P.z(u), .7 + r() * .5, h * (.7 + r() * .6), r() < (o.plume ?? .2) ? 6 : Math.floor(r() * 4), [v * .55, v * .92, v * .36], r() * 3.14, (r() - .5) * .22); } }, 90); }
 // a heap of boulders in the stream with a willow on it that hangs over the way
-function isle(P, x, u, s) { const r = P.r; for (let i = 0; i < 9; i++) B.boulder(P, x + (r() - .5) * 3, u + (r() - .5) * 4.4, WL, .5 + r() * .6, { tone: 1 }); GR.willow(P, x - s * .4, WL + .5, u, 9.4, 6.4, s > 0 ? TINT.willow : [1.02, .98, .42], { boughs: 12, strands: 11, lean: s * 2.2, low: X0 => Math.abs(X0) < 4.3 ? Y(u) + 3.1 + r() * .5 : WL + .5 }); reeds(P, u - 2.6, u + 2.6, () => [x + (r() - .5) * 3.6, WL, 1.4], 40); }
+function isle(P, x, u, s) { const r = P.r; for (let i = 0; i < 9; i++) B.boulder(P, x + (r() - .5) * 3, u + (r() - .5) * 4.4, WL, .5 + r() * .6, { tone: 1 }); GR.willow(P, x - s * .4, WL + .5, u, 9.4, 6.4, s > 0 ? TINT.willow : [1.02, .98, .42], { boughs: 12, lean: s * 2.2, low: X0 => Math.abs(X0) < 4.3 ? Y(u) + 3.1 + r() * .5 : WL + .5 }); reeds(P, u - 2.6, u + 2.6, () => [x + (r() - .5) * 3.6, WL, 1.4], 40); }
 function stonesA(P) {
   const a = 97, b = 141.5, r = P.r; stream(P, a, b, lively); land(P, a, 112); far(P, a, b, { trees: 9 }); trail(P, a, a + .6); slabs(P, ...PIER); gapStones(P, 104.4, 118); slabs(P, ...STONES[0]); gapStones(P, 134, 141.5);
   B.bank(P, a, 122, wallR, WL - .4, .02, 1); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 3.6, 40, { trees: 8 }); seats(P, 122, b); P.box(P.H, 13.2, 121.9, 2.3, .15, WL - .5, .1, W.STONE, C.cope, 'F'); P.hard(9, 100, .5, 6, WL, 1, 'wall');
-  reeds(P, 100, 122, (u, r) => { const x = shoreR(u) - .3 + r() * 1.8; return [x, Math.max(WL - .1, ground(x, u)), 1.5]; }, 130); reeds(P, 97, b, (u, r) => [-13.9 + r() * r() * 2.4, WL - .1, 1.7], 200); GR.willow(P, -12.6, WL + .1, 114, 10, 5, TINT.willow, { boughs: 10, strands: 10, low: () => WL + .5 });
+  reeds(P, 100, 122, (u, r) => { const x = shoreR(u) - .3 + r() * 1.8; return [x, Math.max(WL - .1, ground(x, u)), 1.5]; }, 130); reeds(P, 97, b, (u, r) => [-13.9 + r() * r() * 2.4, WL - .1, 1.7], 200); GR.willow(P, -12.6, WL + .1, 114, 10, 5, TINT.willow, { boughs: 10, low: () => WL + .5 });
   B.birds(P, false, [[6.8, WL, 124], [8, WL, 125.4], [7.4, WL, 127], [9.4, WL, 128], [-7, WL, 131], [-8.4, WL, 132]], { near: 36 }); B.birds(P, true, [[-6.4, WL - .08, 122, .4, -1]], { near: 40 }); B.flats(P, 100, 120, [[44, 62, 112, 128, 60, 4]]); isle(P, -7.9, 127, 1);
 }
 // the white footbridge over the middle of it, people leaning on its rail
@@ -88,7 +88,7 @@ function footbridge(P, u) { const { K, H, D } = P, y = x => .25 + 1.15 * (1 - (x
 function stonesB(P) {
   const a = 141.5, b = 194, r = P.r; stream(P, a, b, lively); land(P, 158, b); gapStones(P, a, 149); slabs(P, ...STONES[1]); gapStones(P, 165, 178); far(P, a, b, { trees: 8 }); footbridge(P, FB + 1.8); seats(P, a, 176); P.box(P.H, 13.2, 176.1, 2.3, .15, WL - .5, .1, W.STONE, C.cope, 'B'); B.bank(P, 176, b, wallR, WL - .4, .02, 1); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 3.6, 44, { trees: 8 });
   trail(P, 179, b); for (let u = 178.4, i = 0; i < 3; i++) B.flat(P, -2.4 + i * 2.4, u, 1.15, .8, WL - .5, Y(181) + .02, { wet: WL + .15 }); reeds(P, 166, b, (u, r) => { const x = shoreL(u) - .1 - r() * 1.6; return [Math.abs(x) < HW(u) + .5 ? -HW(u) - .9 - r() : x, WL + .1, 1.3]; }, 120); reeds(P, a, b, (u, r) => [14 - r() * r() * 1.8, WL - .1, u > 176 ? 1.6 : .01], 90);
-  P.hard(-6.4, 186, .6, 8, WL, 1.2, 'wall'); GR.willow(P, -8.6, WL + .3, 176, 9.5, 4.4, TINT.willow, { boughs: 10, strands: 9, low: (x, u) => Math.abs(x) < 4.4 ? Y(u) + 3.3 : WL + .7 }); B.birds(P, false, [[7, WL, 170], [8.4, WL, 171.5], [6.6, WL, 173], [9, WL, 174]], { near: 34 }); B.flats(P, 160, 170, [[-58, -40, 160, 176, 56, 2]]); isle(P, 7.9, 158, -1);
+  P.hard(-6.4, 186, .6, 8, WL, 1.2, 'wall'); GR.willow(P, -8.6, WL + .3, 176, 9.5, 4.4, TINT.willow, { boughs: 10, low: (x, u) => Math.abs(x) < 4.4 ? Y(u) + 3.3 : WL + .7 }); B.birds(P, false, [[7, WL, 170], [8.4, WL, 171.5], [6.6, WL, 173], [9, WL, 174]], { near: 34 }); B.flats(P, 160, 170, [[-58, -40, 160, 176, 56, 2]]); isle(P, 7.9, 158, -1);
 }
 // over the pebble bank and down under the road
 function bank(P) {
@@ -117,7 +117,7 @@ function under(P) {
 // out into the light: the bend, with the bank across the water straight ahead, and a willow over the way
 function out(P) {
   const a = B1, b = LEN + .05, r = P.r; trail(P, a, b); land(P, a, b); stream(P, a, b, { rough: (x, u) => .16 + .5 * sm((u - 300) / 20), foam: (x, u) => .7 * Math.max(0, noise(x * .7, u * .5) - .6) }); face(P, B1, -1); B.bank(P, a, b, -5, u => Y(u) - .1, .02, -1); P.hard(-5.3, (a + b) / 2, .3, (b - a) / 2, WL, 1.2, 'wall'); B.top(P, a, b, -1, -5.4, -7.4, u => u > 272 && u < 308 ? -8.4 : -34, { trees: 6, back: 0 });
-  B.bank(P, a, b, 15, WL - .4, .02, 1); B.top(P, a, b, 1, 15.4, 18.6, 40, { trees: 7 }); B.riprap(P, a, b, 14, WL, 1.2, .25, .7); reeds(P, a, b, (u, r) => [r() < .5 ? HW(u) + .9 + r() * .8 : 14.2 - r() * r() * 1.6, WL + .02, r() < .5 ? .9 : 1.5], 240); GR.willow(P, -6.5, .1, 310, 8, 4.6, TINT.willow, { boughs: 9, strands: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.1 : -1.6, lean: 1.2 });
+  B.bank(P, a, b, 15, WL - .4, .02, 1); B.top(P, a, b, 1, 15.4, 18.6, 40, { trees: 7 }); B.riprap(P, a, b, 14, WL, 1.2, .25, .7); reeds(P, a, b, (u, r) => [r() < .5 ? HW(u) + .9 + r() * .8 : 14.2 - r() * r() * 1.6, WL + .02, r() < .5 ? .9 : 1.5], 240); GR.willow(P, -6.5, .1, 310, 8, 4.6, TINT.willow, { boughs: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.1 : -1.6, lean: 1.2 });
   B.birds(P, true, [[8.6, WL - .06, 296, -.6, 1], [10.4, WL - .06, 314, .9, 1]], { near: 42 }); for (const [x, u] of [[9, 288], [7.4, 304], [11, 281]]) B.flat(P, x, u, 1 + r() * .5, .8, WL - .6, WL + .2 + r() * .15, { wet: WL + .12 });
   B.spires(P, 266, 290, 314, -24, 30, 3.8, 13); B.flats(P, 266, 292, [[-26, -6, 380, 396, 58, 3]]);
 }

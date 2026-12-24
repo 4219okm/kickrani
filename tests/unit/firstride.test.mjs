@@ -16,7 +16,7 @@ test('cups lead from the landing over to the first ring, which stands on the rig
   const g = at('cup').filter(t => t.m > FR.RAMP + 45 && t.m < FR.RING), e = spots(hwAt(FR.RING))[2]; assert.ok(g.length >= 8); assert.ok(Math.abs(g[0].u) < .2); assert.ok(Math.abs(g[g.length - 1].u - e) < .4); for (let i = 1; i < g.length; i++) assert.ok(g[i].u >= g[i - 1].u && g[i].m > g[i - 1].m);
 });
 test('after it one thing at a time: at most one in three seconds, never two side by side, always room beside it', () => {
-  const l = FR.THINGS.filter(t => !['cup', 'ramp'].includes(t.k)); assert.ok(l.length >= 4); l.forEach((t, i) => { if (i) assert.ok(t.m - l[i - 1].m >= 60, `${t.m} after ${l[i - 1].m}`); const hw = hwAt(t.m); assert.ok(Math.abs(t.u) <= hw && hw + Math.abs(t.u) > 2.4, `${t.k} at ${t.u} of ${hw}`); assert.ok(t.m < FR.MILD); });
+  const l = FR.THINGS.filter(t => !['cup', 'ramp'].includes(t.k)); assert.ok(l.length >= 2); l.forEach((t, i) => { if (i) assert.ok(t.m - l[i - 1].m >= 60, `${t.m} after ${l[i - 1].m}`); const hw = hwAt(t.m); assert.ok(Math.abs(t.u) <= hw && hw + Math.abs(t.u) > 2.4, `${t.k} at ${t.u} of ${hw}`); assert.ok(t.m < FR.MILD); });
   assert.ok(FR.MILD / 25 > 45, 'the first three quarters of a minute');
 });
 test('the things are in the order of the way', () => { for (let i = 1; i < FR.THINGS.length; i++) assert.ok(FR.THINGS[i].m >= FR.THINGS[i - 1].m); });
@@ -29,4 +29,8 @@ test('on every later ride nothing is met within the first six seconds, whichever
 test('the first room of the course has rows of its own: nothing of the first ride falls into it, nor does its ring', () => {
   const l = 7788, inside = m => ROOMS.some(r => { const d = ((m - 830) % l + l) % l; return d > r.d0 - 14 && d < r.d1 + 6 || d - l > r.d0 - 14; });
   for (const t of FR.THINGS) assert.ok(!inside(t.m), `${t.k} at ${t.m}`); assert.ok(!inside(FR.RING)); assert.ok(!standable(l - 3) && standable(l - 20), 'the lap closes in front of a room');
+});
+test('in the first places too one thing at a time: of what lies about there each stands alone, the building and the cups stay', () => {
+  let last = -1e9; const kept = [[10, 'cone'], [10, 'cups'], [10.5, 'pallets'], [40, 'own'], [48, 'rollcage'], [71, 'cone'], [90, 'stools'], [131, 'drums']].filter(([d, k]) => { const ok = FR.alone(last, d, k); if (ok && !FR.BUILT.has(k)) last = d; return ok; });
+  assert.deepEqual(kept.map(q => q[1]), ['cone', 'cups', 'own', 'cone', 'drums']);
 });

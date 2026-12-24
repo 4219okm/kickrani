@@ -70,16 +70,19 @@ export function barkSheet(trunk, twig) {
 // throw back), their cover kept as they shrink with distance, and the crown swaying a little
 // after dark the street lights nearest the rider light the crowns beside them from below: LAMPS_LIT holds where their heads are (w: how bright)
 export const LAMPS_LIT = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, LAMP_ON = { value: 0 };
-export function leafMat(map, alpha, nor, tint, wind) {
+// o (js/willow.js): key, vert and frag: what its vertices and its picture are given besides; sway: how it moves, thru: how light comes through, in place of the crown's;
+// past: only what stands this many times the shadow's own allowance (.1 m, js/main.js) nearer the sun throws shade on it.
+// Without alpha and nor the picture's own alpha is the leaves' outline, its smaller copies kept as full as it is
+export function leafMat(map, alpha, nor, tint, wind, o = {}) {
   const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha, normalMap: nor, color: tint, alphaTest: .42, side: THREE.DoubleSide, roughness: .62, metalness: 0, envMapIntensity: .55, vertexColors: true });
   m.alphaToCoverage = true; m.normalScale.set(.85, .85);
-  m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: alpha, alphaTest: .4, side: THREE.DoubleSide });
-  const LB = THREE.ShaderChunk.lights_fragment_begin, cut = LB.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), head = LB.slice(0, cut), tail = LB.slice(cut).replace('RE_Direct( directLight,', `{ float thr = saturate( dot( geometryViewDir, - directLight.direction ) ), wrap = saturate( .35 - .65 * dot( geometryNormal, directLight.direction ) );
-			reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .5 + wrap * .22 ) * RECIPROCAL_PI * vColor.r; }
+  m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: alpha, map: alpha ? null : map, alphaTest: .4, side: THREE.DoubleSide });
+  const LB = THREE.ShaderChunk.lights_fragment_begin, cut = LB.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), head = LB.slice(0, cut), tail = LB.slice(cut).replace('directionalLightShadow.shadowBias', m => o.past ? `${m} * ${o.past.toFixed(1)}` : m).replace('RE_Direct( directLight,', `{ float thr = saturate( dot( geometryViewDir, - directLight.direction ) ), wrap = saturate( .35 - .65 * dot( geometryNormal, directLight.direction ) );
+			${o.thru || 'reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .5 + wrap * .22 ) * RECIPROCAL_PI * vColor.r;'} }
 		RE_Direct( directLight,`);
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = wind; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; uniform float uLampOn; uniform vec4 uLamps[ 8 ]; varying float vLamp;').replace('#include <project_vertex>', `#include <project_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; uniform float uLampOn; uniform vec4 uLamps[ 8 ]; varying float vLamp;' + (o.vert || '')).replace('#include <project_vertex>', `#include <project_vertex>
       vLamp = 0.;
       if ( uLampOn > .01 ) {
       #ifdef USE_INSTANCING
@@ -96,14 +99,14 @@ export function leafMat(map, alpha, nor, tint, wind) {
       #else
         float wx = modelMatrix[3].x;
       #endif
-        float ph = wx * 1.7 + position.y * .45 + position.x * .5 + position.z * .5, k = smoothstep( 2.5, 9., position.y ) * .11;
-        transformed.x += ( sin( uWind * 1.5 + ph ) + .4 * sin( uWind * 3.7 + ph * 2.3 ) ) * k; transformed.z += cos( uWind * 1.2 + ph * 1.3 ) * k; transformed.y += sin( uWind * 2.1 + ph * .7 ) * k * .4; }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .74, .42 ) * vLamp * vColor.r;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
-      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+        ${o.sway || `float ph = wx * 1.7 + position.y * .45 + position.x * .5 + position.z * .5, k = smoothstep( 2.5, 9., position.y ) * .11;
+        transformed.x += ( sin( uWind * 1.5 + ph ) + .4 * sin( uWind * 3.7 + ph * 2.3 ) ) * k; transformed.z += cos( uWind * 1.2 + ph * 1.3 ) * k; transformed.y += sin( uWind * 2.1 + ph * .7 ) * k * .4;`} }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;' + (o.frag || '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .74, .42 ) * vLamp * vColor.r;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+      .replace('#include <alphamap_fragment>', !alpha ? '' : `#include <alphamap_fragment>
       { vec2 tq = vAlphaMapUv * ${map.image.width.toFixed(1)}, qx = dFdx( tq ), qy = dFdy( tq ); diffuseColor.a *= 1. + clamp( .5 * log2( max( dot( qx, qx ), dot( qy, qy ) ) ), 0., 5. ) * .32; }`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= .45; material.specularF90 = .3;')   // a matt leaf: against the sun the full sheen turned whole crowns white
       .replace('#include <lights_fragment_begin>', head + tail);
   };
-  m.customProgramCacheKey = () => 'scanleaf';
+  m.customProgramCacheKey = () => 'scanleaf' + (o.key || '');
   return m;
 }
