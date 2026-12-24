@@ -57,8 +57,3 @@ export function fitSide(x, w, side, W, grow, pad = 12) {
   const k = Math.min(1, (W - 2 * pad) / (w * grow)), full = w * k * grow;
   return { k, x: side > 0 ? Math.max(pad, Math.min(x, W - pad - full)) : Math.min(W - pad, Math.max(x, pad + full)) };
 }
-// lines under one another from y0 down: each with the size that lets it fit across `max` at its largest (k0 times its size), none touching the next.
-// ps: {s: how big, w: its width at the size `base`}
-export function popRows(ps, y0, base, max) {
-  let y = y0; return ps.map(p => { const k0 = 1.25, fs = Math.min(base * Math.min(1.35, p.s), base * max / (p.w * k0)); y += fs * k0; const r = { y, fs, k0 }; y += fs * .3; return r; });
-}
