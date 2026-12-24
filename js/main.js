@@ -2938,7 +2938,7 @@ function drawHud(look) {
   if (order && dist < order.D) {
     const m = Math.round(order.D - dist), sx = order.x - P.x, rush = order.rush > 0, first = tip === 'ring' && m < 140;
     say.push({ kind: first ? 'tip' : m < NEAR ? 'ring' : 'far', icon: run && !hand?.free && run.def.cargo || 'coffee', on: Math.abs(sx) < 1, side: Math.sign(sx), gold: order.gold || rush, t: first && m < 75 ? L(`가운데 = 배터리 +${PAY.PERFECT.batt}`) : (first ? L('초록 고리로!') + ' ' : '') + `${m}m` + (rush ? ` · ${secs(order.rush)}` : '') });
-  } else if (hint && hint.m >= 10 && hint.m < 160) say.push({ kind: 'far', t: L(`${hint.m}m 앞 · ${hint.txt}`) });
+  } else if (hint && hint.m >= 10 && hint.m < 70) say.push({ kind: 'far', t: L(`${hint.m}m 앞 · ${hint.txt}`) });
   if (RD.draft >= .55) say.push({ kind: 'cue', t: L('지금 옆으로!') });
   const evOn = evUp && !(warnT > 0); $('evBanner').style.visibility = evUp && !evOn ? 'hidden' : '';   // a danger takes the place of an event's banner too
   const line = free ? ML.tick(hdt, say, evOn) : null, my = !$('mClock').hidden ? 60 : sm ? 80 : 14; let wide = evOn && sm;
