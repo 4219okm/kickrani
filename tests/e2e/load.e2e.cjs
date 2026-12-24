@@ -20,3 +20,7 @@ test('lostFiles: every seventh file fails the first time it is asked for, and th
   const f = window.fetch; window.fetch = (u, o) => gone(u) ? Promise.reject(new TypeError('Failed to fetch')) : f(u, o);
   const S = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { ...S, set(u) { S.set.call(this, gone(u) ? '/none/' + lost.length + '.jpg' : u); } });
 } }));
+// three's Material.clone writes a material's userData out as text: with a leaf's shadow material in it, that was a big picture packed as a PNG for every copy, half a second in all
+test('noPicturesAsText: nothing turns a picture into text on the way to the first screen', () => withGame(async p => {
+  assert.deepEqual(await p.evaluate(() => window.__urls), []);
+}, { init: () => { window.__urls = []; const W = HTMLCanvasElement.prototype, o = W.toDataURL; W.toDataURL = function (...a) { __urls.push(this.width + ' x ' + this.height); return o.apply(this, a); }; } }));

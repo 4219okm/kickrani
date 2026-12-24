@@ -6,7 +6,7 @@ import { KIT } from '../promenade.js';
 import * as TX from '../tex.js';
 import * as CITY from '../city.js';
 import * as GFX from '../gfx.js';
-import { SCAN, leafMat } from '../trees.js';
+import { SCAN, leafMat, leafCopy } from '../trees.js';
 import { waterMat } from '../plaza.js';
 import * as WL from '../willow.js';
 const { G, GT, hex, mul } = KIT;
@@ -80,7 +80,7 @@ export function trunk(P, pts, rs, kind = 'oak', n = 8, col = [1, 1, 1]) {
 export const leafy = (k, c, o = {}) => once('leaf' + k, () => { const L = CITY.C.leaves[0]; if (!SCAN.data) return KIT.M.leaf; const m = leafMat(L.map, L.alphaMap, L.normalMap, new THREE.Color(c), CITY.C.wind); Object.assign(m, o); return o.lit ? baked(m, 'leaf') : m; });
 // the town's own trees in another colour (blossom, red maple): the number to give a tree marker. paint: [how it is laid on, colour]...
 export const wearing = (k, paint, tint, f = 1.05) => once('wear' + k, () => { const L = CITY.C.leaves[0]; if (!SCAN.data) return { i: 2 }; const im = L.map.image, n = 512, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.drawImage(im, 0, 0, n, n); for (const [op, col] of paint) { g.globalCompositeOperation = op; g.fillStyle = col; g.fillRect(0, 0, n, n); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = L.clone(); m.map = t; m.color.set(tint).multiplyScalar(f); m.onBeforeCompile = L.onBeforeCompile; m.customProgramCacheKey = L.customProgramCacheKey; m.userData = { depth: L.userData.depth }; return { i: CITY.C.leaves.push(m) - 1 }; }).i;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = leafCopy(L); m.map = t; m.color.set(tint).multiplyScalar(f); return { i: CITY.C.leaves.push(m) - 1 }; }).i;
 export const PINK = () => wearing('pink', [['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xffeef2), MAPLE = () => wearing('maple', [['color', '#8f3226'], ['color-dodge', '#54362c']], 0xe08468, .95), FRESH = () => wearing('fresh', [['color', '#8cb43a'], ['color-dodge', '#4a4a30']], 0xf4ffd0, 1.1);
 export class Crown {
   constructor(P) { this.P = P && P.lit ? P : null; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }

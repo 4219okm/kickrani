@@ -70,6 +70,11 @@ export function barkSheet(trunk, twig) {
 // throw back), their cover kept as they shrink with distance, and the crown swaying a little
 // after dark the street lights nearest the rider light the crowns beside them from below: LAMPS_LIT holds where their heads are (w: how bright)
 export const LAMPS_LIT = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, LAMP_ON = { value: 0 };
+// a leaf's material again, for another colour or picture. (clone() writes userData out as text, and with the shadow's material in it the leaves' picture too: 75 ms a time)
+export function leafCopy(L) {
+  const u = L.userData; L.userData = {}; const m = L.clone(); L.userData = u;
+  m.onBeforeCompile = L.onBeforeCompile; m.customProgramCacheKey = L.customProgramCacheKey; m.userData = { depth: u.depth }; return m;
+}
 // o (js/willow.js): key, vert and frag: what its vertices and its picture are given besides; sway: how it moves, thru: how light comes through, in place of the crown's;
 // past: only what stands this many times the shadow's own allowance (.1 m, js/main.js) nearer the sun throws shade on it.
 // Without alpha and nor the picture's own alpha is the leaves' outline, its smaller copies kept as full as it is

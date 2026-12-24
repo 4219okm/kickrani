@@ -8,7 +8,7 @@ import * as CITY from './city.js';
 import * as PZ from './plaza.js';
 import * as STREET from './street.js';
 import * as ACT from './actors.js';
-import { SCAN } from './trees.js';
+import { SCAN, leafCopy } from './trees.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { C } = CITY, A = WAY.G0, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -83,9 +83,9 @@ function materials() {
     const im = L0.map.image, c = document.createElement('canvas'); c.width = c.height = MOB ? 512 : 1024; const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
     for (const [op, f] of paint) { g.globalCompositeOperation = op; g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const m = L0.clone(); m.map = t; m.color.set(tint).multiplyScalar(k); m.onBeforeCompile = L0.onBeforeCompile; m.customProgramCacheKey = L0.customProgramCacheKey; m.userData = { depth: L0.userData.depth }; return m;
+    const m = leafCopy(L0); m.map = t; m.color.set(tint).multiplyScalar(k); return m;
   };
-  const willow = C.leaves[1].clone(); willow.onBeforeCompile = C.leaves[1].onBeforeCompile; willow.customProgramCacheKey = C.leaves[1].customProgramCacheKey; willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
+  const willow = leafCopy(C.leaves[1]); willow.color.set(0xeaf5a8).multiplyScalar(1.5); willow.userData = { depth: L0.userData.depth };
   return {
     cherry: () => leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7470']], 0xfff0e8, 1.02),   // made when it is asked for
     ground, trail, willow, blossom: leaf([['color', '#c98d9d'], ['color-dodge', '#c2b4b8'], ['screen', '#8a7276']], 0xfff4f6, 1.02), forsythia: leaf([['color', '#f0b400'], ['color-dodge', '#b8ab90'], ['multiply', '#fff0a0']], 0xffd83a, 1.3),
