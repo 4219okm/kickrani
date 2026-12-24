@@ -4,17 +4,17 @@
    js/main.js draws it with a Rider of its own and says what is in the way */
 import { SLIDE, cornerOf } from './slide.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (r, dt) => 1 - Math.exp(-r * dt);
-export const LEADS = [[1000, 1768], [2390, 3350], [3480, 4060], [5030, 5650], [6180, 6808]];   // the groups of rooms, one of them each time
+export const LEADS = [[865, 1768], [2318, 3350, 1.03], [3480, 4060], [5030, 5650, 1.045], [6180, 6808, .87]];   // the groups of rooms, one of them each time; how fast the end of one is ridden, against the rest of it
 export const AHEAD = 330, GOAL = 24;   // m: how far ahead it comes into being; how far behind the last room the line is
 // a race. own: s over which the player's pace is taken; G: m it likes to be ahead, more and less by turns (sway); back: how often it comes past again, after so many s behind (at least, at most); last: m before the line from
 // which on it rides for itself, at so much of the player's own pace: a little more with every rival met, and by its form on the day
-export const RACE = { own: 9, G: 2, sway: 6, back: 2, wait: [1.2, 2.4], up: 7, last: 150, k: .92, more: .006, form: .04, most: 1.01 };
+export const RACE = { own: 9, G: 2, sway: 6, back: 2, wait: [1.2, 2.4], up: 7, last: 150, k: .94, more: .002, form: .04, most: .955 };
 // does one come into being now, with the rider at d: {at, end} along the ride
-export function meets(d, loop) { const m = ((d % loop) + loop) % loop, off = d - m; for (const [a, b] of LEADS) if (m >= a - AHEAD && m < a - AHEAD + 60) return { at: a + off, end: b + off, line: b + off + GOAL }; return null; }
+export function meets(d, loop) { const m = ((d % loop) + loop) % loop, off = d - m; for (const [a, b, k] of LEADS) if (m >= a - AHEAD && m < a - AHEAD + 60) return { at: a + off, end: b + off, line: b + off + GOAL, k: k || 1 }; return null; }
 export class Rival {
   constructor() { this.off(); this.line = -1e9; }
   off() { this.on = false; this.phase = 'off'; }
-  begin(d, end, n) { Object.assign(this, { on: true, phase: 'wait', d, end, n, line: end + GOAL, own: 0, back: 0, due: 0, after: 0, won: 0, form: RACE.k + Math.min(RACE.more * n, RACE.most - RACE.k) + (((n * 5 + 2) % 7) / 3 - 1) * RACE.form, v: 0, x: ((n * 7) % 5 - 2) * .5, vx: 0, y: 0, vy: 0, air: false, lead: 0, lean: 0, yaw: 0, slide: 0, hit: false, look: 0, to: 0, t: 0, seen: false }); this.first = true; }
+  begin(d, end, n, k = 1) { Object.assign(this, { on: true, phase: 'wait', d, end, n, line: end + GOAL, own: 0, back: 0, due: 0, after: 0, won: 0, form: (RACE.k + Math.min(RACE.more * n, RACE.most - RACE.k) + (((n * 5 + 2) % 7) / 3 - 1) * RACE.form) * k, v: 0, x: ((n * 7) % 5 - 2) * .5, vx: 0, y: 0, vy: 0, air: false, lead: 0, lean: 0, yaw: 0, slide: 0, hit: false, look: 0, to: 0, t: 0, seen: false }); this.first = true; }
   // e: d, x (from the middle), v: the rider; hw: half the way's width there; bad(d, x): how much is in the way; floor(d), gap(d) -> {left, lift} or null, curve(d) 1/m.
   // says what has happened: 'met' (caught up with), 'passed', 'back' (it is past them again), 'won', 'lost' (the player, at the line), 'knock', 'gone'
   step(dt, e) {

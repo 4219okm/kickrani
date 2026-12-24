@@ -227,7 +227,7 @@ export class Rider {
     // st: {lean, airborne, boost, crouch, ...}; low, give, sway, back, roll: what the body does by itself (js/saddle.js)
     const b = this.b; this.t += dt; this.reset();
     const sl = this.sl = (this.sl || 0) + ((st.slide || 0) - (this.sl || 0)) * Math.min(1, dt * 14);   // -1..1: sliding round a corner to the left or the right: low, the foot on that side out over the ground
-    const crouchT = Math.min(.66, st.crouch + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));
+    const crouchT = Math.min(.36 + (st.tuck || 0) * .3 + (st.squash || 0) * .22 + Math.abs(sl) * .12, st.crouch + (st.squash || 0) * .34 + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));   // however much comes together the head stays over the bars: lower, and from behind they seem to hold their ears
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
     const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
     const gr = st.grab || 0, tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // gr: held out flat behind the bars; tk: drawn up small for a turn
@@ -239,7 +239,7 @@ export class Rider {
     // lean the torso forward over the bars
     const right = V().set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q()));
     const fwd = V().set(0, 0, -1).applyQuaternion(this.root.getWorldQuaternion(Q()));
-    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95 + low * .1 + (st.back || 0) * 1.1;
+    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95 + low * .06 + (st.back || 0) * 1.1;
     const side = STANCE * (1 - gr) * (1 - .6 * Math.abs(sl)) * (1 - .5 * tk); rotWorld(b.Hips, V().set(0, 1, 0), -.28 - side);   // the rear foot's hip hangs back: they stand half turned, and look ahead over the left shoulder
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3); rotWorld(b.Spine2, V().set(0, 1, 0), side * .35); rotWorld(b.Neck, V().set(0, 1, 0), side * .5);
     rotWorld(b.Spine1, fwd, -st.lean * .42 + (st.roll || 0)); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up

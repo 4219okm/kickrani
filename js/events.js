@@ -6,7 +6,7 @@
    On a ride's first lap the cafe street (KEEP) is left to the coffee run: no event starts in it or runs through it.
    An event is a present on the way: every ride meets a short one on its first road, after about a minute (OPENERS), each gives some
    battery as it begins (HELP), and its medals pay well (PRIZE). */
-export const KEEP = [1700, 2300], NOTICE = 150, GAP = 150, STRIP = 4, MAX_TRIM = 100, HELP = 20, REST = { ride: 400, pangyo: 1100, rooms: 120 };   // REST: metres to the next one's banner, after the opener and after any other
+export const KEEP = [1700, 2300], NOTICE = 150, GAP = 150, STRIP = 4, MAX_TRIM = 100, HELP = 12, REST = { ride: 400, pangyo: 1100, rooms: 120 };   // REST: metres to the next one's banner, after the opener and after any other
 const TIER = { bronze: 1, silver: 2, gold: 3, dev: 4 };
 
 // the retry flag: true while an event runs again from the strip's R (no banner, no intro, no cutscene). Other modules read it
@@ -59,7 +59,7 @@ export function plan(list, rec, dist, loop, seen, first) {   // seen: the ids th
 }
 // what a medal pays on the ride, given the best one paid for this event before on the same ride: only what is more, battery once
 export const PRIZE = { bronze: 3000, silver: 6000, gold: 12000, dev: 15000 };
-export const prize = (medal, had) => ({ pts: Math.max(0, (PRIZE[medal] || 0) - (PRIZE[had] || 0)), batt: medal && !had ? 20 : 0 });
+export const prize = (medal, had) => ({ pts: Math.max(0, (PRIZE[medal] || 0) - (PRIZE[had] || 0)), batt: medal && !had ? 12 : 0 });
 // a copy of mission m with every distance along the course moved by off, its start trimmed by trim metres
 export function shift(m, off, trim = 0) {
   const s = { ...m, off, trim, d0: m.d0 + off + trim, d1: m.d1 + off, handoffs: m.handoffs.map(d => d + off) };

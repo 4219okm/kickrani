@@ -29,6 +29,10 @@ export function headroom(top, y, d) { let m = 99; const y0 = y(d); for (let s = 
 // under a ceiling: y the height just reached, was the one a step ago, lim the highest there is room for. It ends a jump; where it is the ceiling that
 // has come down (measured from a floor that falls away at an edge) it eases the rider under it, at 7 m/s at most
 export const underTop = (y, was, lim, dt = 1 / 60) => y <= lim ? y : Math.max(lim, Math.min(y, was) - 7 * dt);
+// the step towards a speed: gap m/s are still missing, taken at rate a second, but gathered at `most` m/s² at best, so that the push out of a corner
+// is a pull and not a jump of the picture
+export const GATHER = { ride: 15, boost: 30 };
+export const gather = (gap, rate, dt, most = Infinity) => Math.min(gap * Math.min(1, dt * rate), most * dt);
 // the height of the way ahead as the eye has it: a slope as it is, a ledge taken over about a third of a second
 export class EyeLead {
   constructor() { this.y = null; this.o = this.v = 0; }

@@ -219,8 +219,8 @@ function tunnel(P) {
   // where the two meet: open to the sky, a hand's breadth of light on walls and floor
   P.floor(mid - .3, mid + .3, -X, X, .03, G.GRAIN, C.steel); for (const s of [-1, 1]) P.wall(mid - .3, mid + .3, s * (X + .5), 0, HT, -s, W.PLAIN, C.sun);
   for (const v of [TIN + .35, mid - .3, mid + .3, OUT - .16]) { const c = mul(skin(v), Math.min(1, dim(v)) * .9), z = P.z(v); for (const s of [-1, 1]) bar(KS, s > 0 ? X - .1 : -X - .1, s > 0 ? X + .1 : -X + .1, 0, T, z - .08, z + .08, c, 'FBRL'); bar(KS, -X, X, T - .12, T + .02, z - .08, z + .08, c, 'FBD'); }
-  // hoops of light: they come faster than the ribs can be counted
-  const hoop = [hex('#ff5a36'), hex('#ff7a3a'), hex('#ff9d45'), hex('#ffc062'), hex('#ffe2a4')]; [14.8, 17.2, 19.6, 22, 27.2, 29.6, 32, 34.4].forEach((u, i) => { const c = hoop[Math.min(4, i >> 1)], e = .022; for (const s of [-1, 1]) neon(P, s > 0 ? X - .05 : -X, s > 0 ? X : -X + .05, .1, T - .02, u - e, u + e, c, 'FRL'); neon(P, -X, X, T - .06, T - .015, u - e, u + e, c, 'FD'); });
+  // lines of light along its four edges, from red to cream, and a hoop at each end of the two lengths (a hoop every few steps was a flicker at a rider's pace)
+  const hoop = [hex('#ff5a36'), hex('#ff7a3a'), hex('#ff9d45'), hex('#ffc062'), hex('#ffe2a4')]; [15, 17.4, 19.8, 22.2, 27, 29.4, 31.8, 34.2].forEach((u, i) => { const c = hoop[Math.min(4, i >> 1)], e = .022; for (const s of [-1, 1]) for (const y of [.1, T - .06]) neon(P, s > 0 ? X - .05 : -X, s > 0 ? X : -X + .05, y, y + .045, u - 1.2, u + 1.2, mul(c, .8), 'RLDT'); if (![0, 3, 7].includes(i)) return; for (const s of [-1, 1]) neon(P, s > 0 ? X - .05 : -X, s > 0 ? X : -X + .05, .1, T - .02, u - e, u + e, c, 'FRL'); neon(P, -X, X, T - .06, T - .015, u - e, u + e, c, 'FD'); });
   // crates and sacks pushed to its sides, words on its walls
   for (const [s, u] of [[-1, 18.4], [1, 20.9], [1, 28.4], [-1, 31]]) H.sign(P, S, u < 20 ? 'n1' : u < 25 ? 'up' : u < 30 ? 'n2' : 'wet', P.frame(s, s * (X - .01), u), 0, 1, .8, 1.1, .02, [.6, .55, .5]);
   H.mark(P, S, 'up', 0, 16.6, 1.7, 2.6, .035, [.9, .8, .66]); H.mark(P, S, 'up', 0, 30.6, 1.7, 2.6, .035, [1, .92, .8]);

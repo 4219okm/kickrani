@@ -13,7 +13,7 @@ test('a loss stands in it for a moment and then runs out; what rides away by the
   g.tick(100, 1 / 60); assert.equal(g.s, 100);
 });
 test('red when little is left, or when it does not reach the next customer', () => {
-  const g = new Gauge(); assert.equal(g.low(LOW - 1, 0), true); assert.equal(g.low(LOW + 1, 0), false); assert.equal(g.low(25, 0, 300), false); assert.equal(g.low(25, 9000, 330), true);
+  const g = new Gauge(); assert.equal(g.low(LOW - 1, 0), true); assert.equal(g.low(LOW + 1, 0), false); assert.equal(g.low(25, 0, 300), false); assert.equal(g.low(25, 9000, 450), true);
 });
 test('low, and one fall from the end: each is said once, also when a fall took the battery there in one step, and again after it was filled', () => {
   const W = new Warn(), say = (b, next = 16) => W.step(b, next); assert.equal(say(100), 0); assert.equal(say(LOW - 1), 1); assert.equal(say(18), 0); assert.equal(say(15), 2); assert.equal(say(9), 0);
