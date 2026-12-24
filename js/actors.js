@@ -249,7 +249,7 @@ export class Rider {
     const tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // tk: drawn up small for a turn
     const up = am ? am.up : 0, bend = this.crouch * (1 - .75 * Math.max(0, up)), low = (st.low || 0) * (1 - Math.abs(sl)) * (1 - Math.max(0, up));   // up: standing up out of the crouch; low: tucked down behind the bars
     const skim = am || Math.abs(sl) < .3 ? 0 : st.skim || 0;   // the inner hand down to the road beside the wheel: the whole body hangs off to that side for it
-    const mp = this.model.position.set((st.sway || 0) + Math.sign(sl) * skim * .16, this.seat + (.05 + low * .05) * (1 - Math.abs(sl)) - bend * .5 - low * .06 - (st.give || 0) - Math.abs(sl) * DIP - skim * .08, sc.hip + (st.back || 0) + low * .05);
+    const mp = this.model.position.set((st.sway || 0) + Math.sign(sl) * skim * .16, this.seat + (.03 + low * .07) * (1 - Math.abs(sl)) - bend * .5 - low * .06 - (st.give || 0) - Math.abs(sl) * DIP - skim * .08, sc.hip + (st.back || 0) + low * .05);
     this.model.rotation.set(0, Math.PI + .28, 0); const bq = this.bq || (this.bq = Q()); bq.identity();
     if (am) {   // the body away from its place, turned about the hips
       if (am.pit || am.yaw || am.rol) { const h = V(mp.x, mp.y + this.hipY, mp.z); bq.setFromEuler(new THREE.Euler(am.pit, am.yaw, am.rol, 'YXZ')); mp.sub(h).applyQuaternion(bq).add(h); this.model.quaternion.premultiply(bq); }
@@ -318,7 +318,7 @@ export class Rider {
     m.position.sub(hip).applyQuaternion(q).add(hip); m.position.y += p.y - hip.y - up; m.quaternion.premultiply(q); this.root.updateMatrixWorld(true);
     let low = Infinity; for (const n in b) { const y = b[n].getWorldPosition(V()).y - (n.startsWith('Head') ? .12 : .06); if (y < low) low = y; }
     if (low < gy) m.position.y += gy - low;
-    const s = this.scooter, c = p.sc, a = this.off ? s.position.clone() : null; s.position.set(c.x, c.y - up, c.z - p.z); if (a) s.position.add(a); s.rotation.set(0, c.yaw, c.roll, 'YXZ'); if (p.hand > 0) { this.root.updateMatrixWorld(true); this.reach(p.at < 0 ? 'Left' : 'Right', p.at * this.sc.grip, V(p.at * .3, .8, .42), 1 - p.hand); }   // getting up they take it by the bar (at: which grip) and stand it up; a: caught in the middle of a move, it comes back from where it was
+    const s = this.scooter, c = p.sc, a = this.off ? s.position.clone() : null, r = a ? s.rotation.clone() : null; s.position.set(c.x, c.y - up, c.z - p.z); s.rotation.set(0, c.yaw, c.roll, 'YXZ'); if (a) { s.position.add(a); s.rotation.set(r.x, c.yaw + r.y, c.roll + r.z, 'YXZ'); } if (p.hand > 0) { this.root.updateMatrixWorld(true); this.reach(p.at < 0 ? 'Left' : 'Right', p.at * this.sc.grip, V(p.at * .3, .8, .42), 1 - p.hand); }   // getting up they take it by the bar (at: which grip) and stand it up; a: caught in the middle of a move, it comes back from where it was
   }
   // a hand from wherever it is now to the grip at x: off 1 there, 0 on the grip
   reach(side, x, pole, off) { const b = this.b; this.hold(side, x, pole, off, b[side + 'Hand'].getWorldPosition(V()).sub(b[side + 'Arm'].getWorldPosition(V())).divideScalar(this.arm).applyQuaternion(Q().copy(this.bq || Q()).invert())); this.root.updateMatrixWorld(true); }
