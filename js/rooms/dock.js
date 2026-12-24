@@ -148,7 +148,7 @@ function yard(P, d) {
     B.box(10.6, 10.95, .1, 1.1, z(14.7) - .18, z(14.7) + .18, P0, C.yel, 'FRLT'); for (let i = 0; i < 7; i++) B.box(10.66, 10.8, 1 + i * .62, 1.62 + i * .62, z(14.7) - .05, z(14.7) + .03, P0, i % 2 ? C.white : C.red, 'FRL'); }
   front(P, d);
   // what stands about in the yard: a lorry backed up to its dock, pallets, drums, a fork-lift that goes to and fro
-  lorry(P, -10.1, 27.6, 36.2, C.white, C.cab, 1); lorry(P, -23.2, 26.8, 36.2, hex('#c9ccc9'), hex('#b9bdbd'), 2); for (const [x, u, h] of [[9.4, 34.4, 1.5], [10.9, 34.1, 1.1], [12.4, 34.6, 1.7], [9.9, 31.6, .9], [15.4, 33.6, 1.4], [17, 34, 1.2]]) { const f = P.frame(0, x, u); d.S.at = f; pallet(d.S, 0, 0, h); d.S.at = null; if (x < 11) P.hard(x, u, .6, .6, 0, h, 'furn'); }
+  H.car(P, -10.1, 33.3, Math.PI, 0, { kind: 4, c: C.cab }); H.car(P, -23.2, 33.3, Math.PI, 0, { kind: 4, c: C.white }); H.car(P, -16.6, 33.8, Math.PI, 0, { kind: 3, c: C.white }); H.carsUp(P); for (const [x, u, h] of [[9.4, 34.4, 1.5], [10.9, 34.1, 1.1], [12.4, 34.6, 1.7], [9.9, 31.6, .9], [15.4, 33.6, 1.4], [17, 34, 1.2]]) { const f = P.frame(0, x, u); d.S.at = f; pallet(d.S, 0, 0, h); d.S.at = null; if (x < 11) P.hard(x, u, .6, .6, 0, h, 'furn'); }
   for (let i = 0; i < 6; i++) { const x = 13.4 + i * .66 + (i % 2) * .1, u = 28.6 + (i % 3) * .5; D.rod([x, 0, z(u)], [x, .88, z(u)], .29, P0, [C.crate, C.red, C.green][i % 3], 12); D.disc(x, .88, z(u), .29, P0, mul([C.crate, C.red, C.green][i % 3], .8), 12); }
   { const m = P.stand(S.loose(k => lifter(k, .3, 1), (nx, ny) => .8 + .7 * Math.max(0, ny)), -8, .02, 23), g = m; let t = 0; g.rotation.y = Math.PI / 2; P.tick((u, dt) => { t = (t + dt * .16) % 1; const a = t < .5 ? t * 2 : 2 - t * 2; m.position.x = lerp(-24, -6.4, smooth(a)); g.rotation.y = t < .5 ? Math.PI / 2 : -Math.PI / 2; }); }
   tower(P, -96, -46, 20, 60, 46, 'grid', { door: 1 }); tower(P, 40, 86, 22, 66, 38, 'teal', { rich: !P.mob, door: -1 }); for (const [x, u] of [[-34, 15], [-41, 19], [27, 17], [33, 20], [30, 30]]) H.tree(P, x, u, 1, Math.floor(r() * 3), 0, { sc: .9 + r() * .3 });
@@ -165,13 +165,6 @@ function front(P, d) {
   // the roof over the docks, lamps under it
   for (const [x0, x1] of [[X0, a - 1.4], [b + 1.4, X1 - 8]]) { B.box(x0, x1, 5.35, 5.6, z, z + 3.1, P0, C.blue, 'FRLTD'); for (let x = x0 + 2; x < x1; x += 5.2) { B.box(x - .9, x + .9, 5.3, 5.36, z + 1.6, z + 1.75, GLOW, hex('#dff0ff'), 'DF'); D.rod([x, 5.6, z + 2.9], [x, 7, z + .1], .03, P0, C.steel, 4); } }
 }
-// a lorry seen from its front, backed up to a dock: x its middle, from u0 (the cab's nose) to u1
-function lorry(P, x, u0, u1, c, cab, n) {
-  const { H: B, D } = P, z = u => P.z(u), w = 1.2, b = u0 + 2, q = (x0, x1, y0, y1, a, e, col, f = 'FRL', L = P0) => B.box(x + x0, x + x1, y0, y1, z(e), z(a), L, col, f), g = hex('#22282d');
-  q(-w, w, 1.05, 3.75, b, u1, c, 'FRLT', W.SEAM); q(-w + .1, w - .1, .55, 1.05, b, u1 - .4, g, 'FRL'); q(-1.08, 1.08, .45, 1.5, u0, b - .15, cab, 'FRLT'); B.quad([x - 1.02, 1.5, z(u0)], [x + 1.02, 1.5, z(u0)], [x + .94, 2.45, z(u0 + .45)], [x - .94, 2.45, z(u0 + .45)], PANE, [1, 1, 1], H.pane(n)); for (const s of [-1, 1]) { const A = [x + s * 1.05, 1.5, z(u0 + .04)], E = [x + s * 1.05, 1.5, z(b - .2)], F = [x + s * .96, 2.45, z(b - .2)], N = [x + s * .96, 2.45, z(u0 + .46)]; s > 0 ? B.quad(A, E, F, N, PANE, [1, 1, 1], H.pane(n + 1)) : B.quad(E, A, N, F, PANE, [1, 1, 1], H.pane(n + 1)); }
-  q(-.96, .96, 2.45, 2.62, u0 + .46, b - .2, cab, 'FRLT'); q(-1.1, 1.1, .4, .72, u0 - .08, u0 + .1, g, 'FRLT'); q(-.6, .6, .86, 1.3, u0 - .02, u0, g, 'F'); for (const s of [-1, 1]) { q(s * .84 - .16, s * .84 + .16, .84, 1.06, u0 - .03, u0, hex('#dfe6e6'), 'F'); q(s * 1.28 - .08, s * 1.28 + .08, 1.5, 2.05, u0 + .1, u0 + .22, C.blk, 'FBRL'); for (const e of [u0 + .75, u1 - 2.1]) { B.rod([x + s * .82, .42, z(e)], [x + s * 1.1, .42, z(e)], .42, P0, C.blk, 14); D.rod([x + s * 1.1, .42, z(e)], [x + s * 1.12, .42, z(e)], .22, P0, HC.zinc, 9); } }
-}
-
 /* ================= 37-88: the goods passage, square round to the left ================= */
 const SIDE = [[.16, C.blk], [1.3, C.blue, GLOSS], [1.42, C.yel], [HA - .7, (i, k) => mul(C.conc, .92 + ((k * 5 + i * 3) % 4) * .04), W.CONC], [HA, C.concD, W.CONC]];
 function passage(P, d) {
