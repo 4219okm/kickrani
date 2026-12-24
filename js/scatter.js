@@ -26,10 +26,15 @@ export function stepPiece(b, dt) {
   for (const [a, w] of [['rx', 'wx'], ['rz', 'wz']]) { const d = lie(b, a); b[w] += (d * 90 - b[w] * 11) * dt; }
   if (n < .15 && Math.abs(b.wx) + Math.abs(b.wz) < .12 && Math.abs(lie(b, 'rx')) + Math.abs(lie(b, 'rz')) < .03) b.still = 1;
 }
+// a side of a crate or a carton: a darker rim and a slot (or a strip of tape) across it
+function sides(THREE) {
+  const n = 32, d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const rim = Math.min(x, y, n - 1 - x, n - 1 - y) < 2, slot = y > 18 && y < 23 && x > 6 && x < 25, v = rim ? 150 : slot ? 105 : 236 + (x * 7 + y * 13) % 18; d.set([v, v, v, 255], (y * n + x) * 4); }
+  const t = new THREE.DataTexture(d, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 // what lies about: all boxes in one draw, the things that went whole in their own
 export class Scatter {
   constructor(THREE, scene, cap = 40) {
-    this.l = []; const m = this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ roughness: .82 }), cap); this.cap = cap;
+    this.l = []; const m = this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ roughness: .82, map: sides(THREE) }), cap); this.cap = cap;
     m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
     this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.S = new THREE.Vector3(); this.M = new THREE.Matrix4(); this.C = new THREE.Color();
   }

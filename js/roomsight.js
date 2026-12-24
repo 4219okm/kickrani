@@ -5,7 +5,7 @@ import { Way } from './bend.js';
 import { ROOMS, lineAt, cornersOf } from './roomplan.js';
 export const SIGHT = 1.2;   // s: the least a thing on the way must be in sight for
 // m/s: the pace really ridden in each room (the middle one of many rides of practised players: faster than its vmax, with flow and boosts)
-export const PACE = { market: 34, dock: 38, link: 34, alley: 33, estate: 34, garage: 44, hill: 36, roofs: 44, park: 41, under: 44, site: 41, campus: 43, sky: 46, sunken: 47, grove: 46, metro: 46 };
+export const PACE = { market: 34, dock: 38, link: 34, alley: 33, estate: 34, garage: 44, hill: 36, roofs: 44, park: 41, under: 44, site: 41, campus: 43, sky: 46, sunken: 47, grove: 49, metro: 46 };
 export const pace = r => r ? PACE[r.id] || 1.35 * r.vmax : 40;
 // how far beyond the way's edge the view is shut at the sides: walls, or how near what is built there comes on the whole. A room not named is open, unless it is walled (js/roomplan.js wall)
 const SIDES = { market: u => u < 37 ? .3 : u < 74 ? 3 : 1.2, dock: u => u < 37 ? 30 : u > 92 && u < 126 ? 4 : u < 146 ? 1.2 : 9, link: u => u > 13 && u < 118 ? .8 : 30, alley: 1, garage: u => u < 200 ? 2.4 : .6, hill: u => u < 125 ? .6 : u > 144 && u < 174 ? 1.2 : u > 172 ? 1 : 14, under: .2, campus: u => u > 104 && u < 160 ? 1.3 : 30, grove: u => u > 122 && u < 160 ? 30 : 2.2, metro: 1.3 };
@@ -47,7 +47,7 @@ export const timeTo = (r, [u, k, off, o = {}], dims, ceil) => { const d = dims[k
 // told: it is announced by a word and a sound 1.6 s ahead (js/main.js), as a delivery bike always is
 export const inTime = (r, q, dims, ceil) => FREE.has(q[1]) || q[1] === 'pbike' || !!(q[3] && q[3].told) || timeTo(r, q, dims, ceil) >= SIGHT - 1e-6;
 const JOIN = 4.6, APART = 14, REACH = 20;   // m: what belongs together; from one row to the next; how far on a row may be put
-const stands = (r, u, off) => u < r.d1 - r.d0 - 5 && !(r.corners || []).some(([a, b]) => u > a + 6 && u < b + 2) && !(r.leaps || []).some(([a, b]) => u > a - 12 && u < b + 5) && Math.abs(off) <= lineAt(r, u, L)[2] + .2;
+export const stands = (r, u, off) => u < r.d1 - r.d0 - 5 && !(r.corners || []).some(([a, b]) => b - a < 60 && u > a + 6 && u < b + 2) && !(r.leaps || []).some(([a, b]) => u > a - 12 && u < b + 5) && Math.abs(off) <= lineAt(r, u, L)[2] + .2;
 // a gap at the edge of the way that looks open but takes a rider's skin off: what leaves one stands right at the edge instead
 const TIGHT = [.15, .6], toEdge = (r, q, dims) => { const d = dims[q[1]]; if (!d || FREE.has(q[1]) || FIXED.has(q[1])) return q; const g = lineAt(r, q[0], L)[2] - Math.abs(q[2]) - d[0]; return g > TIGHT[0] && g < TIGHT[1] ? [q[0], q[1], q[2] + Math.sign(q[2]) * (g - .05), ...q.slice(3)] : q; };
 /* the rows of a room as they may stand: a row that would come too suddenly is put a little further on, where it is seen in time; where there is no room for it, what

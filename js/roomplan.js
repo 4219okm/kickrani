@@ -12,6 +12,7 @@
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
+   street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
 export const ROOMS = [
@@ -69,7 +70,7 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [6, 0, 0, 3.9], [56, 0, 9, 3.6], [62, 0, 9, 3.4], [102, 0, 9, 3.4], [108, 0, 9, 3.6], [144, 0, 9, 3.6], [145, 0, 8.5, 3.6, 'j'], [232, 0, 8.5, 3.6], [244, 0, 8.5, 3.6], [245, 0, 8.2, 3.8, 'j'], [264, 0, 8.2, 3.8], [276, 0, 9.2, 3.6], [277, 0, 0, 4, 'j'], [340, 0, 0, 4]],
     corners: [[14, 54, Q], [202, 232, -Q]], leaps: [[145, 157, 3], [245, 254, 2.6], [277, 296, 2.4]] },
 
-  { id: 'sunken', d0: 5800, d1: 6060, name: '선큰 광장', sub: '계단 아래 · 분수 · 식당가', vmax: 31, deep: [6, 250, 36], col: '#c9695b',
+  { id: 'sunken', d0: 5800, d1: 6060, street: 0, name: '선큰 광장', sub: '계단 아래 · 분수 · 식당가', vmax: 31, deep: [6, 250, 36], col: '#c9695b',
     keys: [[0, 0, 0, 4], [18, 0, 0, 3.8], [46, 0, -4.5, 3.8], [60, 0, -4.5, 3.8], [72, 0, -4.5, 3.9], [146, 0, -4.5, 3.8], [150, 0, -3.6, 3.8, 'l'], [169, 0, -3.6, 4], [170, 0, -4.5, 4, 'j'], [206, 0, -4.5, 3.7], [232, 0, 0, 3.7, 'l'], [260, 0, 0, 4]], corners: [] },
 
   { id: 'grove', d0: 6180, d1: 6500, name: '뒷산 숲길', sub: '등불 흙길 · 출렁다리 · 자작나무', vmax: 32, col: '#3f7f46',
@@ -103,6 +104,8 @@ export function cutIn(segs, rooms = ROOMS) {
   for (const r of rooms) { const [x0, y0] = lineAt(r, 0), [x1, y1] = lineAt(r, r.d1 - r.d0); out.push({ d0: r.d0, d1: r.d1, kind: 'room', room: r.id, x0, y0, x1, y1, hw: r.keys[0][3], vmax: r.vmax, bR: 1, bL: 1, indoor: r.indoor, wall: r.wall, col: r.col, hint: r.hint, line: d => lineAt(r, d - r.d0) }); }
   return out.sort((p, q) => p.d0 - q.d0);
 }
+// the road before a room no street crosses (cars going the rider's way), and the road behind it (those that come toward the rider): nobody could turn off there
+export const noCars = (d, oncoming, rooms = ROOMS) => rooms.some(r => r.street === 0 && (oncoming ? d > r.d1 - 8 && d < r.d1 + 200 : d > r.d0 - 200 && d < r.d0 + 8));
 // what a lap's corners are with the rooms in: the loop's own where the road is still there, and theirs
 export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => [...(r.lead ? [r.lead] : []), ...[...(r.corners || []), ...(r.swing || [])].map(([a, b, q]) => [r.d0 + a, r.d0 + b, q])])].sort((p, q) => p[0] - q[0]);
 // can a customer stand at d (metres along the ride): on level ground, clear of gaps and ledges, not in the bend of a corner
@@ -115,4 +118,15 @@ export function standable(d, loop = 7788, rooms = ROOMS) {
 // in the forenoon and up in the afternoon, a clear sky over the hill, sunset over the roofs, the last pink light by the pond, out of the underpass into the next morning, clear and blue; then the glass bridge late in the day, and the wood by night
 export const HOURS = [[0, .16, 56], [900, .2, 56], [1490, .25, 54], [1758, .462, -36], [2390, .468, -34], [2560, .478, -30], [2675, .597, -17], [2880, .628, -13], [2960, .652, -13], [3350, .676, -13], [3490, .69, -13], [3688, 1.09, 40], [4060, 1.15, 26], [4218, 1.18, 14], [4867, 1.37, -28], [5030, 1.46, -40],
   [5380, 1.505, -31], [5690, 1.565, -17], [5890, 1.62, -14], [6060, 1.7, -13], [6190, 1.78, -20], [6508, 1.92, 0], [6700, 1.985, 40], [6808, 2.02, 43], [6958, 2.09, 48], [7464, 2.125, 53], [7788, 2.16, 56]];
-export function hourAt(d, loop = 7788, out = []) { const m = ((d % loop) + loop) % loop, H = HOURS; let i = 0; while (i < H.length - 2 && H[i + 1][0] <= m) i++; const a = H[i], b = H[i + 1], t = (m - a[0]) / (b[0] - a[0]); out[0] = a[1] + (b[1] - a[1]) * t; out[1] = a[2] + (b[2] - a[2]) * t; return out; }
+// the same places on the second lap: sunset over the back alley, then a town by night, its first light behind the wood; and on the third: daybreak all the way round. The fourth is the
+// first again. Only the hour is another one, the sun keeps the bearing each place was laid out for. A lap's hours begin below ground, in the station at the end of the lap before
+export const HOURS2 = [[-1068, .597], [0, .645], [900, .678], [1490, .705], [1758, .73], [2390, .752], [2900, .775], [3350, .79], [3490, .8], [3688, .82], [4060, .84], [5030, .885], [5690, .912], [5890, .925], [6190, .957], [6508, .985]];
+export const HOURS3 = [[-1068, .94], [0, .953], [900, .963], [1490, .97], [1758, .976], [2390, .985], [2900, 1.002], [3350, 1.014], [3490, 1.018], [3688, 1.025], [4060, 1.035], [5030, 1.055], [5690, 1.07], [6190, 1.085], [6508, 1.1]];
+const pick = (H, m, k) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] <= m) i++; const a = H[i], b = H[i + 1], t = Math.max(0, Math.min(1, (m - a[0]) / (b[0] - a[0]))); return a[k] + (b[k] - a[k]) * t; };
+export const DOWN = [6508, 6720];   // where one lap's hours go over into the next's
+export function hourAt(d, loop = 7788, out = []) {
+  const m = ((d % loop) + loop) % loop, lap = Math.floor((d - DOWN[0]) / loop) + 1, u = d - lap * loop, SETS = [HOURS, HOURS2, HOURS3], k = ((lap % 3) + 3) % 3;   // u: from -1280, the way down at the end of the lap before
+  out[1] = pick(HOURS, m, 2); if (u >= DOWN[1] - loop) { out[0] = k ? pick(SETS[k], u, 1) : pick(HOURS, m, 1); return out; }
+  // below ground: from the lap before to this one, on through the night or the day, never back
+  const was = (k + 2) % 3, a = (was ? pick(SETS[was], DOWN[0], 1) : pick(HOURS, DOWN[0], 1)) % 1; let b = (k ? SETS[k][0][1] : pick(HOURS, DOWN[1], 1)) % 1; if (b < a) b += 1; const t = (m - DOWN[0]) / (DOWN[1] - DOWN[0]); out[0] = a + (b - a) * t; return out;
+}

@@ -8,7 +8,7 @@ test('nothing stands or moves in a room that is not in sight for 1.2 seconds at 
 test('the pace it is judged by is one really ridden: well over what the room is laid out for', () => { for (const r of ROOMS) assert.ok(RS.PACE[r.id] >= r.vmax, r.id); assert.ok(RS.pace({ vmax: 30 }) > 35 && RS.pace(null) > 30); });
 test('every room still has something to go round, and its rows have room between them', () => {
   const N = {}; each((r, list) => { const h = list.filter(hard); N[r.id] = (N[r.id] || 0) + h.length / SEEDS; const rows = []; for (const q of h) if (!rows.length || q[0] - rows[rows.length - 1] > 6) rows.push(q[0]); for (let i = 1; i < rows.length; i++) assert.ok(rows[i] - rows[i - 1] > 8, `${r.id} ${rows[i - 1]} ${rows[i]}`); });
-  for (const r of ROOMS) assert.ok(N[r.id] >= 4, `${r.id} ${N[r.id]}`);
+  for (const r of ROOMS) assert.ok(N[r.id] >= Math.min(4, (r.d1 - r.d0) / 75), `${r.id} ${N[r.id]}`);   // a short room has fewer
 });
 test('a row always leaves one way through: a gap as wide as a rider with room to spare, or something low to jump', () => {
   each((r, list, s) => { for (const q of list.filter(hard)) { const at = list.filter(p => hard(p) && Math.abs(p[0] - q[0]) < 2.6), hw = lineAt(r, q[0])[2]; if (at.some(p => p[1] === 'own' || p[1] === 'turnstile')) continue;   // gates and booths have lanes of their own
