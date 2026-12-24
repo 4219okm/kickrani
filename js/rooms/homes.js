@@ -278,3 +278,11 @@ export function rubble() {
     } for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .55 ? 'rgba(50,46,38,.13)' : 'rgba(255,248,230,.10)'; g.fillRect(r() * w, r() * h, 1 + r() * 4, 1 + r() * 3); } for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(86,104,52,.16)'; g.beginPath(); g.arc(r() * w, r() * h, 4 + r() * 16, 0, 7); g.fill(); } }, { repeat: true });
   t.repeat.set(.36, .36); return stones = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .93, envMapIntensity: .55 });
 }
+
+/* ---------- a room that got a new beginning: what was built for it before stays where it is in the town, n metres further from its start ---------- */
+export const behind = (room, n) => { const s = l => l && l.filter(q => q[0] >= n - 1e-6).map(([a, b, ...o]) => [a - n, ...(Array.isArray(l[0]) && l !== room.keys ? [b - n] : [b]), ...o]); return { ...room, d0: room.d0 + n, keys: s(room.keys), corners: s(room.corners), leaps: s(room.leaps), swing: s(room.swing) }; };
+// a piece made for the room as it was (old: what behind gave), j: which one it was
+export const moved = (old, n, j, f) => P => { const Q = Object.assign(Object.create(P), { room: old, a: P.a - n, b: P.b - n, dc: P.dc - n, solid: [], extra: [], ticks: [], n: 0, r: TX.rng(4000 + old.d0 + j * 71) }); f(Q);
+  for (const s of Q.solid) P.solid.push({ ...s, u: s.u + n }); for (const [o, u, ...e] of Q.extra) P.extra.push([o, u + n, ...e]); for (const t of Q.ticks) P.ticks.push((u, dt) => t(u - n, dt)); };
+// and its numbers: rows, rails, people
+export const later = (list, n) => list.map(q => Array.isArray(q) ? [q[0] + n, ...q.slice(1)] : { ...q, u: q.u + n });
