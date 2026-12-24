@@ -48,9 +48,10 @@ function warp(P, u0, near, A, v0, idx, i0) {
 export const tidy = f => P => { f(P); P.extra = P.extra.filter(([o, u]) => !o.userData.tree || !(P.room.corners || []).some(([a, b]) => u > a - 7 && u < b + 7 && Math.abs(o.position.x) > .8 * (b - a) / 1.571)); };
 // everything the piece P is given inside fn stands straight in the leg at u0; near: about where along the bent way it is
 export function rigid(P, u0, near, fn) {
-  const kits = () => [P.K, P.H, P.D, P.GL, ...P.mine.map(q => q.K)], was = new Map(kits().map(k => [k, [k.p.length / 3, k.i.length]])), l0 = P.L.p.length / 3, s0 = P.solid.length, e0 = P.extra.length; fn();
+  const kits = () => [P.K, P.H, P.D, P.GL, ...P.mine.map(q => q.K)], was = new Map(kits().map(k => [k, [k.p.length / 3, k.i.length]])), l0 = P.L.p.length / 3, c0 = P.crown ? P.crown.p.length / 3 : 0, s0 = P.solid.length, e0 = P.extra.length; fn();
   for (const k of kits()) { const [v, i] = was.get(k) || [0, 0]; if (k.p.length / 3 > v) warp(P, u0, near, [{ a: k.p, s: 3 }, { a: k.n, s: 3 }, { a: k.c, s: 3 }, { a: k.x, s: 3 }], v, k.i, i); }
   if (P.L.p.length / 3 > l0) warp(P, u0, near, [{ a: P.L.p, s: 3 }, { a: P.L.n, s: 3 }], l0, null, 0);
+  if (P.crown && P.crown.p.length / 3 > c0) warp(P, u0, near, [{ a: P.crown.p, s: 3 }, { a: P.crown.n, s: 3 }], c0, null, 0);
   for (const s of P.solid.slice(s0)) { const q = spot(P, u0, s.x, s.u, near), c = Math.abs(Math.cos(q[2])), d = Math.abs(Math.sin(q[2])), hx = s.hx * c + s.hz * d; s.hz = s.hx * d + s.hz * c; s.hx = hx; s.x = q[0]; s.u = q[1]; }
   for (const e of P.extra.slice(e0)) { const o = e[0], q = spot(P, u0, o.position.x, e[1], near); o.position.x = q[0]; e[1] = q[1]; if (o.userData.prop) for (const i of o.userData.prop.items) i[3] = (i[3] || 0) - q[2]; else o.rotation.y -= q[2]; }
 }

@@ -2493,10 +2493,11 @@ function updateParticles(dt) {
   // sparks
   for (let i = 0; i < SPK; i++) { if (spkLife[i] <= 0) { spkPos[i * 3 + 1] = -99; continue; } spkLife[i] -= dt; spkVel[i * 3 + 1] -= 9 * dt; spkPos[i * 3] += spkVel[i * 3] * dt; spkPos[i * 3 + 1] += spkVel[i * 3 + 1] * dt; spkPos[i * 3 + 2] += (spkVel[i * 3 + 2] + (mode === 'play' ? speed : 0)) * dt; }
   sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
-  // wheel spray on wet road
-  if (wet > .4 && mode === 'play' && !P.air && !P.indoor) for (let k = 0; k < 4; k++) { const i = sprI++ % SPR; sprPos[i * 3] = P.x + fxRnd(-.1, .1); sprPos[i * 3 + 1] = P.gy + .15; sprPos[i * 3 + 2] = .7; sprVel[i * 3] = fxRnd(-1, 1); sprVel[i * 3 + 1] = fxRnd(1, 2.5); sprVel[i * 3 + 2] = fxRnd(3, 7); sprLife[i] = fxRnd(.3, .6); }
+  // wheel spray on wet road, and through the water of a room (a landing in it throws up more)
+  const pool = mode === 'play' && !P.indoor ? RM.wetAt(dist) : 0; if (pool && RD.flew && !P.air) burst(P.x, P.gy + .05, -.4, 46, 3, 0xcfe4e6, speed * .55); RD.flew = P.air;
+  if ((wet > .4 || pool) && mode === 'play' && !P.air && !P.indoor) for (let k = 0; k < (pool ? 9 : 4); k++) { const i = sprI++ % SPR; sprPos[i * 3] = P.x + fxRnd(-.1, .1); sprPos[i * 3 + 1] = P.gy + .15; sprPos[i * 3 + 2] = .7; sprVel[i * 3] = fxRnd(-1, 1); sprVel[i * 3 + 1] = fxRnd(1, 2.5); sprVel[i * 3 + 2] = fxRnd(3, 7); sprLife[i] = fxRnd(.3, .6); }
   for (let i = 0; i < SPR; i++) { if (sprLife[i] <= 0) { sprPos[i * 3 + 1] = -99; continue; } sprLife[i] -= dt; sprVel[i * 3 + 1] -= 9 * dt; sprPos[i * 3] += sprVel[i * 3] * dt; sprPos[i * 3 + 1] += sprVel[i * 3 + 1] * dt; sprPos[i * 3 + 2] += sprVel[i * 3 + 2] * dt; }
-  spray.geometry.attributes.position.needsUpdate = true; spray.visible = wet > .3;
+  spray.geometry.attributes.position.needsUpdate = true; spray.visible = wet > .3 || pool > 0;
 }
 
 // the wheels' light, dust, sparks and marks (js/wheelfx.js). The street moves in whole steps, so what lies on it goes by the step's distance (dist + viewZ)
