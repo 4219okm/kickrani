@@ -4,20 +4,21 @@
 import * as HO from './handoff.js';
 import { spots, clearLine, hides, meetAt } from './orders.js';
 const STILL = new Set(['cone', 'fence', 'jersey', 'ramp', 'kiosk', 'planter']), CARS = new Set(['car', 'taxi', 'bus']), CROSS = new Set(['ped', 'gorani']);   // CROSS: they may be anywhere across the way
+const held = o => o.room && !o.path && !o.v;   // what a room has standing in its way
 export function createRings(c) {
   const { CO, scene, DIM } = c;
   // what stands still near distance D, seen from the middle of the way
   function solids(D) {
     const out = [], add = (x, d, hx, hz) => { if (Math.abs(d - D) < 40) out.push({ d, u: x - CO.px(d), hx, hz }); };
     for (const o of c.scenery) { const cs = o.userData.cols; if (cs && !o.userData.ghost) for (const q of cs) add(o.position.x + (q.x || 0), c.dist - o.position.z - (q.z || 0), q.hx, q.hz); }
-    for (const o of c.dyn) if ((STILL.has(o.t) || o.room) && !o.dead) { const s = o.r ? [o.r.half, o.r.len / 2] : DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z - (o.r ? o.r.len / 2 : 0), s[0], s[1]); }   // a ramp's lip is its origin (js/ride.js)
+    for (const o of c.dyn) if ((STILL.has(o.t) || held(o)) && !o.dead) { const s = o.r ? [o.r.half, o.r.len / 2] : DIM[o.t] || [1.2, 1.4]; add(o.g.position.x, c.dist - o.g.position.z - (o.r ? o.r.len / 2 : 0), s[0], s[1]); }   // a ramp's lip is its origin (js/ride.js)
     return out;
   }
   // who will be near D, or drive before it, just as the rider gets there
   function movers(D, but) {
     const out = [], v = Math.max(24, c.speed), gap = D - c.dist;
     for (const o of c.dyn) {
-      const s = DIM[o.t]; if (!s || o === but || o.dead || o.hid || o.room || STILL.has(o.t) || o.t === 'oncoming' || o.t === 'waiting') continue; const d = c.dist - o.g.position.z, u = (o.x ?? o.g.position.x) - (o.path ? CO.px(d) : CO.px(D));
+      const s = DIM[o.t]; if (!s || o === but || o.dead || o.hid || held(o) || STILL.has(o.t) || o.t === 'oncoming' || o.t === 'waiting') continue; const d = c.dist - o.g.position.z, u = (o.x ?? o.g.position.x) - (o.path ? CO.px(d) : CO.px(D));
       if (CARS.has(o.t)) { if (hides({ d, D, gap, v, cv: o.v || 0 })) for (const x of o.lc === 1 ? [u, u + o.tx - o.x] : [u]) out.push({ d: D, u: x, hx: .7, hz: 0 }); }
       else { const m = meetAt(c.dist, d, v, o.v || 0); if (Math.abs(m - D) < 40) out.push({ d: m, u, hx: CROSS.has(o.t) ? 9 : .3, hz: 5 }); }
     }

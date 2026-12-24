@@ -1004,14 +1004,14 @@ function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
   if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
   if (ringNear(d)) return;
-  if (k === 'walk') { if (!AS.rig) return; const f = o.to || 1, jog = o.jog, g = ACT.person(jog ? 'jog' : o.who || 'any', o.stand ? 'idle' : jog ? 'run' : 'walk'), face = o.face ?? (f > 0 ? 0 : Math.PI); g.position.set(x, y, z); g.rotation.y = face; addDyn({ g, t: 'pwalk', why: jog ? 'jogger' : 'pwalk', v: o.stand ? 0 : -f * (jog ? 3 : 1.25), x, off, face, path: 1 }); return; }
-  if (k === 'pbike') { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(x, y, z); addDyn({ g, t: 'bike', why: 'pbike', v: -(o.v || 5), x, off, face: Math.PI, path: 1, warned: 0, wtxt: '골목 배달 오토바이!' }); return; }
-  if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(x, y, z); addDyn({ g, t: 'robot', v: -1, x, off, face: 0, path: 1 }); } return; }
-  if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ g, t: 'cone', v: 0, x }); return; }
-  if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
-  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(x, y, z); addDyn({ v: 0, x, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
-  if (k === 'car') { const g = ACT.car(o.model ? { model: o.model } : {}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
-  const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ g, t: k, v: 0, x, room: 1, hx: DIM[k][0] });
+  if (k === 'walk') { if (!AS.rig) return; const f = o.to || 1, jog = o.jog, g = ACT.person(jog ? 'jog' : o.who || 'any', o.stand ? 'idle' : jog ? 'run' : 'walk'), face = o.face ?? (f > 0 ? 0 : Math.PI); g.position.set(x, y, z); g.rotation.y = face; addDyn({ room: 1, g, t: 'pwalk', why: jog ? 'jogger' : 'pwalk', v: o.stand ? 0 : -f * (jog ? 3 : 1.25), x, off, face, path: 1 }); return; }
+  if (k === 'pbike') { const g = ACT.deliveryBike(); g.rotation.y = Math.PI; g.position.set(x, y, z); addDyn({ room: 1, g, t: 'bike', why: 'pbike', v: -(o.v || 5), x, off, face: Math.PI, path: 1, warned: 0, wtxt: '골목 배달 오토바이!' }); return; }
+  if (k === 'robot') { const g = CITY.robot(); if (g) { g.position.set(x, y, z); addDyn({ room: 1, g, t: 'robot', v: -1, x, off, face: 0, path: 1 }); } return; }
+  if (k === 'cone') { const g = ACT.cone(); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'cone', v: 0, x }); return; }
+  if (k === 'ramp') { const r = RAMPS[o.kind || 'line'], g = ACT.ramp(o.kind || 'line'); g.position.set(x, y, z); addDyn({ room: 1, g, t: 'ramp', v: 0, x, r, sl: 0 }); return; }
+  if (k === 'own') { const q = o.make({ ACT, CITY, THREE, dist, d, x, y, z, P }); if (q) { q.g.position.set(x, y, z); addDyn({ room: 1, v: 0, x, ...q }); } return; }   // whatever a room makes itself: { g, t, mv(o, ahead, dt) }
+  if (k === 'car') { const g = ACT.car(o.model ? { model: o.model } : {}), u = g.userData; g.position.set(x, y, z); g.rotation.y = o.yaw || 0; const q = addDyn({ room: 1, g, t: 'car', v: o.v || 0, x, tx: x, lc: 2, still: 1 }); if (o.across) [u.len, u.w] = [u.w, u.len]; if (o.mv) q.mv = o.mv; return; }
+  const g = thing(k, Math.floor(h01(d) * 97)); g.position.set(x, y, z); g.rotation.y = o.turn ?? (h01(d + 3) - .5) * .5; addDyn({ room: 1, g, t: k, v: 0, x, hx: DIM[k][0] });
 }
 const h01 = d => { const q = Math.sin(d * 12.9898) * 43758.5453; return q - Math.floor(q); };
 function spawnWaiting(z) {
@@ -1048,7 +1048,7 @@ function prefill() { let k = 0; for (sz = -70; sz > SP; sz -= rnd(26, 38)) k++ %
 // the first seconds of a ride are the rider's own: what would be met in them stands or drives elsewhere
 const MEET = new Set(['pwalk', 'walker', 'dog', 'robot', 'bike', 'cone', 'fence', 'jersey', 'ped', 'gorani', 'car', 'taxi', 'bus', 'kiosk', 'planter', 'cyclist', 'jogger']);
 function clearSoon() { for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn[i], z = -o.g.position.z; if (MEET.has(o.t) && FR.soon({ z, v: o.v || 0 }) && (o.t === 'gorani' || o.t === 'ped' || Math.abs(o.g.position.x - CO.px(dist + z)) < CO.phw(dist + z) + 1)) { dropDyn(o); dyn.splice(i, 1); } } }
-const ringNear = d => atRing(d, [hand && !hand.judged ? hand.D : Infinity, ...(run ? run.hs.slice(run.next) : [])]);   // nothing that stands still, crosses or comes at the rider right at a ring
+const ringNear = d => atRing(d, [hand && !hand.judged ? hand.D : Infinity, ...(run ? run.hs.slice(run.next) : RIDE.cur ? RIDE.cur.handoffs : [])]);   // nothing that stands still, crosses or comes at the rider right at a ring
 function spawnObstacle() {
   if (TW.active() || CR.busy || early(dist - sz) || AC.busy(dist - sz)) return;   // no cars, cones or fences on the trail: its people come with the scenery (tanworld.js); and none in a surprise's way
   if (!CO.onRoad(dist - sz) || CO.roomAt(dist - sz, 14)) { spawnPathObstacle(dist - sz); return; }
@@ -1728,7 +1728,7 @@ const RIDE = EV.createRide({ plan: d => CO.roomsOn() ? RR.next(d, LOOP, tut.ride
   el: { banner: $('evBanner'), strip: $('evStrip'), text: $('evText'), again: $('evAgain') },
   prepare(def) {   // the banner is up: the road just ahead cleared, the traffic from the event's own seed (the ride's stream is kept for after)
     evSalt = Math.floor(sim.rand() * 4294967296); sim.seed(def.seed); banner = 0;
-    for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn[i], z = o.g.position.z; if (z > -260 && z < -12 && !(o.room && !atRing(dist - z, def.handoffs)) && !((o.line || o.t === 'item') && !EV_BUSY(dist - z))) { dropDyn(o); dyn.splice(i, 1); } }   // its ramps and cups stay, and what the rooms hold
+    for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn[i], z = o.g.position.z; if (z > (def.rooms ? SP - 10 : -260) && z < -12 && !(o.room && !atRing(dist - z, def.handoffs)) && !((o.line || o.t === 'item') && !EV_BUSY(dist - z))) { dropDyn(o); dyn.splice(i, 1); } }   // its ramps and cups stay, and what the rooms hold
   },
   begin(def, retry) {
     endFall(); RD.prot = 0;
