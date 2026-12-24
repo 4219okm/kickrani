@@ -384,6 +384,14 @@ function warm(o) {
 // COMPILING: those still being built. three asks each of their materials whether it is ready, so none may be disposed of till then
 const COMPILING = new Set();
 function compileFor(sc) { if (BLIND) return Promise.resolve(); const prev = R.getRenderTarget(); R.setRenderTarget(POST.sceneRT); const p = R.compileAsync(sc, cam, scene).catch(() => { }); R.setRenderTarget(prev); COMPILING.add(p); p.then(() => COMPILING.delete(p)); return p; }
+// All the shaders begun so far, finished one after another while the loading bar goes from a to b. Without this the first picture waits for every one of them at a stroke, and the
+// title stands there and answers nothing. A browser that builds them beside the page says when each is ready: those not ready after `most` ms are left to it
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function built(a, b, most = 9000) {
+  const L = R.info.programs.slice(), t0 = performance.now(); let t = t0;
+  for (let i = 0; i < L.length; i++) { while (!L[i].isReady() && performance.now() - t0 < most) { loadSet(lerp(a, b, i / L.length)); await wait(16); t = performance.now(); } if (!L[i].isReady()) return;
+    L[i].getUniforms(); if (performance.now() - t > 30) { loadSet(lerp(a, b, i / L.length)); await shown1(); t = performance.now(); } }
+}
 let batchN = 0;
 function warmTick() {
   if (CITY.batchLayer.children.length !== batchN) { batchN = CITY.batchLayer.children.length; warm(CITY.batchLayer); }
@@ -2574,7 +2582,7 @@ const diving = () => AIR.t >= 0 && AIR.t < DIVE;
 let CITYSKY = null;
 function airOpen() { airOwed = true;   // before the title shows: the city as it looks from the air, with its shadows as the sun stands
   if (!CITYSKY || TW.active()) return; updateLook(0, 0); CITYSKY.buildAir(sunDir); AIR.k = 1; AIR.t = -1;
-  CITYSKY.root.traverse(o => o.layers.enable(1)); for (const o of [sky, stars, moon, SKYFX.clouds, hemi, sun, sun.target]) o.layers.enable(1);
+  CITYSKY.root.traverse(o => o.layers.enable(1)); for (const o of [sky, stars, moon, SKYFX.clouds, hemi, sun, sun.target, headLight, ...inLights]) o.layers.enable(1);   // all the lights, lit or not: a shader is made for a number of lights, and with fewer up here every one would be made a second time
 }
 const veilEl = $('veil');
 function airDone() { if (!AIR.k) return; AIR.k = 0; AIR.high = false; AIR.veil = 0; veilEl.style.opacity = 0; AIR.t = -1; AIR.h = 0; cam.layers.enableAll(); cam.near = .15; cam.far = 2200; SKYFX.clouds.scale.setScalar(1); SKYFX.hills.visible = true; { const free = CITYSKY.dropAir(); if (free) Promise.all(COMPILING).then(free); } document.body.classList.remove('diving'); }
@@ -3208,19 +3216,19 @@ Promise.all(loads).then(async () => {
   scene.add(cast);
   // and the first 1.6 km of street, a stretch at a time: the trees, lamps and furniture are drawn in batches made the first time a
   // kind comes into view (city.js), each a shader of its own; set up here, they are ready when the ride gets there
-  const jobs = [];
+  const jobs = []; updateLook(0, 0);   // the sky's light first: a shader made while there is none to reflect is another one than is drawn with
   for (const d of [CO.START, CO.START + 420, 0, 400, 800, 1200, 1600]) {
     dist = d; seedWorld(); CITY.drawBatched(scenery, cam, null); warm(scene); jobs.push(compileFor(scene)); dist = CO.START; loadSet(.08 * jobs.length); await shown1();
   }
   dist = CO.START; seedWorld(); P.x = P.cx = CO.px(dist); P.gy = camGY = CO.py(dist); CITY.drawBatched(scenery, cam, null); warm(scene); warmNew = false;
   { const was = AIR.k; for (const k of [was, 0]) { AIR.k = k; const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); } AIR.k = was; }   // the sky's own pictures too: no plain sky for the first moments
-  { let n = 0; for (const j of jobs) Promise.resolve(j).then(() => loadSet(.56 + .44 * ++n / jobs.length), () => { }); }
-  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).catch(() => { });
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
   SCAT = new Scatter(THREE, scene); warm(SCAT.mesh); for (let i = 0; i < 12 && RM.prepare(); i++) if (i % 4 === 3) await shown1();   // the first rooms; the others are made while the title is up (roomsMade)
-  if (!/[?&]noair\b/.test(location.search)) airOpen();
-  mode = 'title'; $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
+  if (!/[?&]noair\b/.test(location.search)) airOpen(); warm(scene); jobs.push(compileFor(scene));
+  await built(.6, .95); await Promise.race([Promise.all(jobs), wait(2000)]).catch(() => { });
+  mode = 'title'; if (!BLIND) for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(() => setTimeout(r))); loadSet(1);   // its first picture is drawn behind the cover too
+  $('loading').hidden = true; $('startPanel').hidden = false; titlePanel(); $('start').classList.add('ready'); $('go').focus();
 }).catch(err => { $('ltxt').textContent = L('판교를 불러오지 못했어요. 새로고침해 주세요. (' + err.message + ')'); console.error(err); });
 // debug hook (dev only: open with #dev)
 if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, SU, sun, hemi, LB, addItem, crash: (r, o) => crash(r, o, true), hitBy: crash, OR, get batt() { return batt; }, setBatt(v) { batt = v; }, get hand() { return hand; }, pop, popSide, HERO, AS, ACT, THREE, get scenery() { return scenery; }, get dynList() { return dyn; }, enter(kind) { lobbyNear = { kind, name: kind === 'cafe' ? '카페' : 'AI 연구소', side: 1, d: 20 }; enterLobby(); }, get rider() { return rider; }, FEEL, settle() { camIntro = CAM_IN - .001; }, P, scene, CO, PZ, cam, R, get st() { return { zone: ZONES[zoneIdx(dist)].name, lobby: lobbyNear && lobbyNear.name, walk: P.walk, seg: CO.segAt(dist).kind, x: +P.x.toFixed(2), gy: +P.gy.toFixed(2), indoor: P.indoor, mode, dist, speed, weather, dyn: dyn.length, scenery: scenery.length, QL, calls: R.info.render.calls, tris: R.info.render.triangles }; }, set(o) { if ('dist' in o) { dist = o.dist; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); zi = -1; } if ('weather' in o) { weather = o.weather; weatherK.rain = o.weather === 'rain' ? 1 : 0; weatherK.cloud = o.weather === 'rain' ? 1 : .12; wet = weatherK.rain; } if ('speed' in o) speed = o.speed; if ('boost' in o) boost = o.boost; if ('gauge' in o) gauge = o.gauge; if ('mode' in o) mode = o.mode; if ('warn' in o) { warnT = 60; warnTxt = o.warn; } }, seedWorld, start(d0) { airDone(); start(d0); }, setAuto, walker, robotAt, spawnTraffic, hitLog, spawnLog, seed(n) { sim.seed(n); seeded = true; },
