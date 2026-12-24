@@ -21,7 +21,7 @@ export const ROOMS = [
   { id: 'market', d0: 0, d1: 190, name: '컨테이너 시장', sub: '컨테이너 속으로 · 지붕 위로', vmax: 31, wall: 1, col: '#e2703a',
     // through two containers, round the court to the right, up a ramp onto the roofs, over the lane where people queue, a deck round to the left, down again
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
-    corners: [[45, 71, Q], [122, 148, -Q]], leaps: [[98.2, 110, 5.2]] },
+    corners: [[45, 78, Q], [121.2, 156.4, -Q]], leaps: [[98.2, 110, 5.2]] },
 
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
   { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
@@ -95,7 +95,7 @@ export const ROOMS = [
   { id: 'dock', d0: 7608, d1: 7788, name: '하역장', sub: '셔터 밑으로 · 화물차를 뛰어넘어', vmax: 31, wall: 1, col: '#3f6f99', enter: [7.7, .16], deep: [38, 132, 0], out: [43, 64, 146, 4.9], lead: [7398, 7608, -Q],
     // from the offices' pavement over the yard to the middle, in under the shutter, left, up a plate onto the lorry that stands across and off its other side
     keys: [[0, 7.7, .16, 2.6], [36, 0, 0, 3.6], [60, 0, 0, 3.6], [91.5, 0, 0, 3.6], [99.2, 0, 1.15, 3.6, 'l'], [102.6, 0, 0, 3.6, 'j'], [126, 0, 0, 3.6], [146, 0, 0, 3.6], [180, 0, 0, 4]],
-    corners: [[60, 86, -Q]], leaps: [[102.6, 113, 4]] }
+    corners: [[46, 88, -Q]], leaps: [[102.6, 113, 4]] }
 ];
 const ss = t => t * t * (3 - 2 * t);
 // the way of a room u metres in: [x, y, half width]

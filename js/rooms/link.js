@@ -94,7 +94,8 @@ function frame(d, i) {
   const x1 = right ? o - .29 : NX - .3; K.box(-o, right ? o : NX, TOP - .26, TOP, z - .16, z + .16, GLOSS, C.plum, 'FBD'); for (let j = 0; j < 4; j++) K.box(lerp(-o + .29, x1, j / 4), lerp(-o + .29, x1, (j + 1) / 4), TOP - .32, TOP - .26, z - .03, z + .03, TUBE, t, 'FD');
 }
 // the ceiling, its two lines of light
-function over(d, a, b, x1 = X) { const { S: K, N } = d, z = u => K.dc - u; K.mir = 1; K.run(a, b, span(x1, -X, Math.round((x1 + X) / 1.45)).map(x => [x, TOP]), W.STUCCO, (j, i) => mul(C.ceil, .93 + ((i + j) % 2) * .06), { step: 1.3 }); for (const x of [-1.5, 1.5]) for (let u = a; u < b - .01; u += 2.6) { const v = Math.min(b, u + 2.6); K.box(x - .1, x + .1, TOP - .06, TOP, z(v), z(u), TUBE, [.32, .23, .14], 'DRL'); K.box(x - .17, x + .17, TOP - .03, TOP, z(v), z(u), GLOSS, C.rose, 'DRL'); } }   // two unbroken lines of light: lamps one after the other, and bars across, flicker at a rider's pace
+function over(d, a, b, x1 = X) { const { S: K, N } = d, z = u => K.dc - u; K.mir = 1; K.run(a, b, span(x1, -X, Math.round((x1 + X) / 1.45)).map(x => [x, TOP]), W.STUCCO, (j, i) => mul(C.ceil, .93 + ((i + j) % 2) * .06), { step: 1.3 }); const a0 = a < IN + .1 ? IN + 3.6 : a, e = a0 > a ? 'DRLF' : 'DRL';   // they begin a little way in: the camera ducks in close under the lintel, and a lamp's end a hand before the lens was a jagged patch
+  for (const x of [-1.5, 1.5]) for (let u = a0; u < b - .01; u += 2.6) { const v = Math.min(b, u + 2.6), f = u === a0 ? e : 'DRL'; K.box(x - .1, x + .1, TOP - .06, TOP, z(v), z(u), TUBE, [.32, .23, .14], f); K.box(x - .17, x + .17, TOP - .03, TOP, z(v), z(u), GLOSS, C.rose, f); } }   // two unbroken lines of light: lamps one after the other, and bars across, flicker at a rider's pace
 const NOSE = C.coral.map((q, k) => lerp(q, C.step[k], .45));
 // the steps of a flight: treads with a worn nose, risers where they are seen (going up)
 function steps(d, [a, b], x0, x1, c) {
