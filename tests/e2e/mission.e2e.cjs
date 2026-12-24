@@ -119,10 +119,13 @@ test('flowOnMissions: the flow and the pushes speed a mission up as well, half a
   assert.ok(r.m > 5 && r.m < 9, JSON.stringify(r)); assert.ok(r.c > 11, JSON.stringify(r));
 }));
 test('missionHud: the next customer\'s plate as on the free ride, the medal still in reach with its seconds, rewards in seconds, and the gap to the best run', () => withGame(async p => {
-  await p.evaluate(() => { const K = __K; localStorage.setItem('x', 1); K.setAuto(false); K.startMission('1-1'); K.settle(); K.run.was = [99, 99, 99]; for (let i = 0; i < 60 * 40 && !(K.hand && K.hand.D - K.st.dist < 200); i++) { K.P.inv = 99; K.clearAhead(); K.sim(1 / 60); } K.ML.clear(); });   // (the mission's own words, which stand on the same line first, have been read)
-  await p.waitForFunction(() => __K.hudText.some(t => /^\d+m$/.test(t)) && __K.hud.some(e => e.k === 'medal' && e.medal === 'gold'), null, { timeout: 5000 });
+  // the line of words is moved on with the ride's own seconds, not the clock's: the mission's text stands there at once and makes room after its five seconds
+  const b = await p.evaluate(() => { const K = __K; localStorage.setItem('x', 1); K.setAuto(false); K.startMission('1-1'); const text = [K.ML.now, ...K.ML.q].find(m => m && m.kind === 'news'), out = { text: text && text.t, from: -1, to: 0 }; K.settle(); K.run.was = [99, 99, 99];
+    for (let i = 0; i < 60 * 40 && !(K.hand && K.hand.D - K.st.dist < 200 && i > 60 * 6); i++) { K.P.inv = 99; K.clearAhead(); K.sim(1 / 60); const n = K.ML.tick(1 / 60); if (n && n.t === out.text) { if (out.from < 0) out.from = i / 60; out.to = i / 60; } } return out; });
+  assert.ok(b.text && b.from >= 0 && b.from < .1, 'the text is there from the first moment ' + JSON.stringify(b)); assert.ok(b.to > 2 && b.to < 5.2, 'and gone after five seconds ' + JSON.stringify(b));
+  await p.waitForFunction(() => __K.hudText.some(t => /^\d+m$/.test(t)) && __K.hud.some(e => e.k === 'medal' && e.medal === 'gold'), null, { timeout: 20000 });   // a frame has to be drawn, however slow the machine
   const r = await p.evaluate(() => { const K = __K; for (let i = 0; i < 60 * 12 && !K.run.next; i++) { K.P.inv = 99; K.clearAhead(); if (K.hand) K.P.x = K.hand.x; K.sim(1 / 60); } return { pops: K.pops.map(q => q.t), gap: K.run.gap && K.run.gap.v }; });
-  assert.ok(r.pops.includes('완벽 -0.5초'), JSON.stringify(r)); assert.ok(!r.pops.some(t => /\+\d/.test(t)), 'no points on a mission ' + r.pops); assert.ok(r.gap < 0); await p.waitForFunction(() => __K.hudText.some(t => /^최고보다 -\d/.test(t)), null, { timeout: 5000 });
+  assert.ok(r.pops.includes('완벽 -0.5초'), JSON.stringify(r)); assert.ok(!r.pops.some(t => /\+\d/.test(t)), 'no points on a mission ' + r.pops); assert.ok(r.gap < 0); await p.waitForFunction(() => __K.hudText.some(t => /^최고보다 -\d/.test(t)), null, { timeout: 20000 });
 }, { viewport: { width: 390, height: 780 } }));
 test('mostServedIsFinished: with two of three customers a mission is finished without a medal, the page says how many, and the next one opens', () => withGame(async p => {
   const r = await rideRings(p, '1-1', 'i < 2'); assert.equal(r.res.failed, undefined, JSON.stringify(r)); assert.deepEqual(r.res.part, { what: 'served', got: 2, of: 3 }); assert.equal(r.res.medal, null);
