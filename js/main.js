@@ -3229,5 +3229,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.assign(window.__K, { ML });   // setZone(): as if a place were just being reached
-if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
+if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks, goOnFrom(d) { airDone(); goOn = d; start(d); } }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)
