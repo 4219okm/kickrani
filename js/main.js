@@ -2338,7 +2338,7 @@ function updateLook(dt, rdt) {
   stars.position.copy(cam.position); stars.material.opacity = (sp ? clamp((nightK - .4) / .5, 0, 1) * (sp.stars ?? 1) : nightK) * (1 - smooth(clamp((cl - .15) / .45, 0, 1)));   // no star shows through a closed sky
   moon.position.copy(cam.position).add(_v.set(-.16, .5, -1).normalize().multiplyScalar(1400)); moon.lookAt(cam.position); moon.material.opacity = sp ? 0 : nightK * (1 - smooth(clamp((cl - .2) / .5, 0, 1)));
   const fogCol = tmpC1.setHex(ds.fog).lerp(tmpC2.set(nightK > .5 ? '#1a2030' : '#8f99a3'), cl * .6);
-  scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 230, rainAmt);
+  scene.fog.color.copy(fogCol); scene.fog.near = sp ? sp.fog[0] : lerp(100, 30, rainAmt); scene.fog.far = sp ? sp.fog[1] : lerp(680, 330, rainAmt); GFX.HAZE.h[3] = .5 * cl * (1 - nightK);
   if (AIR.k) { const a = smooth(clamp((AIR.h - 30) / 500, 0, 1)); scene.fog.near = lerp(scene.fog.near, 1500, a); scene.fog.far = lerp(scene.fog.far, 21000, a); fogCol.lerp(tmpC2.set(0x8fb8ea), a * .75); scene.fog.color.copy(fogCol); }   // the air between here and the hills is blue
   // the sun's light fades out as it sets; only then does the light turn round and come back from the moon's side
   const sunVis = nightK > .6 ? smooth(clamp((nightK - .6) / .3, 0, 1)) : 1 - smooth(clamp((nightK - .25) / .35, 0, 1));
