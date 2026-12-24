@@ -507,14 +507,16 @@ function lampKind(dir) {
   const body = mergeGeometries(parts); for (const g of parts) g.dispose(); body.userData.shared = 1;
   return lampParts(dir, { key: '', body, mat: C.pole, lx: 3, ly: 9.31, lens: G('llens', () => new THREE.PlaneGeometry(.9, .32).rotateX(Math.PI / 2)) });
 }
+// a pole's banner, across the way so that who comes along it can read it (edge on it was a coloured line in the air), on two rods that reach
+// the pole: thin strips in the cloth's own colour, taken from its corner
+const banner = () => mergeGeometries([[.6, 1.6, 0], [.8, .04, .82], [.8, .04, -.82]].map(([w, h, y], i) => { const q = new THREE.PlaneGeometry(w, h).translate(0, y, 0); if (i) q.attributes.uv.array.fill(.02); return q; }));
 // k: the body, its material, the lens and where it is (lx out from the pole, ly up)
 function lampParts(dir, k) {
   const { body, lx } = k;
   Object.assign(k, { far: thin(body, .2, .02),
     glow: G('lglow', () => new THREE.PlaneGeometry(1, 1)),
     pool: G('lpool', () => new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2)), cone: G('lcone', () => new THREE.CylinderGeometry(.22, 4.6, 9.2, 20, 1, true).translate(0, 4.7, 0)),
-    banGeo: G('lbl0.6x1.6', () => { const q = new THREE.PlaneGeometry(.6, 1.6); q.userData.shared = 1; return q; }),   // labelMesh's own plane for a banner
-    ban: [new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(-dir * .35, 5.2, 0), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-dir * .37, 5.2, 0)]
+    banGeo: G('lampban', banner), ban: [0, Math.PI].map(a => new THREE.Matrix4().makeRotationY(a).setPosition(-dir * .49, 5.2, a ? -.01 : .01))
   });
   body.computeBoundingBox();
   const box = body.boundingBox.clone().union(new THREE.Box3(V3(dir * lx - 5.5, 0, -5.5), V3(dir * lx + 5.5, 11.6, 5.5)));   // the pool and the glow
@@ -697,7 +699,7 @@ export function busStop() {
     // a light strip under the roof (the lights' lens material: lit after dark)
     g.add(mesh(G('bslight', () => new THREE.PlaneGeometry(.22, 4.6).rotateX(Math.PI / 2)), C.lampHead, 0, 2.59, 0, false, false));
     // solid on foot: the glass, the end panel, the open end's post
-    g.userData.cols = [{ x: .64, hx: .09, hz: 2.62, h: 99, why: 'furn' }, { x: -.03, z: 2.64, hx: .7, hz: .07, h: 99, why: 'furn' }, { x: -.62, z: -2.47, hx: .08, hz: .08, h: 99, why: 'pole' }];
+    g.userData.cols = [{ x: .64, hx: .09, hz: 2.62, h: 99, why: 'shelter' }, { x: -.03, z: 2.64, hx: .7, hz: .07, h: 99, why: 'shelter' }, { x: -.62, z: -2.47, hx: .08, hz: .08, h: 99, why: 'pole' }];
     g.position.x = 6.6; return g;
   }
   g.add(mesh(new THREE.BoxGeometry(1.9, .14, 6), C.darkMetal, 0, 2.8, 0));
@@ -819,15 +821,15 @@ export function furniture(type, x, face = 1) {
   // they are drawn), with their own colliders
   if (type === 'bin' && PROPS.bins) {   // two bins side by side along the walk, their slots (+x on the model) facing it
     g.userData.prop = { k: 'bins', items: [[0, y, 0, face > 0 ? Math.PI : 0]], c: [0, .66, 0], r: .8, far: 85 };
-    g.userData.cols = [{ hx: .28, hz: .54, h: 1.0, why: 'furn' }]; return g;
+    g.userData.cols = [{ hx: .28, hz: .54, h: 1.0, why: 'bins' }]; return g;
   }
   if (type === 'hydrant' && PROPS.hydrant) {   // its big outlet (+z on the model) toward the road
     g.userData.prop = { k: 'hydrant', items: [[0, y, 0, face > 0 ? -Math.PI / 2 + .35 : Math.PI / 2 - .35]], c: [0, .56, 0], r: .5, far: 70 };
-    g.userData.cols = [{ hx: .2, hz: .2, h: .85, why: 'furn' }]; return g;
+    g.userData.cols = [{ hx: .2, hz: .2, h: .85, why: 'hydrant' }]; return g;
   }
   if (type === 'bikes' && PROPS.pubbike) {   // four shared bikes in a rack, fronts (-z on the model) toward the walk, all of them on the paving
     g.userData.prop = { k: 'pubbike', items: [0, 1, 2, 3].map(i => [-face * .27, y, (i - 1.5) * .72, face * Math.PI / 2 + (i % 2 ? .05 : -.04)]), c: [-face * .27, .72, 0], r: 1.9, far: PROPS.mob ? 60 : 95 };
-    g.userData.cols = [{ x: -face * .27, hx: .9, hz: 1.42, h: 1.1, why: 'furn' }]; return g;
+    g.userData.cols = [{ x: -face * .27, hx: .9, hz: 1.42, h: 1.1, why: 'rack' }]; return g;
   }
   if (type === 'terrace' && PROPS.terrace) {   // a cafe table under its parasol: its two chairs (to either side along x on the model) turned to sit along the walk
     g.userData.prop = { k: 'terrace', items: [[0, y, 0, (Math.random() < .5 ? 1 : -1) * Math.PI / 2 + (Math.random() - .5) * .16]], c: [0, 1.2, 0], r: 1.9, far: PROPS.mob ? 60 : 95 };
@@ -837,7 +839,7 @@ export function furniture(type, x, face = 1) {
     const n = PROPS.mob ? 2 : 2 + (Math.random() < .5), items = [];
     for (let i = 0; i < n; i++) items.push([(Math.random() - .5) * .24, y, (i - (n - 1) / 2) * .95, face * Math.PI / 2 + (Math.random() < .5 ? 1 : -1) * (.25 + Math.random() * .3), .08 + Math.random() * .05]);
     g.userData.prop = { k: 'kick', items, c: [0, .6, 0], r: 1.6, far: PROPS.mob ? 45 : 80 };
-    g.userData.cols = [{ hx: .55, hz: n * .48 + .3, h: 1.2, why: 'furn' }]; return g;
+    g.userData.cols = [{ hx: .55, hz: n * .48 + .3, h: 1.2, why: 'kicks' }]; return g;
   }
   if (type === 'charger' && PROPS.evcharger) {   // two charging posts for electric cars in front of an office, screens (+x on the model) to the street
     g.userData.prop = { k: 'evcharger', items: [-.8, .8].map(z => [0, y, z, (face > 0 ? Math.PI : 0) + (Math.random() - .5) * .1]), c: [0, .9, 0], r: 1.5, far: PROPS.mob ? 60 : 90 };

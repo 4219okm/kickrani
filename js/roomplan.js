@@ -106,7 +106,7 @@ export function standable(d, loop = 7788, rooms = ROOMS) {
   return Math.abs(lineAt(r, u + 2)[1] - lineAt(r, u - 2)[1]) < .3;
 }
 // the hours of a lap through the rooms: [metres, time of day (js/main.js DAY; 1: a day on), the sun's bearing to where the way goes as a whole]. Two days go by: down into the car park
-// in the forenoon and up in the afternoon, a low sun over the roofs, sunset by the pond, out of the underpass into the next morning; then the glass bridge late in the day, and the wood by night
-export const HOURS = [[0, .16, 56], [900, .2, 56], [1490, .25, 54], [1758, .47, -36], [2390, .515, -28], [2610, .545, -18], [2900, .598, -15], [3350, .645, -13], [3490, .67, -13], [3688, 1, 36], [4060, 1.09, 24], [4218, 1.14, 12], [4867, 1.37, -28], [5030, 1.46, -40],
+// in the forenoon and up in the afternoon, a clear sky over the hill, sunset over the roofs, the last pink light by the pond, out of the underpass into the next morning, clear and blue; then the glass bridge late in the day, and the wood by night
+export const HOURS = [[0, .16, 56], [900, .2, 56], [1490, .25, 54], [1758, .462, -36], [2390, .468, -34], [2560, .478, -30], [2675, .597, -17], [2880, .628, -13], [2960, .652, -13], [3350, .676, -13], [3490, .69, -13], [3688, 1.09, 40], [4060, 1.15, 26], [4218, 1.18, 14], [4867, 1.37, -28], [5030, 1.46, -40],
   [5380, 1.505, -31], [5690, 1.565, -17], [5890, 1.62, -14], [6060, 1.7, -13], [6190, 1.78, -20], [6508, 1.92, 0], [6700, 1.985, 40], [6808, 2.02, 43], [6958, 2.09, 48], [7464, 2.125, 53], [7788, 2.16, 56]];
 export function hourAt(d, loop = 7788, out = []) { const m = ((d % loop) + loop) % loop, H = HOURS; let i = 0; while (i < H.length - 2 && H[i + 1][0] <= m) i++; const a = H[i], b = H[i + 1], t = (m - a[0]) / (b[0] - a[0]); out[0] = a[1] + (b[1] - a[1]) * t; out[1] = a[2] + (b[2] - a[2]) * t; return out; }

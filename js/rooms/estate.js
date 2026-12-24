@@ -229,15 +229,15 @@ export function rows(r) {
   // the hump with cups over it; then two of three lanes before the slab
   out.push([20, 'cups', 0, { n: 5, gap: 2, hop: 1 }]); out.push([26.5, 'walk', s * 2.6, { to: r() < .5 ? 1 : -1 }], [29, 'posts', -s * 2.4]);
   // among the columns: one aisle is clear, in the other something lies about
-  { const q = r() < .5 ? 1 : -1; out.push([44, 'cups', q * 2.75, { n: 6, gap: 2.7 }], [48, any(r, ['bikes', 'trolley', 'sacks']), -q * 2.9]); if (r() < .5) out.push([41.5, 'walk', -q * 3.6, { stand: 1, face: q > 0 ? 1.5 : -1.5 }]); }
+  { const q = r() < .5 ? 1 : -1; out.push([44, 'cups', q * 2.75, { n: 6, gap: 2.7 }], [68, any(r, ['bikes', 'trolley', 'sacks']), -2.2]); }
   out.push([60.5, 'cups', 0, { n: 4, gap: 2.4, hop: 1 }], [77, 'cups', 1.4, { n: 6, gap: 2.6 }]);
-  { const q = any(r, [-1, 0, 1]), L = [-2.4, 0, 2.4].filter((_, i) => i - 1 !== q); out.push([106, 'cups', q * 2.4, { n: 4 }]); out.push([107, any(r, ['posts', 'cone']), L[0]], [105.6, r() < .5 ? 'walk' : 'cone', L[1], { to: 1 }]); }
+  { const q = any(r, [-1, 0, 1]), L = [-2.4, 0, 2.4].filter((_, i) => i - 1 !== q); out.push([106, 'cups', q * 2.4, { n: 4 }]); out.push([108, any(r, ['posts', 'cone']), L[0]], [106.6, r() < .5 ? 'walk' : 'cone', L[1], { to: 1 }]); }
   out.push([121, 'cups', -1.5, { n: 6, gap: 2.6 }]);
-  { const q = r() < .5 ? 1 : -1; out.push([146, 'cups', q * 1.8, { n: 5 }], [147.5, any(r, ['trolley', 'bikes', 'sacks']), -q * 1.9]); }
+  { const q = r() < .5 ? 1 : -1; out.push([146, 'cups', q * 1.8, { n: 5 }], [149.5, any(r, ['trolley', 'bikes', 'sacks']), -q * 1.9]); }
   out.push([163, 'cups', -1.6, { n: 6, gap: 2.6 }], [182.8, 'cups', 0, { n: 5, gap: 2, hop: 1 }]);
   // the yard: a car left before the others, one that backs out, another left standing
-  { const q = r() < .5 ? 1 : -1; out.push([196.5, 'car', -q * 2.75, { yaw: r() < .5 ? 0 : Math.PI }], [196.5, 'cups', q * 1.9, { n: 4 }]); out.push(r() < .5 ? [203.2 + (q > 0 ? 0 : 0), 'car', 7.6, backer(1, 7.6, 3.4)] : [201.2, 'car', -7.6, backer(-1, -7.6, -3.4)]);
-    out.push([214, any(r, ['posts', 'cone', 'trolley']), any(r, [-2.2, 0, 2.2])], [226, 'cups', 0, { n: 5 }]); }
+  { const q = r() < .5 ? 1 : -1; out.push([196.5, 'car', -q * 2.75, { yaw: r() < .5 ? 0 : Math.PI }], [196.5, 'cups', q * 1.9, { n: 4 }]); out.push(r() < .5 ? [213, 'car', 7.6, backer(1, 7.6, 3.4)] : [211, 'car', -7.6, backer(-1, -7.6, -3.4)]);
+    out.push([230, any(r, ['posts', 'cone', 'trolley']), any(r, [-2.2, 0, 2.2])], [222, 'cups', 0, { n: 4 }]); }
   return out;
 }
 export const en = { '백현마을': 'Baekhyeon Village', '301동': 'No. 301', '천천히': 'Slow', '관리사무소': 'Office', '놀이터': 'Playground', '지하주차장': 'Underground parking', '높이 제한 2.3m': 'Max height 2.3 m', '출차 주의': 'Cars coming out', '자전거 보관소': 'Bicycles', '분리수거장': 'Recycling', '어린이 놀이터': 'Playground', '경비실': 'Porter', '방문 차량': 'Visitors', '주민공동시설': 'Residents\' hall', '어린이집': 'Nursery', '전기차 충전': 'EV charging', '경사로 난간': 'Ramp rail' };

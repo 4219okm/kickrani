@@ -4,7 +4,7 @@
    Later rides only keep their first seconds clear. Plain numbers (tests/unit/firstride.test.mjs); main.js sets it all out.
    m: metres from the start at exit 1, u: metres from the middle of the way (right positive) */
 import { RAMPS, arcY, flightTime } from './ride.js';
-export const SEED = 1124, PACE = 20, RAMP = 92, RING = 268, SAFE = 505, MILD = 1160;   // PACE: m/s up to the ramp, so that its word can be read
+export const SEED = 1124, PACE = 20, RAMP = 92, RING = 268, SAFE = 505, MILD = 1160, QUIET = 2390;   // PACE: m/s up to the ramp, so that its word can be read. QUIET: the metre of the course before which no event, no surprise and no word about another rider comes
 const smooth = t => t * t * (3 - 2 * t), T = flightTime(RAMPS.wide), row = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 // what is set out: cup (y: its height over the way), ramp (m: its lip), walk (someone on foot, going the rider's way), cone (three in a line)
 export const THINGS = [
