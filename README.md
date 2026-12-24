@@ -76,7 +76,7 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/roomplan.js` · `js/rooms.js` · `js/rooms/` | 새 코스의 열여덟 곳: 자리·높낮이·모퉁이·뛰어내리는 틈 / 그 장소를 조각으로 짓고 치우는 틀 / 장소마다 파일 하나 |
 | `js/roomsets.js` · `js/roomsight.js` · `js/surprise.js` · `js/roomshows.js` · `js/roomair.js` | 한 바퀴마다 다른 장애물 배치 / 제때 보이는지 재는 규칙 / 장소마다 하나씩 있는 깜짝 장면과 그 모습 / 울림과 소리, 카메라 자리 |
 | `js/roomruns.js` · `js/tightline.js` · `js/berry.js` · `js/cups.js` · `js/rival.js` · `js/raceline.js` · `js/found.js` | 도중에 만나는 달리기 열 개와 메달 시간 / 아슬아슬한 쪽에 놓인 분홍 컵 / 커피 컵 묶어 그리기 / 길에서 만나는 라이벌과 결승선 / 찾은 장소와 이어 달리기 |
-| `js/slide.js` · `js/saddle.js` · `js/airmoves.js` · `js/scatter.js` | 직각 모퉁이와 미끄러지기 / 무릎과 상체의 움직임 / 손을 놓고 킥보드를 돌리고 앞으로 보내는 공중 동작 / 부딪히면 흩어지는 가벼운 물건 |
+| `js/slide.js` · `js/saddle.js` · `js/scatter.js` | 직각 모퉁이와 미끄러지기 / 무릎과 상체의 움직임 / 부딪히면 흩어지는 가벼운 물건 |
 | `js/hudkit.js` · `js/msgline.js` · `js/lineview.js` · `js/gauge.js` · `js/nearmap.js` · `js/airtap.js` · `js/signfont.js` | 화면 글자: 첫 안내, 한 줄 알림의 순서와 모양, 배터리, 앞길 지도, 공중 톡 안내, 간판 글꼴 |
 | `js/umbrellas.js` · `js/squareplay.js` · `js/willow.js` | 카페거리의 우산 길 / 역 광장의 턱과 물줄기 / 코드로 키운 버드나무 |
 | `js/firstride.js` | 처음 타는 사람만 달리는 길: 손으로 놓은 점프대와 컵, 첫 배달까지 비어 있는 길, 다음 판부터 첫 6초 |
