@@ -1007,7 +1007,7 @@ function hallRows(dz) {
 // what stands and moves in the rooms of the free ride (js/rooms/<id>.js rows): [d, kind, off, opts]
 let roomSeed = 1;
 function roomRows(a, b) { if (!CO.roomsOn()) return; for (const [d, k, off, o] of RM.rows(a, b, roomSeed)) { const n = dyn.length; roomThing(d, k, off, o || {}); if (o && typeof o.told === 'string' && dyn.length > n) dyn[dyn.length - 1].wtxt = o.told; } }
-const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c, s) => popSide(t, c, s), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
+const SHOWC = { CO, thing: (k, n) => thing(k, n), rnd: Math.random, now: () => dist, speed: () => speed, lead: a => a / Math.max(8, speed), gain: v => gain(v), side: (t, c) => pop(t, c, 1.1), slow(k) { speed *= k; shake = Math.max(shake, .22); }, shake(v) { shake = Math.max(shake, v); }, tone: A.tone, SFX: A.SFX, burst: (...a) => burst(...a) };   // what a room's surprise may do (js/roomshows.js)
 function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
   if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
@@ -1228,7 +1228,7 @@ function rivalStep(dt) {
   if (!CO.roomsOn() || !AS.rig) return RV.off(); if (!RV.on) { const m = rivalMeets(dist, LOOP); if (m && m.at !== rvAt) { rvAt = m.at; RV.begin(m.at, m.end, rvN++); if (rvR) rvR.wear?.(...RVC[RV.n % RVC.length]); } return; }
   const e = RV.step(dt, RVE); if (!e) return;
   if (e === 'met' && !first && !rvSaid) { rvSaid = true; tell('체크무늬 줄까지 경주!', 3); } if (e === 'passed') { fill(.1); A.SFX.sling(); camPunch = Math.max(camPunch, .5); } if (e === 'back') A.SFX.pass(1, Math.sign(RV.x - P.x + P.cx) || 1);
-  if (e === 'won') { gain(1500); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +1,500', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); popSide('라이벌이 먼저!', '#ffb09a', Math.sign(RV.x - P.x + P.cx) || 1); }
+  if (e === 'won') { gain(1500); fill(.5); charge(3); A.SFX.best(); camPunch = 1; pop('내가 먼저! +1,500', '#ffd23f', 1.2); rvWon++; } if (e === 'lost') { A.SFX.pass(1.2); pop('라이벌이 먼저!', '#ffb09a', 1.1); }
   if (e === 'knock' && !P.fall) { const s = Math.sign(P.x - P.cx - RV.x) || 1; P.vx += s * 3; RD.wob = Math.max(RD.wob, .5); shake = Math.max(shake, .2); A.SFX.block(); }
 }
 function rivalShow(dt) {
@@ -1553,7 +1553,7 @@ function start(d0) {
   seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (free) { nextObs = nextItem = 20; if (first) { OR.next = d0 + FR.RING; firstStep(); } else { prefill(); clearSoon(); } }
-  mode = 'play'; acc = 0; camIntro = on === null ? 0 : CAM_IN; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
+  mode = 'play'; acc = 0; glide = null; camIntro = on === null ? 0 : CAM_IN; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
   A.ainit(); A.SFX.start(); A.musicStart();
   if (dive) { AIR.t = 0; AIR.e = 0; document.body.classList.add('diving'); A.SFX.dive?.(DIVE); }
   RIDE.reset(!TW.active());   // the ride on the 판교 loop: its events (js/events.js); a mission's start turns them off again
@@ -2068,7 +2068,7 @@ function stepIn(dt) {
   boost = Math.max(0, boost - dt);
   const dz = fell ? slid : speed * dt; dist += dz; gain(Math.max(0, dz) * (1 + MV.flow)); RS.dry += Math.max(0, dz);
   if (dz > 0 && !P.walk && (!run || run.ev) && !TW.active()) { batt -= dz * drain(RS.m) * thrift(MV.flow); RS.m += dz; }
-  if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff5a6e'); } }   // up again after a fall as well
+  if (!P.fall && !TW.active() && (!run || run.ev)) { const w = BWARN.step(batt, fallNow()); if (w) { A.SFX.low(); pop(w > 1 ? '또 넘어지면 끝!' : '배터리 부족', '#ff8a97', 1, 'news'); } }   // up again after a fall as well
   if (batt <= 0 && window.__god) batt = 100;   // (dev: rides on for ever)
   if (batt > 5 && run) run.dry = 0;
   if (batt <= 0) { batt = 0;   // in an event the job is still ridden to its end: a customer or its medal may bring the ride back to life
@@ -2941,7 +2941,7 @@ function drawHud(look) {
   if (order && dist < order.D) {
     const m = Math.round(order.D - dist), sx = order.x - P.x, rush = order.rush > 0, first = tip === 'ring' && m < 140;
     say.push({ kind: first ? 'tip' : m < NEAR ? 'ring' : 'far', icon: run && !hand?.free && run.def.cargo || 'coffee', on: Math.abs(sx) < 1, side: Math.sign(sx), gold: order.gold || rush, t: first && m < 75 ? L(`가운데 = 배터리 +${PAY.PERFECT.batt}`) : (first ? L('초록 고리로!') + ' ' : '') + `${m}m` + (rush ? ` · ${secs(order.rush)}` : '') });
-  } else if (hint && hint.m >= 10 && hint.m < 160) say.push({ kind: 'far', t: L(`${hint.m}m 앞 · ${hint.txt}`) });
+  } else if (hint && hint.m >= 10 && hint.m < 70) say.push({ kind: 'far', t: L(`${hint.m}m 앞 · ${hint.txt}`) });
   if (RD.draft >= .55) say.push({ kind: 'cue', t: L('지금 옆으로!') });
   const evOn = evUp && !(warnT > 0); $('evBanner').style.visibility = evUp && !evOn ? 'hidden' : '';   // a danger takes the place of an event's banner too
   const line = free ? ML.tick(hdt, say, evOn) : null, my = !$('mClock').hidden ? 60 : sm ? 80 : 14; let wide = evOn && sm;
@@ -3230,5 +3230,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.assign(window.__K, { ML });   // setZone(): as if a place were just being reached
-if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks, goOnFrom(d) { airDone(); ride(d); } }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
+if (window.__K) Object.assign(window.__K, { PL, GA, GL, L, tell, MAP, NEARM, openLooks, unwarn() { warnT = 0; }, goOnFrom(d) { airDone(); ride(d); } }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)

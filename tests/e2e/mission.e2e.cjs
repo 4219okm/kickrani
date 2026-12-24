@@ -119,7 +119,7 @@ test('flowOnMissions: the flow and the pushes speed a mission up as well, half a
   assert.ok(r.m > 5 && r.m < 9, JSON.stringify(r)); assert.ok(r.c > 11, JSON.stringify(r));
 }));
 test('missionHud: the next customer\'s plate as on the free ride, the medal still in reach with its seconds, rewards in seconds, and the gap to the best run', () => withGame(async p => {
-  await p.evaluate(() => { const K = __K; localStorage.setItem('x', 1); K.setAuto(false); K.startMission('1-1'); K.settle(); K.run.was = [99, 99, 99]; for (let i = 0; i < 60 * 40 && !(K.hand && K.hand.D - K.st.dist < 200); i++) { K.P.inv = 99; K.clearAhead(); K.sim(1 / 60); } });
+  await p.evaluate(() => { const K = __K; localStorage.setItem('x', 1); K.setAuto(false); K.startMission('1-1'); K.settle(); K.run.was = [99, 99, 99]; for (let i = 0; i < 60 * 40 && !(K.hand && K.hand.D - K.st.dist < 200); i++) { K.P.inv = 99; K.clearAhead(); K.sim(1 / 60); } K.ML.clear(); });   // (the mission's own words, which stand on the same line first, have been read)
   await p.waitForFunction(() => __K.hudText.some(t => /^\d+m$/.test(t)) && __K.hud.some(e => e.k === 'medal' && e.medal === 'gold'), null, { timeout: 5000 });
   const r = await p.evaluate(() => { const K = __K; for (let i = 0; i < 60 * 12 && !K.run.next; i++) { K.P.inv = 99; K.clearAhead(); if (K.hand) K.P.x = K.hand.x; K.sim(1 / 60); } return { pops: K.pops.map(q => q.t), gap: K.run.gap && K.run.gap.v }; });
   assert.ok(r.pops.includes('완벽 -0.5초'), JSON.stringify(r)); assert.ok(!r.pops.some(t => /\+\d/.test(t)), 'no points on a mission ' + r.pops); assert.ok(r.gap < 0); await p.waitForFunction(() => __K.hudText.some(t => /^최고보다 -\d/.test(t)), null, { timeout: 5000 });
