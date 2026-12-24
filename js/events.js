@@ -79,10 +79,17 @@ export function notice(m, road, lang) {
 }
 const MED = { dev: ['개발자 메달', 'Developer medal'], gold: ['금메달', 'Gold'], silver: ['은메달', 'Silver'], bronze: ['동메달', 'Bronze'] };
 const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'too few golden cups'], served: ['손님을 놓쳤어요', 'missed a customer'], photo: ['고라니 사진이 없어요', 'no photo of the deer'] };
+// what was missing for the medal above, in two or three words: cups before a fall, a fall before seconds
+const NEXT = { dev: ['개발자까지', 'developer'], gold: ['금까지', 'gold'], silver: ['은까지', 'silver'] };
+export function toNext(q, en) {
+  if (!q || !q.next) return ''; const what = q.cups ? en ? `${q.cups} more` : `${q.cups}개` : q.clean ? en ? 'no falls' : '안 넘어지기' : en ? `${Math.max(.1, q.secs).toFixed(1)} s faster` : `${Math.max(.1, q.secs).toFixed(1)}초`;
+  return en ? ` · ${what} for ${NEXT[q.next][1]}` : ` · ${NEXT[q.next][0]} ${what}`;
+}
 // the result strip's line, short enough for a phone: the prize, or else that it is a best
 export function stripText(m, res, lang) {
   const en = lang === 'en', k = en ? 1 : 0, nm = m.name[lang] || m.name.ko;
   if (res.failed) return `${nm} · ${en ? 'Failed' : '실패'} · ${(FAIL[res.failed] || FAIL.clock)[k]}`;
+  if (res.of) return `${nm} · ${en ? `cups ${res.cups}/${res.of}` : `컵 ${res.cups}/${res.of}`} · ${MED[res.medal][k]}${toNext(res.lack, en)}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : ''}`;   // a cup run
   const q = res.part, t = q ? en ? `${q.got} of ${q.of} ${q.what === 'cups' ? 'golden cups' : 'customers'}` : `${q.what === 'cups' ? '황금 컵' : '손님'} ${q.got}/${q.of}` : en ? `${res.time.toFixed(1)} s` : `${res.time.toFixed(1)}초`;   // part: finished, not all of them served
   return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal yet' : '메달은 다음에'}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : res.newBest ? en ? ' · New best' : ' · 최고 기록' : ''}`;
 }

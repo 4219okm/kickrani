@@ -2858,8 +2858,8 @@ function drawHud(look) {
   if (run) {   // a mission: the time that decides the medal; the medal still within reach with the seconds it lasts, the customers served (or the way left); against the best run
     otx(secs(MS.score(run)), tx, 37, sm ? 26 : 32, '#fff', 'left', 400, BHS);
     const y = sm ? 58 : 60, g = MS.target(run, dist, run.had); let x = tx;
-    if (g) { hx.beginPath(); hx.arc(x + 7, y - 5, 7.5, 0, 7); hx.fillStyle = OUTL; hx.fill(); hx.beginPath(); hx.arc(x + 7, y - 5, 5.5, 0, 7); hx.fillStyle = MEDC[g.medal]; hx.fill(); const t = secs(g.left).replace(g.left < 10 ? '' : /\.\d/, ''); otx(t, x += 19, y, 14, g.left < 5 ? '#ff8a6a' : '#fff', 'left', 900); x += hx.measureText(t).width + 9; hudLog?.push({ k: 'medal', medal: g.medal, left: g.left, y }); }
-    otx(run.hs.length ? `손님 ${run.next}/${run.hs.length}` : `${Math.max(0, Math.round(run.end - dist))}m`, x, y, 14, '#fff', 'left', 700);
+    if (g) { hx.beginPath(); hx.arc(x + 7, y - 5, 7.5, 0, 7); hx.fillStyle = OUTL; hx.fill(); hx.beginPath(); hx.arc(x + 7, y - 5, 5.5, 0, 7); hx.fillStyle = MEDC[g.medal]; hx.fill(); const t = g.left === null ? '' : secs(g.left).replace(g.left < 10 ? '' : /\.\d/, ''); otx(t, x += 19, y, 14, t && g.left < 5 ? '#ff8a6a' : '#fff', 'left', 900); x += hx.measureText(t).width + 9; hudLog?.push({ k: 'medal', medal: g.medal, left: g.left, y }); }
+    otx(run.def.cups?.medal ? `컵 ${run.cups}/${run.def.cups.at.length}` : run.hs.length ? `손님 ${run.next}/${run.hs.length}` : `${Math.max(0, Math.round(run.end - dist))}m`, x, y, 14, '#fff', 'left', 700);
     if (run.gap) { hx.globalAlpha = clamp(run.gap.t * 3, 0, 1); otx(`최고보다 ${run.gap.v < 0 ? '-' : '+'}${Math.abs(run.gap.v).toFixed(1)}초`, tx, y + 20, 14, run.gap.v <= 0 ? '#c8f25a' : '#ff8a6a', 'left', 900); hx.globalAlpha = 1; hudLog?.push({ k: 'gap', v: run.gap.v, y: y + 20 }); }
   } else {
     if (score > scS + 50) scP = Math.min(1, scP + .6); scS += (score - scS) * .3; if (score < scS) scS = score; scP = Math.max(0, scP - 1 / 60 * 4);
