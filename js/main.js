@@ -2845,10 +2845,10 @@ const MAP = (() => {
       hx.beginPath(); hx.arc(x, y, pu + 2, 0, 7); hx.fillStyle = 'rgba(166,214,8,.35)'; hx.fill();
       hx.beginPath(); hx.arc(x, y, 4.5, 0, 7); hx.fillStyle = '#c8f25a'; hx.fill(); hx.lineWidth = 2; hx.strokeStyle = '#fff'; hx.stroke();
       const ty = r.y + r.h - 11, big = r.w >= 150, d = left >= 1000 ? (left / 1000).toFixed(1) + 'km' : left + 'm';
-      hx.font = `700 ${big ? 12 : 11}px "Noto Sans KR",sans-serif`; const dw = hx.measureText(d).width;
-      txt(d, r.x + r.w - pad, ty, big ? 12 : 11, '#c8f25a', 'right', 700);
-      txt((big ? '다음 ' : '') + ZONES[nz].name, r.x + pad, ty, big ? 12 : 11, '#fff', 'left', 700, undefined, r.w - pad * 2 - dw - 6);
-      const lap = Math.floor((dist - CO.START) / LOOP) + 1; if (lap > 1) txt(lap + '바퀴째', r.x + r.w - 8, r.y + 14, 10, '#cfd5df', 'right', 700);
+      hx.font = `700 ${big ? 12 : 11}px "Noto Sans KR",sans-serif`; const dw = hx.measureText(d).width, nx = big ? '다음 ' + ZONES[nz].name : ZONES[nz].name, up = hx.measureText(L(nx)).width > r.w - pad * 2 - dw - 6;   // a long name has the row to itself
+      txt(d, r.x + r.w - pad, up ? ty - 15 : ty, big ? 12 : 11, '#c8f25a', 'right', 700);
+      txt(up ? ZONES[nz].name : nx, r.x + pad, ty, big ? 12 : 11, '#fff', 'left', 700, undefined, r.w - pad * 2 - (up ? 0 : dw + 6));
+      const lap = RS.lap; if (lap > 1) txt(lap + '바퀴째', r.x + r.w - 8, r.y + 14, 10, '#cfd5df', 'right', 700);
       hx.restore();
     }
   };
