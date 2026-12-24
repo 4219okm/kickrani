@@ -26,7 +26,7 @@ export class Way {
     this.X = int(i => Math.sin(mid(i))); this.F = int(i => Math.cos(mid(i))); this.Y = int(i => (this.V[i] + this.V[i + 1]) / 2);
     // the bearing with its corners taken out, over 420 m either side: what the hour's sun goes by (skyTurn)
     // (a ramp that curls round by more than half a turn counts as what is left of it the other way: else the sun would walk once round the sky on the straight way before and after it)
-    const curls = turns.filter(q => Math.abs(q[2]) > Math.PI + .01), J = this.H.slice(); for (const [a, b, r] of curls) { const w = Math.sign(r) * TAU; this.C = (this.C || 0) + w; for (let i = 0; i <= n; i++) if (i * this.step >= (a + b) / 2) J[i] -= w; }
+    const curls = turns.filter(q => Math.abs(q[2]) > Math.PI + .01), J = this.H.slice(); for (const [a, b, r] of curls) { const w = Math.sign(r) * TAU; this.C = (this.C || 0) + w; for (let i = 0; i <= n; i++) J[i] -= w * Math.max(0, Math.min(1, (i * this.step - a) / (b - a))); }
     const R = Math.round(420 / this.step); this.S = new Float64Array(n + 1); for (let i = 0; i <= n; i++) { let a = 0, w = 0; for (let k = -R; k <= R; k += 4) { let j = i + k, l = 0; if (o.head) j = Math.max(0, Math.min(n, j)); else { l = Math.floor(j / n); j -= l * n; } const q = R + 1 - Math.abs(k); a += (J[j] + l * (this.T - (this.C || 0))) * q; w += q; } this.S[i] = a / w; }
   }
   at(a, d) { const l = Math.floor(d / this.loop), f = (d - l * this.loop) / this.step, i = Math.min(this.n - 1, Math.floor(f)), t = f - i; return a[i] + (a[i + 1] - a[i]) * t + l * (a === this.H ? this.T : a === this.S ? this.T - (this.C || 0) : a === this.V ? 0 : a[this.n]); }
