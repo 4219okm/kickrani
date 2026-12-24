@@ -526,6 +526,14 @@ function modelCar(o) {
   const k = o.model && cars[o.model] ? o.model : wpick(w);
   return modelVehicle(cars[k], k, null, o.coat && PAINTS[o.coat] ? o.coat : wpick(COATS[k]));
 }
+// a private car's model as it came in, for those who make something else of it (js/rooms/fleet.js): its parts with the place of each, its picture, its paints
+// (how often each is seen, its colour over the picture's white). null while the models are not in
+export function carModel(kind) {
+  const a = M.assets && M.assets.cars && M.assets.cars[kind]; if (!a) return null; const src = a.gltf.scene.getObjectByName(kind), p = src.userData.prop, w = p.white || [1, 1, 1], parts = [];
+  const add = (o, up) => { const m = new THREE.Matrix4().compose(o.position, o.quaternion, o.scale); parts.push([o.geometry, up ? m.premultiply(new THREE.Matrix4().setPosition(up)) : m]); };
+  add(src.getObjectByName('body')); for (let k = 0; ; k++) { const v = src.getObjectByName('wheel' + k); if (!v) break; add(v.children[0], v.position); }
+  return { parts, mat: paintMat(a, kind, 'white', w), len: p.length, wid: p.body, white: w, paints: Object.entries(COATS[kind]).map(([k, q]) => { const c = new THREE.Color(PAINTS[k][0]); return { w: q, c: [c.r / w[0], c.g / w[1], c.b / w[2]] }; }) };
+}
 const busLed = route => MAT1('bled' + route, () => { const t = TX.ledSign(route + ' 판교역'); return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.1 }); });
 const busGlow = () => MAT1('bwin', () => { const m = new THREE.MeshBasicMaterial({ map: TX.busWindows(), transparent: true, blending: THREE.AdditiveBlending, opacity: 0, depthWrite: false }); night.pools.push(m); return m; });
 
