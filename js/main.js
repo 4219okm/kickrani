@@ -2981,7 +2981,7 @@ function quality(rdt) {
 }
 function resize() {
   const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
-  R.setSize(w, h, false); POST.setSize(w, h, R.getPixelRatio());
+  R.setSize(w, h, false); POST.setSize(w, h, R.getPixelRatio()); PR.pixel(1 / (h * R.getPixelRatio()));
   cam.aspect = w / h; cam.updateProjectionMatrix();
   const dpr = Math.min(2, devicePixelRatio || 1); hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr); hx.setTransform(dpr, 0, 0, dpr, 0, 0); HW = w; HH = h;
 }

@@ -433,18 +433,20 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
       keep = smoothstep( 5., 11., texture2D( tScene, uv0 ).a );
       len = max( len, sm * ( 1. - keep ) );
     }
-    vec3 col;
+    // four neighbours look at four places between two steps, and what they saw is shared out among them further down: four times as many looks for the price of one more line
+    vec3 col; float j4 = dot( mod( floor( gl_FragCoord.xy ), 2. ), vec2( .5, .25 ) ) + ign( floor( gl_FragCoord.xy * .5 ) ) * .25 - .5;
     if ( ca > .001 ) {            // boost: radial blur with the colours pulled apart
       col = vec3( 0. );
-      float j = ign( gl_FragCoord.xy ) - .5;
+      float j = j4;
       for ( int i = 0; i < SMEARB; i ++ ) { float t = ( float( i ) + j ) / ( float( SMEARB ) - 1. ); vec2 uv = c + d * ( 1. - t * len );
         col += vec3( texture2D( tScene, uv + d * ca * .006 ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - d * ca * .006 ).b ); }
       col /= float( SMEARB );
     } else if ( len * r > .0012 ) {      // speed; what the rider covers does not smear out past them
-      col = vec3( 0. ); float w = 0., j = ign( gl_FragCoord.xy ) - .5;
+      col = vec3( 0. ); float w = 0., j = j4;
       for ( int i = 0; i < SMEAR; i ++ ) { vec2 uv = c + d * ( 1. - ( float( i ) + j ) / ( float( SMEAR ) - 1. ) * len ); vec4 s4 = texture2D( tScene, uv ); float q = i == 0 ? 1. : 1. - .97 * smoothstep( 1.2, 3., s4.a ); col += min( s4.rgb, vec3( 2.4 ) ) * q; w += q; }   // (a glint on water ran out into a hard white dash)
       col /= w;
     } else col = sharp > .01 ? crisp( uv0, sharp * ( 1. - len * r / .0012 ) ) : texture2D( tScene, uv0 ).rgb;
+    { vec2 q = mod( floor( gl_FragCoord.xy ), 2. ) - .5; vec3 m = max( col - dFdx( col ) * q.x - dFdy( col ) * q.y, 0. ); col = mix( col, m, smoothstep( 6., 20., len * length( d / uPix ) ) * ( 1. - keep ) ); }
     // soaked ground mirrors the street: the ray thrown back off the road is followed to where it would meet something some way on, and the
     // picture is read there, drawn out up and down as rough wet asphalt does it (what is off the picture, the rider and a ray into the ground are left out)
     if ( wetK > .01 ) { float g = texture2D( tScene, uv0 ).a, m = clamp( ( g - 1. ) / .19, 0., 1. ) * step( g, 1.21 );
