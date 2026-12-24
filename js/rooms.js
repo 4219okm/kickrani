@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import * as CO from './course.js';
 import { ROOMS, lineAt } from './roomplan.js';
-import { lay } from './roomsight.js';
+import { lay } from './roomsight.js'; import { tight } from './tightline.js';
 import { KIT } from './promenade.js';
 import * as BEND from './bend.js';
 import * as TX from './tex.js';
@@ -144,7 +144,7 @@ export function rows(a, b, seed) {
   const out = []; if (!CO.roomsOn()) return out; const lap = CO.LOOP;
   for (let k = Math.floor(a / lap); k <= Math.floor(b / lap); k++) for (const r of ROOMS) {
     const d0 = r.d0 + k * lap; if (d0 > b || r.d1 + k * lap < a || !MAKERS[r.id].rows) continue;
-    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); LAID.set(key, lay(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), SIZE, ceil)); }
+    const key = r.id + k + '/' + seed; if (!LAID.has(key)) { if (LAID.size > 24) LAID.clear(); const l = lay(r, MAKERS[r.id].rows(TX.rng(seed * 31 + k * 977 + r.d0), k), SIZE, ceil); LAID.set(key, [...l, ...tight(r, l, SIZE, TX.rng(seed * 53 + k * 131 + r.d0))].sort((p, q) => p[0] - q[0])); }
     for (const [u, ...x] of LAID.get(key)) { const d = d0 + u; if (d > a && d <= b) out.push([d, ...x]); }
   }
   return out;

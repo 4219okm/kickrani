@@ -37,7 +37,7 @@ import { Slide, cornerOf, outward } from './slide.js'; import * as RR from './ro
 import * as TW from './tanworld.js';
 import * as TC from './tancheon.js';
 import * as BELL from './bell.js';
-import * as SEE from './roomsight.js';
+import * as SEE from './roomsight.js'; import * as TIGHT from './tightline.js'; import * as BERRY from './berry.js';
 import { Orders, PICK, drain, thrift, low as lowAt, fallCost, grade, inWay, hides, atRing, meetAt, keepOff } from './orders.js';
 import { createRings } from './rings.js';
 import { lapAt, lapInfo, lapPts, Records, dayNumber } from './laps.js';
@@ -787,7 +787,7 @@ function autoDrive(cx, hw, vLat, dt) {
       if (o.got) continue;
       let kb = 0, zb = 1e9; for (let k = 0; k <= K; k++) { const z = Math.abs(z0 + S[k]); if (z < zb) { zb = z; kb = k; } }
       if (zb > 1.1 + V[kb] * DT * .5 || Math.abs(o.y0 - (GY[kb] + Y[kb] + 1)) > 1.05 || kb * DT > tEmpty) continue;
-      let worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : o.kind === 'gold' ? 9 : .6;
+      let worth = o.kind === 'batt' ? 4 + Math.max(0, 75 - batt) * .5 + Math.max(0, 30 - batt) * 2 : o.kind === 'helmet' ? (P.shield ? 0 : 8) : o.kind === 'gold' ? 9 : o.kind === 'berry' ? 0 : .6;
       // the only battery that what is left in the scooter can still reach: missing it may end the run, so it is worth squeezing for (never worth a hit)
       if (o.kind === 'batt' && batt < 40 && !dyn.some(q => q !== o && q.t === 'item' && q.kind === 'batt' && !q.got && q.g.position.z < z0 - 1 && -q.g.position.z < speed * tEmpty * .8)) worth = Math.max(worth, 10 * (40 - batt));
       mark(kb, o.x - CX[kb] - .6, o.x - CX[kb] + .6, -worth * (1 - .3 * kb / K), 0);   // the nearer one first: a far one may still be there later
@@ -1005,6 +1005,7 @@ function roomThing(d, k, off, o) {
   const x = CO.px(d) + off, y = CO.py(d) + (o.y || 0), z = dist - d;
   if (k === 'cups') { const n = o.n || 4, need = needBatt(); for (let i = 0; i < n; i++) { const q = d + (i - (n - 1) / 2) * (o.gap || 2.6), h = o.hop ? Math.sin((i + .5) / n * Math.PI) * 1.1 : 0; addItem(need && i === (n >> 1) ? 'batt' : 'coffee', CO.px(q) + off, CO.py(q) + (o.y || 0) + .9 + h, dist - q); } return; }
   if (ringNear(d)) return;
+  if (k === 'berry') { const set = { n: 0 }; for (let i = 0; i < o.n; i++) { const q = d + (i - (o.n - 1) / 2) * TIGHT.GAP, g = BERRY.make(itemGlow.coffee.map, .95, i === 0 && { geo: beamGeo, map: itemBeam.batt.map }); g.position.set(CO.px(q) + off, CO.py(q) + .95, dist - q); addDyn({ room: 1, g, t: 'item', kind: k, v: 0, x: g.position.x, y0: g.position.y, a: i * .8, set }); } return; }   // the tight line (js/tightline.js)
   // who moves on the way sets out so as to be met where their row lies (js/roomsight.js), where they are seen in time
   const from = v => { const D = v ? SEE.startAt(d, v, d - dist, SEE.pace(CO.roomAt(d))) : d; return [CO.px(D) + off, CO.py(D) + (o.y || 0), dist - D]; };
   if (k === 'walk') { if (!AS.rig) return; const f = o.to || 1, jog = o.jog, g = ACT.person(jog ? 'jog' : o.who || 'any', o.stand ? 'idle' : jog ? 'run' : 'walk'), face = o.face ?? (f > 0 ? 0 : Math.PI), v = o.stand ? 0 : -f * (jog ? 3 : 1.25); g.position.set(...from(v)); g.rotation.y = face; addDyn({ room: 1, g, t: 'pwalk', why: jog ? 'jogger' : 'pwalk', v, meet: v && d, x: g.position.x, off, face, path: 1 }); return; }
@@ -2199,9 +2200,10 @@ function stepIn(dt) {
       if (o.by && !o.by.dead && !o.by.off) { o.v = o.by.v; o.x = g.position.x = o.by.g.position.x + o.dx; }   // the cups of a car go where it goes
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
       { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); }
-      if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < .9 && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
+      if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < (o.set ? TIGHT.TAKE : .9) && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
+        if (o.kind === 'berry') { const w = TIGHT.PAY, all = ++o.set.n === TIGHT.N; coffee++; gain(w.pts * (1 + MV.flow) + (all ? w.all : 0)); charge(w.batt + (all ? w.allBatt : 0)); fill(w.fill); A.SFX.coffee(); gotItem('coffee', g, BERRY.CSS); if (all) { A.SFX.batt(); A.SFX.chain(4); popSide(`딸기 라떼 3잔! +${w.all}`, BERRY.CSS, Math.sign(o.x - P.cx) || 1); pulse.batt = 1; } }
         if (o.kind === 'batt') { batt = Math.min(again() ? run.cap : 100, batt + PICK); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }
@@ -3148,7 +3150,7 @@ Promise.all(loads).then(async () => {
   const cast = new THREE.Group(); cast.position.set(0, -200, -2000);
   const FARG = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aFar', 4]]) FARG.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n));
   const each = [() => ACT.car({ taxi: true }), ...Object.keys(ACT.BUSES).map(k => () => ACT.bus(null, k)), () => ACT.deliveryBike(), () => ACT.dog(), () => ACT.gorani(), () => ACT.cone(), () => ACT.barrierFence(), () => ACT.ramp(),
-    () => ACT.coffeeCup(), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
+    () => ACT.coffeeCup(), () => BERRY.make(itemGlow.coffee.map), () => ACT.battery(), () => ACT.helmetItem(), ...ACT.CARS.flatMap(() => [() => ACT.car({}), () => ACT.car({})]), ...ACT.FOLK_N.map(k => () => ACT.person(k, 'walk'))];
   for (const f of each) { try { const g = f(), o = { g }; cast.add(g); thinDyn(o); for (const q of o.thin || []) if (q[3].t) cast.add(new THREE.Mesh(FARG, q[4])); } catch (e) { } }   // what they wear far off is made ready too
   MALL_G = CO.mallPiece(); MALL_G.g.userData.reuse = 1; cast.add(MALL_G.g, STREAM.warm());
   scene.add(cast);
