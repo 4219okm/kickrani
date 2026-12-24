@@ -296,13 +296,13 @@ const FLATS = `{
 	float rail = live * ( 1. - end ) * ( 1. - foot ); fm = max( fm, rail * aa( .04 - abs( g.y - 1.08 ), w.y ) );
 	gGl = hole * gin * ( 1. - fm ); gGlow = vec3( 0. ); diffuseColor.rgb = mix( mix( wall, mix( rev, fr, gin ), hole ), vec3( .015 ), gGl );
 	if ( gGl > .01 ) {
-		vec2 id = vec2( bi, fi ) + floor( sd * 53. ); float r1 = hs( id ), on = step( mix( .75, .4, uNight ), hs( id + 5.1 ) );
-		vec3 c = inside( vec2( g.x + bw * .5, g.y ), e, vec3( bw, fh, 5. ), id, max( on, foot ), foot );
+		vec2 id = vec2( bi, fi ) + floor( sd * 53. ); float r1 = hs( id ), on = step( mix( .75, .52, uNight ), hs( id + 5.1 ) ), th = hs( id + 12.7 );
+		vec3 c = inside( vec2( g.x + bw * .5, g.y ), e, vec3( bw, fh, 5. ), id, max( on, foot ), foot ), home = mix( vec3( 1. ), th < .62 ? vec3( 1.2, .8, .46 ) : th < .86 ? vec3( 1., .93, .78 ) : vec3( .6, .72, .95 ), uNight * ( 1. - foot ) ) * mix( 1., .55 + .5 * hs( id + 3.3 ), uNight );   // by night every home has a light of its own: most of them warm, a few white, here and there a screen's blue
 		float cw = r1 < .3 ? 2. : 1. - ( r1 - .25 ) * 1.1, cur = smoothstep( W.x * cw - .02, W.x * cw + .02, abs( g.x ) ) * ( 1. - foot );
-		c = mix( c, mix( vec3( .80, .77, .70 ), vec3( .62, .66, .67 ), hs( id + 2. ) ) * ( uDay * .46 * mix( .6, 1., lit ) + on * uNight * .55 ) * vec3( 1., .96, .88 ) * ( .8 + .2 * sin( g.x * 30. ) ), cur );
+		c = mix( c, mix( vec3( .80, .77, .70 ), vec3( .62, .66, .67 ), hs( id + 2. ) ) * ( uDay * .46 * mix( .6, 1., lit ) + on * uNight * .55 ) * vec3( 1., .96, .88 ) * ( .8 + .2 * sin( g.x * 30. ) ), cur ) * home;
 		vec2 be = ( vec2( hs( id + step( 0., g.x ) ), hs( id + 9.7 + step( 0., g.x ) ) ) - .5 ) * .035; vec3 n2 = normalize( N + T * be.x + vec3( 0., be.y, 0. ) ), Rr = reflect( V, n2 ); float F = .2 + .8 * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
 		vec3 low = rail * step( g.y, 1.08 ) * uCg * ( .13 * uDay + .01 );   // the lower lights are milky green
-		gGlow = ( mix( c * uCg, low, rail * step( g.y, 1.08 ) * .7 ) * ( 1. - F ) + mirror( Rr, q.x, N, T, sd ) * mix( uCg, vec3( 1. ), .55 ) * F ) * gGl;
+		gGlow = ( mix( c * mix( uCg, vec3( .8 ), uNight * .7 ), low, rail * step( g.y, 1.08 ) * .7 ) * ( 1. - F ) + mirror( Rr, q.x, N, T, sd ) * mix( uCg, vec3( 1. ), .55 ) * F ) * gGl;
 	}
 }`;
 function flatMat({ a, b, c, g }) {

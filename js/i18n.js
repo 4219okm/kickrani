@@ -11,7 +11,7 @@ const EN = {
   ...UI,
   // missions: the list and the result
   '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
-  '탄천': 'Tancheon', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
+  '탄천': 'Tancheon', '골목·옥상 코스': 'Alleys & Rooftops', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
   '첫 완주!': 'First finish!', '최고 기록!': 'New best!', '가장 높은 메달이에요': 'The highest medal there is', '다시 도전하세요': 'Try again', '앞 임무를 마치면 열려요': 'Finish the one before',
   // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
   '묘기! -2초': 'Trick! -2 s', '황금 컵 -1초': 'Golden cup -1 s', '놓침 · 셔틀이 앞서 가요': 'Missed · the shuttle pulls ahead', '황금 컵 배지': 'Golden cup badge',
@@ -131,7 +131,7 @@ const RULES = [
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],
   ...UI_RULES,
   [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} ${a === '1' ? 'pt' : 'pts'} to your best`],
-  [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
+  [/^완벽한 전달! 연속 ×(\d+) \+([\d,]+)$/, (m, a, b) => `Perfect hand-off! ×${a} chain +${b}`], [/^전달! 연속 ×(\d+) \+([\d,]+)$/, (m, a, b) => `Delivered! ×${a} chain +${b}`],   [/^완벽한 전달! \+([\d,]+)$/, (m, a) => `Perfect hand-off! +${a}`], [/^완벽 (\d+)연속! \+([\d,]+)$/, (m, a, b) => `${a} perfect in a row! +${b}`], [/^\+(\d+)초$/, (m, a) => `+${a} s`], [/^×(\d+) 연속$/, (m, a) => `×${a} chain`], [/^완벽한 전달 (\d+)번$/, (m, a) => a === '1' ? 'A perfect hand-off' : `${a} perfect hand-offs`], [/^배달 (\d+)번$/, (m, a) => a === '1' ? '1 delivery' : `${a} deliveries`],
   [/^(\d+) 스핀$/, (m, a) => `${a} spin`], [/^(.+) 그라인드 (\d+)m \+(\d+)$/, (m, a, b, c) => `${L(a)} grind ${b} m +${c}`], [/^(.+) 그라인드 (\d+)m$/, (m, a, b) => `${L(a)} grind ${b} m`],
   [/^(.+) \+ (.+?) \+(\d+)$/, (m, a, b, c) => `${a.split(' + ').map(L).join(' + ')} + ${L(b)} +${c}`], [/^([^+]+) \+ (.+)$/, (m, a, b) => `${L(a)} + ${L(b)}`], [/^([^+!]+) \+([\d,]+)$/, (m, a, c) => `${L(a)} +${c}`], [/^한 바퀴! \+([\d,]+)$/, (m, a) => `One lap! +${a}`], [/^오늘 최고까지 ([\d,.]+)점$/, (m, a) => `${a} pts to today's best`],
   [/^([^·]+) 로비 입장$/, (m, a) => `Entered ${L(a)}`], [/^([^·]+) 입장$/, (m, a) => `Entered ${L(a)}`],

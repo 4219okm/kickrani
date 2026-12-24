@@ -6,7 +6,7 @@ test('titleAtExit1: the first screen stands on the station square with its tower
   const r = await p.evaluate(() => { const K = __K; return { d: K.st.dist, seg: !!K.CO.segAt(K.st.dist).pl, y: K.P.gy, exit: K.scenery.some(o => o.userData.exit1), towers: K.scenery.filter(o => o.userData.tower).length, cars: K.dynList.filter(o => ['car', 'taxi', 'bus', 'oncoming'].includes(o.t)).length }; });
   assert.equal(r.d, -830); assert.ok(r.seg); assert.ok(Math.abs(r.y - .6) < .01, 'on the slab: ' + r.y); assert.ok(r.exit, 'exit 1'); assert.ok(r.towers >= 4, r.towers + ' towers'); assert.equal(r.cars, 0);
   const t = await p.evaluate(async () => { __K.start(); await new Promise(r => setTimeout(r, 400)); return __K.hudText.slice(); });
-  assert.ok(t.some(s => /^0\.0\dkm$/.test(s)), 'the distance starts at 0: ' + t.join('|')); assert.deepEqual(errs, []);
+  assert.equal(t.filter((s, i) => /^[\d.]+k?m$/.test(s) && !/공원$/.test(t[i + 1] || '')).length, 1, 'one distance besides the map\'s own to the next stop, how far the battery reaches: ' + t.join('|')); assert.deepEqual(errs, []);
 }));
 test('squareStands: glass towers about the square, the white ring over it, the ribbon clear of the way', () => withGame(async (p, errs) => {
   const r = await p.evaluate(async () => { const K = __K, key = m => m && m.customProgramCacheKey ? String(m.customProgramCacheKey()) : '', keys = o => { const l = new Set(); o.traverse(c => c.isMesh && [c.material].flat().forEach(m => l.add(key(m)))); return [...l]; };

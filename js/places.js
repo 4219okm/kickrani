@@ -27,6 +27,12 @@ function tree(g, x, y, s, a, b, trunk = '#4a3728') { box(g, x - s * .06, y - s *
 // a hand-off's ring standing on the road, with its light
 function ring(g, x, y, r) { g.save(); const q = g.createLinearGradient(0, y - r * 4.4, 0, y); q.addColorStop(0, 'rgba(158,255,20,0)'); q.addColorStop(1, 'rgba(158,255,20,.42)'); g.fillStyle = q; g.fillRect(x - r * .8, y - r * 4.4, r * 1.6, r * 4.4); g.strokeStyle = 'rgba(158,255,20,.35)'; g.lineWidth = r * .5; g.beginPath(); g.ellipse(x, y, r, r, 0, 0, TAU); g.stroke(); g.strokeStyle = '#b9ff3c'; g.lineWidth = r * .2; g.stroke(); g.restore(); }
 function cup(g, x, y, s, a = '#ffd23f', b = '#d79a00', lid = '#fff3bf') { poly(g, [x - s * .34, y - s * .42, x + s * .34, y - s * .42, x + s * .24, y + s * .5, x - s * .24, y + s * .5], a); poly(g, [x + s * .1, y - s * .42, x + s * .34, y - s * .42, x + s * .24, y + s * .5, x + s * .06, y + s * .5], b); poly(g, [x - s * .32, y - s * .1, x + s * .32, y - s * .1, x + s * .28, y + s * .24, x - s * .28, y + s * .24], 'rgba(255,255,255,.5)'); box(g, x - s * .4, y - s * .54, s * .8, s * .14, lid, s * .05); }
+// a narrow lane of shops: two walls running to the end, signs and awnings on both sides, a string of lanterns
+function alley(g, cs, wall, signs) {
+  sky(g, cs, 60); poly(g, [0, 0, 38, 34, 38, 62, 0, 100], wall[0]); poly(g, [100, 0, 64, 34, 64, 62, 100, 100], wall[1]); poly(g, [0, 100, 38, 62, 64, 62, 100, 100], '#8b8f96'); box(g, 42, 40, 18, 22, 'rgba(255,240,200,.5)');
+  [[0, .34], [.4, .66], [.72, .92]].forEach(([a, b], i) => { for (const m of [0, 1]) { const X = u => m ? 100 - 36 * u : 38 * u, T = (u, v) => 34 * u + v * (100 - 72 * u), c = signs[(i * 2 + m) % signs.length]; poly(g, [X(a), T(a, .3), X(b), T(b, .3), X(b), T(b, .42), X(a), T(a, .42)], c); poly(g, [X(a), T(a, .5), X(b), T(b, .5), X(b), T(b, .92), X(a), T(a, .92)], 'rgba(255,228,170,.85)'); const w = (m ? -1 : 1) * 7 * (1 - a * .7); box(g, X(b) - (w < 0 ? -w : 0), T(b, .02), Math.abs(w), 13 * (1 - a * .6), signs[(i * 2 + m + 1) % signs.length], 1); } });
+  line(g, [0, 16, 50, 26, 100, 14], .7, '#3a2f3a'); for (let i = 1; i < 10; i++) disc(g, i * 10, 16 + 10 * Math.sin(i / 10 * Math.PI) + 2, 1.9, '#ff6a4d', 2.4);
+}
 // a bus from its side: x, y the foot of its rear end, w long
 function bus(g, x, y, w, a, b, win = '#223548') { const h = w * .36; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x + w / 2, y + h * .16, w * .52, h * .12, 0, 0, TAU); g.fill(); box(g, x, y - h, w, h, a, h * .14); box(g, x, y - h * .3, w, h * .22, b); box(g, x + w * .04, y - h * .86, w * .92, h * .42, win, h * .06); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + w * .1, y - h * .84, w * .12, h * .38); g.fillRect(x + w * .5, y - h * .84, w * .08, h * .38); g.fillStyle = a; for (const u of [.24, .44, .64]) g.fillRect(x + w * u, y - h * .86, w * .014, h * .42); box(g, x + w * .8, y - h * .86, w * .1, h * .8, 'rgba(255,255,255,.35)', h * .03); for (const u of [.2, .74]) { disc(g, x + w * u, y, h * .19, '#14171c'); disc(g, x + w * u, y, h * .09, '#8d949c'); } }
 // the rider, side on, going right: s high
@@ -61,6 +67,44 @@ const ART = {
     sky(g, ['#5b4a8f', '#d6779a', '#ffb36b', '#ffe1a0'], 66); glow(g, 50, 46, 54, 'rgba(255,220,120,.95)'); tower(g, 0, 64, 20, 46, '#7a5478', '#573a5e', '#ffd58a'); tower(g, 80, 64, 20, 52, '#7a5478', '#573a5e', '#ffd58a'); box(g, 22, 44, 9, 20, '#8a5f80'); box(g, 69, 40, 9, 24, '#8a5f80');
     road(g, 50, 62, '#4a3d59', '#c99a76', '#ffdf9a'); for (const [x, y, s] of [[26, 84, 1], [74, 88, 1.15]]) { box(g, x - 9 * s, y - 9 * s, 18 * s, 9 * s, '#23202c', 2); box(g, x - 7 * s, y - 14 * s, 14 * s, 6 * s, '#2f2b3a', 2); for (const d of [-7, 4.6]) box(g, x + d * s, y - 6.4 * s, 3 * s, 2 * s, '#ff4a4a', .6); }
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; line(g, [50 + Math.cos(a) * 25, 44 + Math.sin(a) * 25, 50 + Math.cos(a) * 31, 44 + Math.sin(a) * 31], 1.8, 'rgba(255,240,180,.9)'); } cup(g, 50, 45, 36);
+  },
+  // the runs through the places (js/roomruns.js)
+  R1(g) {   // noon in the food alley
+    alley(g, ['#5fb0e6', '#cfeaf5'], ['#d8b48c', '#c99a72'], ['#e2574c', '#2f8f6b', '#f0a733', '#3a6fb5']); ring(g, 52, 66, 9); rider(g, 38, 95, 34);
+  },
+  R2(g) {   // the same alley at dusk, cups down the middle
+    alley(g, ['#4b3a7c', '#ef8f73'], ['#8c6470', '#70485a'], ['#ffcf5a', '#ff7a5c', '#7fe0c8', '#ffd98f']); glow(g, 50, 60, 40, 'rgba(255,200,110,.7)'); cup(g, 45, 74, 13); cup(g, 57, 60, 8); cup(g, 60, 84, 24);
+  },
+  R3(g) {   // from roof to roof into the sunset
+    sky(g, ['#4c3b86', '#e0687a', '#ffb25e', '#ffe3a1'], 74); glow(g, 60, 52, 50, 'rgba(255,220,140,.95)'); disc(g, 60, 52, 9, '#fff2c4'); for (const [x, w, h] of [[2, 12, 20], [17, 9, 14], [74, 11, 18], [88, 12, 28]]) box(g, x, 74 - h, w, h, '#7b4a77');
+    box(g, 0, 72, 37, 28, '#5a3550'); box(g, 0, 70, 39, 4, '#e8c39c'); box(g, 66, 76, 34, 24, '#4b2c48'); box(g, 64, 74, 36, 4, '#e8c39c'); g.fillStyle = '#ffd98a'; for (const [x, y] of [[6, 80], [16, 80], [26, 80], [6, 89], [26, 89], [72, 84], [83, 84], [93, 92], [72, 92]]) g.fillRect(x, y, 5, 4);
+    box(g, 6, 58, 10, 12, '#dfe6ea', 2); box(g, 6, 56, 10, 3, '#b9c4cc', 1); ring(g, 82, 62, 8); g.save(); g.translate(48, 52); g.rotate(-.2); rider(g, 0, 8, 30, '#8f7f9f', '#1b1230'); g.restore();
+  },
+  R4(g) {   // washing on the roofs, a cup in the wind
+    sky(g, ['#7d5aa6', '#f58f7c', '#ffd08a'], 70); glow(g, 30, 50, 46, 'rgba(255,226,150,.9)'); hills(g, 66, 12, '#a7688a', 7); box(g, 0, 70, 100, 30, '#c98f6b'); for (let i = 0; i < 6; i++) line(g, [i * 24 - 30, 100, 38 + i * 6, 70], .9, 'rgba(90,50,60,.35)');
+    line(g, [0, 30, 48, 38, 100, 26], 1.2, '#4a2f4a'); [['#e8574f', 8], ['#fff3dc', 22], ['#3f7fb5', 36], ['#f3c14b', 66], ['#4f9d77', 80]].forEach(([c, x], i) => poly(g, [x, 33 + (x < 48 ? x / 9 : (100 - x) / 8 - 2), x + 11, 33 + (x < 48 ? x / 9 : (100 - x) / 8 - 2), x + 13 + i % 2 * 2, 53, x + 3, 54], c)); cup(g, 58, 74, 34);
+  },
+  R5(g) {   // the building site
+    sky(g, ['#4f9fdc', '#d5e9f0'], 66); box(g, 0, 66, 100, 34, '#c79a63'); poly(g, [0, 78, 100, 70, 100, 100, 0, 100], '#b18450'); for (const y of [28, 41, 54]) box(g, 4, y, 34, 3, '#b9bdbd'); for (const x of [5, 16, 27, 36]) box(g, x, 22, 2.4, 45, '#9aa0a1'); box(g, 4, 31, 15, 10, '#2f9e6c'); line(g, [70, 68, 70, 8], 3.4, '#f0a81e'); line(g, [44, 14, 98, 14], 2.6, '#f0a81e'); line(g, [70, 6, 48, 14, 70, 6, 94, 14], 1.2, '#c98612'); line(g, [54, 15, 54, 34], .9, '#3a3f45'); box(g, 49, 34, 10, 4, '#e0593c');
+    disc(g, 76, 74, 15, '#a9adae'); disc(g, 76, 74, 11.4, '#5b6063'); disc(g, 76, 75, 8, '#8a7a5c'); ring(g, 50, 72, 8); rider(g, 32, 96, 32);
+  },
+  R6(g) {   // the painted underpass, daylight at its end
+    box(g, 0, 0, 100, 100, '#6b5a4c'); poly(g, [0, 0, 100, 0, 62, 42, 38, 42], '#8a7762'); poly(g, [0, 0, 38, 42, 38, 58, 0, 100], '#f08a3c'); poly(g, [100, 0, 62, 42, 62, 58, 100, 100], '#23a08a'); poly(g, [0, 100, 38, 58, 62, 58, 100, 100], '#5b5148'); box(g, 38, 42, 24, 16, '#fff8dc'); glow(g, 50, 50, 34, 'rgba(255,248,210,.85)');
+    for (const [a, c] of [[.18, '#ffd23f'], [.45, '#e2464c'], [.72, '#fff2dc']]) { const x = 38 * a, h = 58 - 16 * a; disc(g, x, 50, 5.6 * (1 - a * .6), c, h * .22); disc(g, 100 - x, 50, 5.6 * (1 - a * .6), c, h * .22); } for (const u of [.2, .5, .8]) { const w = 10 * (1 - u * .8); box(g, 50 - w, 40 * u, w * 2, 3 * (1 - u * .7), '#fffbe8', 1); } cup(g, 44, 63, 9); cup(g, 62, 82, 26);
+  },
+  R7(g) {   // into the hall of a glass tower
+    sky(g, ['#3f8fd6', '#bfe0f0'], 70); tower(g, 4, 72, 30, 62, '#9fc7e0', '#5e8fb3', '#e4f4fb'); tower(g, 62, 72, 34, 50, '#b8d3df', '#7899ab', '#eef8fb'); box(g, 26, 30, 46, 44, '#d6e8ee'); for (let i = 0; i < 6; i++) box(g, 28 + i * 7.4, 33, 5.8, 38, i % 2 ? '#ffe9bd' : '#fff4da'); box(g, 24, 27, 50, 4, '#f4f6f7'); box(g, 0, 72, 100, 28, '#cfd3d4'); for (let i = 0; i < 7; i++) line(g, [50 + (i - 3) * 9, 73, 50 + (i - 3) * 26, 100], .8, 'rgba(90,100,110,.35)'); ring(g, 58, 72, 9); rider(g, 36, 96, 33);
+  },
+  R8(g) {   // the garden on the bridge between two towers
+    sky(g, ['#3b8edb', '#a8d8f0', '#eef6ea'], 70); disc(g, 30, 24, 9, 'rgba(255,255,255,.85)', 4.6); disc(g, 40, 21, 11, 'rgba(255,255,255,.9)', 6); tower(g, -6, 100, 24, 92, '#a7cbdf', '#6794b2', '#eaf6fb'); tower(g, 82, 100, 26, 96, '#a7cbdf', '#6794b2', '#eaf6fb'); box(g, 14, 66, 72, 8, '#eef0ee'); box(g, 14, 73, 72, 3, '#aab4b8');
+    for (const [x, s] of [[22, 22], [36, 17], [74, 24]]) tree(g, x, 67, s, '#4f9a4c', '#86c25c'); for (let x = 16; x < 86; x += 5) box(g, x, 60, .9, 7, '#f7f9f8'); box(g, 14, 59, 72, 1.2, '#f7f9f8'); poly(g, [30, 100, 46, 76, 54, 76, 70, 100], 'rgba(255,255,255,.35)'); cup(g, 54, 48, 26);
+  },
+  R9(g) {   // the last train at its platform
+    box(g, 0, 0, 100, 100, '#28303b'); poly(g, [0, 0, 100, 0, 60, 34, 34, 34], '#4a5563'); for (const u of [.12, .42, .7]) box(g, 46 - 22 * (1 - u), 34 * u, 44 * (1 - u) + 2, 3.4 * (1 - u * .6), '#fdfbe6', 1); poly(g, [100, 8, 60, 36, 60, 66, 100, 92], '#e9edf0'); poly(g, [100, 24, 60, 42, 60, 54, 100, 52], '#23303d'); poly(g, [100, 28, 62, 43.4, 62, 52, 100, 48], '#ffe2a0'); poly(g, [100, 60, 60, 57, 60, 60.5, 100, 70], '#d9493f'); poly(g, [0, 100, 34, 62, 60, 66, 100, 92, 100, 100], '#8d959d'); poly(g, [84, 100, 57, 65.6, 60, 66, 100, 92, 100, 100], '#ffd23f');
+    box(g, 5, 14, 24, 11, '#1f6fd0', 2); disc(g, 11, 19.5, 3.4, '#fff'); box(g, 16, 17.6, 10, 3.6, '#fff', 1); ring(g, 46, 66, 8); rider(g, 30, 97, 33);
+  },
+  R10(g) {   // the wood at night, lamps along the path
+    sky(g, ['#0d1733', '#21406a', '#4d6f7e'], 60); disc(g, 74, 16, 6.4, '#fff6d6'); glow(g, 74, 16, 22, 'rgba(255,246,214,.5)'); for (const [x, s] of [[6, 58], [20, 44], [34, 34], [66, 34], [82, 48], [97, 60]]) tree(g, x, 62 + s * .3, s, '#1f4a3a', '#2f6b4b', '#1b1a22'); poly(g, [0, 100, 0, 72, 100, 72, 100, 100], '#1c3a30'); poly(g, [16, 100, 47, 62, 53, 62, 84, 100], '#c9a877'); for (const [x, y, r] of [[43, 66, 1.4], [57, 66, 1.4], [36, 74, 2.2], [65, 74, 2.2], [24, 87, 3.4], [77, 87, 3.4]]) { glow(g, x, y, r * 6, 'rgba(255,210,120,.8)'); disc(g, x, y, r, '#fff0c0'); } cup(g, 50, 78, 26);
   },
   '1-5'(g) {   // the rush of a foggy morning, against the clock
     sky(g, ['#8ea9b8', '#cbd7da', '#efe3cf'], 70); glow(g, 26, 40, 40, 'rgba(255,236,190,.9)'); for (const [x, w, h, a] of [[0, 14, 44, .35], [16, 11, 30, .28], [68, 12, 36, .3], [83, 17, 50, .4]]) box(g, x, 64 - h, w, h, `rgba(74,98,116,${a})`); road(g, 46, 60, '#6d7883', '#aab3b9', '#e4e9ea');

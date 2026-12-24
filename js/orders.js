@@ -8,26 +8,34 @@ export const PAY = {
   PERFECT: { n: 2, pts: 300, batt: 13, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 3, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 2, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
 export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 10;   // PICK: what a battery on the road gives (%)
-export const EASY = 7, EASY_RIDES = 3;
+export const EASY = [3, 5, 7], EASY_RIDES = EASY.length;   // of the first, second and third ride
 // what a fall costs. One of the player's first rides (EASY_RIDES): each one is cheap. Later on FALL; but the falls of any STUMBLE.s seconds together cost STUMBLE.most, and STUMBLE.least each beyond that: a
 // stumble that ends in another is paid for once, and nobody goes from half a battery to nothing in a few seconds without having seen it come
 export const STUMBLE = { s: 12, most: 21, least: 3 };
 export class Falls {
   constructor() { this.reset(); }
   reset() { this.log = []; }
-  next(t, first) { if (first) return EASY; let n = 0; for (const [at, c] of this.log) if (t - at < STUMBLE.s) n += c; return Math.max(STUMBLE.least, Math.min(FALL, STUMBLE.most - n)); }
-  add(t, first) { const c = this.next(t, first); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
+  next(t, ride = 99, ridden = 0) { if (gentle(ride, ridden)) return EASY[Math.max(1, ride) - 1]; let n = 0; for (const [at, c] of this.log) if (t - at < STUMBLE.s) n += c; return Math.max(STUMBLE.least, Math.min(FALL, STUMBLE.most - n)); }
+  add(t, ride, ridden) { const c = this.next(t, ride, ridden); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
 }
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing. It climbs all the way, but from FAR km on more slowly: out there one fall and its lost
 // flow took half a battery in 12 s
 const FAR = 12;
-export const drain = ridden => { const km = Math.max(0, ridden) / 1000; return .054 + .005 * Math.min(FAR, km) + .002 * Math.max(0, km - FAR); };
+// ... and on a player's first rides less, as far as the loading garage and the hill (GENTLE.to metres, then it goes over to what is usual): a newcomer's ride was over before the good places came
+export const GENTLE = { k: [.5, .7, .85], to: 3200, over: 800 };
+// is this one of the first rides, and still on the part of it that forgives
+export const gentle = (ride, ridden) => ride <= EASY_RIDES && ridden < GENTLE.to + GENTLE.over;
+export const drain = (ridden, ride = 99) => { const km = Math.max(0, ridden) / 1000, k = ride <= GENTLE.k.length ? GENTLE.k[Math.max(1, ride) - 1] : 1, u = Math.max(0, Math.min(1, (ridden - GENTLE.to) / GENTLE.over)); return (.054 + .005 * Math.min(FAR, km) + .002 * Math.max(0, km - FAR)) * (k + (1 - k) * u); };
+// what those riders gather, too, is worth something at once: every so many cups a little battery
+export const SIPS = { n: 5, batt: 3 };
+// staying up pays: every so many seconds without a fall some battery, from the first such spell on
+export const CLEAN = { s: 10, batt: 3 };
 // a rider in the flow (0..1) gets further on it: skill buys riding time
 export const THRIFT = .75, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
 // ... and the flow it goes by comes soon and leaves slowly: a fall takes the chain at once, but not the battery with it (that went from half full to nothing in 12 s)
 export const settle = (was, flow, dt) => was + (flow - was) * (1 - Math.exp(-dt / (flow > was ? 2 : 14)));
 // each further PERFECT in a row brings more battery: so much a time, at the most so much
-export const ROW = { add: 3, max: 9 };
+export const ROW = { add: 5, max: 20 };
 // the battery level below which the next pick-up is a battery: enough to get to it (a pick-up comes up 340 m ahead)
 export const low = ridden => Math.min(55, 14 + 400 * drain(ridden));
 // the three places of a ring across a way of half width hw, from its middle
