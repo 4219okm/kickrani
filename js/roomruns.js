@@ -3,18 +3,18 @@
 import { standable, ROOMS } from './roomplan.js'; import { timeTo, SIGHT } from './roomsight.js';
 import { NOTICE } from './events.js';
 // the seconds of every run's medals, and nowhere else: [developer, gold, silver, bronze]. In a cup run the cups count as well (js/mission.js cupMedal), so its seconds only keep a stroll from winning gold;
-// its bronze is for riding it to the end
+// its bronze is for riding it to the end. Measured on the auto-drive, four rides of each: the developer's is its own time with nearly every ring a PERFECT, gold forgives two rings, silver is a ride without a fall
 export const SECONDS = {
-  R1: [17, 20, 24, 32],
-  R2: [17, 20, 24, 32],
-  R3: [18.5, 21.5, 26, 34],
-  R4: [18.5, 21.5, 26, 34],
-  R5: [18, 21, 25, 33],
-  R6: [18, 21, 25, 33],
-  R7: [19, 22, 26.5, 35],
-  R8: [19, 22, 26.5, 35],
-  R9: [18.5, 21.5, 26, 34],
-  R10: [18.5, 21.5, 26, 34]
+  R1: [16.2, 18, 21, 28],
+  R2: [16.8, 19.5, 23, 31],
+  R3: [15.3, 17.3, 20.5, 28],
+  R4: [18.2, 21, 24.5, 33],
+  R5: [14, 16, 18.8, 26],
+  R6: [14.2, 17, 20.5, 28],
+  R7: [12.3, 14, 16.8, 23.5],
+  R8: [13.4, 16, 19.5, 27],
+  R9: [10.9, 12.6, 15.5, 22],
+  R10: [12.6, 15.2, 18.7, 26]
 };
 const secs = id => { const [dev, gold, silver, bronze] = SECONDS[id]; return { dev, gold, silver, bronze }; };
 const seen = (d, x) => { const r = ROOMS.find(q => d >= q.d0 && d < q.d1); return !r || timeTo(r, [d - r.d0, 'cups', x, { h: 1.3 }], {}) >= SIGHT; };   // no corner, crest or roof hides it till the last second
