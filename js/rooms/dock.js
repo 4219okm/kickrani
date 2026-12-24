@@ -247,7 +247,7 @@ function out(P, d) {
   shutter(d, -1, XL, 129, 132.4, 3, 3, { pic: 'shb' }); shutter(d, 1, XR, 134.6, 138, 3, 4, { go: 1 }); shutter(d, -1, XL, 138.6, 142, 3, 5); K.wallPic(1, XR - .03, 129.4, 131.6, 1.8, 2.5, S.pic('rule')); for (const [s, u, n] of [[1, 128.2, 1], [1, 129.4, 0], [1, 132.6, 1], [-1, 134.4, 1], [-1, 135.5, 1], [1, 141, 0]]) { K.at = P.frame(s > 0 ? -1 : 1, s > 0 ? XR - .55 : XL + .55, u); n ? cage(K, r, 1, 3) : pallet(K, 0, 0, 1.3, .42); K.at = null; } guard(d, 136); guard(d, 144.6, 'exit');
   // the shutter over the way out, day behind it
   const a = XL + .5, b = XR - .2, HO = 4.05, zf = z(OUT); facing(d, XL, XR, OUT - .1, [[HO, null], [HA, C.concD, W.CONC]]); for (const [x0, x1] of [[XL, a], [b, XR]]) facing(d, x0, x1, OUT - .1, [[HA, C.conc, W.CONC]]); { const p = S.pic('sh'); K.signPic(a, b, HO - .5, HO + .1, OUT - .14, [p[0], lerp(p[1], p[3], .7), p[2], p[3]]); } for (const x of [a, b]) for (let i = 0; i < 5; i++) K.box(x - .13, x + .13, i * .78, i * .78 + .78, zf - .1, zf + .3, GLOSS, i % 2 ? C.blk : C.yel, 'FRL');
-  S.veil(P, a, b, 0, HO, OUT + .3, [1.35, 1.4, 1.45], 34, 9);
+  S.veil(P, a, b, 0, HO, OUT + .3, [.62, .66, .7], 30, 10);
   // outside: the yard's other end, the lane going on to the market's red gate
   const X = 62; P.floor(OUT, len + .05, -X, X, -.004, G.SLAB, C.yard, 4.9); P.floor(OUT, len - 2, -1.9, 1.9, .012, G.GRAIN, C.green, 3); for (const s of [-1, 1]) { P.floor(OUT, len - 2, s * 1.96 - .07, s * 1.96 + .07, .016, G.GRAIN, C.line, 4); P.floor(OUT, len - 2, s * 3.9 - .06, s * 3.9 + .06, .014, G.GRAIN, C.yel, 4); } for (const u of [150, 161, 171]) K.floorPic(-.75, .75, u, u + 2.2, .024, S.pic('walkp')); P.floor(len - 2, len - 1.6, -X, X, .012, G.GRAIN, C.kerb);
   // vans with their tails to a low wall at the left, a stack of empty pallets, trees; at the right a fence and more trees: the gate ahead stays in the middle of it all
@@ -263,7 +263,7 @@ export const pieces = [[0, IN, P => S.dig(P, d => yard(P, d))], [IN, 88, P => S.
 
 /* ---------- light, ceilings ---------- */
 export const roof = u => u > IN && u < OUT ? u > HL && u < HR ? u > BED[0] && u < BED[1] ? 2.6 : HB - .9 - (u < BED[1] ? lineAt(R, u)[1] : 0) : HA - .4 : undefined;
-export const mood = u => u > IN - 1 && u < OUT + 3 ? { k: 1, abs: 1, expo: 1.55, env: .2, hemi: .95, tint: 0xdfeaf4, lamp: { gap: 5.4, y: 3.9, k: 5, far: 12, col: 0xeaf5ff }, ...(u > 112 ? { out: OUT + 3 - u, reach: 40 } : { fog: 0x20272d, near: 42, far: 190 }) } : null;
+export const mood = u => u > IN - 1 && u < OUT + 3 ? { k: 1, abs: 1, expo: 1.55, env: .2, hemi: .95, tint: 0xdfeaf4, lamp: { gap: 5.4, y: 3.9, k: 5, far: 12, col: 0xeaf5ff }, ...(u > 124 ? { out: OUT + 3 - u, reach: lerp(170, 500, clamp((u - 124) / 18, 0, 1) ** 2), glare: 0xeaf2f8 } : { fog: 0x20272d, near: 42, far: 190 }) } : null;
 export const en = {};
 
 /* ---------- what is in the way ---------- */

@@ -34,9 +34,10 @@ import * as sunken from './rooms/sunken.js';
 import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
 import * as dock from './rooms/dock.js';
+import * as link from './rooms/link.js';
 import { THINGS } from './rooms/things.js';
 
-const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro, dock };
+const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro, dock, link };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
 export const EN = Object.assign({}, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
@@ -53,7 +54,7 @@ export class Plot {
     this.room = room; this.a = a; this.b = b; this.dc = Math.round((a + b) / 2); this.mob = MOB; this.r = TX.rng(4000 + room.d0 + i * 71);
     this.K = new KIT.Kit(KIT.GT); this.H = new KIT.Kit(KIT.WT); this.D = new KIT.Kit(KIT.WT); this.GL = new KIT.Kit(KIT.WT); this.L = new KIT.Leaves(); this.K.shift = this.dc % 48;
     this.solid = []; this.mine = []; this.ticks = []; this.extra = []; this.add = []; this.n = 0;
-    this.max = (room.corners || []).some(([p, q]) => q > a - 6 && p < b + 6) ? 2.6 : 9;   // how long a piece may be along the way before it gets a joint: short in a corner
+    this.max = (room.corners || []).some(([p, q]) => q > a - 6 && p < b + 6) ? 2.6 : (room.swing || []).some(([p, q]) => q > a - 6 && p < b + 6) ? 4 : 9;   // how long a piece may be along the way before it gets a joint: short in a corner
   }
   z(u) { return this.dc - u; }
   line(u) { return lineAt(this.room, u); }

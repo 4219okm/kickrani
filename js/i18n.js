@@ -25,6 +25,7 @@ const EN = {
   '판교역로 횡단': 'Pangyoyeok-ro Crossing', '횡단보도 건너 차도 합류': 'Cross and rejoin the road',
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
   // the places of the new course (js/roomplan.js) and the line under each name
+  '지하상가': 'Underground Arcade', '계단 아래로': 'down the steps', '피아노 치는 모퉁이': 'the piano corner',
   '하역장': 'Loading Dock', '셔터 밑으로': 'under the shutter', '화물차를 뛰어넘어': 'over the lorry',
   '컨테이너 시장': 'Container Market', '컨테이너 속으로': 'through the containers', '지붕 위로': 'over the roofs',
   '먹자골목 뒷길': 'Behind the Eateries', '좁은 골목': 'a narrow lane', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',

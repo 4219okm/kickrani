@@ -7,6 +7,7 @@
    keys: [u, x, y, hw, how] in metres from d0: where the way runs, how high it lies, half its width. Between two keys it eases over ('s', the usual)
          or runs straight ('l'); 'j': it breaks off at the first key's height and lies at the second key's from there on (a ledge: the rider flies)
    corners: [u0, u1, rad] a turn of the drawn way, right positive (js/bend.js); 90° over 26-34 m is a street corner
+   swing: [[u0, u1, rad], ...]: the way swings gently aside and back again (they add up to nothing): no corner, a view that opens
    lead: [d0, d1, rad]: how the road before the room turns towards it (metres of the lap); enter: [x, y] where it begins if not in the middle of the street
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up
@@ -19,6 +20,11 @@ export const ROOMS = [
     // through two containers, round the court to the right, up a ramp onto the roofs, over the lane where people queue, a deck round to the left, down again
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
     corners: [[45, 71, Q], [122, 148, -Q]], leaps: [[98.2, 110, 5.2]] },
+
+  /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
+  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], col: '#ef7f8e',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [15, 0, 0, 3.5], [26, 0, -3.4, 3.5, 'l'], [60, 0, -3.4, 3.5], [104, 0, -3.4, 3.5], [116, 0, 0, 3.6, 'l'], [124, 0, 0, 3.8], [135, 0, 0, 4]],
+    corners: [], swing: [[32, 58, .45], [66, 92, -.45]] },
 
   /* ---- 판교역로: a lane, a housing estate, the car park under it; up again onto the cafe street ---- */
   { id: 'alley', d0: 1000, d1: 1240, name: '먹자골목 뒷길', sub: '좁은 골목 · 직각 모퉁이', vmax: 31, wall: 1, col: '#e2803a',
@@ -98,7 +104,7 @@ export function cutIn(segs, rooms = ROOMS) {
   return out.sort((p, q) => p.d0 - q.d0);
 }
 // what a lap's corners are with the rooms in: the loop's own where the road is still there, and theirs
-export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => [...(r.lead ? [r.lead] : []), ...(r.corners || []).map(([a, b, q]) => [r.d0 + a, r.d0 + b, q])])].sort((p, q) => p[0] - q[0]);
+export const cornersOf = (turns, rooms = ROOMS) => [...turns.filter(([a, b]) => !rooms.some(r => r.d1 > a && r.d0 < b)), ...rooms.flatMap(r => [...(r.lead ? [r.lead] : []), ...[...(r.corners || []), ...(r.swing || [])].map(([a, b, q]) => [r.d0 + a, r.d0 + b, q])])].sort((p, q) => p[0] - q[0]);
 // can a customer stand at d (metres along the ride): on level ground, clear of gaps and ledges, not in the bend of a corner
 export function standable(d, loop = 7788, rooms = ROOMS) {
   const w = ((d % loop) + loop) % loop, r = rooms.find(q => w >= q.d0 && w < q.d1); if (!r) return !rooms.some(q => Math.abs(w - q.d0) < 6 || Math.abs(w - q.d1) < 6 || loop - w + q.d0 < 6); const u = w - r.d0, L = r.d1 - r.d0; if (u < 6 || u > L - 6) return false;
