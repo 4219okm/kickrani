@@ -983,6 +983,7 @@ function spawnShopper(z) {
 let sz = SP;   // where the spawners put things: the far end, or nearer while a ride's opening is laid out (prefill)
 const inRing = (d, v) => ringNear(meetAt(dist, d, Math.max(20, speed), v));   // whoever moves is where the rider meets them, not where they were set out
 const deerFoot = (x, z, y) => { const d = CO.wrap(dist - z); return TW.active() ? TW.footing(x, dist - z) : CO.segAt(d).way ? VALLEY.footing(x, d) + .07 : y; };   // it comes down the stream's bank and through the shallows
+const ALONE = 95; let manAt = -1e9;   // m: nobody likes to run into somebody, so on foot ways too people stand in the way one at a time (in the rooms: js/roomsets.js PEOPLE)
 function spawnPathObstacle(dd) {
   const s = CO.segAt(dd), cx = CO.wasX(dd), hw = CO.wasHw(dd), y = CO.py(dd);
   if (ringNear(dd) || CO.roomAt(dd, 14)) return;   // (a room has rows of its own: roomRows)
@@ -991,11 +992,11 @@ function spawnPathObstacle(dd) {
   const off = () => s.onR ? walkBand(1) - cx : s.onL ? walkBand(-1) - cx : rnd(-hw + .45, hw - .45);
   if (s.pl && CO.wrap(dd) < CO.S(run ? 100 : 40) && CO.wrap(dd) > CO.S(-20)) return;   // the first stretch out of the exit is clear
   const pool = s.pl ? s.deck ? ['pwalk', 'jogger', 'pwalk'] : ['pwalk', 'pwalk', 'jogger', 'pbike'] : s.cafe ? ['pwalk', 'robot', 'pbike', 'pwalk', 'cone', 'robot', 'jogger'] : s.park ? ['jogger', 'jogger', 'pwalk', 'gorani', 'cone', 'jogger'] : s.bridge ? ['pwalk'] : ['pwalk', 'pwalk', 'pbike', 'cone', 'pwalk'];
-  const t = pick(pool);
+  let t = pick(pool); if ((t === 'pwalk' || t === 'jogger') && Math.abs(dd - manAt) < ALONE) t = pick(s.park ? ['cone', 'gorani'] : ['cone', 'robot', 'pbike']);
   if ((t === 'pwalk' || t === 'jogger') && AS.rig) {
     const jog = t === 'jogger', o = off(), toward = sim.rand() < .6;
     const g = ACT.person(jog ? 'jog' : folk(dd), jog ? 'run' : 'walk'); g.position.set(cx + o, y, sz);
-    const face = toward ? 0 : Math.PI, v = (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)); g.rotation.y = face; if (inRing(dd, v)) return;
+    const face = toward ? 0 : Math.PI, v = (toward ? -1 : 1) * (jog ? rnd(2.6, 3.4) : rnd(1.1, 1.5)); g.rotation.y = face; if (inRing(dd, v)) return; manAt = dd;
     addDyn({ g, t: 'pwalk', why: jog && !s.pl ? 'jogger' : 'pwalk', v, x: cx + o, off: o, face, path: 1 });
     return;
   }
@@ -1005,11 +1006,11 @@ function spawnPathObstacle(dd) {
   if (t === 'cone') { const o = off(); for (let i = 0; i < 3; i++) { const d = dd + i * 2.2, g = ACT.cone(); const x = CO.wasX(d) + o + rnd(-.4, .4); g.position.set(x, CO.py(d), sz - i * 2.2); addDyn({ g, t: 'cone', v: 0, x }); } return; }
   if (t === 'gorani') { const g = ACT.gorani(); const sd = sim.rand() < .5 ? 1 : -1; g.position.set(cx + sd * 9, y, sz); g.rotation.y = sd > 0 ? Math.PI : 0; if (g.userData.mirror && sd < 0) g.scale.z = -1; addDyn({ g, t: 'gorani', v: 0, x: g.position.x, dir: -sd, go: 0, a: 0, off: rnd(-.25, .25), cx, by: y }); g.position.y = deerFoot(g.position.x, sz, y); }
 }
-// the hall of the department store: rows of stands and people between them, a slalom with the clear line marked by its cups
+// the hall of the old department store, on rides without the places (js/rooms/mall.js has rows of its own): rows of stands and people between them, a slalom with the clear line marked by its cups
 let hallLast = 1;
 function hallRows(dz) {
   const b = dist - SP; for (const h of HALL) {
-    const D = h + Math.floor(b / LOOP) * LOOP; if (D > b || D <= b - dz || TW.active() || ringNear(D)) continue; const r = hallRow(hallLast, sim.rand), z = SP + b - D, X = l => CO.px(D) + (l - 1) * 2.9, y = CO.py(D); hallLast = r.clear;
+    const D = h + Math.floor(b / LOOP) * LOOP; if (D > b || D <= b - dz || TW.active() || ringNear(D) || CO.roomAt(D)) continue; const r = hallRow(hallLast, sim.rand), z = SP + b - D, X = l => CO.px(D) + (l - 1) * 2.9, y = CO.py(D); hallLast = r.clear;
     for (const [l, k] of r.put) { const x = X(l) + rnd(-.25, .25);
       if (k === 'shopper') { if (!AS.rig) continue; const g = ACT.person('casual', 'idle'); g.position.set(x, y, z); g.rotation.y = rnd(-3.1, 3.1); addDyn({ g, t: 'pwalk', why: 'shopper', v: 0, x }); }
       else { const g = k === 'kiosk' ? CO.kiosk() : CO.mallPlanter(); bake(g); g.position.set(x, y, z); g.rotation.y = rnd(-.3, .3); addDyn({ g, t: k, v: 0, x }); } }
@@ -1627,7 +1628,7 @@ function start(d0) {
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
   MV.flow = 0; MV.reset(); SL.reset(); RV.off(); rvAt = -1e9; Object.assign(RD, { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, bankT: 0, bank: null, fellT: -99, ramp: null, lip: 0, kerb: 0, kv: 0, ey: 0 }); A.SFX.grind(0);
   weather = 'clear'; weatherNext = 1300 - Math.min(0, d0); Object.assign(P, { x: 0, vx: 0, y: 0, vy: 0, down: 0, air: false, jumps: 0, lean: 0, ax: 0, ex: 0, sv: 0, sa: 0, shield: false, inv: 2.5, cx: CO.px(d0), gy: CO.py(d0), bk: 0, bs: 0, yaw: 0, indoor: false, walk: false, steer: 0 }); P.x = P.cx; camGY = P.gy;
-  seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
+  manAt = -1e9; seedWorld(); nextObs = 120; nextItem = 60; nextOncoming = 0; nextOurs = 60; { const s = zoneRide ? 1 : Math.floor(sim.rand() * 4294967296); OR.reset(d0, s); AC.reset(s ^ 0x5bd1e995); roomSeed = s % 9973 + 1; hurry = 0; warnT = 0; } freePending = null; roomRows(dist + 30, dist - SP);
   tutNew(); { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); if (k !== REC.key) REC.open(k); }
   if (free) { nextObs = nextItem = 20; if (first) { OR.next = d0 + FR.RING; firstStep(); } else { prefill(); clearSoon(); } }
   mode = 'play'; acc = 0; glide = null; camIntro = on === null ? 0 : CAM_IN; camLagX = 0; camVX = 0; for (const k of ['start', 'over', 'result', 'missions', 'card']) $(k).hidden = true; document.body.classList.remove('menu', 'over', 'carded'); clearTimeout(overTimer); last = performance.now();
@@ -2240,7 +2241,7 @@ function stepIn(dt) {
   }
   // spawning
   if (first) firstStep();
-  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic) * (CO.inCafe(dist - SP) ? .55 : 1); } hallRows(dz); roomRows(dist - SP - dz, dist - SP);   // the cafe street has no cars: more on foot and on wheels there
+  nextObs -= dz; if (nextObs <= 0) { spawnObstacle(); nextObs = rnd(36, 60) * clamp(1.25 - dist / 8000, .62, 1.25) / (run ? MFX.traffic() : lapInfo(RS.lap).traffic) * (CO.onRoad(dist - SP) ? 1 : Math.max(1, speed / 25) * (CO.inCafe(dist - SP) ? .75 : 1)); } hallRows(dz); roomRows(dist - SP - dz, dist - SP);   // the cafe street has no cars: more on foot and on wheels there. Off the road the way is narrow: the faster the ride, the wider things stand, so that there is as long between them
   nextItem -= dz; if (nextItem <= 0) nextItem = spawnItems() ? 14 : rnd(55, 95);
   nextOncoming -= dt; if (nextOncoming <= 0) { spawnTraffic(false, SP); nextOncoming = rnd(2.4, 5); }   // the rest of the stream is drawn (ROAD.flow)
   // dynamic actors
