@@ -93,7 +93,7 @@ let SEAT = []; function table(P, x, u, y, c, n = 3, a0 = 0) { const { D } = P, z
   for (const [e, f] of [[.12, .1], [-.16, -.05]]) D.rod([x + e, y + .736, z + f], [x + e, y + .8, z + f], .07, W.PLAIN, some(P.r, [C.white, C.cream, C.red]), 7, .1); }
 // people who stand: [x, y, u, which way they look (0: towards those who come), who]. The street's crowd has only a few kinds of clothes on a phone, and most of them suits
 const WHO = ['casual_m', 'casual_f', 'casual_m2', 'staff_f', 'staff_m'], MADE = {}; let STAND = [];
-const made = (k, mob) => MADE[k] || (MADE[k] = (() => { const s = still(WHO[k], 'idle', mob ? .2 : .34); return s && { geo: s.geo, mat: alive(s.mat, s.dur) }; })());
+const made = (k, mob) => MADE[k] || (MADE[k] = (() => { const s = still(WHO[k], 'idle', mob ? .1 : .3); return s && { geo: s.geo, mat: alive(s.mat, s.dur) }; })());
 function standers(P) {
   const by = {}, o = new THREE.Object3D(), near = new THREE.Group(), l = new THREE.LOD(), g = new THREE.Group(); for (const q of STAND) (by[q[4]] ??= []).push(q); STAND = [];
   for (const k in by) { const p = made(k, P.mob); if (!p) continue; const n = by[k].length, geo = new THREE.BufferGeometry(), st = new Float32Array(n * 2); for (const a in p.geo.attributes) if (a !== 'iStep') geo.setAttribute(a, p.geo.attributes[a]); geo.setIndex(p.geo.index); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2);
