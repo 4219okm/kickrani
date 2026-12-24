@@ -2229,7 +2229,7 @@ function stepIn(dt) {
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < (o.set ? TIGHT.TAKE : .9) && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
-        if (o.kind === 'berry') { const w = TIGHT.PAY, all = ++o.set.n === TIGHT.N; coffee++; gain(w.pts * (1 + MV.flow) + (all ? w.all : 0)); charge(w.batt + (all ? w.allBatt : 0)); fill(w.fill); A.SFX.coffee(); gotItem('coffee', g, BERRY.CSS); if (all) { A.SFX.batt(); A.SFX.chain(4); popSide(`딸기 라떼 3잔! +${w.all}`, BERRY.CSS, Math.sign(o.x - P.cx) || 1); pulse.batt = 1; } }
+        if (o.kind === 'berry') { const w = TIGHT.PAY, all = ++o.set.n === TIGHT.N; coffee++; gain(w.pts * (1 + MV.flow) + (all ? w.all : 0)); charge(w.batt + (all ? w.allBatt : 0)); fill(w.fill); A.SFX.coffee(); gotItem('coffee', g, BERRY.CSS); if (all) { A.SFX.batt(); A.SFX.chain(4); pop(`딸기 라떼 3잔! +${w.all}`, BERRY.CSS, 1.15); pulse.batt = 1; } }
         if (o.kind === 'batt') { batt = Math.min(again() ? run.cap : 100, batt + PICK); A.SFX.batt(); gotItem('batt', g, '#c8f25a'); burst(o.x, 1, 0, 20, 1.5, 0xb6ff40); }
         if (o.kind === 'helmet') { P.shield = true; A.SFX.helmet(); gotItem('helmet', g, '#ffd23f'); }
       }

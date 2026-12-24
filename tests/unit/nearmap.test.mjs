@@ -10,7 +10,7 @@ test('all the way round the course the next metres stay in the corner, and nothi
   assert.ok(worst < 2, 'out of its corner by ' + worst.toFixed(1)); assert.ok(jump < 4, 'jumped by ' + jump.toFixed(1));
 });
 test('a right turn ahead goes to the right, a left one to the left; the rider is the lowest point of a straight way', () => {
-  const turns = cornersOf(TURNS), r = turns.find(t => t[2] > 1), l = turns.find(t => t[2] < -1), side = t => { const m = new NearMap(); m.look(way, t[0] - 20, W, H, 1); return m.at(t[1] - t[0] + 50)[0] - m.at(0)[0]; }; assert.ok(side(r) > 8); assert.ok(side(l) < -8);
+  const turns = cornersOf(TURNS), r = turns.find(t => t[0] > 1000 && t[2] > 1), l = turns.find(t => t[0] > 1000 && t[2] < -1), side = t => { const m = new NearMap(); m.look(way, t[0] - 20, W, H, 1); return m.at(t[1] - t[0] + 50)[0] - m.at(0)[0]; }; assert.ok(side(r) > 8); assert.ok(side(l) < -8);
   const s = new NearMap(), one = new Way([], 1000), p = s.look(one, 100, W, H, 1); assert.ok(Math.abs(p[0][1] - (H - PAD)) < .1); assert.ok(Math.abs(p.at(-1)[1] - PAD) < 2); assert.ok(Math.abs(p[0][0] - W / 2) < .01);
   assert.ok(AHEAD >= 300 && AHEAD <= 400); const [, a] = s.at(100), [, b] = s.at(200); assert.ok(a > b, 'further on is higher up');
 });
