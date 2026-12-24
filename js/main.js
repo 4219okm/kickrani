@@ -64,7 +64,7 @@ import * as NM from './names.js';
 import { WAY } from './station.js';
 import * as VALLEY from './streamway.js';
 import * as STREAM from './streamside.js';
-import { makeWheelFx } from './wheelfx.js';
+import { makeWheelFx } from './wheelfx.js'; import { Cups } from './cups.js';
 import { LOOKS, Locker, needText } from './looks.js';
 import { wear } from './people.js';
 import * as BEND from './bend.js';
@@ -1144,7 +1144,10 @@ const beamGeo = new THREE.PlaneGeometry(.5, 3.6), ringGeo = new THREE.RingGeomet
     itemBeam[k] = new THREE.MeshBasicMaterial({ map: bt, color: ITEM_COL[k], transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     itemRing[k] = new THREE.MeshBasicMaterial({ color: ITEM_COL[k], transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   } }
+// the cups are drawn all together (js/cups.js): made with the first of them, null where their model is missing
+let CUPS; const cups = () => { if (CUPS !== undefined) return CUPS; const cup = ACT.cupModel(); CUPS = cup ? new Cups(THREE, { cup, far: thin(cup.geo, .25, .015), last: thin(cup.geo, .11, .04), halo: itemGlow.coffee.clone(), glow: cup.glow.clone(), ringGeo, ring: itemRing.coffee, near: NEARK * .8 }) : null; if (CUPS) { scene.add(CUPS.g); warm(CUPS.g); } return CUPS; };
 function addItem(type, x, y, z) {
+  if (type === 'coffee' && cups()) { const g = new THREE.Group(); g.userData.fx = { s: 1.5, rs: .8, h: 1.5, r: .8, on: true, low: -y + CO.py(dist - z) + .05 }; g.position.set(x, y, z); addDyn({ g, t: 'item', kind: type, v: 0, x, y0: y, a: sim.rand() * 6 }); return; }
   const g = type === 'coffee' ? ACT.coffeeCup() : type === 'batt' ? ACT.battery() : ACT.helmetItem();
   // light effect so pick-ups never read as obstacles: halo, light pillar and a pulsing ring on the ground
   const col = ITEM_COL[type], big = type !== 'coffee';
@@ -2229,8 +2232,8 @@ function stepIn(dt) {
     if (o.t === 'item') {
       if (o.by && !o.by.dead && !o.by.off) { o.v = o.by.v; o.x = g.position.x = o.by.g.position.x + o.dx; }   // the cups of a car go where it goes
       o.a += dt * 3; g.rotation.y += dt * 2.4; g.position.y = o.y0 + Math.sin(o.a) * .12;
-      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5));
-        const c = cam.position, q = mode === 'play' && g.position.z > 0 ? clamp((Math.hypot(g.position.x - c.x, g.position.y - c.y, g.position.z - c.z) - .35) / 2.4, 0, 1) : 1; g.scale.setScalar(q || 1e-3); f.ring.visible = q > .98; }   // one that was missed gets no bigger in the picture as it comes to the lens: it never stands before the rider
+      { const f = g.userData.fx, pu = .5 + .5 * Math.sin(o.a * 1.7); if (f.halo) { f.halo.scale.setScalar(f.s * (.85 + pu * .3)); f.ring.scale.setScalar(f.rs * (.8 + pu * .5)); } else { f.h = f.s * (.85 + pu * .3); f.r = f.rs * (.8 + pu * .5); }
+        const c = cam.position, q = mode === 'play' && g.position.z > 0 ? clamp((Math.hypot(g.position.x - c.x, g.position.y - c.y, g.position.z - c.z) - .35) / 2.4, 0, 1) : 1; g.scale.setScalar(q || 1e-3); f.halo ? f.ring.visible = q > .98 : f.on = q > .98; }   // one that was missed gets no bigger in the picture as it comes to the lens: it never stands before the rider
       if (!o.got && Math.abs(g.position.z) < 1.1 && Math.abs(o.x - P.x) < (o.set ? TIGHT.TAKE : .9) && Math.abs(g.position.y - (P.gy + P.y + 1)) < 1.2) {
         o.got = 1; g.visible = false;
         if (o.kind === 'coffee') { coffee++; if (o.hot) { fill(.05); MV.flow = Math.min(1, MV.flow + .01); } gain(10 * (1 + MV.flow)); if (P.air) MV.left = Math.max(MV.left, 1.6); fill(.06); A.SFX.coffee(); gotItem('coffee', g, '#ffb24a'); }
@@ -2518,7 +2521,7 @@ function wheelFx(dt, look) {
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
   const b = rider.blob, y = RD.ramp ? 0 : Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
-  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .045 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, r.rotation.y, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k); b.material.color.setScalar(FX.uniforms.wetK.value < .01 ? 1 : 0);
+  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .045 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, r.rotation.y, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k); b.material.color.setRGB(FX.uniforms.wetK.value < .01 ? 1 : 0, lerp(1, .42, clamp(y * 1.6, 0, 1)), 0);
 }
 // the fall as it looks: the body over and over, the scooter off on its side (js/ride.js fallPose, js/actors.js Rider.tumble)
 const _fhip = new THREE.Vector3();
@@ -2990,7 +2993,7 @@ const QUAL = [[BASEPR, 1, 1, 1, 1], [BASEPR, 1, 1, 0, 0], [BASEPR, 2, 1, 0, 0], 
 const SHL = { n: 0, d: 1e9, m: new THREE.Matrix4(), t: new THREE.Matrix4(), hid: [] };
 { const draw = R.shadowMap.render; R.shadowMap.render = function (lights, sc, c) {
     const lite = QUAL[QL][1] === 2 && mode === 'play' && !CR.busy, h = SHL.hid; h.length = 0;
-    if (lite) { for (const o of dyn) if (o.g.visible) h.push(o.g); if (rider) h.push(rider.root); if (hand) h.push(hand.ring); for (const g of h) g.visible = false; CITY.plainShadows(true); }
+    if (lite) { for (const o of dyn) if (o.g.visible) h.push(o.g); if (rider) h.push(rider.root); if (hand) h.push(hand.ring); if (CUPS) h.push(CUPS.g); for (const g of h) g.visible = false; CITY.plainShadows(true); }
     const i = R.info.render, t0 = i.triangles, c0 = i.calls;
     try { draw.call(this, lights, sc, c); } finally { for (const g of h) g.visible = true; if (lite) CITY.plainShadows(false); if (i.calls > c0) { SHL.tris = i.triangles - t0; SHL.calls = i.calls - c0; } } }; }
 function shadowTick() {
@@ -3135,7 +3138,7 @@ function drawFrame(dt, rdt) {
   { const sg = CO.segAt(dist), wood = !!(sg.deck || sg.bridge); A.drive(mode === 'play' ? speed : 0, boost > 0 ? 1 : 0, P.air, rainAmt, mode === 'play', { hard: P.walk || P.down > 0 ? 0 : (Math.abs(P.sa) - 9) / 22, joint: wood ? .9 : sg.kind === 'road' || sg.kind === 'trail' ? 0 : 1.2, wood, slow: slow > 0 && mode === 'play', shut: airNow(rdt) }); }
   A.musicTick(speed, mode === 'play' ? clamp((speed - 16) / 12, 0, 1) + (boost > 0 ? .5 : 0) : 0, look.nightK > .5);
   warmTick();
-  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null);
+  TW.frame(odt, T, sun); thinTick(); sunShades(look); ROAD.flow(dist, odt, TW.active(), SHADE.put); CROWDENV.on = !TW.active(); CROWDENV.night = look.nightK; CROWDENV.stage = CR.stage; CROWD.tick(dist, T, odt, CROWDENV); TW.folk(T, odt); SHADE.end(); ROAD.frame(dist); CITY.drawBatched(scenery, cam, QUAL[QL][1] ? sun : null); if (CUPS && !BLIND) { CUPS.m.halo.material.opacity = itemGlow.coffee.opacity; CUPS.tick(dyn, cam); }
   if (BLIND) { drawHud(look); return; }
   R.info.reset(); POST.render(viewScene, cam);
   drawHud(look);

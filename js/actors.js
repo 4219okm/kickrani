@@ -187,7 +187,7 @@ let CONTACT = null; const contact = () => CONTACT || (CONTACT = TX.canvasTex(128
   const soft = (x, z, rx, rz, a, hard) => { g.save(); g.translate(X(x), Z(z)); g.scale(rx / .8 * w, rz / 1.9 * h); const q = g.createRadialGradient(0, 0, hard, 0, 0, 1); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(.5, `rgba(0,0,0,${a * .5})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
   soft(0, .02, .39, .93, .62, .05); soft(0, .02, .19, .7, .62, .3); for (const z of [-.53, .55]) soft(0, z, .09, .2, .8, .35); }, { repeat: 1 }));
 const standing = () => { const m = new THREE.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = min( diffuseColor.a, .8 ) * vec4( 1., 1., 1., diffuse.r );').replace('#include <colorspace_fragment>', ''); }; m.customProgramCacheKey = () => 'standing'; return m; };   // kept in the alpha like js/shade.js's: the motion blur leaves it alone (colour 0: not on polished ground, see js/shade.js)
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = min( diffuseColor.a * diffuse.g, .8 ) * vec4( 1., 1., 1., diffuse.r );').replace('#include <colorspace_fragment>', ''); }; m.customProgramCacheKey = () => 'standing'; return m; };   // kept in the alpha like js/shade.js's: the motion blur leaves it alone (its colour says r: whether so, not on polished ground, see js/shade.js; g: how dark: up in the air the wheels leave hardly a spot)
 export class Rider {
   constructor() {
     this.root = new THREE.Group();
@@ -888,16 +888,19 @@ function itemModel(n, glow) {
     ITEM[n] = { geo: ge, mat: m, at }; }
   const o = new THREE.Mesh(ITEM[n].geo, ITEM[n].mat); o.matrixAutoUpdate = false; o.matrix.copy(ITEM[n].at); o.castShadow = true; return o;
 }
+const cupGlow = () => MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
+// the cup's model and its light, for js/cups.js (nothing without the model)
+export function cupModel() { return itemModel('coffee') && { ...ITEM.coffee, glow: cupGlow() }; }
 export function coffeeCup() {
   const g = new THREE.Group(), mo = itemModel('coffee');
-  if (mo) { g.add(mo); const glow = new THREE.Sprite(MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.3, 1.3, 1); g.add(glow); return g; }
+  if (mo) { g.add(mo); const glow = new THREE.Sprite(cupGlow()); glow.scale.set(1.3, 1.3, 1); g.add(glow); return g; }
   const pts = [new THREE.Vector2(0, -.22), new THREE.Vector2(.13, -.22), new THREE.Vector2(.18, .2), new THREE.Vector2(0, .2)];
   g.add(mesh(G('cup', () => new THREE.LatheGeometry(pts, 24)), MAT1('cup', () => new THREE.MeshPhysicalMaterial({ color: 0xf6f4ee, roughness: .35, clearcoat: .5 }))));
   g.add(mesh(G('sleeve', () => new THREE.CylinderGeometry(.17, .155, .14, 24, 1, true)), MAT1('sleeve', () => new THREE.MeshStandardMaterial({ color: 0x8a5a35, roughness: .9, side: THREE.DoubleSide })), 0, .02, 0));
   const lid = MAT1('lid', () => new THREE.MeshStandardMaterial({ color: 0x2b211c, roughness: .5 }));
   g.add(mesh(G('lid', () => new THREE.CylinderGeometry(.19, .19, .05, 24)), lid, 0, .23, 0));
   g.add(mesh(G('lid2', () => new THREE.CylinderGeometry(.13, .17, .05, 24)), lid, 0, .27, 0));
-  const glow = new THREE.Sprite(MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.3, 1.3, 1); g.add(glow);
+  const glow = new THREE.Sprite(cupGlow()); glow.scale.set(1.3, 1.3, 1); g.add(glow);
   return g;
 }
 export function battery() {
