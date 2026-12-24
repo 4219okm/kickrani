@@ -3101,7 +3101,7 @@ function loop(now) {
   R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
   if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
-  if (++roomsMade % (mode !== 'play' ? 3 : 40) === 0 && (mode !== 'play' || CO.roomsOn())) RM.prepare();   // the rooms of the free ride, a piece at a time while nobody is riding; what a quick start has left over, now and then before one gets there
+  if (++roomsMade % (mode !== 'play' ? 3 : 40) === 0 && (mode !== 'play' || CO.roomsOn())) { const q = RM.prepare(); if (q) compileFor(q.g || q); }   // the rooms of the free ride, a piece at a time while nobody is riding; what a quick start has left over, now and then before one gets there
   between(() => drawFrame(dt, rdt));
 }
 let roomsMade = 0;
@@ -3225,7 +3225,7 @@ Promise.all(loads).then(async () => {
   { const was = AIR.k; for (const k of [was, 0]) { AIR.k = k; const ds = dayState(CO.START); jobs.push(SKYP.warm(ds.el, ds.az < 180)); } AIR.k = was; }   // the sky's own pictures too: no plain sky for the first moments
   for (const t of warmTex.splice(0)) if (t.image || t.isDataTexture) R.initTexture(t);
   scene.remove(cast); cast.remove(MALL_G.g, STREAM.warm()); MALL_G.g.position.set(0, 0, 0);
-  SCAT = new Scatter(THREE, scene); warm(SCAT.mesh); for (let i = 0; i < 12 && RM.prepare(); i++) if (i % 4 === 3) await shown1();   // the first rooms; the others are made while the title is up (roomsMade)
+  SCAT = new Scatter(THREE, scene); warm(SCAT.mesh); for (let i = 0, q; i < 12 && (q = RM.prepare()); i++) { compileFor(q.g || q); if (i % 4 === 3) await shown1(); }   // the first rooms; the others are made while the title is up (roomsMade)
   if (!/[?&]noair\b/.test(location.search)) airOpen(); warm(scene); jobs.push(compileFor(scene));
   await built(.6, .95); await Promise.race([Promise.all(jobs), wait(2000)]).catch(() => { });
   mode = 'title'; if (!BLIND) for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(() => setTimeout(r))); loadSet(1);   // its first picture is drawn behind the cover too
