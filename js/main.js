@@ -1721,7 +1721,7 @@ $('overOn').onclick = () => { if (mode !== 'over' || !goRoom) return; ride(goRoo
 function ride(d) { goOn = d; start(d); camSet(); }
 function nextWorth() {
   goRoom = CO.roomsOn() ? PL.from(dist - CO.START) : null; $('overOn').hidden = !goRoom; if (goRoom) $('overOn').textContent = L(`${goRoom.name}부터 이어서`);
-  const open = MISSIONS.filter(canPlay), n = CO.roomsOn() ? null : open.find(m => SV.get(m.id).best == null) || open.find(m => !['gold', 'dev'].includes(SV.get(m.id).medal)); worthId = n ? n.id : null;
+  const open = (CO.roomsOn() ? RR.RUNS : MISSIONS).filter(canPlay), n = open.find(m => SV.get(m.id).best == null) || open.find(m => !['gold', 'dev'].includes(SV.get(m.id).medal)); worthId = n ? n.id : null;
   $('overNext').hidden = !n || !!goRoom; if (n) $('overNext').textContent = nextName(n);
 }
 const nextName = m => LANG === 'en' ? `Next: ${m.name.en}` : `다음: ${m.name.ko}`;

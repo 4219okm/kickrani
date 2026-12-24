@@ -73,6 +73,6 @@ test('nameWaits: the plate with the place\'s name waits while a customer is just
   await go(p, () => { const K = __K, h = K.hand; for (let i = 0; i < 60 * 8 && !h.judged; i++) { K.P.inv = 9; K.sim(1 / 60); } K.clearAhead(); }); assert.equal(await see(), 'place');
 }, kit));
 test('batteryEnds: a ride whose last battery went with a fall says that it was the battery, and what was hit', () => withGame(async p => {
-  const r = await go(p, () => { const K = __K, t = () => [document.getElementById('why').textContent, document.getElementById('why2').textContent], out = []; for (const why of ['pwalk', 'batt']) { K.start(1000); K.airDone(); K.RIDE.off(); K.setAuto(false); K.sim(1); K.clearAhead(); K.setBatt(why === 'batt' ? .01 : 6); K.P.inv = 0; why === 'batt' ? K.sim(.5) : K.hitBy(why); out.push([K.st.mode, ...t()]); } return out; });
+  const r = await go(p, () => { const K = __K, t = () => [document.getElementById('why').textContent, document.getElementById('why2').textContent], out = []; for (const why of ['pwalk', 'batt']) { K.start(1000); K.airDone(); K.RIDE.off(); K.setAuto(false); K.sim(1); K.clearAhead(); K.setBatt(why === 'batt' ? .01 : 2); K.P.inv = 0; why === 'batt' ? K.sim(.5) : K.hitBy(why); out.push([K.st.mode, ...t()]); } return out; });
   assert.deepEqual(r, [['over', '배터리가 다 떨어졌어요', '보행자와 충돌'], ['over', '배터리가 다 떨어졌어요', '오늘은 걸어서 출근합니다.']]);
 }, kit));
