@@ -12,6 +12,7 @@
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
+   out: [a, from, at, w] what its closed walls hide (wayOut, below)
    street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
@@ -23,13 +24,13 @@ export const ROOMS = [
     corners: [[45, 71, Q], [122, 148, -Q]], leaps: [[98.2, 110, 5.2]] },
 
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
-  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], col: '#ef7f8e',
+  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [15, 0, 0, 3.5], [26, 0, -3.4, 3.5, 'l'], [60, 0, -3.4, 3.5], [104, 0, -3.4, 3.5], [116, 0, 0, 3.6, 'l'], [124, 0, 0, 3.8], [135, 0, 0, 4]],
     corners: [], swing: [[32, 58, .45], [66, 92, -.45]] },
 
   /* ---- 판교역로: a lane, a housing estate, the car park under it; up again onto the cafe street ---- */
-  { id: 'alley', d0: 1000, d1: 1240, name: '먹자골목 뒷길', sub: '좁은 골목 · 직각 모퉁이', vmax: 31, wall: 1, col: '#e2803a',
-    keys: [[0, 0, 0, 4], [14, 0, 0, 3.3], [40, .3, 0, 3], [62, 0, 0, 3.3], [94, 0, 0, 3.3], [120, -.4, 0, 2.9], [150, .4, 0, 3], [170, 0, 0, 3.3], [202, 0, 0, 3.3], [226, 0, 0, 3.4], [240, 0, 0, 4]],
+  { id: 'alley', d0: 1000, d1: 1240, name: '먹자골목', sub: '김 나는 부엌 사이로 · 초롱 아래 · 노래방 통과', vmax: 31, wall: 1, col: '#e2803a',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 2.75], [40, .1, 0, 2.6], [62, 0, 0, 2.7], [77, 0, 0, 3], [94, 0, 0, 2.7], [132, 0, 0, 2.6], [150, 0, 0, 2.6], [170, 0, 0, 2.7], [185, 0, 0, 3], [202, 0, 0, 2.7], [222, 0, 0, 2.75], [230, 0, 0, 3.4], [240, 0, 0, 4]],
     corners: [[62, 92, Q], [170, 200, -Q]] },
 
   { id: 'estate', d0: 1240, d1: 1480, name: '아파트 단지', sub: '필로티 · 놀이터 · 주차장', vmax: 31, col: '#6fae5b',
@@ -42,8 +43,8 @@ export const ROOMS = [
     corners: [[82, 108, Q], [146, 171, -Q], [171, 196, -Q]] },
 
   /* ---- 동판교로: up a hill of houses, over their roofs, down into the park; an underpass, a building site ---- */
-  { id: 'hill', d0: 2390, d1: 2610, name: '언덕 주택가', sub: '담장 골목 · 전망 길 · 계단', vmax: 30, wall: 1, col: '#c98f5a',
-    keys: [[0, 0, 0, 4], [13, 0, 0, 3.4], [40, 0, 3.3, 3.2, 'l'], [60, 0, 3.3, 3.5], [90, 0, 3.3, 3.4], [107, 0, 5, 3.3, 'l'], [118, 0, 5, 3.3], [122, 0, 5.9, 3.3, 'l'], [144, 0, 5.9, 3.4], [174, 0, 5.9, 3.2], [203, 0, 5.7, 3.2], [220, 0, 7, 3.6]], corners: [[60, 86, Q], [144, 170, -Q]] },
+  { id: 'hill', d0: 2318, d1: 2610, name: '언덕 주택가', sub: '꽃담 골목 · 전망 길 · 계단', vmax: 30, wall: 1, street: 0, col: '#c98f5a',
+    keys: [[0, 0, 0, 4], [8, 0, 0, 3.3], [22, 0, 0, 3.2], [40, 0, 1.5, 3.2, 'l'], [45, 0, 1.5, 3.2], [46, 0, 0, 3.2, 'j'], [66, 0, 0, 3.3], [72, 0, 0, 3.4], [85, 0, 0, 3.4], [112, 0, 3.3, 3.2, 'l'], [132, 0, 3.3, 3.5], [162, 0, 3.3, 3.4], [179, 0, 5, 3.3, 'l'], [190, 0, 5, 3.3], [194, 0, 5.9, 3.3, 'l'], [216, 0, 5.9, 3.4], [246, 0, 5.9, 3.2], [275, 0, 5.7, 3.2], [292, 0, 7, 3.6]], corners: [[132, 158, Q], [216, 242, -Q]], leaps: [[46, 57, 3]] },
   { id: 'roofs', d0: 2610, d1: 2900, name: '옥상 길', sub: '건물 사이를 뛰어넘기', vmax: 32, col: '#d9b23a',
     keys: [[0, 0, 7, 3.6], [30, 0, 11.2, 3.6, 'l'], [60, 0, 11.2, 3.8], [61, 0, 10.2, 3.8, 'j'], [88, 0, 10.2, 3.6], [113, 0, 10.2, 3.6], [116, 0, 10.2, 2.9], [127, 0, 10.2, 2.9], [131, 0, 10.2, 3.6], [171, 0, 10.2, 3.8], [172, 0, 8.4, 3.8, 'j'], [221, 0, 8.4, 3.8], [229.4, 0, 9.7, 3.6, 'l'], [230, 0, 9.7, 3.6, 'j'], [256, 0, 9.7, 3.8], [270, 0, 12, 3.8, 'l'], [290, 0, 12, 4]],
     corners: [[88, 113, Q], [135, 160, -Q]], leaps: [[61, 73, 3.4], [172, 192, 6], [230, 243, 5]] },
@@ -61,6 +62,14 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [10, 0, 0, 4.2], [54, 0, 0, 4.2], [62, 0, .05, 3], [104, 0, .05, 3], [112, 0, 0, 4.2], [150, 0, 0, 4], [168, 0, 2.3, 3.8], [174.8, 0, 3.2, 3.8, 'l'], [176, 0, .9, 4.2, 'j'], [197, 0, 3.4, 4.4], [254.9, 0, 3.4, 4.4], [256, 0, 0, 4.4, 'j'], [284, 0, 0, 4], [330, 0, 0, 3.8], [360, 0, 0, 4]],
     corners: [[108, 148, Q], [286, 326, -Q]], leaps: [[176, 200, 4.6]] },
 
+  /* ---- 판교로: down to the water. Over the stones, under the road bridge; over the weir, through the shallows, up again ---- */
+  { id: 'stream', d0: 4218, d1: 4540, name: '운중천 징검다리', sub: '물가로 · 돌에서 돌로 · 다리 밑', vmax: 32, col: '#4f9aa0', deep: [6, 322, 40],
+    keys: [[0, 0, 0, 4], [13, 0, 0, 3.4], [44, 0, -2.9, 3.2, 'l'], [56, 0, -2.9, 3.4], [90, 0, -2.9, 3.4], [97, 0, -2.8, 3.3], [103.4, 0, -2.8, 3.2], [104.4, 0, -2.8, 3.2, 'j'], [133, 0, -2.8, 3.2], [134, 0, -2.8, 3.2, 'j'], [164, 0, -2.8, 3.2], [165, 0, -2.8, 3.2, 'j'], [181, 0, -2.8, 3.4], [200, 0, -1.9, 3.4], [212, 0, -1.9, 3.4], [226, 0, -3.1, 3.2], [264, 0, -3.1, 3.2], [280, 0, -3.1, 3.4], [322, 0, -3.1, 3.2]],
+    corners: [[58, 86, Q], [276, 304, -Q]], leaps: [[104.4, 118, 3.2], [134, 149, 3.2], [165, 181, 3.6]] },
+  { id: 'weir', d0: 4540, d1: 4867, name: '운중천 여울', sub: '억새 · 보를 뛰어넘어 · 물 위로', vmax: 32, col: '#b39a56', deep: [0, 296, 40],
+    keys: [[0, 0, -3.1, 3.2], [20, 0, -3.1, 3.1], [66, 0, -3.1, 3.1], [80, 0, -3.1, 3.4], [100, 0, -3.1, 3.4], [124, 0, -3.1, 3.1], [141, 0, -.85, 3, 'l'], [142, 0, -.85, 3, 'j'], [160, 0, -.85, 3.6], [206, 0, -.85, 3.6], [240, 0, -.85, 3.4], [272, 0, 0, 3.2, 'l'], [300, 0, 0, 3.3], [327, 0, 0, 4]],
+    corners: [[70, 98, -Q], [206, 234, Q]], leaps: [[142, 158, 4.5]] },
+
   /* ---- 테크노밸리: through a lobby, over a glass bridge, a sunken square, a wood, the station below ground ---- */
   { id: 'campus', d0: 5030, d1: 5310, name: '사옥 필로티', sub: '기둥 사이 · 로비 통과', vmax: 31, col: '#5b93c9',
     keys: [[0, 0, 0, 4], [15, 0, 0, 3.8], [31, 0, 1.2, 3.8], [66, 0, 1.2, 3.9], [76, 0, 1.2, 3.5], [90, 0, 1.2, 3.55], [112, 0, 1.2, 3.4], [140, 0, 1.2, 3.4], [158, 0, 1.2, 3.7], [186, 0, 1.2, 3.7], [197, 0, 1.2, 3.4], [208, 0, 1.2, 3.9], [246, 0, 1.2, 3.9], [264, 0, 0, 3.9], [280, 0, 0, 4]],
@@ -70,8 +79,8 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [6, 0, 0, 3.9], [56, 0, 9, 3.6], [62, 0, 9, 3.4], [102, 0, 9, 3.4], [108, 0, 9, 3.6], [144, 0, 9, 3.6], [145, 0, 8.5, 3.6, 'j'], [232, 0, 8.5, 3.6], [244, 0, 8.5, 3.6], [245, 0, 8.2, 3.8, 'j'], [264, 0, 8.2, 3.8], [276, 0, 9.2, 3.6], [277, 0, 0, 4, 'j'], [340, 0, 0, 4]],
     corners: [[14, 54, Q], [202, 232, -Q]], leaps: [[145, 157, 3], [245, 254, 2.6], [277, 296, 2.4]] },
 
-  { id: 'sunken', d0: 5800, d1: 6060, street: 0, name: '선큰 광장', sub: '계단 아래 · 분수 · 식당가', vmax: 31, deep: [6, 250, 36], col: '#c9695b',
-    keys: [[0, 0, 0, 4], [18, 0, 0, 3.8], [46, 0, -4.5, 3.8], [60, 0, -4.5, 3.8], [72, 0, -4.5, 3.9], [146, 0, -4.5, 3.8], [150, 0, -3.6, 3.8, 'l'], [169, 0, -3.6, 4], [170, 0, -4.5, 4, 'j'], [206, 0, -4.5, 3.7], [232, 0, 0, 3.7, 'l'], [260, 0, 0, 4]], corners: [] },
+  { id: 'sunken', d0: 5680, d1: 6060, street: 0, name: '선큰 광장', sub: '강철 틈새로 · 대숲 · 분수 광장', vmax: 31, deep: [8, 370, 36], col: '#c9695b',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.7], [40, 0, -6.7, 3.5, 'l'], [48, 0, -6.8, 3.4], [84, 0, -6.8, 3.4], [96, 0, -4, 3.4, 'l'], [97, 0, -4.5, 3.5, 'j'], [134, 0, -4.5, 3.6], [162, 0, -4.5, 3.7], [192, 0, -4.5, 3.9], [266, 0, -4.5, 3.8], [270, 0, -3.6, 3.8, 'l'], [289, 0, -3.6, 4], [290, 0, -4.5, 4, 'j'], [326, 0, -4.5, 3.7], [352, 0, 0, 3.7, 'l'], [380, 0, 0, 4]], corners: [[50, 78, Q], [134, 162, -Q]], leaps: [[97, 110, 3.6]] },
 
   { id: 'grove', d0: 6180, d1: 6500, name: '뒷산 숲길', sub: '등불 흙길 · 출렁다리 · 자작나무', vmax: 32, col: '#3f7f46',
     keys: [[0, 0, 0, 4], [10, 0, 0, 3.8], [34, .8, 2, 3.5], [49, -.5, 1.6, 3.3], [62, 0, 3.4, 3.6], [104, 0, 3.6, 3.6], [124, 0, 4.7, 3.3], [126, 0, 4.7, 2.8], [141, 0, 3.6, 2.7], [156, 0, 4.9, 2.8], [171, .7, 2.7, 3.3], [184, -.6, 4.3, 3.3], [198, 0, 2.5, 3.6], [262, 0, 3.1, 3.6], [264, 0, 3.1, 3.8], [284, 0, 0, 4], [320, 0, 0, 4]],
@@ -83,7 +92,7 @@ export const ROOMS = [
     corners: [[86, 114, -Q], [176, 204, -Q]] },
 
   /* ---- the end of the lap, and what a ride comes through first (22 s after its start): behind the offices, straight into the market ---- */
-  { id: 'dock', d0: 7608, d1: 7788, name: '하역장', sub: '셔터 밑으로 · 화물차를 뛰어넘어', vmax: 31, wall: 1, col: '#3f6f99', enter: [7.7, .16], deep: [38, 132, 0], lead: [7398, 7608, -Q],
+  { id: 'dock', d0: 7608, d1: 7788, name: '하역장', sub: '셔터 밑으로 · 화물차를 뛰어넘어', vmax: 31, wall: 1, col: '#3f6f99', enter: [7.7, .16], deep: [38, 132, 0], out: [43, 64, 146, 4.9], lead: [7398, 7608, -Q],
     // from the offices' pavement over the yard to the middle, in under the shutter, left, up a plate onto the lorry that stands across and off its other side
     keys: [[0, 7.7, .16, 2.6], [36, 0, 0, 3.6], [60, 0, 0, 3.6], [91.5, 0, 0, 3.6], [99.2, 0, 1.15, 3.6, 'l'], [102.6, 0, 0, 3.6, 'j'], [126, 0, 0, 3.6], [146, 0, 0, 3.6], [180, 0, 0, 4]],
     corners: [[60, 86, -Q]], leaps: [[102.6, 113, 4]] }
@@ -130,3 +139,6 @@ export function hourAt(d, loop = 7788, out = []) {
   // below ground: from the lap before to this one, on through the night or the day, never back
   const was = (k + 2) % 3, a = (was ? pick(SETS[was], DOWN[0], 1) : pick(HOURS, DOWN[0], 1)) % 1; let b = (k ? SETS[k][0][1] : pick(HOURS, DOWN[1], 1)) % 1; if (b < a) b += 1; const t = (m - DOWN[0]) / (DOWN[1] - DOWN[0]); out[0] = a + (b - a) * t; return out;
 }
+// between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width]): what lies beyond is seen through
+// the way out alone, or not at all (shut). ahead: metres to it; null: anything may be seen (js/main.js unfold hides the rest: a phone need not draw a town behind a wall)
+export const wayOut = (r, u) => { const o = r && r.out; return !o || u < o[0] || u > o[2] - 12 ? null : { ahead: o[2] - u, w: o[3], shut: u < o[1] }; };

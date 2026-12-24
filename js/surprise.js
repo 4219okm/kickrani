@@ -10,14 +10,16 @@ export const SHOWS = {
   alley: { u: 36, clear: [22, 50], say: '스쿠터 조심!', en: 'Scooter!', own: 'scooter', x: 1.9, cups: -1.4 },
   estate: { u: 24, clear: [16, 31], say: '공이 와요!', en: 'A ball!', own: 'ball', x: 0, cups: 1.6 },
   garage: { mine: 1 },   // a car backs out of its bay: a row of the room's own (opts.show)
-  hill: { u: 130, clear: [120, 146], say: '귤이 쏟아져요!', en: 'Tangerines!', own: 'fruit', x: 1.5, cups: -1.6 },
+  hill: { u: 202, clear: [192, 218], say: '귤이 쏟아져요!', en: 'Tangerines!', own: 'fruit', x: 1.5, cups: -1.6 },
   roofs: { u: 207, clear: [197, 216], say: '빨래가 날려요!', en: 'Flying washing!', own: 'sheets', x: 0, cups: 0 },
   park: { u: 375, clear: [358, 392], say: '오리 가족!', en: 'Ducks!', own: 'ducks', x: 1.2, cups: -2.1 },
   under: { u: 118, clear: [104, 132], own: 'truck', x: 0 },   // it rumbles by overhead: heard and felt, nothing to go round
   site: { u: 60, clear: [44, 76], say: '크레인 조심!', en: 'Crane load!', own: 'load', x: 1.7, cups: -1.9 },
+  stream: { u: 246, clear: [228, 270], say: '자전거 행렬!', en: 'Bike convoy!', cups: -1.7, rows: [0, 1, 2, 3].map(i => [i * 3.4, 'pbike', 1.6 + (i % 2) * .4, {}]) },
+  weir: { u: 262, clear: [246, 286], say: '달리기 모임!', en: 'Running club!', cups: -1.9, rows: [[0, 1.1], [1.8, 2], [3.4, 1.2], [5.2, 2.1], [6.8, 1.4]].map(([u, x]) => [u, 'walk', x, { to: 1, jog: 1 }]) },
   campus: { u: 214, clear: [200, 232], say: '로봇 행렬!', en: 'Robots!', cups: -1.5, rows: [0, 1, 2, 3, 4].map(i => [i * 2.3, 'robot', 1.7 - (i % 2) * .35, {}]) },
   sky: { u: 186, clear: [162, 208], say: '빛을 따라가요!', en: 'Follow the lights!', own: 'panes', x: 0 },
-  sunken: { u: 140, clear: [126, 158], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
+  sunken: { u: 260, clear: [246, 278], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
   grove: { u: 112, clear: [84, 166], say: '불이 나가요!', en: 'Lights out!', own: 'dark', x: 0, cups: 0 },
   dock: { u: 27, clear: [14, 34], say: '지게차 조심!', en: 'Forklift!', own: 'forklift', x: 2.1, cups: -1.6 },
   link: { u: 82, clear: [67, 98], say: '풍선이 날려요!', en: 'Balloons!', own: 'balloons', x: 0, cups: 0 },

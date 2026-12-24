@@ -1,4 +1,4 @@
-/* 언덕 주택가: off the road past the corner shop, up a steep lane between garden walls, over its crest into the light; square to the right along a
+/* 언덕 주택가: through the lane of the flowering walls (js/rooms/vinelane.js, the room's first 72 metres; all numbers here are counted from its end), past the corner shop, up a steep lane between garden walls, over its crest into the light; square to the right along a
    terrace from where one looks down on the roofs (its railing can be ridden), up a flight of steps in one leap, square to the left before a painted
    wall, and between brick houses to a ramp of scaffold boards that goes on up to the roofs. */
 import * as THREE from 'three';
@@ -6,7 +6,8 @@ import { KIT } from '../promenade.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 import * as H from './homes.js';
 import * as TX from '../tex.js';
-const { G, W, HC, hex, mul, PANE, LAMP, GLOW, CLOTH, ROOM } = KIT, R = ROOMS.find(r => r.id === 'hill'), len = R.d1 - R.d0, Y = u => lineAt(R, u)[1], FX = 3.6, LEG2 = 100, LEG3 = 190;
+import * as V from './vinelane.js';
+const { G, W, HC, hex, mul, PANE, LAMP, GLOW, CLOTH, ROOM } = KIT, N = V.LANE, R = H.behind(ROOMS.find(r => r.id === 'hill'), N), len = R.d1 - R.d0, Y = u => lineAt(R, u)[1], FX = 3.6, LEG2 = 100, LEG3 = 190;
 const C = { asph: hex('#6b6a69'), conc: hex('#a29d92'), slab: hex('#9c958a'), kerb: hex('#a9a59b'), stone: hex('#9d9484'), line: hex('#d2cfc6'), wood: hex('#8a6242'), dark: hex('#33373b'), yel: hex('#c39a36'), pipe: hex('#a3a098'), tile: hex('#4b5257'), lawn: hex('#6f7f43'), lamp: hex('#ffe2b0'), org: hex('#c9622a'), rust: hex('#7d5238') }, WHITE = [1, 1, 1];
 
 /* ---------- what is written and painted here ---------- */
@@ -162,13 +163,13 @@ export function boards(P, a, b, y = Y, hw = 3.7) {
 function toRoofs(P) { const y = 5.7; P.floor(203, 220, -14, 14, y - .05, G.GRASS, hex('#7d7460'), 6); const f = P.frame(0, 0, 203); for (const s of [-1, 1]) { P.box(P.H, s * 3.86, 203.3, .1, .1, y, y + 2.6, W.PLAIN, C.yel, 'FBRL'); } H.sign(P, S, 'roof', P.frame(0, -4.75, 203.2, y), 0, 1.3, 1.3, .5, 0); P.box(P.D, -4.75, 203.3, .05, .05, y, y + 1.9, W.PLAIN, HC.zinc, 'FBRL');
   for (const [x, u, n] of [[-6.2, 209, 7], [6.4, 212, 6]]) for (let i = 0; i < n; i++) P.box(P.D, x + (P.r() - .5) * .2, u, .16, 2, y + i * .06, y + i * .06 + .05, W.WOOD, mul(C.wood, .8 + P.r() * .5), 'FBRLT'); H.villa(P, P.frame(-1, -9.6, 211, y - .1), { W: 14, D: 8, n: 2, wall: 'grey', bays: 'wbw', seed: 3 }); H.villa(P, P.frame(1, 9.8, 212, y - .1), { W: 13, D: 8, n: 2, wall: 'pink', bays: 'bwb', seed: 5, roof: 'hip', roofC: hex('#3f5668') }); }
 
-export const pieces = [
+export const pieces = [...V.pieces.map(([a, b, f]) => [a, b, H.tidy(f)]), ...[
   [0, 28, P => { street(P); H.carsUp(P); }], [28, 58, P => { climb(P); H.carsUp(P); }], [58, 94, P => { lookout(P); below(P); }], [94, 144, terrace], [144, 174, corner], [174, 220, P => { canyon(P); toRoofs(P); }]
-].map(([a, b, f]) => [a, b, H.tidy(f)]);
-export const rails = [{ u: 92, len: 48, x: -3.65, h: .95, name: '전망 길 난간', kind: 'steel', rise: 1 }, { u: 176, len: 26, x: 3.6, h: .95, name: '담장 위', kind: 'steel', rise: 1 }];
-export const folk = [
+].map(([a, b, f], j) => [a + N, b + N, H.moved(R, N, j, H.tidy(f))])];
+export const rails = H.later([{ u: 92, len: 48, x: -3.65, h: .95, name: '전망 길 난간', kind: 'steel', rise: 1 }, { u: 176, len: 26, x: 3.6, h: .95, name: '담장 위', kind: 'steel', rise: 1 }], N);
+export const folk = H.later([
   { u: 10.8, x: -7, y: .13, at: 's', yaw: 3 }, { u: 12, x: 9, y: .13, lo: 5, hi: 20 }, { u: 11.6, x: -15, y: .13, v: 1 }, { u: 72, x: -4.1, at: 'e', lo: -5, hi: -4 }, { u: 76, x: -6.8, at: 's', yaw: 2.4 }, { u: 66, x: -6.4, at: 's', yaw: -2.6 }, { u: 87, x: -5, at: 's', yaw: -1.6 }, { u: 151, x: 6.4, at: 's', yaw: 2.6 }, { u: 156, x: 7, at: 's', yaw: -.6 }
-];
+], N);
 
 /* ---------- what is in the way ---------- */
 export const things = {
@@ -185,6 +186,6 @@ export function rows(r) {
   out.push([73, 'cups', 1.3, { n: 6, gap: 2.6 }]); { const s = q(); out.push([103, 'cups', -s * 1.3, { n: 4 }]); } out.push([111, 'cups', 0, { n: 4, gap: 2, hop: 1 }]);
   out.push([129, 'cups', 0, { n: 7, gap: 2.4, hop: 1 }], [157, 'cups', -1.3, { n: 6, gap: 2.6 }]); { const s = q(); out.push([139, any(r, ['jarsWay', 'gasbottles', 'cone']), s * 1.9], [140, 'cups', -s * 1.3, { n: 4 }]); }
   { const s = q(); out.push([187, 'cups', -s * 1.5, { n: 5 }], [205.5, 'car', s * 2.05, { model: 'truck', yaw: 0 }]); } out.push([208, 'cups', 0, { n: 5 }]);
-  return out;
+  return [...V.rows(r), ...H.later(out, N)];
 }
-export const en = { '언덕 슈퍼': 'Hill Mart', '쌀 · 과일 · 음료': 'Rice · Fruit · Drinks', '세탁소': 'Laundry', '미용실': 'Hairdresser', '아이스크림': 'Ice cream', '일방통행 ↑': 'One way ↑', '주차금지': 'No parking', '전망 길 →': 'View walk →', '공사 중 · 돌아가세요': 'Works: go round', '옥상 ↑': 'Roofs ↑', '전망 길 난간': 'Terrace railing', '담장 위': 'Top of the wall' };
+export const en = { ...V.en, '언덕 슈퍼': 'Hill Mart', '쌀 · 과일 · 음료': 'Rice · Fruit · Drinks', '세탁소': 'Laundry', '미용실': 'Hairdresser', '아이스크림': 'Ice cream', '일방통행 ↑': 'One way ↑', '주차금지': 'No parking', '전망 길 →': 'View walk →', '공사 중 · 돌아가세요': 'Works: go round', '옥상 ↑': 'Roofs ↑', '전망 길 난간': 'Terrace railing', '담장 위': 'Top of the wall' };

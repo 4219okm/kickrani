@@ -187,7 +187,7 @@ let CONTACT = null; const contact = () => CONTACT || (CONTACT = TX.canvasTex(128
   const soft = (x, z, rx, rz, a, hard) => { g.save(); g.translate(X(x), Z(z)); g.scale(rx / .8 * w, rz / 1.9 * h); const q = g.createRadialGradient(0, 0, hard, 0, 0, 1); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(.5, `rgba(0,0,0,${a * .5})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
   soft(0, .02, .39, .93, .62, .05); soft(0, .02, .19, .7, .62, .3); for (const z of [-.53, .55]) soft(0, z, .09, .2, .8, .35); }, { repeat: 1 }));
 const standing = () => { const m = new THREE.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = min( diffuseColor.a, .8 ) * vec4( 1., 1., 1., diffuse.r );').replace('#include <colorspace_fragment>', ''); }; m.customProgramCacheKey = () => 'standing'; return m; };   // kept in the alpha like js/shade.js's: the motion blur leaves it alone (colour 0: not on polished ground, see js/shade.js)
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = min( diffuseColor.a * diffuse.g, .8 ) * vec4( 1., 1., 1., diffuse.r );').replace('#include <colorspace_fragment>', ''); }; m.customProgramCacheKey = () => 'standing'; return m; };   // kept in the alpha like js/shade.js's: the motion blur leaves it alone (its colour says r: whether so, not on polished ground, see js/shade.js; g: how dark: up in the air the wheels leave hardly a spot)
 export class Rider {
   constructor() {
     this.root = new THREE.Group();
@@ -227,7 +227,7 @@ export class Rider {
     // st: {lean, airborne, boost, crouch, ...}; low, give, sway, back, roll: what the body does by itself (js/saddle.js)
     const b = this.b; this.t += dt; this.reset();
     const sl = this.sl = (this.sl || 0) + ((st.slide || 0) - (this.sl || 0)) * Math.min(1, dt * 14);   // -1..1: sliding round a corner to the left or the right: low, the foot on that side out over the ground
-    const crouchT = Math.min(.66, st.crouch + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));
+    const crouchT = Math.min(.36 + (st.tuck || 0) * .3 + (st.squash || 0) * .22 + Math.abs(sl) * .12, st.crouch + (st.squash || 0) * .34 + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));   // however much comes together the head stays over the bars: lower, and from behind they seem to hold their ears
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
     const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
     const gr = st.grab || 0, tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // gr: held out flat behind the bars; tk: drawn up small for a turn
@@ -239,7 +239,7 @@ export class Rider {
     // lean the torso forward over the bars
     const right = V().set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q()));
     const fwd = V().set(0, 0, -1).applyQuaternion(this.root.getWorldQuaternion(Q()));
-    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95 + low * .1 + (st.back || 0) * 1.1;
+    const lean = .3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + gr * .95 + low * .06 + (st.back || 0) * 1.1;
     const side = STANCE * (1 - gr) * (1 - .6 * Math.abs(sl)) * (1 - .5 * tk); rotWorld(b.Hips, V().set(0, 1, 0), -.28 - side);   // the rear foot's hip hangs back: they stand half turned, and look ahead over the left shoulder
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3); rotWorld(b.Spine2, V().set(0, 1, 0), side * .35); rotWorld(b.Neck, V().set(0, 1, 0), side * .5);
     rotWorld(b.Spine1, fwd, -st.lean * .42 + (st.roll || 0)); rotWorld(b.Hips, V().set(0, 1, 0), (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
@@ -888,16 +888,19 @@ function itemModel(n, glow) {
     ITEM[n] = { geo: ge, mat: m, at }; }
   const o = new THREE.Mesh(ITEM[n].geo, ITEM[n].mat); o.matrixAutoUpdate = false; o.matrix.copy(ITEM[n].at); o.castShadow = true; return o;
 }
+const cupGlow = () => MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
+// the cup's model and its light, for js/cups.js (nothing without the model)
+export function cupModel() { return itemModel('coffee') && { ...ITEM.coffee, glow: cupGlow() }; }
 export function coffeeCup() {
   const g = new THREE.Group(), mo = itemModel('coffee');
-  if (mo) { g.add(mo); const glow = new THREE.Sprite(MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.3, 1.3, 1); g.add(glow); return g; }
+  if (mo) { g.add(mo); const glow = new THREE.Sprite(cupGlow()); glow.scale.set(1.3, 1.3, 1); g.add(glow); return g; }
   const pts = [new THREE.Vector2(0, -.22), new THREE.Vector2(.13, -.22), new THREE.Vector2(.18, .2), new THREE.Vector2(0, .2)];
   g.add(mesh(G('cup', () => new THREE.LatheGeometry(pts, 24)), MAT1('cup', () => new THREE.MeshPhysicalMaterial({ color: 0xf6f4ee, roughness: .35, clearcoat: .5 }))));
   g.add(mesh(G('sleeve', () => new THREE.CylinderGeometry(.17, .155, .14, 24, 1, true)), MAT1('sleeve', () => new THREE.MeshStandardMaterial({ color: 0x8a5a35, roughness: .9, side: THREE.DoubleSide })), 0, .02, 0));
   const lid = MAT1('lid', () => new THREE.MeshStandardMaterial({ color: 0x2b211c, roughness: .5 }));
   g.add(mesh(G('lid', () => new THREE.CylinderGeometry(.19, .19, .05, 24)), lid, 0, .23, 0));
   g.add(mesh(G('lid2', () => new THREE.CylinderGeometry(.13, .17, .05, 24)), lid, 0, .27, 0));
-  const glow = new THREE.Sprite(MAT1('cupglow', () => new THREE.SpriteMaterial({ map: M.flare.map, color: 0xffd9a0, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }))); glow.scale.set(1.3, 1.3, 1); g.add(glow);
+  const glow = new THREE.Sprite(cupGlow()); glow.scale.set(1.3, 1.3, 1); g.add(glow);
   return g;
 }
 export function battery() {

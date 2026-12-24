@@ -4,7 +4,7 @@
    js/main.js draws it with a Rider of its own and says what is in the way */
 import { SLIDE, cornerOf } from './slide.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (r, dt) => 1 - Math.exp(-r * dt);
-export const LEADS = [[865, 1768], [2390, 3350, 1.03], [3480, 4060], [5030, 5650, 1.045], [6180, 6808, .87]];   // the groups of rooms, one of them each time; how fast the end of one is ridden, against the rest of it
+export const LEADS = [[865, 1768], [2318, 3350, 1.03], [3480, 4060], [5030, 5650, 1.045], [6180, 6808, .87]];   // the groups of rooms, one of them each time; how fast the end of one is ridden, against the rest of it
 export const AHEAD = 330, GOAL = 24;   // m: how far ahead it comes into being; how far behind the last room the line is
 // a race. own: s over which the player's pace is taken; G: m it likes to be ahead, more and less by turns (sway); back: how often it comes past again, after so many s behind (at least, at most); last: m before the line from
 // which on it rides for itself, at so much of the player's own pace: a little more with every rival met, and by its form on the day

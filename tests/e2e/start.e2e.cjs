@@ -24,13 +24,13 @@ test('rideThrough: from exit 1 to the loop on its own: square, bridge, boardwalk
         if (CO.inPlaza(d)) { hi = Math.max(hi, K.P.gy); }
         for (const o of K.dynList) if (['car', 'taxi', 'bus', 'oncoming'].includes(o.t) && Math.abs(o.g.position.x) < 20 && CO.inPlaza(d - o.g.position.z, -12)) cars++;
       }
-      out.push({ seed, mode: K.st.mode, d: Math.round(K.st.dist), zones, cars, hi: +hi.toFixed(2) });
+      out.push({ seed, mode: K.st.mode, d: Math.round(K.st.dist), zones, cars, hi: +hi.toFixed(2), places: K.PL.list.filter(q => q.at + CO.START < 60).map(q => q.p.name) });
     }
     return out;
   });
   for (const o of r) {
     assert.equal(o.mode, 'play', JSON.stringify(o)); assert.ok(o.d >= 60, JSON.stringify(o)); assert.equal(o.cars, 0, JSON.stringify(o)); assert.ok(o.hi > 1.5, 'over the bridge');
-    assert.deepEqual(o.zones, ['판교역 광장', '봇들저류지공원', '테크노밸리 사옥 앞', '판교역로'], JSON.stringify(o));
+    assert.deepEqual(o.zones, ['판교역 광장', '봇들저류지공원', '테크노밸리 사옥 앞', ...o.places.length ? o.places : ['판교역로']], JSON.stringify(o));   // then the ride's own places there (js/roomplan.js)
   }
   assert.deepEqual(errs, []);
 }));
