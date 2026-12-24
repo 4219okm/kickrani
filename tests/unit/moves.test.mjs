@@ -52,6 +52,11 @@ test('a trick asked for while one is turning waits for its end; a third is not k
   const m = new Moves(); assert.equal(m.trick('spinR'), true); assert.equal(m.trick('flip'), true); assert.equal(m.trick('grab'), false);
   run(m, m.T.spinR.t + .1, { ground: false }); assert.equal(m.now, 'flip');
 });
+test('the scooter sent ahead pays what the superman pays, is a move of its own, and only what was flicked can spoil a landing', () => {
+  const pay = k => { const m = new Moves(); m.trick(k); run(m, m.T[k].t + .05, { ground: false }); return m.land(1.5); }, a = pay('grab'), b = pay('send'); assert.equal(a.pts, b.pts); assert.equal(b.name, '보내고 타기'); assert.equal(b.k, 'clean');
+  const m = new Moves(); m.trick('grab'); run(m, m.T.grab.t + .05, { ground: false }); m.land(1); m.trick('send'); run(m, m.T.send.t + .05, { ground: false }); m.land(1.5); assert.equal(m.n, 2);
+  for (const k of ['grab', 'send', 'spinL', 'flip']) { const w = new Moves(); w.add('near', 'a', 100); w.trick(k); run(w, w.T[k].t * .5, { ground: false }); const e = w.land(1); assert.equal(e.k, k === 'grab' || k === 'send' ? 'land' : 'wobble', k); assert.equal(w.pot, e.k === 'land' ? 100 : 0, k); }
+});
 test('a wide carve charges and pays out when it is let go or turned over; a small swerve does not', () => {
   const m = new Moves(); run(m, 1, { lat: .95 }); assert.ok(carveLevel(m.carve) >= 2);
   const e = run(m, .2, { lat: -.9 }).find(e => e.k === 'carve'); assert.ok(e.level >= 2); assert.ok(e.kick > 0);
