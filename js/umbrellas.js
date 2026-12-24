@@ -8,7 +8,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const solids = () => [-1, 1].flatMap(s => GATE.map((d, i) => [s * PIER, d + (i ? -.45 : .45), .4, .45]));
 export function across(T, H, D, a, b, X) { gate(T, H, D, a, b, X); hung(T, H, a, b, X); }
 function gate(T, H, D, a, b, { KIT, Y, FACE, mob }) {
-  const [g0, g1] = GATE; if ((g0 + g1) / 2 < a || (g0 + g1) / 2 >= b) return; const { W, HC, PANE, LAMP, hex, mul } = KIT, r = TX.rng(77), C = hex('#b5674a'), CR = hex('#d8cbb2'), DK = hex('#3a4a44'), z = d => T.dc - d, F0 = Y + 5.3, TOP = Y + 11.7, N = mob ? 10 : 16;
+  const [g0, g1] = GATE; if ((g0 + g1) / 2 < a || (g0 + g1) / 2 >= b) return; const { W, HC, PANE, LAMP, hex, mul } = KIT, r = TX.rng(77), C = hex('#c98f70'), CR = hex('#d8cbb2'), DK = hex('#3a4a44'), z = d => T.dc - d, F0 = Y + 5.3, TOP = Y + 11.7, N = mob ? 10 : 16;
   const open = [[-10.6, -PIER - .4, 2.9, 1], [-PIER + .4, PIER - .4, 3.3, 1.8], [PIER + .4, 10.6, 2.9, 1]];
   for (const [d, s] of [[g0, 1], [g1, -1]]) {   // s 1: the side one comes to; -1: the side one leaves by
     const q = (x0, x1, y0, y1, l, c, o = 0, K = H, uv) => s > 0 ? K.quad([x0, y0, z(d) + o], [x1, y0, z(d) + o], [x1, y1, z(d) + o], [x0, y1, z(d) + o], l, c, uv) : K.quad([-x0, y0, z(d) - o], [-x1, y0, z(d) - o], [-x1, y1, z(d) - o], [-x0, y1, z(d) - o], l, c, uv);
@@ -42,7 +42,7 @@ function hung(T, H, a, b, { KIT, Y, FACE, mob, trees }) {
       const x = i * sx + (k % 2 ? sx / 2 : 0) + (r() - .5) * .3; if (Math.abs(x) > 9.9 || trees.some(t => Math.hypot(t[0] - x, t[1] - d) < 2.3) || r() < .06) continue;
       const R = .66 + r() * .1, h = .3, y = at(x) - .34 - r() * .22, c = mul(cs[(((k + i * 2) % 5) + 5 + (r() < .2 ? 1 : 0)) % 5], .85 + r() * .25), tx = (r() - .5) * .34, tz = (r() - .5) * .34, o = r(), P = Array.from({ length: n + 1 }, (_, j) => { const t = (j + o) / n * 6.2832, u = Math.cos(t) * R, v = -Math.sin(t) * R; return [x + u, y + u * tx + v * tz, z + v]; }), A = [x, y + h, z];
       for (let j = 0; j < n; j++) { const f = .9 + .14 * (j % 2); H.quad(P[j], P[j + 1], A, A, W.PLAIN, mul(c, f)); H.quad(P[j + 1], P[j], A, A, CLOTH, mul(c, f)); }
-      if (!mob) H.rod([x, y - .42, z], A, .012, W.WOOD, HC.woodDark, 3);
+      H.rod([x - tx * .4, y - .4, z - tz * .4], A, .014, W.PLAIN, HC.woodDark, 3);
     }
   }
 }
