@@ -116,7 +116,9 @@ export function init({ mob }) {
 }
 function made(s) { if (!s.o) { const p = new Plot(s.r, s.a, s.b, s.i); s.make(p); s.o = p.done(); } return s.o; }
 // makes the next piece that is still missing; false: all are there
-export function prepare() { const s = SETS && KIT.M && SETS.find(q => !q.o); if (!s) return false; made(s); return s.o; }
+// (the first piece of the green rooms paints their pictures: half a second's work, so it is not left for the ride)
+const LONG = { park: 1, grove: 1 };
+export function prepare() { const s = SETS && KIT.M && (SETS.find(q => !q.o && !q.i && LONG[q.r.id]) || SETS.find(q => !q.o)); if (!s) return false; made(s); return s.o; }
 
 /* ---------- keeping the old street out ---------- */
 // what main.js puts into the street (place): nothing of it where a room is, nor within reach of one

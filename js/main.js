@@ -3048,7 +3048,7 @@ function loop(now) {
   R.info.reset(); POST.render(viewScene, cam); drawHud({ nightK: 0 }); return;
   }
   if (auto && mode === 'over' && !run) { autoOverT += rdt; if (autoOverT > 3) { autoOverT = 0; start(); } } else autoOverT = 0; // TEMP(dev)
-  if (mode !== 'play' && ++roomsMade % 3 === 0) RM.prepare();   // the rooms of the free ride, a piece at a time while nobody is riding
+  if (++roomsMade % (mode !== 'play' ? 3 : 40) === 0 && (mode !== 'play' || CO.roomsOn())) RM.prepare();   // the rooms of the free ride, a piece at a time while nobody is riding; what a quick start has left over, now and then before one gets there
   between(() => drawFrame(dt, rdt));
 }
 let roomsMade = 0;
