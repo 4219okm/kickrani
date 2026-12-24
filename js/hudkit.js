@@ -28,12 +28,13 @@ export class Lesson {
   get tip() { return this.over || !this.on ? null : this.ok > 0 ? 'ok' : !this.held && this.t > 0 && this.t <= SHOW ? STEPS[this.step] : null; }
   // the green ring has not been spoken of yet: a customer passed now is no mistake of theirs
   get early() { return this.step < 2 || this.step === 2 && !this.t; }
-  // off a big ramp: the first one of a ride stops the clock for a moment and shows the flick
-  ramp() { if (!this.ramps || !this.over) return false; this.ramps = 0; this.air = 0; return true; }
-  // in real time, not the slowed one. air: still up there, trick: a turn has begun
+  // off a big ramp: the first one of a ride stops the clock for a moment and shows the flick; 'tap': the tap in big air, when js/airtap.js asks for it
+  ramp(kind = 'flick') { if (!this.over || kind === 'flick' && !this.ramps) return false; if (kind === 'flick') this.ramps = 0; this.kind = kind; this.air = 0; return true; }
+  // in real time, not the slowed one. air: still up there, trick: a turn has begun (or the tap has come)
   real(dt, air, trick) { if (this.air < 0) return; this.air += dt; if (!air || trick || this.air > FLICK) this.air = -1; }
   get slow() { return this.air < 0 || this.air > SLOW + EASE ? 1 : this.air <= SLOW ? .4 : .4 + .6 * (this.air - SLOW) / EASE; }
-  get flick() { return this.air < 0 ? 0 : this.air + .001; }
+  get flick() { return this.air < 0 || this.kind !== 'flick' ? 0 : this.air + .001; }
+  get airtap() { return this.air < 0 || this.kind !== 'tap' ? 0 : this.air + .001; }
 }
 
 // what the rider ran into, in a word or two
