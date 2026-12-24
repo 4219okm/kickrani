@@ -179,7 +179,7 @@ export function setRooms(on) {
   T = on ? RT : PT; ZONES.length = 0; ZONES.push(...(on ? RZ : PZ)); return true;
 }
 // the room at d, or within m metres of it (null: none, or the loop is ridden without them)
-export function roomAt(d, m = 0) { if (T !== RT || !RT) return null; const w = wrap(d); for (const r of ROOMS) if (w >= r.d0 - m && w < r.d1 + m) return r; return null; }
+export function roomAt(d, m = 0) { if (T !== RT || !RT) return null; const w = wrap(d); for (const r of ROOMS) if (w >= r.d0 - m && w < r.d1 + m || w - LOOP >= r.d0 - m) return r; return null; }   // (the first room begins where the lap closes: reached from the lap's last metres too)
 export const slopeX = d => (px(d + 1.5) - px(d - 1.5)) / 3;
 export const slopeY = d => (py(d + 1.5) - py(d - 1.5)) / 3;
 export function vmaxAhead(d, span = 40) { let v = 99; for (let k = 0; k <= span; k += 6) v = Math.min(v, segAt(d + k).vmax); return v; }

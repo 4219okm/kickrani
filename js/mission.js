@@ -56,12 +56,21 @@ export const score = run => Math.max(0, run.t - run.bonus - run.chainOff + run.p
 export function medalFor(time, m) {
   return time <= m.dev ? 'dev' : time <= m.gold ? 'gold' : time <= m.silver ? 'silver' : time <= m.bronze ? 'bronze' : null;
 }
+// a cup run (def.cups.medal): both the cups and the time count, and the lower of the two is the medal. All the cups and no fall: the developer's; one missing: gold; two: silver;
+// bronze is for riding it to the end. next: the medal above, cups / secs / clean: what was missing for it (so many cups, so many seconds, a ride without a fall)
+const LACK = { dev: 0, gold: 1, silver: 2 };
+export function cupMedal(time, m, got, of, falls) {
+  const ok = k => got >= of - LACK[k] && time <= m[k] && !(k === 'dev' && falls), up = ['silver', 'gold', 'dev']; let medal = 'bronze'; for (const k of up) if (ok(k)) medal = k; else break;
+  const next = up[up.indexOf(medal) + 1]; if (!next) return { medal };
+  return { medal, next, cups: Math.max(0, of - LACK[next] - got), secs: Math.max(0, Math.round((time - m[next]) * 10) / 10), clean: next === 'dev' && falls ? 1 : 0 };
+}
 // on the way, at distance d: the best medal still within reach and the seconds until it is gone. had: the medal held already; the developer one
-// is spoken of only to who has gold. Within reach: what is left of the way at RUSH m/s, and half a second for each customer to come
+// is spoken of only to who has gold; left: null: it is there whatever the clock says (a cup run's bronze). Within reach: what is left of the way at RUSH m/s, and half a second for each customer to come
 const RUSH = 46, UP = ['dev', 'gold', 'silver', 'bronze'];
 export function target(run, d, had) {
   const s = score(run), need = Math.max(0, run.end - d) / RUSH - .5 * Math.max(0, customers(run.def) - served(run));
-  for (const m of had === 'gold' || had === 'dev' ? UP : UP.slice(1)) { const left = run.def.medals[m] - s; if (left > 0 && left >= need) return { medal: m, left: Math.round(left * 100) / 100 }; }
+  const c = run.def.cups?.medal && run.def.cups.at, can = c && run.cups + c.filter(p => p[0] > d - 1).length;   // the cups it can still be, all in all
+  for (const m of had === 'gold' || had === 'dev' ? UP : UP.slice(1)) { if (c) { if (m === 'bronze') return { medal: m, left: null }; if (can < c.length - LACK[m] || m === 'dev' && run.falls) continue; } const left = run.def.medals[m] - s; if (left > 0 && left >= need) return { medal: m, left: Math.round(left * 100) / 100 }; }
   return null;
 }
 // how many marks of the way are behind the rider: the customers served, or else the quarters (the score at each is kept with the best run)
@@ -77,6 +86,7 @@ export function finish(run) {
   const some = lack && part(run), failed = some ? undefined : lack; run.state = 'done';
   const time = Math.round(score(run) * 100) / 100;
   const res = { time, medal: lack ? null : medalFor(time, run.def.medals), grades: { ...run.grades }, bestChain: run.bestChain, falls: run.falls, scrapes: run.scrapes, cups: run.cups, tricks: run.tricks };
+  if (c && c.medal && !lack) { const q = cupMedal(time, run.def.medals, run.cups, c.at.length, run.falls); res.medal = q.medal; res.of = c.at.length; res.next = q.next; res.lack = q; }
   if (failed) res.failed = failed; if (some) res.part = some;
   if (c && c.badge) res.badge = !lack && run.cups >= c.badge;
   return res;

@@ -56,15 +56,16 @@ const art = [
 
 /* ---------- its light ---------- */
 const HUE = [[.05, .62, .5], [.06, .42, .88], [.5, .16, .86], [.95, .2, .3], [1, .42, .08]], hue = u => { const t = clamp((u - 116) / 58, 0, .999) * (HUE.length - 1), i = Math.floor(t); return HUE[i].map((v, k) => lerp(v, HUE[i + 1][k], smooth(t - i))); };   // the tunnel of light, by u
-const S = new Space({ id: 'metro', art: { size: 2048, list: art }, ground: base, head: .5, reach: 10, rows: [[0, 4.4, 4, .05, 33], [-3.95, .06, 2, 1], [3.95, .06, 2, 1]], rowH: 3.7, rowK: 2.6, rowCut: 116, rowCol: [1, .98, .92], shiny: () => true,
+const S = new Space({ id: 'metro', art: { size: 2048, list: art }, ground: base, head: .5, reach: 10, rows: [[0, .35, 4, .98, 31], [-3.95, .06, 2, 1], [3.95, .06, 2, 1]], rowH: 3.7, rowK: 2.6, rowCut: 116, rowCol: [1, .98, .92], shiny: () => true,
   dayAt: u => u > 150 ? [1.9, 1.5, 1.12] : [.1, .12, .2],
   amb(x, yr, u, nx, ny, nz, o) { const a = Math.abs(ny) < .7 ? 1 - .3 * Math.exp(-yr * 2.2) : 1, k = (ny > .5 ? .26 : ny < -.5 ? .34 : .3) * a * (u < 12 ? .3 : u < 27 ? .6 : 1), c = u > 114 && u < 176 ? hue(u).map(v => .12 + v * .9) : [.95, .98, 1]; for (let i = 0; i < 3; i++) o[i] = c[i] * k * .72; },
   day(x, yr, u, nx, ny, nz) { const k = u > 250 ? smooth((u - 250) / 26) : 0; return u > 230 ? (ny > .5 ? .34 : ny < -.5 ? .3 : .34) * (k * .8 + .2 * smooth((u - 230) / 40)) : u < 14 ? .4 : 0; } });
+// one band of light along the middle of the hall and of both corners. (Bars across it, every four metres, blinked eleven times a second over the whole picture at full speed)
 const BARS = []; {
-  for (let u = 33; u < 88; u += 4) { BARS.push(u); S.lamp([-4.4, Y0 + HA - .1, u], [4.4, Y0 + HA - .1, u], [.5, .485, .44], 9, .1); for (const x of [-8.4, 8.4]) S.lamp([x, Y0 + HA - .1, u + 1], null, [2.4, 2.2, 1.8], 7, .02); }
-  for (let u = 90; u < 114; u += 3.4) { BARS.push(u); S.lamp([-2.6, Y0 + HA - .1, u], [2.8, Y0 + HA - .1, u], [.6, .58, .52], 9, .1); }
+  for (let u = 33; u < 88; u += 4) { BARS.push([u, 2]); S.lamp([0, Y0 + HA - .3, u - 2], [0, Y0 + HA - .3, u + 2], [1.1, 1.067, .968], 9, .1); for (const x of [-8.4, 8.4]) S.lamp([x, Y0 + HA - .1, u + 1], null, [2.4, 2.2, 1.8], 7, .02); }
+  for (let u = 90; u < 114; u += 3.4) { BARS.push([u, 1.7]); S.lamp([0, Y0 + HA - .3, u - 1.7], [0, Y0 + HA - .3, u + 1.7], [.95, .92, .826], 9, .1); }
   for (let u = 118; u < 174; u += 4) for (const s of [-1, 1]) S.lamp([s * 6.6, Y0 + 1.6, u - 2], [s * 6.6, Y0 + 1.6, u + 2], hue(u).map(v => v * 1.15), 9); for (let u = 118; u < 174; u += 4) S.lamp([0, Y0 + HB - .08, u - 1.5], [0, Y0 + HB - .08, u + 1.5], [.26, .27, .28], 9, .08);
-  for (let u = 178; u < 204; u += 3.4) { BARS.push(u); S.lamp([-2.6, Y0 + HA - .1, u], [2.8, Y0 + HA - .1, u], [.6, .58, .52], 9, .1); }
+  for (let u = 178; u < 204; u += 3.4) { BARS.push([u, 1.7]); S.lamp([0, Y0 + HA - .3, u - 1.7], [0, Y0 + HA - .3, u + 1.7], [.95, .92, .826], 9, .1); }
   for (let u = 206; u < 252; u += 4) for (const x of [-3.95, 3.95]) S.lamp([x, Y0 + HD - .1, u - 2], [x, Y0 + HD - .1, u + 2], [.62, .62, .6], 9, .08);
   for (const u of [13, 18, 23]) for (const x of [-2.4, 2.4]) S.lamp([x, SHED - .2, u], null, [5, 4.6, 3.8], 11, .05); S.lamp([-3, Y0 + HA - .1, 29.5], [3, Y0 + HA - .1, 29.5], [.6, .58, .52], 9, .1);
 }
@@ -81,9 +82,9 @@ function bands(d, s, x, a, b, list, o = {}) { let h = 0; for (const [q, c, L] of
 function facing(d, x0, x1, u, y, list) { const n = Math.max(1, Math.ceil((x1 - x0) / 2)), z = d.S.dc - u; let h = 0; for (const [q, c, L] of list) { for (let i = 0; i < n; i++) d.S.quad([lerp(x0, x1, i / n), y + h, z], [lerp(x0, x1, (i + 1) / n), y + h, z], [lerp(x0, x1, (i + 1) / n), y + q, z], [lerp(x0, x1, i / n), y + q, z], L ?? W.STONE, c); h = q; } }
 const ceiling = (d, a, b, x0, x1, y, c = C.ceil, step = 2, L = W.SEAM) => d.S.run(a, b, span(x1, x0, Math.max(2, Math.round((x1 - x0) / 2))).map(x => [x, y]), L, (j, i) => mul(c, .95 + ((i + j) % 2) * .05), { step });
 const WALL = [[.16, C.steelD, P0], [1.15, C.warm], [1.2, C.steel, P0], [HA, C.wall]];
-function bars(d, a, b, w0 = -4.4, w1 = 4.4) { const { S: K } = d; for (const u of BARS) if (u >= a && u < b) { const x0 = u > 88 ? -2.6 : w0, x1 = u > 88 ? 2.8 : w1, y = Y0 + HA; for (let i = 0; i < 3; i++) K.box(lerp(x0, x1, i / 3), lerp(x0, x1, (i + 1) / 3), y - .1, y, K.dc - u - .07, K.dc - u + .07, TUBE, [.62, .6, .54], 'FDB'); } }
-// the ceiling's metal slats between the bars
-function slats(d, a, b, x0, x1, y) { for (let u = Math.ceil(a); u < b; u += 1) if (!BARS.some(v => Math.abs(v - u) < .3)) for (let i = 0, n = Math.max(1, Math.round((x1 - x0) / 3)); i < n; i++) d.S.box(lerp(x0, x1, i / n), lerp(x0, x1, (i + 1) / n), y - .24, y - .02, d.S.dc - u - .035, d.S.dc - u + .035, P0, mul(C.wood, .62 + ((u * 7 + i * 3) % 5) * .09), 'FD'); }
+function bars(d, a, b) { const { S: K } = d, y = Y0 + HA - .26; for (const [u, l] of BARS) if (u >= a && u < b) { K.box(-.35, .35, y - .05, y, K.dc - u - l + .03, K.dc - u + l - .03, TUBE, [.62, .6, .54], 'D'); K.box(-.39, .39, y - .03, y + .06, K.dc - u - l, K.dc - u + l, P0, C.steelD, 'FBRL'); } }
+// the ceiling's slats, above the band of light
+function slats(d, a, b, x0, x1, y) { for (let u = Math.ceil(a); u < b; u += 1) for (let i = 0, n = Math.max(1, Math.round((x1 - x0) / 3)); i < n; i++) d.S.box(lerp(x0, x1, i / n), lerp(x0, x1, (i + 1) / n), y - .24, y - .02, d.S.dc - u - .035, d.S.dc - u + .035, P0, mul(C.wood, .62 + ((u * 7 + i * 3) % 5) * .09), 'FD'); }
 // a round column clad in glass mosaic, a steel foot and a lamp ring at its head
 function column(d, x, u, c, h = HA, r = .36) { const { S: K } = d, z = K.dc - u, y = Y0; const cyl = (y0, y1, q, L, col, m) => K.rod([x, y0, z], [x, y1, z], q, L, col, m || 12); cyl(y, y + .22, r + .03, GLOSS, C.steelD); for (let i = 0; i < 3; i++) cyl(y + .22 + i * 1.1, y + Math.min(h - .3, .22 + (i + 1) * 1.1), r, GLOSS + W.BRICK, c); cyl(y + h - .3, y + h - .22, r + .05, LIT, [.95, .9, .78]); cyl(y + h - .22, y + h, r + .02, GLOSS, C.steel); }
 // a box with a picture that shines: on the wall of side s
@@ -119,11 +120,11 @@ export const pieces = [
   [205, 252, P => S.dig(P, d => platform(P, d, 205, 252))],
   [252, 308, P => S.dig(P, d => leave(P, d))]
 ];
-const GATE = 58, WALKS = [119, 172];
+const GATE = 78, WALKS = [119, 172];
 
 /* ---------- the hall between the columns ---------- */
 function hall(d, a, b) {
-  const X = 11; floor(d, a, b, -X, X, 14, (j, i) => mul((Math.round((a + i * 1.2) / 1.2) % 7) < 1 || j === 4 || j === 9 ? C.ink : j > 4 && j < 9 ? C.stoneL : C.stone, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05)); ceiling(d, a, b, -X, X, Y0 + HA); bars(d, a, b); slats(d, a, b, -4.4, 4.4, Y0 + HA); tactile(d, 2.9, Math.max(a, 32), b);
+  const X = 11; floor(d, a, b, -X, X, 14, (j, i) => mul((Math.round((a + i * 1.2) / 1.2) % 7) < 1 ? C.stoneD : j === 4 || j === 9 ? C.ink : j > 4 && j < 9 ? C.stoneL : C.stone, .84 + ((i * 7 + j * 3 + i * j) % 5) * .05)); ceiling(d, a, b, -X, X, Y0 + HA); bars(d, a, b); slats(d, a, b, -4.4, 4.4, Y0 + HA); tactile(d, 2.9, Math.max(a, 32), b);
   for (const s of [-1, 1]) bands(d, s, s * X, a, b, WALL); for (let u = 36; u < 90; u += 8) if (u >= a && u < b) for (const s of [-1, 1]) column(d, s * 5.4, u, (u / 8) % 2 ? hex('#6fa9a4') : hex('#c9a562')); for (let u = 34; u < b; u += 4) if (u >= a) for (const x of [-8.4, 8.4]) d.S.box(x - .16, x + .16, Y0 + HA - .05, Y0 + HA - .01, d.S.dc - u - .16, d.S.dc - u + .16, TUBE, [.6, .55, .45], 'D');
 }
 // what stands along the hall's walls
@@ -220,7 +221,9 @@ function leave(P, d) {
 
 /* ---------- light, ceilings, edges to slide along ---------- */
 export const roof = u => u > IN && u < OUT ? u < LID ? SHED - base(u) : u < 116 || u > 174 && u < 205 ? HA : u < 174 ? HB : u < 252 ? HD : (u < 262 ? lerp(Y0 + HD, HIGH, smooth((u - 252) / 10)) : HIGH) - base(u) : undefined;
-export const mood = u => u > IN - 1 && u < OUT ? { k: 1, abs: 1, expo: lerp(1.2, .98, smooth((u - 254) / 18)), env: .3, hemi: 1.45, tint: u > 116 && u < 174 ? 0xeef2f6 : 0xf6f7f4, lamp: { gap: 4, y: 3.4, k: 5, far: 12, col: 0xf6f6ee }, ...(u > 246 ? { out: OUT - u, reach: 46 } : { fog: 0xb4babd, near: 70, far: 330 }) } : null;
+// toward the way out the glare gives way to the square itself, metre by metre: the eye is used to it before the rider is out
+const near = u => smooth((u - (OUT - 40)) / 32);
+export const mood = u => u > IN - 1 && u < OUT ? { k: 1, abs: 1, expo: lerp(1.2, .98, smooth((u - 254) / 18)), env: .3, hemi: 1.45, tint: u > 116 && u < 174 ? 0xeef2f6 : 0xf6f7f4, lamp: { gap: 4, y: 3.4, k: 5, far: 12, col: 0xf6f6ee }, ...(u > 246 ? { out: OUT - u, reach: lerp(46, 420, near(u) ** 2) } : { fog: 0xb4babd, near: 70, far: 330 }) } : null;
 const RAILS = [{ u: 13, len: 16, x: 2.75, h: .95, name: '계단 난간', kind: 'steel' }, { u: 119.5, len: 52, x: 4.0, h: .99, name: '무빙워크 손잡이', kind: 'steel' }, { u: 119.5, len: 52, x: -4.0, h: .99, name: '무빙워크 손잡이', kind: 'steel' }];
 export const rails = RAILS;
 export const en = { '계단 난간': 'Stair rail', '무빙워크 손잡이': 'Walkway handrail' };
@@ -240,11 +243,11 @@ function lane({ THREE }, w, open) {
 }
 export function rows(r) {
   const out = [], any = a => a[Math.floor(r() * a.length)], sd = () => any([-1, 1]), M = [-2.31, 0, 2.31]; let s = sd();
-  out.push([22, 'cups', 0, { n: 5, gap: 2.8, y: 1.6 }], [42, any(['sweeper', 'case']), s * 1.9], [42, 'cups', -s * 1.4, { n: 4 }]);
+  out.push([22, 'cups', 0, { n: 5, gap: 2.8, y: 1.6 }], [48, 'cups', -s * 1.4, { n: 5 }]);
   { const shut = Math.floor(r() * 3), go = any([0, 1, 2].filter(i => i !== shut)); for (const x of CAB) out.push([GATE, 'turnstile', x, { turn: 0 }]); for (let i = 0; i < 3; i++) out.push([GATE, 'own', M[i], { make: c => lane(c, i === 1 ? 1.17 : 1.14, i !== shut) }]); out.push([GATE, 'cups', M[go], { n: 5, gap: 2.4 }]); }
-  s = sd(); out.push([79, 'walk', s * 1.8, { to: sd() }], [78, 'cups', -s * 1.6, { n: 4 }], [100, 'cups', 1.9, { n: 6 }]);
-  s = sd(); out.push([128, 'case', s * 1.2], [128, 'walk', s * 2.4, { stand: 1, to: 1 }], [128, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([143, 'walk', s * 1.4, { to: 1, jog: r() < .5 }], [143, 'cups', -s * 1.8, { n: 4 }]); out.push([158, any(['wetsign', 'sweeper']), -s * 1.3], [158, 'cups', s * 1.6, { n: 5 }], [190, 'cups', 1.9, { n: 6 }]);
-  s = sd(); out.push([216, 'walk', s * 1.9, { to: -1 }], [216, 'cups', -s * 1.3, { n: 4 }], [230, 'case', -s * 1.6], [230, 'case', -s * 2.4], [231, 'cups', s * 1.5, { n: 4 }]); s = sd(); out.push([246, 'walk', s * 1.7, { to: 1 }], [262, 'cups', -s * 1.2, { n: 5 }], [284, 'cups', 0, { n: 5, gap: 3, y: 1.1 }]); return out;
+  s = sd(); out.push([97, 'walk', 1.6, { to: 1 }], [100, 'cups', -1.5, { n: 5 }]);
+  s = sd(); out.push([128, 'cups', -s * 1.7, { n: 4 }]); s = -s; out.push([143, 'cups', -s * 1.8, { n: 4 }], [159, any(['wetsign', 'sweeper']), -s * 1.3], [159, 'cups', s * 1.6, { n: 5 }], [176, 'walk', -s * 1.5, { to: 1, jog: r() < .5 }], [190, 'cups', 1.9, { n: 6 }]);
+  s = sd(); out.push([216, 'cups', -s * 1.3, { n: 4 }], [231, 'cups', s * 1.5, { n: 4 }], [249, 'case', -s * 1.6], [249, 'case', -s * 2.4]); s = sd(); out.push([268, 'walk', s * 1.7, { to: -1 }], [264, 'cups', -s * 1.2, { n: 5 }], [284, 'cups', 0, { n: 5, gap: 3, y: 1.1 }]); return out;
 }
 export const folk = [
   { u: 4, x: -6.5, y: .02, at: 's' }, { u: 7, x: 9, y: .02, v: -1 }, { u: 38, x: -9.4, y: Y0, at: 's', yaw: -1.57 }, { u: 50, x: 9.4, y: Y0, at: 's', yaw: 1.57 }, { u: 46, x: -7, y: Y0, v: 1 }, { u: 64, x: 7.4, y: Y0, v: -1 }, { u: 71, x: -7, y: Y0, at: 's', yaw: 0 }, { u: 78, x: 8.9, y: Y0, at: 's', yaw: -1.57 },

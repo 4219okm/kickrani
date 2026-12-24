@@ -273,11 +273,11 @@ export function rows(r) {
   // over the blossom: cups along the flight
   for (let i = 0; i < 5; i++) { const u = 11 + i * 5.4, t = (u - 5) / 31.5, y = 12 + 5.5 * t - 10 * t * t; out.push([u, 'cups', 0, { n: 1, y: y - Y(u) + .05 }]); }
   const lane = (u, kinds, o = {}) => { const c = free === 1 ? (r() < .5 ? 0 : 2) : r() < .65 ? 1 : 2 - free; free = c; const t = [0, 1, 2].filter(i => i !== c), hop = r() < (o.hop ?? .35); out.push([u, any(kinds), L[t[0]] * (o.k || 1) + (r() - .5) * .4]); out.push(r() < (o.walk ?? .4) ? [u + 3, 'walk', L[t[1]] * (o.k || 1), { to: r() < .5 ? 1 : -1, who: 'park', jog: r() < .6 }] : [u + (r() - .5) * 3, any(kinds), L[t[1]] * (o.k || 1) + (r() - .5) * .4]); if (hop) out.push([u, 'tulipbox', L[c] * (o.k || 1), { turn: 0 }]); out.push([u, 'cups', L[c] * (o.k || 1), { n: 4, hop: hop ? 1 : 0 }]); };
-  const S = ['tulipbox', 'roller', 'waypost', 'boxes']; lane(64, ['boxes', 'tulipbox'], { hop: 0 }); lane(107, ['boxes', 'roller', 'tulipbox']);
+  const S = ['tulipbox', 'roller', 'waypost', 'boxes']; for (const u of [64, 107]) out.push([u, 'cups', L[any([0, 2])] * .8, { n: 5 }]);   // under the blossom and off the crests nothing stands: it would not be seen in time
   // off the two crests the way down is clear: cups along the flight, nothing to land on
   for (const [a, y0, vy, n] of [[45, 5, 3.4, 4], [70, 4.3, 4.4, 5], [95.5, 2.6, 3.4, 3]]) for (let i = 0; i < n; i++) { const t = .12 + i * .15, u = a + t * 32, y = y0 + vy * t - 10 * t * t; out.push([u, 'cups', 0, { n: 1, y: Math.max(.1, y - Y(u) + .3) }]); }
-  lane(134, S); lane(158, S); lane(180, S, { k: .95 }); lane(200, ['tulipbox', 'waypost', 'roller'], { k: .8, walk: .5 });
+  lane(124, ['boxes', 'roller', 'tulipbox']); lane(143, S); lane(161, S); out.push([180, 'cups', any([-1, 1]) * 2.4, { n: 5 }]); lane(200, ['tulipbox', 'waypost', 'roller'], { k: .8, walk: .5 });
   // on the planks one passes one other; over the water; the bridge's top; between the willows and the cedars
   out.push([219, 'walk', any([-1.7, 1.7]), { to: 1, who: 'park', jog: 1 }]); for (let i = 0; i < 4; i++) out.push([232 + i * 3.2, 'cups', 0, { n: 1, y: .5 + Math.sin((i + .6) / 4.2 * Math.PI) * 1.1 }]); for (let i = 0; i < 5; i++) { const u = 264 + i * 5.2, t = (u - 262) / 32, y = 2.9 + 7 * t - 10 * t * t; out.push([u, 'cups', 0, { n: 1, y: Math.max(0, y - Y(u) + .1) }]); }
-  lane(305, ['tulipbox', 'boxes'], { k: .72, walk: .5 }); lane(340, S, { k: .8 }); lane(362, S, { k: .85 }); lane(384, S, { k: .9 }); lane(405, S, { k: .9 }); lane(425, ['tulipbox', 'waypost'], { k: .9 }); return out;
+  lane(315, ['tulipbox', 'boxes'], { k: .72, walk: .5 }); lane(340, S, { k: .8 }); lane(362, S, { k: .85 }); lane(384, S, { k: .9 }); lane(405, S, { k: .9 }); lane(425, ['tulipbox', 'waypost'], { k: .9 }); return out;
 }

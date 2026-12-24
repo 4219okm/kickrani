@@ -63,16 +63,16 @@ function people(i, env) {
   const day = 1 - .62 * env.night, hw = CO.phw(d), px = CO.px(d);
   // how far the line at x is clear to both sides of dd: at its ends they turn round. 0: not far enough to walk
   const room = (x, dd) => { if (!env.clear(x, dd, .42)) return 0; let a = dd, b = dd; while (dd - a < 21 && env.clear(x, a - 1.4, .42)) a -= 1.4; while (b - dd < 21 && env.clear(x, b + 1.4, .42)) b += 1.4; return b - a < 7 ? 0 : [a, b]; };
-  const put = (k, x, dd, yaw, v, y) => { if (!k) return; let d0 = dd, d1 = dd;
+  const put = (k, x, dd, yaw, v, y, low) => { if (!k) return; let d0 = dd, d1 = dd;
     if (v) { let q = 0; for (const e of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.8, -2.8]) if (q = room(x + e, dd)) { x += e; break; } if (!q) return; [d0, d1] = q; }   // a little to the side where the line is not clear
-    else if (!env.clear(x, dd, .42)) return;
+    else if (!low && !env.clear(x, dd, .42)) return;
     const b = .86 + r() * .28; out.push({ k, x, d: dd, d0, d1, y, yaw, v, tw: 0, ph: r(), s: .95 + r() * .1, c: [b * (.96 + r() * .08), b, b * (.96 + r() * .08)] }); };
   const walk = (x, at, y, sp = 1) => { const k = some(r, at), dir = r() < .5 ? 1 : -1, v = dir * (k && k.at === 'j' ? 2.9 + r() * .7 : k && k.at === 'e' ? .8 + r() * .2 : 1.15 + r() * .35) * sp; put(k, x, d0 + r() * CELL, dir > 0 ? Math.PI : 0, v, y); if (r() < .3) { const q = some(r, at); if (q && q.at === k.at) put(q, x + (x > px ? .62 : -.62), out.length ? out[out.length - 1].d + .2 : d, dir > 0 ? Math.PI : 0, v, y); } };
   const group = (x, y, n) => { const dd = d0 + r() * CELL, a0 = r() * 6.28; for (let q = 0; q < n; q++) { const a = a0 + q / n * 6.28 + r() * .4, gx = x + Math.cos(a) * .62, gd = dd - Math.sin(a) * .62; put(some(r, 's'), gx, gd, Math.atan2(-Math.cos(a), -Math.sin(a)), 0, y); } };
   // someone who goes to and fro across, between x = a and b, clear of the riders' way
   const across = (a, b, y) => { const lo = Math.min(a, b), hi = Math.max(a, b), dd = d0 + r() * CELL, k = some(r, 'w'), dir = r() < .5 ? 1 : -1; for (let x = lo; x <= hi; x += 1.5) if (!env.clear(x, dd, .42)) return; const n = out.length; put(k, lerp(lo, hi, r()), dd, dir * Math.PI / 2, 0, y); if (out.length > n) Object.assign(out[n], { vx: dir * (1.15 + r() * .3), lo, hi }); };
   if (s.room) {   // a room of the free ride says itself who is about (js/rooms.js folk)
-    for (const f of env.room(d0, d0 + CELL)) { if (r() > (f.p ?? 1) * day) continue; const k = some(r, f.at || (f.v || f.hi !== undefined ? 'w' : 's')), n = out.length; put(k, f.x + (r() - .5) * .3, f.d, f.yaw ?? (f.v ? f.v > 0 ? Math.PI : 0 : r() * 6.28), f.v || 0, f.y); if (f.hi !== undefined && out.length > n) { const dir = r() < .5 ? 1 : -1; Object.assign(out[n], { x: lerp(f.lo, f.hi, r()), yaw: dir * Math.PI / 2, vx: dir * (1.1 + r() * .3), lo: f.lo, hi: f.hi }); } }
+    for (const f of env.room(d0, d0 + CELL)) { if (r() > (f.p ?? 1) * day) continue; const k = some(r, f.at || (f.v || f.hi !== undefined ? 'w' : 's')), n = out.length; put(k, f.x + (r() - .5) * .3, f.d, f.yaw ?? (f.v ? f.v > 0 ? Math.PI : 0 : r() * 6.28), f.v || 0, f.y, f.low); if (f.hi !== undefined && out.length > n) { const dir = r() < .5 ? 1 : -1; Object.assign(out[n], { x: lerp(f.lo, f.hi, r()), yaw: dir * Math.PI / 2, vx: dir * (1.1 + r() * .3), lo: f.lo, hi: f.hi }); } }
     return out;
   }
   if (s.indoor || s.kind === 'door' || s.bridge) return out;

@@ -12,7 +12,8 @@ const { G, GT, hex, mul } = KIT;
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t), TAU = Math.PI * 2;
 export const blend = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 // smooth noise in the plane, 0..1
-const h2 = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+const N2 = new Float64Array(512 * 512).fill(-1);   // the values at whole numbers near 0 are kept: a picture asks for each of them a thousand times
+const h2 = (x, y) => { const k = x > -257 && x < 256 && y > -257 && y < 256 ? (x + 256) * 512 + y + 256 : -1; if (k >= 0 && N2[k] >= 0) return N2[k]; const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453, r = v - Math.floor(v); if (k >= 0) N2[k] = r; return r; };
 export const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = sm(x - i), b = sm(y - j); return lerp(lerp(h2(i, j), h2(i + 1, j), a), lerp(h2(i, j + 1), h2(i + 1, j + 1), a), b); };
 const MATS = {}, once = (k, f) => MATS[k] || (MATS[k] = f());
 

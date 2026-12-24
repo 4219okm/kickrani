@@ -110,9 +110,10 @@ test('after an event the ride has the road to itself for a while, a shorter whil
 test('retry flag: readable by other modules', () => {
   assert.equal(isRetry, false); setRetry(true); assert.equal(isRetry, true); setRetry(false); assert.equal(isRetry, false);
 });
-test('notice: the banner line names the job, the road and what to do', () => {
+test('notice: the banner is one short line, the job and what to do', () => {
   const d = MISSIONS[0];
-  assert.equal(notice(d, '동판교로', 'ko'), '배달 요청 · 노트북 배달 — 동판교로 손님 3명');
-  assert.equal(notice(d, 'Dongpangyo-ro', 'en'), 'New order · Laptop Run — 3 customers on Dongpangyo-ro');
-  assert.match(notice(MISSIONS.find(m => m.id === '1-4'), 'x', 'ko'), /황금 컵 5개/);
+  assert.equal(notice(d, 'ko'), '노트북 배달 · 손님 3명');
+  assert.equal(notice(d, 'en'), 'Laptop Run · 3 customers');
+  assert.equal(notice(MISSIONS.find(m => m.id === '1-4'), 'ko'), '골든 커피 · 황금 컵 5개');
+  for (const m of MISSIONS) assert.ok(notice(m, 'ko').length <= 18 && notice(m, 'en').length <= 36, notice(m, 'ko') + notice(m, 'en'));
 });
