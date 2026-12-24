@@ -14,13 +14,13 @@ test('perfect hand-offs in a row pay more, a sloppy one ends the row, a miss pay
 // the battery goes by the metre, more the further the ride has come: standing still costs nothing, and no ride goes on for ever
 // a ring comes about every 330 m
 // (plain hand-offs once nearly kept it level: then every rider lasted as long, and a good one was full most of the time)
-test('the battery: plain hand-offs only slow its going, perfect ones keep it level for more than a lap; at three laps nothing does', () => {
-  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) > PAY.GOOD.batt + 6 && cost(.3) < PAY.GOOD.batt + 16); assert.ok(cost(7.8) * thrift(.6) < PAY.PERFECT.batt + ROW.add, 'a rider who hits their middle twice running is in the flow as well'); assert.ok(cost(23) > PAY.PERFECT.batt + 10);
+test('the battery: plain hand-offs only slow its going, perfect ones in the flow keep it level for a lap; at three laps nothing does', () => {
+  const cost = km => 330 * drain(km * 1000); assert.ok(cost(.3) > PAY.GOOD.batt + 6 && cost(.3) < PAY.GOOD.batt + 16); assert.ok(cost(7.8) * thrift(.7) < PAY.PERFECT.batt + ROW.add, 'a rider who hits their middle twice running is well in the flow'); assert.ok(cost(23) > PAY.PERFECT.batt + 10);
   assert.ok(PAY.PERFECT.batt >= 3 * PAY.GOOD.batt, 'it is the middle of the ring that pays'); assert.ok(drain(23000) * thrift(1) * 330 > PAY.GOOD.batt * 2, 'not even in the flow for ever');
   for (let r = 0; r < 20000; r += 500) assert.ok(drain(r + 500) > drain(r));
 });
 test('skill buys riding time: a rider in the flow gets further on the same battery, PERFECTs in a row bring more each time, up to a limit', () => {
-  assert.equal(thrift(0), 1); assert.ok(thrift(1) <= .6 && thrift(1) >= .29); assert.ok(thrift(.5) < 1 && thrift(.5) > thrift(1)); assert.equal(thrift(2), thrift(1));
+  assert.equal(thrift(0), 1); assert.ok(thrift(1) <= .6 && thrift(1) >= .25); assert.ok(thrift(.5) < 1 && thrift(.5) > thrift(1)); assert.equal(thrift(2), thrift(1));
   const o = new Orders(), b = Array.from({ length: 7 }, () => o.hand('PERFECT', 0, 1).batt); assert.deepEqual(b, [13, 16, 19, 22, 22, 22, 22]); o.hand('GOOD', 0, 1); assert.equal(o.hand('PERFECT', 0, 1).batt, 13, 'a new row');
 });
 test('what the flow saves goes slowly after a fall: the battery does not run three times as fast from one moment to the next', () => {

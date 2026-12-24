@@ -19,9 +19,9 @@ export class Falls {
   add(t, first) { const c = this.next(t, first); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
 }
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
-export const drain = ridden => (.054 + .0028 * Math.max(0, ridden) / 1000);
+export const drain = ridden => (.054 + .005 * Math.max(0, ridden) / 1000);
 // a rider in the flow (0..1) gets further on it: skill buys riding time
-export const THRIFT = .7, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
+export const THRIFT = .75, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
 // ... and the flow it goes by comes soon and leaves slowly: a fall takes the chain at once, but not the battery with it (that went from half full to nothing in 12 s)
 export const settle = (was, flow, dt) => was + (flow - was) * (1 - Math.exp(-dt / (flow > was ? 2 : 14)));
 // each further PERFECT in a row brings more battery: so much a time, at the most so much
