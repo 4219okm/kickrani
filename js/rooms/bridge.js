@@ -284,7 +284,7 @@ export const things = {
 export function rows(r, lap) {
   const out = [], q = () => r() < .5 ? 1 : -1, any = a => a[Math.floor(r() * a.length)];
   { const s = lap ? q() : -1; out.push([13, 'cups', 0, { n: 4 }], [30, any(['buckets', 'flowercart']), s * 2.3], [29.4, 'cups', -s * 1.2, { n: 5 }]); if (lap) out.push([47, any(['buckets', 'flowercart', 'pallet']), -s * 2.3], [46.4, 'cups', s * 1.2, { n: 5 }], [64, any(['crates', 'pallet']), s * 2.5]); }
-  out.push([68, 'cups', 0, { n: 4 }], [104, 'cups', 1.6, { n: 6, gap: 2.8 }], [148, 'cups', 1.6, { n: 6, gap: 2.8 }]);
+  out.push([68, 'cups', 0, { n: 4 }], [104, 'cups', 1.6, { n: 6, gap: 2.8 }], [148, 'cups', 1.6, { n: 6, gap: 2.8 }]); if (lap) { const s = q(); out.push([127, any(['flowercart', 'buckets', 'board']), s * 2.2], [126, 'cups', -s * 1.4, { n: 5 }]); }
   { const s = lap ? q() : -1; out.push([183, 'barrier', s * 2.4], [182.6, 'cups', -s * 1.3, { n: 4 }]); } out.push([203, 'cups', 0, { n: 6, gap: 2.2, hop: 1 }], [216, 'cups', 0, { n: 3 }], [236, 'cups', 1.4, { n: 5, gap: 2.8 }], [271, 'cups', 0, { n: 5, gap: 2.4, hop: 1 }]);
   { const s = q(); out.push([305, any(['buckets', 'flowercart', 'board']), s * 2.5], [304, 'cups', -s * 1.3, { n: 5 }]); }
   return out;
