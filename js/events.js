@@ -80,9 +80,9 @@ export function notice(m, lang) {
 const MED = { dev: ['개발자 메달', 'Developer medal'], gold: ['금메달', 'Gold'], silver: ['은메달', 'Silver'], bronze: ['동메달', 'Bronze'] };
 const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'too few golden cups'], served: ['손님을 놓쳤어요', 'missed a customer'], photo: ['고라니 사진이 없어요', 'no photo of the deer'] };
 // what was missing for the medal above, in two or three words: cups before a fall, a fall before seconds
-const NEXT = { dev: ['개발자까지', 'developer'], gold: ['금까지', 'gold'], silver: ['은까지', 'silver'] };
+const NEXT = { dev: ['개발자까지', 'dev'], gold: ['금까지', 'gold'], silver: ['은까지', 'silver'] };
 export function toNext(q, en) {
-  if (!q || !q.next) return ''; const what = q.cups ? en ? `${q.cups} more` : `${q.cups}개` : q.clean ? en ? 'no falls' : '안 넘어지기' : en ? `${Math.max(.1, q.secs).toFixed(1)} s faster` : `${Math.max(.1, q.secs).toFixed(1)}초`;
+  if (!q || !q.next) return ''; const what = q.cups ? en ? `${q.cups} more` : `${q.cups}개` : q.clean ? en ? 'no falls' : '안 넘어지기' : en ? `${Math.max(.1, q.secs).toFixed(1)} s less` : `${Math.max(.1, q.secs).toFixed(1)}초`;
   return en ? ` · ${what} for ${NEXT[q.next][1]}` : ` · ${NEXT[q.next][0]} ${what}`;
 }
 // the result strip's line, short enough for a phone: the prize, or else that it is a best
