@@ -13,6 +13,8 @@ export const AIR = {
   park: { echo: 0, shut: 0, hum: ['water', .03], cam: [.3, -.15, 1], now: ['bird', 1.4, 'duck', 5] },
   under: { echo: .95, shut: .8, hum: ['road', .08], cam: [-.75, -.42, 6], now: ['drip', 1.1, 'joint', 1.9] },
   site: { echo: .1, shut: 0, hum: ['engine', .05], cam: [.35, .1, 1], now: ['clank', 1.5, 'beep', 3.2] },
+  stream: { echo: .36, shut: .55, hum: ['water', .06], cam: [-.1, -.1, 3], now: ['bird', 1.6, 'duck', 3.4] },
+  weir: { echo: .06, shut: 0, hum: ['water', .13], cam: [.15, -.2, 3], now: ['bird', 2.2] },
   campus: { echo: .3, shut: .25, hum: ['fan', .025], cam: [0, -.25, 2], now: ['step', .9] },
   sky: { echo: 0, shut: 0, hum: ['gust', .08], cam: [.55, .55, 5], now: ['bird', 3] },
   sunken: { echo: .35, shut: 0, hum: ['water', .09], cam: [.45, .4, 0], now: ['dish', 2, 'step', 1.4] },

@@ -29,6 +29,8 @@ import * as roofs from './rooms/roofs.js';
 import * as park from './rooms/park.js';
 import * as under from './rooms/under.js';
 import * as site from './rooms/site.js';
+import * as stream from './rooms/stream.js';
+import * as weir from './rooms/weir.js';
 import * as campus from './rooms/campus.js';
 import * as sky from './rooms/sky.js';
 import * as sunken from './rooms/sunken.js';
@@ -38,7 +40,7 @@ import * as dock from './rooms/dock.js';
 import * as link from './rooms/link.js';
 import { THINGS } from './rooms/things.js'; import { init as fleet } from './rooms/fleet.js';
 
-const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, campus, sky, sunken, grove, metro, dock, link };
+const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, stream, weir, campus, sky, sunken, grove, metro, dock, link };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
 export const EN = Object.assign({}, SAYS, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
@@ -139,6 +141,7 @@ export const ends = oncoming => { if (!CO.roomsOn()) return []; const o = [], by
 
 /* ---------- light and ceilings ---------- */
 export function moodAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].mood; return m ? m(into(r, d)) : null; }
+export function wetAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].wet; return m ? m(into(r, d)) : 0; }   // 0..1: how much water lies on the way
 export function roofAt(d) { const r = CO.roomAt(d), m = r && MAKERS[r.id].roof; return m ? m(into(r, d)) : undefined; }
 
 /* ---------- what is in the way ---------- */

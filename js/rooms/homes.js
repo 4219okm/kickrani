@@ -49,9 +49,10 @@ function warp(P, u0, near, A, v0, idx, i0) {
 export const tidy = f => P => { f(P); P.extra = P.extra.filter(([o, u]) => !o.userData.tree || !(P.room.corners || []).some(([a, b]) => u > a - 7 && u < b + 7 && Math.abs(o.position.x) > .8 * (b - a) / 1.571)); };
 // everything the piece P is given inside fn stands straight in the leg at u0; near: about where along the bent way it is
 export function rigid(P, u0, near, fn) {
-  const kits = () => [P.K, P.H, P.D, P.GL, ...P.mine.map(q => q.K)], was = new Map(kits().map(k => [k, [k.p.length / 3, k.i.length]])), l0 = P.L.p.length / 3, s0 = P.solid.length, e0 = P.extra.length; fn();
+  const kits = () => [P.K, P.H, P.D, P.GL, ...P.mine.map(q => q.K)], was = new Map(kits().map(k => [k, [k.p.length / 3, k.i.length]])), l0 = P.L.p.length / 3, c0 = P.crown ? P.crown.p.length / 3 : 0, s0 = P.solid.length, e0 = P.extra.length; fn();
   for (const k of kits()) { const [v, i] = was.get(k) || [0, 0]; if (k.p.length / 3 > v) warp(P, u0, near, [{ a: k.p, s: 3 }, { a: k.n, s: 3 }, { a: k.c, s: 3 }, { a: k.x, s: 3 }], v, k.i, i); }
   if (P.L.p.length / 3 > l0) warp(P, u0, near, [{ a: P.L.p, s: 3 }, { a: P.L.n, s: 3 }], l0, null, 0);
+  if (P.crown && P.crown.p.length / 3 > c0) warp(P, u0, near, [{ a: P.crown.p, s: 3 }, { a: P.crown.n, s: 3 }], c0, null, 0);
   for (const s of P.solid.slice(s0)) { const q = spot(P, u0, s.x, s.u, near), c = Math.abs(Math.cos(q[2])), d = Math.abs(Math.sin(q[2])), hx = s.hx * c + s.hz * d; s.hz = s.hx * d + s.hz * c; s.hx = hx; s.x = q[0]; s.u = q[1]; }
   for (const e of P.extra.slice(e0)) { const o = e[0], q = spot(P, u0, o.position.x, e[1], near); o.position.x = q[0]; e[1] = q[1]; if (o.userData.prop) for (const i of o.userData.prop.items) i[3] = (i[3] || 0) - q[2]; else o.rotation.y -= q[2]; }
 }
@@ -277,3 +278,11 @@ export function rubble() {
     } for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .55 ? 'rgba(50,46,38,.13)' : 'rgba(255,248,230,.10)'; g.fillRect(r() * w, r() * h, 1 + r() * 4, 1 + r() * 3); } for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(86,104,52,.16)'; g.beginPath(); g.arc(r() * w, r() * h, 4 + r() * 16, 0, 7); g.fill(); } }, { repeat: true });
   t.repeat.set(.36, .36); return stones = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .93, envMapIntensity: .55 });
 }
+
+/* ---------- a room that got a new beginning: what was built for it before stays where it is in the town, n metres further from its start ---------- */
+export const behind = (room, n) => { const s = l => l && l.filter(q => q[0] >= n - 1e-6).map(([a, b, ...o]) => [a - n, ...(Array.isArray(l[0]) && l !== room.keys ? [b - n] : [b]), ...o]); return { ...room, d0: room.d0 + n, keys: s(room.keys), corners: s(room.corners), leaps: s(room.leaps), swing: s(room.swing) }; };
+// a piece made for the room as it was (old: what behind gave), j: which one it was
+export const moved = (old, n, j, f) => P => { const Q = Object.assign(Object.create(P), { room: old, a: P.a - n, b: P.b - n, dc: P.dc - n, solid: [], extra: [], ticks: [], n: 0, r: TX.rng(4000 + old.d0 + j * 71) }); f(Q);
+  for (const s of Q.solid) P.solid.push({ ...s, u: s.u + n }); for (const [o, u, ...e] of Q.extra) P.extra.push([o, u + n, ...e]); for (const t of Q.ticks) P.ticks.push((u, dt) => t(u - n, dt)); };
+// and its numbers: rows, rails, people
+export const later = (list, n) => list.map(q => Array.isArray(q) ? [q[0] + n, ...q.slice(1)] : { ...q, u: q.u + n });

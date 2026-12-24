@@ -1,10 +1,14 @@
-/* 선큰 광장: down a slide of granite between broad steps, a wall of water and a wall of green, into a square four and a half metres below the street;
+/* 선큰 광장: down between blades of steel, under the street and through a court of bamboo (js/rooms/descent.js, the room's first metres; the numbers here are counted from 120 metres
+   in: moved), into a square four and a half metres below the street;
    through a ring of fountains whose jets close over the way, between the lit fronts of the food court under strings of lamps, below the street's own
    bridge, over a wooden stage between tiers of seats, and up beside the escalators so fast that the crest throws one into the light. Golden, wet, warm. */
 import * as THREE from 'three';
 import * as T from './glass.js';
+import * as V from './descent.js';
+import { ROOMS } from '../roomplan.js';
+import { behind, moved, later } from './homes.js';
 const { KIT, G, W, HC, hex, mul, GLOW, PANE, LAMP, CLOTH, mat, laid, strip, own, sheet, across, guard, guardX, tower, tree, bed, bench, sign, lane, vine, sitters, flags } = T;
-const len = 260, S0 = 18, S1 = 46, FX = 79, FR = 12.5, B0 = 127, B1 = 139, T0 = 150, T1 = 169, U0 = 206, U1 = 232, F = -4.5, WX = 13, WN = 9.4, SLAB = -.55;   // steps from, to; the fountain's middle and size; the bridge; the stage; the ramp up; the floor; how far to the arcade's front, in the wide courts and in the narrow ones between the food stalls; underside of the street over them
+const N = V.DOWN, OLD = behind(ROOMS.find(r => r.id === 'sunken'), N), len = 260, FX = 79, FR = 12.5, B0 = 127, B1 = 139, T0 = 150, T1 = 169, U0 = 206, U1 = 232, F = -4.5, WX = 13, WN = 9.4, SLAB = -.55;   // the fountain's middle and size; the bridge; the stage; the ramp up; the floor; how far to the arcade's front, in the wide courts and in the narrow ones between the food stalls; underside of the street over them
 const C = { gran: hex('#a08f7c'), dark: hex('#5e554c'), band: hex('#7b6b5a'), pale: hex('#b9a88f'), kerb: hex('#a5a29b'), walk: hex('#97897a'), asph: hex('#5f6062'), line: hex('#d8d4c8'), stone: hex('#b7a183'), teak: hex('#a5744a'), oak: hex('#b48655'), steel: hex('#b4b8b8'), warm: [1.05, .8, .5], lamp: [1.15, .68, .3], awn: ['#b5452f', '#d9b35a', '#3f6a58', '#c97a3a', '#efe3cb', '#46657a'].map(v => hex(v)) };
 const side = s => (a, b) => s > 0 ? [a, b] : [-b, -a], WW = k => { const u = k % 4 / 4, v = (k >> 2) / 2; return [u + .006, v + .49, u + .244, v + .49, u + .244, v + .01, u + .006, v + .01]; };
 
@@ -16,22 +20,7 @@ function upstairs(P, a, b, hole = WX) {
 // a string of lamps from side to side over the square
 function lamps(P, u, v, y0, y1, w = WX, sag = 1.1, n = 13) { const a = [-w, y0, u], b = [w, y1, v], g = own(P, mat.bright(), { cast: false, recv: false }); P.cable(a, b, sag, .014, HC.black, 10); for (let i = 1; i < n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), z = P.z(a[2] + (b[2] - a[2]) * t); g.rod([x, y - .2, z], [x, y - .06, z], .085, 0, C.lamp, 6, .05); g.rod([x, y - .24, z], [x, y - .2, z], .05, 0, C.lamp, 6, .085); P.D.rod([x, y - .07, z], [x, y + .01, z], .035, W.PLAIN, HC.black, 4); } }
 
-/* ---------- 1: the steps and the slide ---------- */
-function steps(P) {
-  const { K, H, D, L } = P, r = P.r, y = u => P.line(u)[1]; P.floor(-.05, S0, -13.5, 13.5, .02, G.WEAVE, C.walk); for (let u = 1; u < S0; u += 4) P.floor(u, u + .45, -13.5, 13.5, .026, G.SETT, C.dark); laid(P, mat.floor('street'), -.05, S0, -3.9, 3.9, .03, [1.12, 1.1, 1.08]); upstairs(P, 0, S0, false); upstairs(P, S0, 62);
-  // the gate: two slabs of dark steel and a beam with the name of the place
-  for (const s of [-1, 1]) { P.box(H, s * 4.5, 10, .3, .5, 0, 5, W.PLAIN, hex('#2c3034'), 'FBRL'); P.hard(s * 4.5, 10, .32, .5, 0, 5, 'pole'); strip(P, s * 4.18 - .02, s * 4.18 + .02, .1, 4.4, 9.9, 10.1, C.warm, 'RL'); } P.box(H, 0, 10, 4.8, .5, 4.5, 5.6, W.PLAIN, hex('#2c3034'), 'FBTD'); sign(P, P.frame(0, 0, 9.48), 5, -2.1, 2.1, 4.54, 5.56, .02); strip(P, -4.2, 4.2, 4.46, 4.5, 9.8, 10.2, C.warm, 'D');
-  // the slide: polished granite with bands, stone cheeks
-  laid(P, mat.floor('street'), S0, 49, -3.95, 3.95, u => y(u) + .02, [1.12, 1.1, 1.08], 1.4); for (const x of [-1.32, 1.32]) for (let u = S0; u < 49; u += 2) laid(P, mat.bright(), u, u + 1.3, x - .03, x + .03, v => y(v) + .035, C.warm); for (const s of [-1, 1]) { P.wall(S0, S1 + 3, s * 3.95, u => y(u), u => y(u) + .42, s, W.STONE, HC.pale, H, 1.4); P.wall(S0, S1 + 3, s * 4.4, F, u => y(u) + .42, -s, W.STONE, HC.pale, H, 1.4); for (let u = S0; u < S1 + 3; u += 1.4) { const X = side(s)(3.95, 4.4); H.quad([X[0], y(u) + .42, P.z(u)], [X[1], y(u) + .42, P.z(u)], [X[1], y(u + 1.4) + .42, P.z(u + 1.4)], [X[0], y(u + 1.4) + .42, P.z(u + 1.4)], W.STONE, HC.white); } H.quad([side(s)(3.95, 4.4)[0], 0, P.z(S0)], [side(s)(3.95, 4.4)[1], 0, P.z(S0)], [side(s)(3.95, 4.4)[1], .42, P.z(S0)], [side(s)(3.95, 4.4)[0], .42, P.z(S0)], W.STONE, HC.pale); P.hard(s * 4.25, (S0 + S1 + 3) / 2, .16, (S1 + 3 - S0) / 2, F, .5);
-    // the broad steps beside it: fifteen, thirty centimetres each, some with cushions of wood; a light under every third
-    const X = side(s), n = 15; let u = S0; for (let i = 0; i < n; i++) { const h1 = -(i + 1) * .3; let v = u; while (v < S1 + 2 && y(v) > h1 + .02) v += .1; if (i === n - 1) v = S1 + 3; P.floor(u, v, ...X(4.4, WX), h1 + .3 - (i ? 0 : 0), G.GRAIN, i % 2 ? C.gran : mul(C.gran, .92), 60); P.floor(v - .06, v, ...X(4.4, WX), h1 + .304, G.GRAIN, C.dark, 60); K.box(...X(4.4, WX), h1, h1 + .3, P.z(v) - .01, P.z(v), G.GRAIN, C.gran, 'B'); strip(P, ...X(4.5, WX), h1 + .16, h1 + .2, v - .005, v + .015, C.lamp, 'B', true); strip(P, ...X(4.5, WX), h1 + .305, h1 + .312, v - .16, v - .1, C.lamp, 'T'); if (i % 3 === 1 && v - u > .9) { const q = 5.4 + r() * 4; P.box(H, s * (q + 1.2), (u + v) / 2, 1.2, Math.min(.5, (v - u) / 2 - .1), h1 + .3, h1 + .38, W.WOOD, C.oak, 'FBRLT'); } u = v; }
-    // trees above the edges
-    for (const u of [20, 31, 43]) tree(P, s * (17 + r() * 2), u + r() * 3, 0, 1.05 + r() * .2, s > 0 ? 0 : 3); }
-  // left the wall of water, right the wall of green
-  P.wall(S0, 62, -WX + .02, F, SLAB, -1, 0, [1, 1, 1], own(P, mat.fall(), { cast: false }), 6); { own(P, mat.pool(), { cast: false }).quad([-WX, F + .3, P.z(48)], [-WX + 1.9, F + .3, P.z(48)], [-WX + 1.9, F + .3, P.z(62)], [-WX, F + .3, P.z(62)], 0, [1, 1, 1]); P.box(H, -WX + 2, 55, .16, 7, F, F + .42, W.STONE, HC.pale, 'FBRLT'); }
-  P.wall(S0, 62, WX, F, SLAB, 1, W.PLAIN, hex('#3c4a2c'), H, 3); for (let u = 22; u < 62; u += 1.7) for (let k = 0; k < 3; k++) { const h = F + .7 + k * 1.35; if (h < y(u) - .2) continue; vine(P, WX - .22, h + (r() - .5) * .4, P.z(u + r()), .18, .85, 1.1, 13, [1, 7, 7, 1, 2][Math.floor(r() * 5)], .46, [1.1 + r() * .7, 1.4, .8]); }
-  pavement(P, 49, 62); tower(P, 29, 62, 2, 44, 40, 'code', { door: -1 }); tower(P, -66, -29, 8, 52, 52, 'navy', { rich: !P.mob, door: 1 });
-}
+/* ---------- 1: the way down is in js/rooms/descent.js; the square's floor ---------- */
 // the square's own floor: a polished way that mirrors the lamps, set in small warm stones; w: how far out it goes; x: where the sides begin
 const COB = [hex('#9a6e4e'), hex('#8a5f45'), hex('#a67c58')];
 function pavement(P, a, b, w = WX + 4.8, way = true) { for (const s of [-1, 1]) { const X = side(s); for (let u = a, i = 0; u < b - .01; u += 4, i++) P.floor(u, Math.min(b, u + 4), ...X(4.05, w), F + .01, G.SETT, COB[i % 3], 5); P.floor(a, b, ...X(3.8, 4.05), F + .02, G.GRAIN, C.dark); for (let u = Math.ceil(a / 3) * 3; u < b - 1; u += 3) strip(P, s * 3.92 - .05, s * 3.92 + .05, F + .022, F + .03, u, u + .9, C.lamp, 'T'); }
@@ -129,20 +118,21 @@ function light(P) {
   const { K, H } = P, r = P.r; for (const s of [-1, 1]) { P.floor(U1, len + .05, ...side(s)(3.9, 27), .02, G.WEAVE, C.walk); P.floor(U1, len + .05, ...side(s)(27, 95), 0, G.GRASS, hex('#6c7a45'), 13); guardX(P, ...side(s)(4.4, WX), U1 + .3, .02); for (const [x, u, t] of [[7.6, 240, 0], [8, 252, 3], [15, 246, 0]]) { tree(P, s * x, u + r() * 2, 0, 1 + r() * .2, t); P.floor(u - .5, u + 2.4, s * x - 1, s * x + 1, .03, G.PEB, hex('#5f574a')); } for (const u of [237, 247, 257]) { H.rod([s * 5, 0, P.z(u)], [s * 5, .9, P.z(u)], .09, W.PLAIN, hex('#2c3034'), 8); strip(P, s * 5 - .1, s * 5 + .1, .9, 1.06, u - .1, u + .1, C.lamp); } bench(P, s * 6.6, 246, 2.6, .02); }
   P.floor(U1, len + .05, -3.9, 3.9, .03, G.GRAIN, C.pale); for (let u = U1 + 2; u < len; u += 4) P.floor(u, u + .4, -3.9, 3.9, .036, G.SETT, C.band); tower(P, -64, -29, 230, 256, 34, 'band', { door: 1 }); tower(P, 29, 60, 232, 258, 46, 'grid', { door: -1 });
 }
-export const pieces = T.packed([[0, 62, steps], [62, 94, fountain], [94, B1, court], [B1, 176, stage], [176, U1, rise], [U1, len, light]]);
-export const roof = u => u > B0 && u < B1 ? 3.45 : u > 208 && u < 230 ? 4.4 : undefined;
-export const mood = u => u > 50 && u < 208 ? { k: u > B0 - 2 && u < B1 + 2 ? .34 : .06, expo: 1.25, hemi: 1.2, env: .95, tint: 0xffe2bd, gloss: .9, lamp: { gap: 11, y: 3.6, k: 30, col: 0xffc27a, far: 24 } } : u > 8 && u < 236 ? { k: 0, expo: 1.05, gloss: .8 } : null;
+export const pieces = T.packed([...V.pieces, ...[[62, 94, fountain], [94, B1, court], [B1, 176, stage], [176, U1, rise], [U1, len, light]].map(([a, b, f], j) => [a + N, b + N, moved(OLD, N, j + 1, f)])]);
+const roofOld = u => u > B0 && u < B1 ? 3.45 : u > 208 && u < 230 ? 4.4 : undefined;
+export const roof = u => u < N + 50 ? V.roof(u) : roofOld(u - N);
+const moodOld = u => u > 50 && u < 208 ? { k: u > B0 - 2 && u < B1 + 2 ? .34 : .06, expo: 1.25, hemi: 1.2, env: .95, tint: 0xffe2bd, gloss: .9, lamp: { gap: 11, y: 3.6, k: 30, col: 0xffc27a, far: 24 } } : u > 8 && u < 236 ? { k: 0, expo: 1.05, gloss: .8 } : null;
+export const mood = u => u < N + 51 ? V.mood(u) : moodOld(u - N);
 
 /* ---------- what is in the way ---------- */
-export const rails = [{ u: S0 + 1, len: S1 - S0, x: -4.0, h: .46, name: '계단 옆 화강석', kind: 'stone' }, { u: S0 + 1, len: S1 - S0, x: 4.0, h: .46, name: '계단 옆 화강석', kind: 'stone' }];
-export const folk = [
-  ...[[4, -6], [7, 7], [13, 6.4], [15, -8]].map(([u, x], i) => ({ u, x, y: .02, at: i % 2 ? 's' : 'w', v: 1.2 })), ...[[26, -8, -.9], [30, 9, -1.8], [34, -7, -2.7], [40, 7, -3.9], [52, 7, F], [55, -7, F], [58, 8.4, F]].map(([u, x, y]) => ({ u, x, y, at: 's', yaw: x > 0 ? -1.9 : 1.9 })),
+export const rails = V.rails;
+export const folk = [...V.folk, ...later([
   ...[[64, -9], [66, 9.6], [68, -11], [79, -11.6], [81, 11.8], [90, -8], [91.6, 8.4], [92, 10]].map(([u, x], i) => ({ u, x, y: F, at: 's', yaw: x > 0 ? -1.57 : 1.57 })),
   ...[96, 99.6, 103, 107.4, 111, 114.6, 118, 122].flatMap((u, i) => [{ u, x: i % 2 ? 8.6 : -8.7, y: F, at: i % 3 ? 's' : 'w', v: i % 2 ? 1.1 : -1.1, yaw: i % 2 ? 1.57 : -1.57 }, { u: u + 1.4, x: i % 2 ? -10.4 : 10.4, y: F, at: i % 2 ? 's' : 'w', v: 1.2, yaw: i % 2 ? -1.57 : 1.57 }]), ...[101, 119].map((u, i) => ({ u, x: i ? -5.7 : 5.8, y: F, at: 's', yaw: i ? 1.2 : -1.2 })), { u: 131, x: -9.2, y: F, at: 's', yaw: 1.4 }, { u: 135, x: 9, y: F, at: 'w', v: 1.2 },
   ...[[145, 0], [148, 2], [149.4, 2], [152, 1], [155, 3], [158, 0], [159.4, 0], [163, 2], [166, 1], [169, 3]].flatMap(([u, i], k) => [-1, 1].filter(s => k % 3 || s > 0).map(s => ({ u: u + (s > 0 ? 0 : 1.3), x: s * (6.1 + i * 1.65 + 1.1), y: F + .5 * (i + 1), at: 's', yaw: -s * 1.57 }))),
   ...[[179, -8.7], [184, 8.6], [188, -10.4], [192, 10.4], [196, -8.6], [201, 5.4], [203, -5.4]].map(([u, x], i) => ({ u, x, y: F, at: i % 2 ? 'w' : 's', v: i % 4 === 1 ? 1.2 : -1.2 })), ...[[213, 5.6, .32], [219, 5.6, .5], [217, 7.5, .42], [225, 7.5, .74]].map(([u, x]) => ({ u, x, y: F + .12 + (u - U0) / (U1 - U0) * 4.5, at: 's', yaw: x > 6 ? 0 : 3.14 })),
   ...[[238, 6.4], [243, -7], [250, 6], [255, -6.4]].map(([u, x], i) => ({ u, x, y: .02, at: i % 2 ? 's' : 'w', v: -1.2 }))
-];
+], N)];
 const box = (K, x0, x1, y0, y1, z0, z1, c, l = W.PLAIN, f = 'FBRLT') => K.box(x0, x1, y0, y1, z0, z1, l, c, f);
 export const things = {
   stool: { dim: [.5, .4, .46], n: 3, say: '의자에 걸림', why: ['식당 의자에 걸림', '낮은 의자는 살짝 뛰면 넘어갑니다.'], en: ['Caught on a stool', 'Caught on a stool', 'A low stool takes only a small jump.'], make(K, r, k) { const c = [hex('#c8452f'), hex('#d9b35a'), hex('#3f6a58')][k % 3]; for (const x of [-.27, .27]) { K.rod([x, .4, 0], [x, .46, 0], .2, W.PLAIN, c, 14); K.disc(x, .46, 0, .2, W.PLAIN, mul(c, 1.15), 14); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; K.rod([x + Math.cos(a) * .2, 0, Math.sin(a) * .2], [x + Math.cos(a) * .13, .4, Math.sin(a) * .13], .018, W.PLAIN, c, 5); } } } },
@@ -152,9 +142,9 @@ export const things = {
 };
 export function rows(r) {
   const out = [], any = a => a[Math.floor(r() * a.length)], L = [-2.3, 0, 2.3], put = (u, open, list, o = {}) => { for (const i of [0, 1, 2]) if (i !== open) { const k = any(list); out.push(k === 'walk' ? [u + 1.5, 'walk', L[i], { to: r() < .5 ? 1 : -1, who: 'casual' }] : [u + (r() - .5) * 2, k, L[i] + (r() - .5) * .3]); } out.push([u, 'cups', L[open], { n: 4, ...o }]); };
-  out.push([32, 'cups', any(L), { n: 6 }]); out.push([56, 'cups', any(L), { n: 5 }]); put(80, any([0, 1, 2]), ['walk', 'walk', 'stool']);
+  put(80, any([0, 1, 2]), ['walk', 'walk', 'stool']);
   put(101, any([0, 2]), ['stool', 'trays', 'walk']); { const h = any([0, 1, 2]); put(119, h, ['trays', 'walk', 'stool', 'board']); if (r() < .5) out.push([119, 'stool', L[h], { turn: 0 }], [119, 'cups', L[h], { n: 3, hop: 1 }]); }
   out.push([148, 'cups', 0, { n: 3 }]); { const h = any([0, 2]); for (const i of [0, 1, 2]) if (i !== h) out.push([160 + r() * 2, any(['wedge', 'case']), L[i] * .95, { turn: 0 }]); out.push([162, 'cups', L[h] * .9, { n: 4 }]); }
-  put(195, any([0, 1, 2]), ['walk', 'trays', 'stool', 'robot']); out.push([200, 'cups', 0, { n: 3 }], [219, 'cups', any([-1.9, 0, 1.9]), { n: 5 }]); if (r() < .5) out.push([233, 'walk', any([-2.4, 2.4]), { to: 1 }]); return out;
+  put(195, any([0, 1, 2]), ['walk', 'trays', 'stool', 'robot']); out.push([200, 'cups', 0, { n: 3 }], [219, 'cups', any([-1.9, 0, 1.9]), { n: 5 }]); if (r() < .5) out.push([233, 'walk', any([-2.4, 2.4]), { to: 1 }]); return [...V.rows(r), ...later(out, N)];
 }
-export const en = { '계단 옆 화강석': 'granite cheek' };
+export const en = V.en;

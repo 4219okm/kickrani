@@ -371,8 +371,8 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 // each frame. d: where the rider is, t: seconds, dt: since the last frame, sun: the sun's light
 const SMALL = [];   // the stones: 40 000 triangles. A phone leaves them out until they are near enough to be more than a dot
 export function tick(d, t, dt, sun, riding) {
+  sunOn(sun);   // (the rooms by the water wear it too)
   const on = !!(ROOT && ROOT.parent && ROOT.parent.isScene); CUT.value.set(on ? ROOT.position.z - (WAY.G1 - A) : 1, on ? ROOT.position.z : 0); if (!on) return;
-  WU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
   const me = A + ROOT.position.z;   // the place on the way that lies at z = 0
   if (MOB) for (const m of SMALL) m.visible = m.userData.from - me < 125;
   if (!LIFE || me < A - 260 || me > WAY.G1 + 40) return;
