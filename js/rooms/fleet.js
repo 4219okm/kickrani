@@ -3,7 +3,7 @@
    a room are one draw, each with a paint of its own. The few the rider is about to pass are drawn finely, the rest coarsely. */
 import * as THREE from 'three';
 import * as ACT from '../actors.js';
-import { tinted } from '../thin.js';
+import { tinted, coarser } from '../thin.js';
 const SHAPES = {}; const MATS = {}; let MOB = false;
 export const init = mob => { MOB = mob; };
 export const KINDS = ['evsedan', 'evsuv', 'citycar', 'van', 'truck'];   // as the rooms number them: saloon, tall one, small one, box on wheels, small truck
@@ -34,6 +34,10 @@ function mat(lit = 0) {
   m.customProgramCacheKey = () => 'fleet'; return m;
 }
 const inst = (g, n, lit) => { const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(g.index); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; q.userData.shared = 1; q.setAttribute('iPaint', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); return new THREE.InstancedMesh(q, mat(lit), n); };
+// n cars of one shape (g: its near or far form), to be driven about by whoever asked for them; their paint is the attribute iPaint
+export const many = (g, n, lit) => inst(g, n, lit);
+// a shape for the traffic of a road one looks down on: well under half of the far form
+export const small = s => s.small ||= coarser(s.far, .42, .06);
 // one car by itself, finely drawn, at 0 (null: no models)
 export function one(k, c, lit) { const s = shape(k); if (!s) return null; const m = inst(s.near, 1, lit); m.setMatrixAt(0, new THREE.Matrix4()); m.geometry.attributes.iPaint.setXYZ(0, ...paintAs(s, c)); m.castShadow = m.receiveShadow = true; m.userData.len = s.len; return m; }
 const O = new THREE.Object3D();

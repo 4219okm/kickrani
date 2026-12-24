@@ -10,8 +10,8 @@ test('rooms lie in order, none over another, and each starts and ends on the str
 test('the way through a room is wide enough to ride and never steeper than a rider can take, but for its ledges', () => {
   for (const r of ROOMS) { const J = r.keys.filter(k => k[4] === 'j').map(k => k[0]); for (let u = 0; u < r.d1 - r.d0; u += 1) { const [x, y, hw] = lineAt(r, u), [x1, y1] = lineAt(r, u + 1); assert.ok(hw >= 2.6 && hw <= 6, `${r.id} ${u} half width ${hw}`); assert.ok(Math.abs(x1 - x) < .35, `${r.id} ${u} aside ${x1 - x}`); if (J.some(j => j - 1 >= u - .01 && j - 1 <= u + 1.01)) continue;  assert.ok(Math.abs(y1 - y) < .32, `${r.id} ${u} slope ${y1 - y}`); } }
 });
-test('corners are square, lie inside their room, and take 1 to 1.6 s at the room\'s pace (a wide sweep in the park may take longer)', () => {
-  for (const r of ROOMS) { let was = -1; for (const [a, b, t] of r.corners || []) { assert.ok(a >= 0 && b <= r.d1 - r.d0 && a >= was, r.id); was = b; assert.ok(Math.abs(Math.abs(t) - Math.PI / 2) < 1e-6, r.id); const s = (b - a) / r.vmax; assert.ok(s > .75 && s < 3.4, `${r.id} ${s}`); } }
+test('corners are square (or a curl of three quarters round), lie inside their room, and take 1 to 1.6 s at the room\'s pace (a wide sweep in the park and the curl may take longer)', () => {
+  for (const r of ROOMS) { let was = -1; for (const [a, b, t] of r.corners || []) { assert.ok(a >= 0 && b <= r.d1 - r.d0 && a >= was, r.id); was = b; assert.ok([1, 3].some(q => Math.abs(Math.abs(t) - q * Math.PI / 2) < 1e-6), r.id); const s = (b - a) / r.vmax; assert.ok(s > .75 && s < 3.4, `${r.id} ${s}`); } }
 });
 test('a gentle swing goes aside and comes back: no corner, and nothing of it is left at the end', () => { for (const r of ROOMS) if (r.swing) { let sum = 0, was = 0; for (const [a, b, t] of r.swing) { assert.ok(a >= was && b <= r.d1 - r.d0, r.id); was = b; sum += t; assert.ok(Math.abs(t) < .7 && (b - a) / Math.abs(t) > 40, r.id); } assert.ok(Math.abs(sum) < 1e-9, r.id); } });
 test('판교 lies the right way round behind the rooms: together they turn as far as the road there did', () => {

@@ -358,7 +358,7 @@ export function drawBatched(list, cam, sun) {
       _tsp.center.set(p.x, p.y + K.cy * t.sy, p.z); _tsp.radius = K.r * Math.max(t.sc, t.sy) * 1.06;
       if (!seen()) continue;
       const lv = p.distanceTo(_tc) < K.d ? 'n' : 'f', L = lv === 'n' ? K.near : K.far, lm = C.leaves[t.lm];
-      _tm.compose(p, _tq.setFromEuler(_te.set(t.lean, t.ry, 0, 'YXZ')), _ts.set(t.sc, t.sy, t.sc));
+      _tm.compose(p, _tq.setFromEuler(_te.set(t.lean, t.ry, 0, 'YXZ')), _ts.set(t.sc, t.sy, t.sz ?? t.sc));   // sz: along the way, for one that stands outside a sharp bend (js/rooms/world.js)
       add(batch(t.key + lv, L.bark, C.bark, { cast: 1, recv: 1, low: lv === 'n' && K.far.bark }), _tm);
       add(batch(t.key + lv + t.lm, L.leaf, lm, { cast: 1, recv: SCAN.data, depth: lm.userData.depth, low: lv === 'n' && K.far.leaf }), _tm);
       if (t.grate) add(batch('grate', grate, C.treeGrate, { recv: 1 }), at(_tm, p, 0, .17, 0));

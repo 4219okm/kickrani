@@ -5,6 +5,7 @@
 import { SLIDE, cornerOf } from './slide.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 export const LEADS = [[865, 1768], [2318, 3350, 1.03], [3480, 4060], [5030, 5650, 1.045], [6180, 6808, .87]];   // the groups of rooms, one of them each time; how fast the end of one is ridden, against the rest of it
+const LIP = 2;   // m: a gap is leapt from so far before it: at its very edge the ground is gone already, and they would drop in
 export const AHEAD = 330, GOAL = 24;   // m: how far ahead it comes into being; how far behind the last room the line is
 // a race. own: s over which the player's pace is taken; G: m it likes to be ahead, more and less by turns (sway); back: how often it comes past again, after so many s behind (at least, at most); last: m before the line from
 // which on it rides for itself, at so much of the player's own pace: a little more with every rival met, and by its form on the day
@@ -38,8 +39,8 @@ export class Rival {
     }
     const k = e.curve(this.d), dir = cornerOf(k), tv = clamp((this.to - this.x) * 2.6, -5.5, 5.5), ov = this.vx; this.vx += (tv - this.vx) * ease(6, dt); this.x = clamp(this.x + this.vx * dt, -(e.hw - .5), e.hw - .5);
     // up and down: the ground, the gaps, the ledges
-    const f = e.floor(this.d), q = e.gap(this.d); if (this.first) { this.y = f; this.first = false; }
-    if (q && !this.air) { this.air = true; const t = (q.left + 1) / Math.max(10, this.v); this.vy = Math.max(q.lift || 0, 10 * t); }
+    const f = e.floor(this.d), q = e.gap(this.d) || !this.air && e.gap(this.d + LIP); if (this.first) { this.y = f; this.first = false; }
+    if (q && !this.air) { this.air = true; const t = (q.left + 1) / Math.max(10, this.v); this.vy = Math.max(q.lift || 0, 10 * t) + 1; }   // well over what lies in the gap
     if (!this.air) { if (f < this.y - .35) { this.air = true; this.vy = 0; } else this.y = f; }
     if (this.air) { this.vy -= 20 * dt; this.y += this.vy * dt; if (this.y <= f && !q) { this.y = f; this.air = false; this.vy = 0; } }
     // how it looks: over with the push and the bend, the back wheel out round a square corner

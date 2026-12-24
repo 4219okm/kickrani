@@ -63,3 +63,9 @@ export function farMat(mat) {
   };
   m.customProgramCacheKey = () => 'farpaint'; FARM.set(mat, m); return m;
 }
+// one of those forms made coarser still, for cars seen from a height or right across a road: over the same points, so it costs next to nothing
+export function coarser(g, keep, err) {
+  const at = g.attributes, n = at.position.count, P = new Float32Array(n * 3), A = new Float32Array(n * 7); plain(at.position, 3, P, 3, 0); plain(at.normal, 3, A, 7, 0); plain(at.color, 3, A, 7, 3); plain(at.aFar, 1, A, 7, 6); for (let i = 0; i < n; i++) for (let c = 3; c < 6; c++) A[i * 7 + c] = Math.sqrt(A[i * 7 + c]);
+  const ix = Uint32Array.from(g.index.array), l = MS.simplifyWithAttributes(ix, P, 3, A, 7, [.2, .2, .2, .5, .5, .5, .3], null, Math.max(3, Math.floor(ix.length * keep / 3)) * 3, err, ['Permissive'])[0];
+  const q = new THREE.BufferGeometry(); for (const k in at) q.setAttribute(k, at[k]); q.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(l) : l, 1)); q.boundingBox = g.boundingBox; q.boundingSphere = g.boundingSphere; q.userData.shared = 1; return q;
+}

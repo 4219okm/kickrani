@@ -187,7 +187,7 @@ function codeScooter() {
 }
 
 /* ---------- rider: the Pangyo developer, posed on the scooter with IK ---------- */
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3 - 2 * t);
 export const initPeople = () => PPL.initPeople(M.assets.rig, M.assets.hero, M.assets.folk);
 export const FOLK_N = Object.keys(PPL.FOLK_SET);
 // plays a clip straight onto the bones (every animated bone is written on each call)
@@ -222,7 +222,7 @@ export class Rider {
     this.hand = {}; for (const k of ['Left', 'Right']) this.hand[k] = this.b[k + 'Hand'].getWorldPosition(V()).distanceTo(this.b[k + 'HandMiddle1'].getWorldPosition(V()));   // wrist to knuckle
     // for hands and feet that have let go (js/airmoves.js): how long an arm and a leg are, how high the hips stand over the figure's root
     { const at = k => this.b[k].getWorldPosition(V()), l = (a, m, e) => at(a).distanceTo(at(m)) + at(m).distanceTo(at(e)); this.arm = l('LeftArm', 'LeftForeArm', 'LeftHand'); this.leg = l('LeftUpLeg', 'LeftLeg', 'LeftFoot'); this.hipY = at('Hips').y - m.getWorldPosition(V()).y; }
-    this.walk = sampler(PPL.clip('walk'), this.b); this.idle = sampler(PPL.clip('idle'), this.b);
+    this.walk = sampler(PPL.clip('walk'), this.b); this.jog = sampler(PPL.clip('run'), this.b); this.idle = sampler(PPL.clip('idle'), this.b);
   }
   // the body and the scooter as round limbs, for the shadow on the ground (js/shade.js): [from, to, radius] in the world
   limbs() {
@@ -243,31 +243,33 @@ export class Rider {
     // st: {lean, airborne, boost, crouch, ...}; low, give, sway, back, roll: what the body does by itself (js/saddle.js); am: how far it has let go of the scooter (js/airmoves.js)
     const b = this.b, am = st.am && st.am.on ? st.am : null; this.t += dt; if (this.foot) this.keep(); this.reset(); this.part(am);
     const sl = this.sl = (this.sl || 0) + ((st.slide || 0) - (this.sl || 0)) * Math.min(1, dt * 14);   // -1..1: sliding round a corner to the left or the right: low, the foot on that side out over the ground
-    const crouchT = Math.min(.36 + (st.tuck || 0) * .3 + (st.squash || 0) * .22 + Math.abs(sl) * .12, st.crouch + (st.squash || 0) * .34 + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));   // however much comes together the head stays over the bars: lower, and from behind they seem to hold their ears
+    const crouchT = Math.min(.36 + (st.tuck || 0) * .3 + (st.squash || 0) * .22 + Math.abs(sl) * .12, st.crouch + (st.squash || 0) * .16 + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));   // however much comes together the head stays over the bars: lower, and from behind they seem to hold their ears
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
     const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
     const tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // tk: drawn up small for a turn
     const up = am ? am.up : 0, bend = this.crouch * (1 - .75 * Math.max(0, up)), low = (st.low || 0) * (1 - Math.abs(sl)) * (1 - Math.max(0, up));   // up: standing up out of the crouch; low: tucked down behind the bars
-    const mp = this.model.position.set(st.sway || 0, this.seat - bend * .5 - low * .06 - (st.give || 0), sc.hip + (st.back || 0) + low * .05);
+    const skim = am || Math.abs(sl) < .3 ? 0 : st.skim || 0;   // the inner hand down to the road beside the wheel: the whole body hangs off to that side for it
+    const mp = this.model.position.set((st.sway || 0) + Math.sign(sl) * skim * .16, this.seat + (.03 + low * .07) * (1 - Math.abs(sl)) - bend * .5 - low * .06 - (st.give || 0) - Math.abs(sl) * DIP - skim * .08, sc.hip + (st.back || 0) + low * .05);
     this.model.rotation.set(0, Math.PI + .28, 0); const bq = this.bq || (this.bq = Q()); bq.identity();
     if (am) {   // the body away from its place, turned about the hips
       if (am.pit || am.yaw || am.rol) { const h = V(mp.x, mp.y + this.hipY, mp.z); bq.setFromEuler(new THREE.Euler(am.pit, am.yaw, am.rol, 'YXZ')); mp.sub(h).applyQuaternion(bq).add(h); this.model.quaternion.premultiply(bq); }
       mp.x += am.px; mp.y += am.py; mp.z += am.pz;
     }
     this.root.updateMatrixWorld(true); bq.premultiply(this.root.getWorldQuaternion(Q()));   // from now on: from the body's own directions to the world's
-    const W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s;
+    const W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s, over = st.over ?? st.lean, tip = st.tip ?? st.lean, q = Math.abs(sl), buzz = q * (Math.sin(this.t * 11) * .6 + Math.sin(this.t * 17.3 + 1) * .4);   // over: how far the scooter leans over the ground beside it, tip: over the level; buzz: the rubber let go of the road, it goes through all of them
     // lean the torso forward over the bars
     const right = V().set(1, 0, 0).applyQuaternion(bq), fwd = V().set(0, 0, -1).applyQuaternion(bq), tall = V(0, 1, 0); if (am) tall.applyQuaternion(this.root.getWorldQuaternion(Q()).invert()).applyQuaternion(bq);
-    const lean = (.3 + this.crouch * 1.2 + (st.boost ? .15 : 0) + low * .06 + (st.back || 0) * 1.1) * (1 - Math.max(0, up)) - Math.min(0, up) * .8;
+    const lean = (.3 + this.crouch * 1.2 * (1 - .75 * q) + (st.boost ? .15 : 0) + low * .06 + (st.back || 0) * 1.1) * (1 - Math.max(0, up)) - Math.min(0, up) * .8 + buzz * .025 + (st.bow || 0) * .34;   // round a corner they sit low with the back up, not bent over the bars: the head stays over the pack
     const side = STANCE * (1 - .6 * Math.abs(sl)) * (1 - .5 * tk); rotWorld(b.Hips, tall, -.28 - side);   // the rear foot's hip hangs back: they stand half turned, and look ahead over the left shoulder
     for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3); rotWorld(b.Spine2, tall, side * .35); rotWorld(b.Neck, tall, side * .5);
-    rotWorld(b.Spine1, fwd, -st.lean * .42 + (st.roll || 0)); rotWorld(b.Hips, tall, (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
-    rotWorld(b.Neck, right, lean * .55 + low * .12); if (sl) { rotWorld(b.Spine2, tall, sl * .16); rotWorld(b.Neck, tall, sl * .2); if (st.skim) rotWorld(b.Spine, fwd, sl * st.skim * .26), rotWorld(b.Neck, fwd, -sl * st.skim * .3); }   // sliding, the scooter points into the corner: they look where they are going
-    rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03);
+    rotWorld(b.Spine1, fwd, -st.lean * .42 * (1 - .7 * q) + (st.roll || 0) + buzz * .02); rotWorld(b.Hips, tall, (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
+    rotWorld(b.Neck, right, lean * .55 + low * .12); if (sl) { rotWorld(b.Spine2, tall, sl * .16); if (skim) rotWorld(b.Spine, fwd, sl * skim * .55), rotWorld(b.Neck, fwd, -sl * skim * .5); }
+    rotWorld(b.Neck, fwd, tip * (.22 + .16 * q)); rotWorld(b.Head, fwd, tip * (.12 + .1 * q)); if (sl) rotWorld(b.Neck, tall, -sl * .26 + buzz * .03), rotWorld(b.Head, tall, -sl * .2);   // however far they lean the eyes stay nearer the level, and sliding they look on into the corner
+    rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03 - (st.nod || 0) * .5 + (st.bow || 0) * .1);
     if (am) { if (am.tw) rotWorld(b.Spine1, tall, am.tw); if (am.hd) rotWorld(b.Neck, tall, am.hd * .8 - am.tw * .4), rotWorld(b.Head, tall, am.hd * .35); if (am.hp) rotWorld(b.Neck, right, am.hp); }
     // legs: front foot forward on the deck, rear foot back
     const bob = Math.sin(this.t * 14) * .004, fy = sc.foot + ank + bob, fl = am ? am.fl : 0, fr = am ? am.fr : 0;
-    const ol = Math.max(0, -sl), or = Math.max(0, sl), rise = Math.tan(Math.min(.8, Math.abs(st.lean))), F = [-.035 - ol * .46, fy + ol * .46 * rise, zf - ol * .1], A = [.05 + or * .48, fy + or * .48 * rise, zr - or * .42];   // just over the ground, which is that much higher beside a leaning scooter
+    const ol = Math.max(0, -sl), or = Math.max(0, sl), rise = Math.tan(clamp(sl ? -Math.sign(sl) * over : Math.abs(over), -.2, .8)), hop = q * Math.abs(Math.sin(this.t * 19)) * .02, wide = skim * .2, F = [-.035 - ol * (.46 + wide), fy + ol * ((.46 + wide) * rise + hop), zf - ol * (.1 + wide * .4)], A = [.05 + or * (.48 + wide), fy + or * ((.48 + wide) * rise + hop), zr - or * (.42 + wide)];   // just over the ground, which is that much higher beside a leaning scooter
     // soles flat on the deck: the toe joint goes where it sits from the ankle at rest, along the way the foot points; a foot that has let go hangs from its shin
     const leg = (k, on, knee, hx, hz, off, x, y, z) => {
       const hip = b[k + 'UpLeg'], foot = b[k + 'Foot'], to = W(V(...on)), pole = W(V(...knee));
@@ -279,11 +281,12 @@ export class Rider {
     leg('Right', A, [.2 + or * 1.1, .9, -1.0], .08 + or * .1, -.18, fr, am && am.frx, am && am.fry, am && am.frz);
     // hands on grips
     let hl = am ? am.hl : 0, hr = am ? am.hr : 0, gl = null, gr = null;
-    if (st.skim > .01 && Math.abs(sl) > .3 && !am) {   // low round a corner the inner hand goes down to the ground beside the wheel, if it can reach
-      const g = Math.sign(sl), k = g < 0 ? 'Left' : 'Right', h = b[k + 'Arm'].getWorldPosition(V()), x = g * .62, to = this.root.localToWorld(V(x, .05 + Math.abs(x) * rise, -.12)).sub(h), d = to.length() / this.arm, w = st.skim * clamp((1.12 - d) / .12, 0, 1);
-      to.divideScalar(this.arm).applyQuaternion(Q().copy(bq).invert()); if (g < 0) hl = w, gl = to; else hr = w, gr = to;
+    if (skim > .01) {   // straight down from the shoulder to the road, the fingertips on it, if it can reach
+      const g = Math.sign(sl), k = g < 0 ? 'Left' : 'Right', h = b[k + 'Arm'].getWorldPosition(V()), s = this.root.worldToLocal(h.clone()), nx = Math.sin(over), ny = Math.cos(over), high = s.x * nx + s.y * ny - .15 - buzz * .02, d = high / this.arm, w = skim * clamp((1.15 - d) / .12, 0, 1);
+      const to = this.root.localToWorld(V(s.x - nx * high, s.y - ny * high, s.z + .1 + buzz * .02)).sub(h).divideScalar(this.arm).applyQuaternion(Q().copy(bq).invert()); if (g < 0) hl = w, gl = to; else hr = w, gr = to;
     }
-    if (this.dim.grip) { const out = .4 + this.crouch * .12 - low * .1, dn = .5 - low * .12; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42), hl, hl && (gl || V(am.hlx, am.hly, am.hlz))); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42), hr, hr && (gr || V(am.hrx, am.hry, am.hrz))); return this.settle(dt); }
+    // elbows down beside the ribs; a landing spreads them
+    if (this.dim.grip) { const out = .22 + this.crouch * .12 - low * .06 + (st.bow || 0) * .3, dn = .9 - low * .1 - (st.bow || 0) * .3; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42), hl, hl && (gl || V(am.hlx, am.hly, am.hlz))); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42), hr, hr && (gr || V(am.hrx, am.hry, am.hrz))); return this.settle(dt); }
     twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(.04 - gx, by + .015, bz + .015)), W(V(-.7, .9, .2)));
     twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(gx - .04, by + .015, bz + .015)), W(V(.7, .9, .2)));
     aim(b.LeftHand, b.LeftHandMiddle1, W(V(-gx - .06, by - .02, bz - .03)));
@@ -295,11 +298,11 @@ export class Rider {
     if (!am) { if (this.off) { this.off = 0; this.upright(); } return; }
     this.off = 1; s.position.set(am.sx, am.sy, am.sz); s.rotation.set(am.sp, am.sw, am.sr, 'YXZ');
   }
-  // from walking beside the scooter to riding it: the pose just drawn is remembered, and left over the next fifth of a second
-  keep() { const k = this.was || (this.was = { q: {}, p: V(), r: Q(), h: V() }), b = this.b; this.foot = 0; for (const n in b) (k.q[n] || (k.q[n] = Q())).copy(b[n].quaternion); k.h.copy(b.Hips.position); k.p.copy(this.model.position); k.r.copy(this.model.quaternion); this.fd = .2; }
+  // from walking beside the scooter to riding it, or off it (t s): the pose just drawn is remembered, and left over the next fifth of a second
+  keep(t = .2) { const k = this.was || (this.was = { q: {}, p: V(), r: Q(), h: V() }), b = this.b; this.foot = 0; for (const n in b) (k.q[n] || (k.q[n] = Q())).copy(b[n].quaternion); k.h.copy(b.Hips.position); k.p.copy(this.model.position); k.r.copy(this.model.quaternion); this.fd = this.ft = t; }
   settle(dt) {
-    if (!(this.fd > 0)) return; this.fd -= dt; const e = clamp(this.fd / .2, 0, 1), s = e * e * (3 - 2 * e), k = this.was, b = this.b; if (!s) return;
-    for (const n in b) b[n].quaternion.slerp(k.q[n], s); b.Hips.position.lerp(k.h, s); this.model.position.lerp(k.p, s); this.model.quaternion.slerp(k.r, s); this.root.updateMatrixWorld(true);
+    if (!(this.fd > 0)) return 0; this.fd -= dt; const e = clamp(this.fd / this.ft, 0, 1), s = e * e * (3 - 2 * e), k = this.was, b = this.b; if (!s) return 0;
+    for (const n in b) b[n].quaternion.slerp(k.q[n], s); b.Hips.position.lerp(k.h, s); this.model.position.lerp(k.p, s); this.model.quaternion.slerp(k.r, s); this.root.updateMatrixWorld(true); return s;
   }
   // thrown off (js/ride.js fallPose p, t seconds in): the riding pose come loose and turned over about the hips; the scooter on its side. up: how
   // far the root itself has been lifted. The lowest joint, less the flesh round it, stays on the ground at gy
@@ -315,8 +318,10 @@ export class Rider {
     m.position.sub(hip).applyQuaternion(q).add(hip); m.position.y += p.y - hip.y - up; m.quaternion.premultiply(q); this.root.updateMatrixWorld(true);
     let low = Infinity; for (const n in b) { const y = b[n].getWorldPosition(V()).y - (n.startsWith('Head') ? .12 : .06); if (y < low) low = y; }
     if (low < gy) m.position.y += gy - low;
-    const s = this.scooter, c = p.sc, a = this.off ? s.position.clone() : null; s.position.set(c.x, c.y - up, c.z - p.z); if (a) s.position.add(a); s.rotation.set(0, c.yaw, c.roll, 'YXZ');   // a: caught in the middle of a move, it comes back from where it was
+    const s = this.scooter, c = p.sc, a = this.off ? s.position.clone() : null, r = a ? s.rotation.clone() : null; s.position.set(c.x, c.y - up, c.z - p.z); s.rotation.set(0, c.yaw, c.roll, 'YXZ'); if (a) { s.position.add(a); s.rotation.set(r.x, c.yaw + r.y, c.roll + r.z, 'YXZ'); } if (p.hand > 0) { this.root.updateMatrixWorld(true); this.reach(p.at < 0 ? 'Left' : 'Right', p.at * this.sc.grip, V(p.at * .3, .8, .42), 1 - p.hand); }   // getting up they take it by the bar (at: which grip) and stand it up; a: caught in the middle of a move, it comes back from where it was
   }
+  // a hand from wherever it is now to the grip at x: off 1 there, 0 on the grip
+  reach(side, x, pole, off) { const b = this.b; this.hold(side, x, pole, off, b[side + 'Hand'].getWorldPosition(V()).sub(b[side + 'Arm'].getWorldPosition(V())).divideScalar(this.arm).applyQuaternion(Q().copy(this.bq || Q()).invert())); this.root.updateMatrixWorld(true); }
   upright() { this.scooter.position.set(0, 0, 0); this.scooter.rotation.set(0, 0, 0); this.scooter.userData.whip?.(0); }
   // a hand with modelled fingers closes over the handlebar at x: the bar lies under the palm in the hollow of the fingers,
   // the wrist behind it. grip = where that hollow is from the middle knuckle (how far back, how far off the palm) and how
@@ -339,21 +344,23 @@ export class Rider {
     this.model.position.set(0, 0, 0); this.model.rotation.set(0, Math.PI, 0); this.root.updateMatrixWorld(true);
     if (hand) { const b = this.b; twoBone(b.RightArm, b.RightForeArm, b.RightHand, hand, this.root.localToWorld(V(.55, .8, .45))); this.root.updateMatrixWorld(true); }
   }
-  // walking beside the scooter: walk cycle on the body, right hand pushing the handlebar (two-bone IK)
-  walkPose(dt, speed) {
-    const b = this.b;
-    if (speed > .05) this.wt += dt * clamp(speed / 1.5, .3, 1.6);
-    this.part(null); this.foot = 1; this.fd = 0; this.reset(); this.walk(this.wt);
+  // walking beside the scooter: walk cycle on the body, right hand pushing the handlebar (two-bone IK). Coming off it they hop down to its left in a
+  // third of a second and run along with it, leaning back against it, until it is no faster than a walk (ride: from riding, not in a building). True as the feet come down
+  walkPose(dt, speed, ride) {
+    const b = this.b; if (ride && !this.foot) { this.keep(.35); this.wt = .3; } const was = this.fd, run = ride ? smooth(clamp((speed - 2.2) / 1.8, 0, 1)) : 0, back = clamp((speed - 3) / 24, 0, .34);
+    if (speed > .05) this.wt += dt * (clamp(speed / 1.5, .3, 1.6) * (1 - run) + clamp(speed / 3.4, .9, 1.7) * WALK / RUN * run);   // one clock for both: the same foot is down in either
+    this.part(null); this.foot = 1; this.reset(); this.walk(this.wt);
+    if (run) { const k = this.w2 || (this.w2 = {}); for (const n in b) (k[n] || (k[n] = Q())).copy(b[n].quaternion); const h = b.Hips.position.clone(); this.reset(); this.jog(this.wt * RUN / WALK); for (const n in b) b[n].quaternion.slerp(k[n], 1 - run); b.Hips.position.lerp(h, 1 - run); }
     const [by, bz] = this.sc.bar, gx = this.sc.grip;
-    this.model.position.set(-.53, 0, bz + .28); this.model.rotation.set(0, Math.PI, 0);   // beside the deck, just behind the handlebar
-    this.root.updateMatrixWorld(true);
-    const W = p => this.scooter.localToWorld(p);
-    if (this.dim.grip) return this.hold('Right', .02 - gx, V(.2, .7, .4));
+    this.model.position.set(-.53, 0, bz + .28 + back * .9); this.model.rotation.set(back, Math.PI, 0);   // beside the deck, just behind the handlebar
+    this.root.updateMatrixWorld(true); const s = this.settle(dt); if (s) { this.model.position.y += Math.sin(Math.PI * clamp(this.fd / this.ft, 0, 1)) * .26; this.root.updateMatrixWorld(true); }
+    const W = p => this.scooter.localToWorld(p), down = was > 0 && this.fd <= 0;
+    if (this.dim.grip) { s ? this.reach('Right', .02 - gx, V(.2, .7, .4), s) : this.hold('Right', .02 - gx, V(.2, .7, .4)); return down; }
     twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(.07 - gx, by + .015, bz + .015)), W(V(.2, .7, .4)));
     aim(b.RightHand, b.RightHandMiddle1, W(V(.17 - gx, by - .02, bz - .03)));
   }
 }
-const RIDER_H = 1.7, STANCE = .5;   // STANCE: how far the hips are turned out on the deck (rad)
+const RIDER_H = 1.7, STANCE = .5, DIP = .1, WALK = .97, RUN = .7;   // STANCE: how far the hips are turned out on the deck (rad)
 
 /* ---------- people on the street: office workers, shoppers, park walkers, joggers ---------- */
 // kind: 'office' | 'casual' | 'park' | 'jog' | 'staff' | 'any' ; returns a group that faces +z

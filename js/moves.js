@@ -12,7 +12,7 @@ export const TRICKS = {
   spinL: { t: .5, pts: 120, yaw: TAU, name: n => `${n * 360} 스핀`, kind: 'spin' },
   spinR: { t: .5, pts: 120, yaw: -TAU, name: n => `${n * 360} 스핀`, kind: 'spin' },
   flip: { t: .72, pts: 240, pitch: TAU, name: n => ['백플립', '더블 백플립', '트리플 백플립'][Math.min(n, 3) - 1], kind: 'flip' },
-  grab: { t: .55, pts: 150, name: n => ['슈퍼맨', '더블 슈퍼맨', '트리플 슈퍼맨'][Math.min(n, 3) - 1], kind: 'grab', safe: 1 },
+  grab: { t: .55, pts: 150, name: n => ['공중 묘기', '더블 공중 묘기', '트리플 공중 묘기'][Math.min(n, 3) - 1], kind: 'grab', safe: 1 },
   send: { t: .55, pts: 150, name: n => ['보내고 타기', '더블 보내고 타기', '트리플 보내고 타기'][Math.min(n, 3) - 1], kind: 'send', safe: 1 }   // the scooter sent ahead in big air, and gone after (js/airmoves.js)
 };
 export const carveLevel = c => c >= 1.15 ? 3 : c >= .7 ? 2 : c >= .34 ? 1 : 0;

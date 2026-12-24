@@ -15,3 +15,10 @@ test('before a leap they sink back, at a jump they dip and push off', () => {
   const s = new Saddle(); run(s, .5, { v: 30 }); const a = { ...run(s, .3, { v: 30, soon: 1 }) }; assert.ok(a.give > .05 && a.back > .03, JSON.stringify(a)); const j = new Saddle(); run(j, .5, { v: 30 }); j.jumped(); let down = 0, up = 0; run(j, .5, { v: 30, air: true }, (o, t) => { if (t < .09) down = Math.max(down, o.give); else up = Math.min(up, o.give); }); assert.ok(down > .04 && up < -.03, `${down} ${up}`);
 });
 test('slowing sends the hips back, speeding up brings them forward', () => { const s = new Saddle(); run(s, .5, { v: 38 }); run(s, .5, t => ({ v: 38 - 9 * t })); assert.ok(s.out.back > .025); run(s, .7, t => ({ v: 33 + 8 * t })); assert.ok(s.out.back < -.015); });
+test('a landing goes through the body: the hips down .18 m at 12 m/s within .08 s and up again .3 s later, then the chest, the head last', () => {
+  for (const [v, d] of [[6, .06], [9, .12], [12, .18], [15, .2]]) { const s = new Saddle(); run(s, .6, { v: 30, air: true }); const g0 = s.out.give; s.landed(v); let at = 0, top = 0, end = 0; const pk = { bow: [0, 0], nod: [0, 0] }; run(s, .6, { v: 30 }, (o, t) => { const g = o.give - g0; if (g > top) top = g, at = t; for (const k in pk) if (o[k] > pk[k][0]) pk[k] = [o[k], t]; if (t > .4) end = Math.max(end, Math.abs(g)); });
+    assert.ok(Math.abs(top - d) < .03, `${v} m/s: ${top}`); assert.ok(at <= .1, `${v}: down at ${at}`); assert.ok(end < .04, `${v}: ${end}`); assert.ok(pk.bow[1] > at - .001 && pk.nod[1] > pk.bow[1], JSON.stringify(pk)); }
+});
+test('the knees give in time though the game all but stands still for a moment as the wheels hit', () => {
+  const s = new Saddle(); run(s, .6, { v: 30, air: true }); const g = s.out.give; s.landed(12); let t = 0; for (; t < .08; t += 1 / 60) s.step(.12 / 60, { v: 30, real: 1 / 60 }); assert.ok(s.out.give - g > .16, s.out.give - g);
+});
