@@ -88,8 +88,8 @@ test('thumbs: a drag that begins on the boost button steers and fires nothing, a
   const r = await go(p, async () => {
     const K = __K, hud = document.getElementById('hud'), b = document.getElementById('boostBtn'), q = b.getBoundingClientRect(), X = q.left + 30, Y = q.top + 30, ev = (el, t, x, y) => el.dispatchEvent(new PointerEvent('pointer' + t, { pointerId: 1, clientX: x, clientY: y, bubbles: true, cancelable: true }));
     const fresh = () => { K.start(1000); K.airDone(); K.RIDE.off(); K.settle(); K.LES.end(); K.clearAhead(); K.P.inv = 99; K.set({ gauge: 1 }); return K.P.x - K.P.cx; }, out = {};
-    let x0 = fresh(); ev(b, 'down', X, Y); ev(b, 'move', X - 14, Y); for (let i = 1; i <= 6; i++) { ev(hud, 'move', X - 14 - i * 9, Y); K.sim(1 / 60); } K.sim(.6); out.drag = { x: K.P.x - K.P.cx - x0, boost: K.st.boost }; ev(hud, 'up', X - 68, Y);
-    fresh(); ev(b, 'down', X, Y); K.sim(.03); ev(b, 'move', X + 5, Y + 4); K.sim(.1); out.press = K.st.boost; ev(b, 'up', X, Y); fresh(); ev(b, 'down', X, Y); ev(b, 'up', X, Y); out.tap = K.st.boost;
+    let x0 = fresh(); ev(b, 'down', X, Y); ev(b, 'move', X - 14, Y); for (let i = 1; i <= 6; i++) { ev(hud, 'move', X - 14 - i * 9, Y); K.sim(1 / 60); } K.sim(.6); out.drag = { x: K.P.x - K.P.cx - x0, boost: K.boost }; ev(hud, 'up', X - 68, Y);
+    fresh(); ev(b, 'down', X, Y); K.sim(.03); ev(b, 'move', X + 5, Y + 4); K.sim(.1); out.press = K.boost; ev(b, 'up', X, Y); fresh(); ev(b, 'down', X, Y); ev(b, 'up', X, Y); out.tap = K.boost;
     x0 = fresh(); ev(hud, 'down', 200, 500); ev(hud, 'move', 220, 506); ev(hud, 'up', 220, 506); K.sim(.1); out.slip = { air: K.P.air, x: 0 }; K.sim(.5); out.slip.x = K.P.x - K.P.cx - x0;
     fresh(); ev(hud, 'down', 200, 500); ev(hud, 'move', 230, 500); ev(hud, 'up', 230, 500); K.sim(.1); out.swipe = K.P.air; return out;
   });
