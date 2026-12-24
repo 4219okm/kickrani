@@ -5,25 +5,29 @@
 import { makeRng } from './rng.js';
 import { judge } from './mission.js';
 export const PAY = {
-  PERFECT: { n: 2, pts: 300, batt: 30, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 7, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 4, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
+  PERFECT: { n: 2, pts: 300, batt: 13, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 3, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 2, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
-export const FALL = 16, FIRST = 170, GAP = [230, 330], PICK = 18;   // PICK: what a battery on the road gives (%)
+export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 10;   // PICK: what a battery on the road gives (%)
 export const EASY = 7, EASY_RIDES = 3;
 // what a fall costs. One of the player's first rides (EASY_RIDES): each one is cheap. Later on FALL; but the falls of any STUMBLE.s seconds together cost STUMBLE.most, and STUMBLE.least each beyond that: a
 // stumble that ends in another is paid for once, and nobody goes from half a battery to nothing in a few seconds without having seen it come
-export const STUMBLE = { s: 12, most: 24, least: 3 };
+export const STUMBLE = { s: 12, most: 21, least: 3 };
 export class Falls {
   constructor() { this.reset(); }
   reset() { this.log = []; }
   next(t, first) { if (first) return EASY; let n = 0; for (const [at, c] of this.log) if (t - at < STUMBLE.s) n += c; return Math.max(STUMBLE.least, Math.min(FALL, STUMBLE.most - n)); }
   add(t, first) { const c = this.next(t, first); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
 }
-// what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
-export const drain = ridden => (.058 + .003 * Math.max(0, ridden) / 1000);
+// what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing. It climbs all the way, but from FAR km on more slowly: out there one fall and its lost
+// flow took half a battery in 12 s
+const FAR = 12;
+export const drain = ridden => { const km = Math.max(0, ridden) / 1000; return .054 + .005 * Math.min(FAR, km) + .002 * Math.max(0, km - FAR); };
 // a rider in the flow (0..1) gets further on it: skill buys riding time
-export const THRIFT = .5, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
+export const THRIFT = .75, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
+// ... and the flow it goes by comes soon and leaves slowly: a fall takes the chain at once, but not the battery with it (that went from half full to nothing in 12 s)
+export const settle = (was, flow, dt) => was + (flow - was) * (1 - Math.exp(-dt / (flow > was ? 2 : 14)));
 // each further PERFECT in a row brings more battery: so much a time, at the most so much
-export const ROW = { add: 7, max: 28 };
+export const ROW = { add: 3, max: 9 };
 // the battery level below which the next pick-up is a battery: enough to get to it (a pick-up comes up 340 m ahead)
 export const low = ridden => Math.min(55, 14 + 400 * drain(ridden));
 // the three places of a ring across a way of half width hw, from its middle
@@ -65,6 +69,6 @@ export class Orders {
     const p = PAY[gr]; this.next = D + gap; this.pair = this.two(); if (gr === 'MISS') { this.run = 0; this.missed++; return { ...p, run: 0 }; }
     if (++this.done === 3) this.pair = true; this.run = gr === 'PERFECT' ? this.run + 1 : 0; if (gr === 'PERFECT') this.perfect++; this.best = Math.max(this.best, this.run);
     const pts = p.pts + Math.min(5, Math.max(0, this.run - 1)) * 60, batt = p.batt + Math.min(ROW.max, ROW.add * Math.max(0, this.run - 1));
-    return { ...p, pts: kind === 'car' ? pts * 2 : pts, batt: kind === 'car' ? batt + 6 : batt, run: this.run };
+    return { ...p, pts: kind === 'car' ? pts * 2 : pts, batt: kind === 'car' ? batt + 4 : batt, run: this.run };
   }
 }

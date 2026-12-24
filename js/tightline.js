@@ -3,7 +3,7 @@
    Pure (tests/unit/roomrows.test.mjs) */
 import { lineAt } from './roomplan.js';
 export const N = 3, GAP = 2.3, HALF = .28, TAKE = .5;   // so many cups, so far apart (m); half a rider; how near one rides to take one
-export const PAY = { pts: 20, batt: .6, all: 200, allBatt: 2.2, fill: .09 };
+export const PAY = { pts: 20, batt: .4, all: 200, allBatt: 1.4, fill: .09 };
 const NEAR = .3, CLEAR = .14, SLOT = [.96, 1.7], LEN = (N - 1) / 2 * GAP;   // metres between rider and thing on the line itself; the least there may be; a gap worth riding through
 const LIVE = new Set(['walk', 'pbike', 'robot', 'own', 'car']), FREE = new Set(['cups', 'ramp', 'berry']);   // people and what moves: never along them
 // list: the rows as they stand; dims[kind]: [half width, half depth, height]; rnd: its own dice
