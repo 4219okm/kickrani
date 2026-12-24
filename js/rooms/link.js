@@ -62,6 +62,7 @@ const S = new Space({ id: 'link', art: { size: 1024, list: art }, ground: base, 
 for (let u = IN + .6; u < OUT - .5; u += 5.2) for (const x of [-1.5, 1.5]) S.lamp([x, TOP - .1, u], [x, TOP - .1, Math.min(OUT - .3, u + 5.2)], [.44, .32, .21], 8, .3);
 const FRAMES = Array.from({ length: 11 }, (_, i) => i).filter(i => FR(i) < OUT - 1);
 for (const i of FRAMES) { const c = mul(PINKS(i), 1.0), u = FR(i); S.lamp([-3.6, TOP - .25, u], [3.6, TOP - .25, u], c, 5.4); for (const s of [-1, 1]) S.lamp([s * (X - .2), Y0 + .5, u], [s * (X - .2), Y0 + 2.6, u], mul(c, .8), 4.4); }
+S.lamp([0, 3.3, 13], [0, 3.3, 25], [1.5, 1.15, .82], 10, .3); S.lamp([0, 3.2, 107], [0, 3.2, 119], [1.5, 1.2, .85], 11, .3);   // under the glass over the steps
 for (const [u, k] of [[67.4, .55], [71.6, .6]]) S.lamp([6.9, TOP - .2, u], null, mul([3.4, 2.3, 1.3], k), 7, .05); S.lamp([PX, TOP - .3, 75.8], null, [6.4, 4.6, 3.8], 6, .02); S.lamp([PX - 1.8, Y0 + 2.5, 78.6], [PX + 1.8, Y0 + 2.5, 78.6], [1, .32, .62], 5);
 
 /* ---------- parts ---------- */
@@ -100,7 +101,7 @@ function sides(d, P, a, b, y1 = 1.0) { const { S: K, N } = d, { H: B } = P, z = 
     const x0 = Math.min(s * X, s * (X + .24)), x1 = Math.max(s * X, s * (X + .24)); B.box(x0, x1, 0, y1 + 1.14, z(b), z(a), W.STUCCO, C.cream, s > 0 ? 'FRB' : 'FLB'); B.box(x0 - .04, x1 + .04, y1 + 1.14, y1 + 1.24, z(b) - .04, z(a) + .04, P0, C.mintD, 'FTRLB');
     for (let i = 0; i < n; i += 1) { const u0 = lerp(a, b, i / n), u1 = lerp(a, b, (i + 1) / n), x = s * (X - .16); K.rod([x, base(u0) + .9, z(u0)], [x, base(u1) + .9, z(u1)], .035, GLOSS, C.brass, 6); if (i % 2) N.rod([x, base(u0) + .9, z(u0)], [s * X, base(u0) + .8, z(u0)], .018, 0, C.brass, 4); } } }
 // a roof of glass and steel over a flight: y its height, from a to b
-function canopy(P, d, a, b, y, sign) { const { H: B, D } = P, z = u => P.z(u), K = d.S, w = X + .12; for (const u of [a + .25, (a + b) / 2, b - .25]) { for (const s of [-1, 1]) B.box(s * w - .08, s * w + .08, 2.1, y, z(u) - .08, z(u) + .08, P0, C.plum, 'FBRL'); B.box(-w, w, y - .16, y, z(u) - .07, z(u) + .07, P0, C.plum, 'FBD'); } for (let i = 0; i < 4; i++) B.quad([lerp(-w, w, (i + 1) / 4), y + .02, z(a)], [lerp(-w, w, i / 4), y + .02, z(a)], [lerp(-w, w, i / 4), y + .02, z(b)], [lerp(-w, w, (i + 1) / 4), y + .02, z(b)], GLOW, i % 2 ? hex('#d98a78') : hex('#6fb39f')); B.box(-w - .3, w + .3, y + .03, y + .14, z(b) - .2, z(a) + .2, P0, C.plum, 'FBRLT'); for (const s of [-1, 1]) for (let u = a + 1.4; u < b; u += 2.9) K.box(s * 2 - .9, s * 2 + .9, y - .08, y - .04, K.dc - u - .06, K.dc - u + .06, TUBE, [.62, .5, .36], 'DF');
+function canopy(P, d, a, b, y, sign) { const { H: B, D } = P, z = u => P.z(u), K = d.S, w = X + .12; for (const u of [a + .25, (a + b) / 2, b - .25]) { for (const s of [-1, 1]) B.box(s * w - .08, s * w + .08, 2.1, y, z(u) - .08, z(u) + .08, P0, C.plum, 'FBRL'); B.box(-w, w, y - .16, y, z(u) - .07, z(u) + .07, P0, C.plum, 'FBD'); } { const n = Math.round((b - a) / 1.6); for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) { const u0 = K.dc - lerp(a, b, j / n), u1 = K.dc - lerp(a, b, (j + 1) / n), x0 = lerp(-w, w, i / 4), x1 = lerp(-w, w, (i + 1) / 4); K.quad([x1, y + .02, u0], [x0, y + .02, u0], [x0, y + .02, u1], [x1, y + .02, u1], P0, i % 2 ? hex('#ff9c88') : hex('#7fd0b8')); } } B.box(-w - .3, w + .3, y + .03, y + .14, z(b) - .2, z(a) + .2, P0, C.plum, 'FBRLT'); for (const s of [-1, 1]) for (let u = a + 1.4; u < b; u += 2.9) K.box(s * 2 - .9, s * 2 + .9, y - .08, y - .04, K.dc - u - .06, K.dc - u + .06, TUBE, [.62, .5, .36], 'DF');
   if (sign) { K.signPic(-2.9, 2.9, y - .2, y + .88, a - .24, S.pic(sign)); B.box(-2.96, 2.96, y - .26, y + .94, z(a) - .1, z(a) + .22, P0, C.blk, 'FBRLTD'); } }
 
 /* ---------- the pieces ---------- */
@@ -173,8 +174,8 @@ export function rows(r, lap) {
   // down the steps, in the first bend and up again stand cups only: what lies there is not seen in time (js/roomsight.js). First one thing at the left, then a row of low
   // buckets with a wide lane beside it, or to be jumped
   out.push([20.6, 'cups', 0, { n: 5, gap: 2.6, y: 1.5 }], [46, 'cups', 1.3, { n: 7, gap: 2.8 }]);
-  out.push([70, any(['buckets', 'rail', 'board']), -2.7], [70, 'cups', lap ? 1.4 : .6, { n: 5, gap: 2.8 }]);
-  for (const x of [2.85, 1.55, .25]) out.push([90, 'buckets', x]); out.push([90, 'cups', -2.2, { n: 5, gap: 2.8 }]);
+  out.push([74, any(['buckets', 'rail', 'board']), -2.7], [74, 'cups', lap ? 1.4 : .6, { n: 5, gap: 2.8 }]);
+  for (const x of [2.85, 1.55, .25]) out.push([92, 'buckets', x]); out.push([92, 'cups', -2.2, { n: 5, gap: 2.8 }]);
   out.push([110, 'cups', 0, { n: 4, gap: 2.6 }], [125, 'cups', 0, { n: 4, gap: 2.8 }]); return out;
 }
 export const folk = [
