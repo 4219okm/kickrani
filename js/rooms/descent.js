@@ -76,7 +76,7 @@ function falls(P) {
   // over the falling water the bamboo goes on, up in the street: it shuts out what stands behind
   for (const [k, X] of [8.1, 9.6, 11.4].entries()) for (let u = a + .3 + r(); u < b; u += (P.mob ? 1.15 : .9) * (.7 + r() * .6)) BB.culm(P, X + (r() - .5) * .8, u, .02, 8 + r() * 3 + k * 2.6, { n: 11 + k * 2, from: .13 + k * .07, lean: k ? 0 : -(.4 + r()) }); BB.done(P);
   // what stands over the bend: the towers of the quarter
-  tower(P, -76, -44, 150, 190, 64, 'sky', { leg: 120, near: 150 }); tower(P, 33, 66, 160, 180, 11, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, 'navy', { door: 1 });
+  tower(P, 33, 66, 160, 180, 11, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, 'navy', { door: 1 });
 }
 export const pieces = [[0, MOUTH, cut], [MOUTH, OUT, below], [OUT, 134, court], [134, END, falls]];
 export const roof = u => u > MOUTH && u < OUT ? ceil(u) - Y(u) - .1 : undefined;
