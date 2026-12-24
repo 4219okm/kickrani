@@ -21,7 +21,7 @@ import * as STREET from './street.js';
 import { makeCumulus } from './cumulus.js';
 import { sim, hashSeed, makeRng } from './rng.js';
 import * as MS from './mission.js';
-import { byId, MISSIONS } from './missions.js';
+import { MISSIONS } from './missions.js';
 import { makeSave } from './save.js';
 import { packSamples, sampleAt, STEP as GSTEP } from './ghost.js';
 import * as HO from './handoff.js';
@@ -1265,7 +1265,7 @@ const RS = { m: 0, eco: 0, dry: 0, falls: 0, lap: 1, clean: 0, sips: 0 }, FC = n
 // a retried event earns no points and no battery: only a better medal pays (js/events.js prize), and its road costs what any road costs
 const again = () => run && run.again, gain = v => { if (!again()) score += v; }, charge = v => { if (again()) return; batt = Math.min(100, batt + v); if (!run || run.ev) { pulse.batt = 1; battC = GAIN_C; } }, GAIN_C = '#c8f25a', LOSS_C = '#ff5a6e', lose = v => { batt = Math.max(Math.min(1, batt), batt - v); pulse.batt = 1; battC = LOSS_C; fly.push({ k: 'batt', v: -v, x: HW / 2, y: HH * .62, t: 0 }); };   // battC: what the gauge flashes in, lime for more and red for less; (no gauge on a mission)
 const FILL = .4, fill = v => { if (!(boost > 0)) gauge = Math.min(1, gauge + v * FILL); };   // the boost gauge: nothing while boosting
-const linesOn = () => LN && (!run || run.ev) && !zoneRide && !TW.active() && !CR.busy;   // an event has them too; zoneRide: a mission's street is laid out before its run begins
+const linesOn = () => LN && (roomRide || (!run || run.ev) && !zoneRide) && !TW.active() && !CR.busy;   // an event has them too; zoneRide: a mission's street is laid out before its run begins
 const GRAV = () => P.air && RD.big ? 15 : 20;
 const landIn = () => { const g = GRAV(), h = Math.max(0, P.y); return (P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * g * h))) / g; };   // seconds until the wheels are down
 // a trick asked for by a key or a flick; not begun when the ground is too near for it
@@ -1601,7 +1601,7 @@ function start(d0) {
   rideFrom = d0;
   CR.newRide(mode);   // started again from the game-over screen: a retry, the coffee run goes by without its cinematic
   run = null; skyP = null; dropHand(); MFX.end(); if (ghost) scene.remove(ghost); if (todSet) { window.__tod = undefined; todSet = false; }
-  { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneRide = !!zoneNext; zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
+  { const was = CO.COURSE; TW.enter(zoneNext ? zoneNext.zone : 'pangyo', zoneNext); zoneRide = !!zoneNext; roomRide = !!(zoneNext && zoneNext.rooms); zoneNext = null; if (CO.COURSE !== was) renderRoute(); }   // which corridor: the 판교 loop or the 탄천 trail
   endFall(); RD.prot = 0;
   if (cine) { rider.root.add(rider.model); cineG.removeFromParent(); rider.root.rotation.set(0, 0, 0); cine = null; }
   fly.length = 0; edge = 0;
@@ -1609,7 +1609,7 @@ function start(d0) {
   // a player's first one has a street of its own (js/firstride.js)
   if (tut.rides === 1 && !tut.served) tut.rides = 0;
   const on = goOn; goOn = null; const free = (d0 === CO.START || d0 === on) && !zoneRide && !TW.active(); first = free && !seeded && tut.rides < 1; firstK = 0; loneAt = -1e9;
-  if (CO.setRooms(free || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is
+  if (CO.setRooms(free || roomRide || !zoneRide && !TW.active() && !!window.__rooms)) renderRoute();   // the free ride goes through rooms (js/roomplan.js); a mission rides the loop as it is, one of the places' own (js/roomruns.js) goes through them
   if (!zoneRide && !TW.active() && !seeded) sim.seed(first ? FR.SEED : hashSeed(dayNumber(dayKey(new Date())), 1)); seeded = false;
   Object.assign(RS, { m: 0, eco: 0, dry: 0, falls: 0, lap: 1, clean: 0, sips: 0 }); FC.reset(); BWARN.said = 0; GL.newRide();
   dist = d0; speed = first ? FR.PACE : 24; batt = 100; coffee = 0; score = 0; T = 0; zi = -1; boost = 0; gauge = first ? 0 : tut.rides < 1 ? 1 : .4; combo = 0; slow = 0; pops = []; warnT = 0; FEEL.last = null; FEEL.go = FEEL.dan = FEEL.was = 0;
@@ -1793,7 +1793,8 @@ function cruise(d, v) {
 }
 /* ---------- missions: a ride with a start, an end and customers to hand laptops to (js/missions.js) ----------
    run is the mission being ridden (null on the classic ride). A crash is a fall, not the end: 60 m back, +3 s. No battery, no walking, no lobbies */
-let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false, zoneNext = null, zoneRide = false, freePending = null;
+let run = null, runId = null, retryBusy = false, starts = 0, hand = null, todSet = false, inStep = false, zoneNext = null, zoneRide = false, roomRide = false, freePending = null;   // zoneRide: a mission from the list; roomRide: one that goes through the rooms
+const LIST = [...RR.RUNS, ...MISSIONS], defOf = id => LIST.find(m => m.id === id);   // what the pages of missions show
 let ghost = null, ghostData = null, ghostRec = [];   // the best run riding along, and this run's track (every 0.1 s)
 // zone 1's set pieces (js/mfeat.js): stop buses, ramps over a bus, golden cups, the shuttle and its moving ring, the rush clock
 const MFX = createFeatures({ scene, CO, P, addDyn, warm, burst, pop, sfx: A.SFX, clearX: (D, x) => RM.clearX(D, x, roomSeed), get dist() { return dist; }, get T() { return T; }, get dyn() { return dyn; }, spotFree, slowmo() { slow = .25; camPunch = 1; },
@@ -1808,15 +1809,15 @@ const CR = createCoffeeRun({ P, scene, cam, LB, LOOP, sfx: A.SFX, pop, get mode(
   fade(v) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = v; }, eventRetry: () => EV.isRetry });
 function jumpTo(d) { dist = d; P.bk = 0; seedWorld(); P.cx = P.x = CO.px(dist); P.gy = camGY = CO.py(dist); }
 function startMission(id) {
-  const def = byId(id); if (!def || mode === 'load') return;
+  const def = defOf(id); if (!def || mode === 'load') return;
   sim.seed(def.seed); zoneNext = def; start(def.d0); RIDE.off(); if (!retryBusy) tell((def.brief[LANG] || def.brief.ko).replace(MOB ? / ?\([QC]\)/g : /$^/, ''), 5);
-  beginRun(def);
+  beginRun(def); if (def.rooms) { for (let i = dyn.length - 1; i >= 0; i--) { const o = dyn[i]; if (o.room && atRing(dist - o.g.position.z, run.hs)) { dropDyn(o); dyn.splice(i, 1); } } return; }   // the places have hours and weather of their own; nothing of theirs stands at a ring
   window.__tod = def.tod; todSet = true; weather = def.weather; weatherK.rain = weather === 'rain' ? 1 : 0; wet = weatherK.rain;
   if (def.sky) setSky(def.sky);
 }
 // the mission's run itself: its rules, its set pieces, its ghost (a mission from the list, or an event on the ride)
 function beginRun(def) {
-  run = MS.createRun(def); run.hs = def.handoffs.slice(); run.end = def.d1; run.last = TW.active() ? 4860 : Infinity; run.was = SV.splits(def.id); run.had = SV.get(def.id).medal; run.gap = null; run.rand = makeRng(def.seed); OR.last = -1; runId = def.id; starts++; MFX.begin(def, run);
+  run = MS.createRun(def); run.hs = def.handoffs.slice(); run.end = def.d1; run.last = TW.active() ? 4860 : def.rooms ? def.d1 < EV.KEEP[0] ? EV.KEEP[0] - 40 : def.d1 + 500 : Infinity; run.was = SV.splits(def.id); run.had = SV.get(def.id).medal; run.gap = null; run.rand = makeRng(def.seed); OR.last = -1; runId = def.id; starts++; MFX.begin(def, run);
   ghostRec = []; ghostData = SV.ghost(def.id);
   // the best run's track is still saved and read (ghostData), but no see-through rider is drawn: players took it for someone else
   if (ghost) { ghost.visible = false; if (ghostData) scene.add(ghost); else scene.remove(ghost); }
@@ -1839,7 +1840,7 @@ const RIDE = EV.createRide({ plan: d => CO.roomsOn() ? RR.next(first ? Math.max(
       const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity 150ms'; f.style.opacity = 0; });
     }
     if (P.walk) setWalk(false);
-    AC.stop(); hurry = 0; beginRun(def); run.ev = true; run.again = retry; run.cap = batt; run.off = def.off; run.stop = def.stop; run.t = def.trim / 24; if (def.d1 < EV.KEEP[0]) run.last = EV.KEEP[0] - 40;   // the first lap's cafe street is the coffee run's. A start trimmed on lap 1 (the cafe street) costs the time it would have taken
+    AC.stop(); hurry = 0; beginRun(def); run.ev = true; run.again = retry; run.cap = batt; run.off = def.off; run.stop = def.stop; run.t = def.trim / 24;   // (run.last, beginRun) the first lap's cafe street is the coffee run's. A start trimmed on lap 1 (the cafe street) costs the time it would have taken
   },
   pay(p) { score += p.pts; if (p.batt) charge(p.batt); },   // a medal's pay (the run is over by now)
   resume() { sim.seed(EV.isRetry ? hashSeed(evSalt, ++evN, 7) : hashSeed(evSalt, ++evN)); weatherNext = Math.max(weatherNext, 300); }
@@ -1862,7 +1863,7 @@ function retryMission() {
   retryBusy = true; startMission(runId); camIntro = CAM_IN; hold(QUICK);   // a retry skips the card and the opening swoop: 3, 2, 1 and off
 }
 // a mission from the list, or the next one: its card first (showCard), the picture standing still behind it; then 3, 2, 1 while the camera comes round
-function openMission(id) { const def = byId(id); if (!def || mode === 'load') return; retryBusy = false; startMission(id); ML.drop('news'); hold(); document.body.classList.add('menu', 'carded'); showCard(def); }
+function openMission(id) { const def = defOf(id); if (!def || mode === 'load') return; retryBusy = false; startMission(id); ML.drop('news'); hold(); document.body.classList.add('menu', 'carded'); showCard(def); }
 function cardGo() { if (!CT.card) return; A.ainit(); $('card').hidden = true; document.body.classList.remove('menu', 'carded'); camIntro = CAM_IN - 3 * BEAT; hold(BEAT); }
 function cardBack() { if (!CT.card) return; const z = run ? run.def.zone : listZone; toTitle(); openList(z); }
 function showCard(def) {
@@ -2011,30 +2012,30 @@ function finishMission() {
 /* ---------- the screens around a mission: the list, the result ---------- */
 const SV = makeSave(), MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' }, TIER = ['bronze', 'silver', 'gold', 'dev'];
 const MEDC = { bronze: '#d08a4a', silver: '#d7dde6', gold: '#ffd23f', dev: '#9dff3a' }, secs = t => LANG === 'en' ? `${t.toFixed(1)} s` : `${t.toFixed(1)}초`;
-const ZONE_NAME = { pangyo: LANG === 'en' ? 'Pangyo' : '판교역', tancheon: '탄천' };
+const ZONE_NAME = { ride: '골목·옥상 코스', pangyo: LANG === 'en' ? 'Pangyo' : '판교역', tancheon: '탄천' };
 // the zone screen (spec 7.7): the two zones on one map, the real 판교 loop and the real 탄천 stretch where they lie; each opens its missions
-let listZone = 'pangyo';
+let listZone = 'ride';
 // where a mission starts on the map (js/places.js): metres east and north of exit 1. The trail's own drawing is laid from the map's origin, 7 m west and 88 m south of it
-const trail = (() => { const b = TC.MAP.box, k = Math.max(b[2] - b[0], b[3] - b[1]); return TC.MAP.p.map(([u, v]) => [b[0] + u * k + 7, b[3] - v * k - 88]); })(), pinAt = m => m.zone === 'pangyo' ? wayPoint(m.d0) : trail[Math.round(clamp(m.d0 / TC.LEN, 0, 1) * (trail.length - 1))];
+const trail = (() => { const b = TC.MAP.box, k = Math.max(b[2] - b[0], b[3] - b[1]); return TC.MAP.p.map(([u, v]) => [b[0] + u * k + 7, b[3] - v * k - 88]); })(), pinAt = m => m.zone !== 'tancheon' ? wayPoint(m.d0) : trail[Math.round(clamp(m.d0 / TC.LEN, 0, 1) * (trail.length - 1))];
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 function renderZones() {
-  const box = $('zMap'), map = el('div', 'map'), of = z => MISSIONS.filter(m => m.zone === z), pc = MISSIONS.filter(m => m.zone === 'pangyo'); box.textContent = '';
-  const cards = el('div', 'zcards', ...[['pangyo', 'zPangyo', '1-2'], ['tancheon', 'zTancheon', 'T1']].map(([z, id, art]) => {
+  const box = $('zMap'), map = el('div', 'map'), of = z => LIST.filter(m => m.zone === z); box.textContent = '';
+  const cards = el('div', 'zcards', ...[['ride', 'zRide', 'R3'], ['pangyo', 'zPangyo', '1-2'], ['tancheon', 'zTancheon', 'T1']].map(([z, id, art]) => {
     const got = of(z).filter(m => SV.get(m.id).medal).length, b = el('button', '', el('span', 'pic', picture(art, 72)), el('span', 'tx', el('b', 'nm', L(ZONE_NAME[z])), el('small', 'sub', `${L('메달')} ${got}/${of(z).length}`), el('span', 'dots', ...of(z).map(m => el('i', SV.get(m.id).medal || ''))))); b.id = id; b.onclick = () => openList(z); return b; }));
   box.append(map, cards, el('p', 'mapc', L('지도 데이터 © OpenStreetMap contributors (ODbL)')));
-  const draw = () => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h) return; const c = townMap(w, h, Math.min(3, devicePixelRatio || 1), { ways: { pangyo: loopWay(), tancheon: trail }, pins: MISSIONS.map(m => [m.zone, ...pinAt(m), !!SV.get(m.id).medal]), names: [...PLACES.filter(p => MAPN[p[0]]).map(([t, x, n]) => [L(t), x, n, MAPN[t]]), [L('동판교로'), 497, -240, 1], [ZONE_NAME.pangyo, -14, 10, -1, 'zone'], [L(ZONE_NAME.tancheon), 560, 640, 1, 'zone']] });
-    c.setAttribute('role', 'img'); c.setAttribute('aria-label', L('구역 지도')); c.onclick = e => { const r = c.getBoundingClientRect(); openList(c.at(e.clientX - r.left, e.clientY - r.top)); }; map.replaceChildren(c); };
+  const draw = () => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h) return; const c = townMap(w, h, Math.min(3, devicePixelRatio || 1), { ways: { pangyo: loopWay(), tancheon: trail }, pins: LIST.map(m => [m.zone, ...pinAt(m), !!SV.get(m.id).medal]), names: [...PLACES.filter(p => MAPN[p[0]]).map(([t, x, n]) => [L(t), x, n, MAPN[t]]), [L('동판교로'), 497, -240, 1], [ZONE_NAME.pangyo, -14, 10, -1, 'zone'], [L(ZONE_NAME.tancheon), 560, 640, 1, 'zone']] });
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', L('구역 지도')); c.onclick = e => { const r = c.getBoundingClientRect(); const z = c.at(e.clientX - r.left, e.clientY - r.top); openList(z === 'pangyo' ? 'ride' : z); }; map.replaceChildren(c); };
   mapSee.disconnect(); mapSee.observe(map); mapSee.draw = draw;
 }
 // the places named on the map and the side their name stands on
 const MAPN = { '화랑공원': -1, '판교테크노밸리': -1, '운중천': 1, '낙생대공원': -1, '백현동 카페거리': 1 }, mapSee = new ResizeObserver(() => mapSee.draw());
-function openZones() { renderZones(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; $('zones').hidden = false; $(listZone === 'tancheon' ? 'zTancheon' : 'zPangyo').focus(); }
+function openZones() { renderZones(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'missions']) $(k).hidden = true; $('zones').hidden = false; $({ tancheon: 'zTancheon', pangyo: 'zPangyo' }[listZone] || 'zRide').focus(); }
 // a mission opens once the one before it in its zone is done; the dev page (#dev) opens them all
 const BD = makeBadges(); let devOpen = location.hash === '#dev';
-const canPlay = m => { const zl = MISSIONS.filter(q => q.zone === m.zone); return MS.isUnlocked(zl, zl.indexOf(m), SV.done, devOpen); };
+const canPlay = m => { if (m.rooms) return true; const zl = MISSIONS.filter(q => q.zone === m.zone); return MS.isUnlocked(zl, zl.indexOf(m), SV.done, devOpen); };
 const eul = t => ((t.charCodeAt(t.length - 1) - 0xAC00) % 28 ? '을' : '를');   // the ending a Korean word takes
 function renderList() {
-  const box = $('mList'), all = MISSIONS.filter(m => m.zone === listZone), nameOf = m => m.name[LANG] || m.name.ko; box.textContent = ''; $('mTitle').textContent = L(ZONE_NAME[listZone] || listZone); $('mGot').textContent = `${L('메달')} ${all.filter(m => SV.get(m.id).medal).length}/${all.length}`;
+  const box = $('mList'), all = LIST.filter(m => m.zone === listZone), nameOf = m => m.name[LANG] || m.name.ko; box.textContent = ''; $('mTitle').textContent = L(ZONE_NAME[listZone] || listZone); $('mGot').textContent = `${L('메달')} ${all.filter(m => SV.get(m.id).medal).length}/${all.length}`;
   all.forEach((m, i) => {
     const r = SV.get(m.id), open = canPlay(m), up = TIER[r.medal ? TIER.indexOf(r.medal) + 1 : 0], tag = m.id === 'boss' ? L('보스') : m.id, sub = el('small', 'sub');
     // the picture of its place with its number; its name; the best time and the next medal's; the medal won. A closed one says when touched what opens it
@@ -2049,7 +2050,7 @@ function renderList() {
   });
 }
 function openList(z) { if (typeof z === 'string') listZone = z; renderList(); document.body.classList.add('menu'); for (const k of ['start', 'over', 'result', 'zones', 'card']) $(k).hidden = true; $('missions').hidden = false; $('missions').scrollTop = 0; { const open = [...$('mList').querySelectorAll('button:not([aria-disabled])')]; (open.find(b => !b.dataset.best) || open[0])?.focus({ preventScroll: true }); } }
-const nextOf = id => { const i = MISSIONS.findIndex(m => m.id === id), n = MISSIONS[i + 1]; return n && n.zone === MISSIONS[i].zone && canPlay(n) ? n : null; };   // the next open one in the same zone
+const nextOf = id => { const i = LIST.findIndex(m => m.id === id), n = LIST[i + 1]; return n && n.zone === LIST[i].zone && canPlay(n) ? n : null; };   // the next open one in the same zone
 function showResult(res) {
   const def = run.def, end = HK.medalLines(res, def.medals), en = LANG === 'en', el = (t, c) => { const e = document.createElement('span'); e.textContent = t; if (c) e.className = c; return e; };
   $('rTitle').textContent = L(res.failed === 'clock' ? '시간 초과!' : res.failed === 'cups' ? '황금 컵이 모자라요' : res.failed === 'served' ? '손님을 놓쳤어요' : res.failed === 'photo' ? '고라니 사진이 없어요' : '배달 완료!'); $('result').classList.toggle('fail', !!res.failed);
@@ -2094,7 +2095,7 @@ function missionStep(dt) {
     if (g) ghost.position.set(g.x, g.y, dist - gOff - g.d); }
   if (!hand && run.next < run.hs.length && run.hs[run.next] <= dist + (run.def.rooms ? 325 : 400)) setHand(run.hs[run.next]); // (in the rooms: once what stands there is out, 340 m ahead)
   if (hand && !hand.free) {
-    if (!run.def.bay && !run.def.shuttle) { clearLane(hand, dt); if (run.ev) clearFoot(hand); }
+    if (!run.def.bay && !run.def.shuttle) { clearLane(hand, dt); if (run.ev || run.def.rooms) clearFoot(hand); }
     if (run.def.shuttle) MFX.track(hand);   // the boss: the ring moves with the shuttle's window
     const z = dist - hand.D; hand.ring.position.z = hand.post.position.z = z; hand.ring.userData.pulse(T); hand.post.userData.customer.userData.mixer?.update(dt);
     if (!hand.judged && z >= 0) {

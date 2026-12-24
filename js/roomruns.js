@@ -20,7 +20,9 @@ const secs = id => { const [dev, gold, silver, bronze] = SECONDS[id]; return { d
 const seen = (d, x) => { const r = ROOMS.find(q => d >= q.d0 && d < q.d1); return !r || timeTo(r, [d - r.d0, 'cups', x, { h: 1.3 }], {}) >= SIGHT; };   // no corner, crest or roof hides it till the last second
 const near = (d, m, ok) => { for (let k = 0; k <= m; k++) { if (ok(d + k)) return d + k; if (ok(d - k)) return d - k; } };
 const at = (d, x = 0) => near(d, 60, q => standable(q) && seen(q, x)) ?? near(d, 60, standable) ?? d;
-const run = (id, seed, ko, en, d0, d1, o) => ({ id, zone: 'ride', rooms: 1, seed, name: { ko, en }, d0, d1, handoffs: (o.to || []).map(d => at(d)), ...(o.cups ? { cups: { medal: 1, at: o.cups.map(([d, x]) => [at(d, x), x]) } } : {}), traffic: .6, clock: null, medals: secs(id) });
+// what the card of a run picked from the list says
+const brief = o => o.cups ? { ko: '황금 컵 다섯 개를 모두 모으면 금메달! 컵은 길 양쪽에 번갈아 있어요.', en: 'Five golden cups, now on one side, now on the other. Get them all for gold!' } : { ko: '손님 네 명에게 커피를 건네세요. 고리 한가운데를 지나면 완벽!', en: 'Hand coffee to four customers. Ride through the middle of the ring for a perfect!' };
+const run = (id, seed, ko, en, d0, d1, o) => ({ id, zone: 'ride', rooms: 1, seed, name: { ko, en }, brief: brief(o), d0, d1, handoffs: (o.to || []).map(d => at(d)), ...(o.cups ? { cups: { medal: 1, at: o.cups.map(([d, x]) => [at(d, x), x]) } } : {}), traffic: .6, clock: null, medals: secs(id) });
 // each place of the lap, with the runs that take turns there
 export const SLOTS = [
   [run('R1', 3201, '점심 배달', 'Lunch Run', 900, 1470, { to: [1050, 1160, 1290, 1390] }),
@@ -34,6 +36,8 @@ export const SLOTS = [
   [run('R9', 3209, '막차 배달', 'Last Train Run', 6190, 6790, { to: [6380, 6480, 6664, 6748] }),
    run('R10', 3210, '숲길 컵 줍기', 'Grove Cups', 6135, 6790, { cups: [[6250, 1.6], [6330, -1.6], [6430, 0], [6664, 1.8], [6748, 0]] })]
 ];
+// all of them, as the list of missions shows them
+export const RUNS = SLOTS.flat();
 // a lap's runs (n: the player's how-manieth ride)
 export const runs = (n, lap) => SLOTS.map((s, i) => s[(Math.max(1, n) - 1 + lap + i) % s.length]);
 // the next one from dist on, as js/events.js plan gives it
