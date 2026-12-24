@@ -30,3 +30,7 @@ test('the first room of the course has rows of its own: nothing of the first rid
   const l = 7788, inside = m => ROOMS.some(r => { const d = ((m - 830) % l + l) % l; return d > r.d0 - 14 && d < r.d1 + 6 || d - l > r.d0 - 14; });
   for (const t of FR.THINGS) assert.ok(!inside(t.m), `${t.k} at ${t.m}`); assert.ok(!inside(FR.RING)); assert.ok(!standable(l - 3) && standable(l - 20), 'the lap closes in front of a room');
 });
+test('in the first places too one thing at a time: of what lies about there each stands alone, the building and the cups stay', () => {
+  let last = -1e9; const kept = [[10, 'cone'], [10, 'cups'], [10.5, 'pallets'], [40, 'own'], [48, 'rollcage'], [71, 'cone'], [90, 'stools'], [131, 'drums']].filter(([d, k]) => { const ok = FR.alone(last, d, k); if (ok && !FR.BUILT.has(k)) last = d; return ok; });
+  assert.deepEqual(kept.map(q => q[1]), ['cone', 'cups', 'own', 'cone', 'drums']);
+});

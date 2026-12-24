@@ -15,6 +15,10 @@ export const THINGS = [
   { k: 'cone', m: 536, u: 1.4 }, { k: 'walk', m: 598, u: -1.5 },   // then the loading yard and the container market (650 to 1020), which have rows of their own (js/rooms/dock.js, market.js)
   { k: 'cone', m: 1090, u: 1.2 }, { k: 'cone', m: 1152, u: -.8 }   // out of the market there are 70 clear metres first: one who comes out of it late has nothing at the wheels
 ].sort((a, b) => a.m - b.m);
+// the places on the way there (the loading dock, the market) keep the same rule up to MILD: what lies about in them is thinned out until each thing stands alone, SPACE metres after
+// the one before it. What belongs to the building stays, and so do the cups that show the way. last, d: metres; k: its kind (js/main.js roomRows)
+export const SPACE = 60, BUILT = new Set(['cups', 'ramp', 'own', 'car', 'bollard', 'turnstile', 'flap', 'arm', 'decor']);
+export const alone = (last, d, k) => BUILT.has(k) || d - last >= SPACE;
 // which of the free places (0 left, 1 middle, 2 right) a ring takes before the first delivery: the right one, to be steered to; missed before: where the
 // rider is by now. u: how far from the middle they ride, hw: half the way's width
 export const ringPlace = (free, missed, u, hw) => missed ? free.reduce((a, k) => Math.abs((k - 1) * hw * .75 - u) < Math.abs((a - 1) * hw * .75 - u) ? k : a) : Math.max(...free);
