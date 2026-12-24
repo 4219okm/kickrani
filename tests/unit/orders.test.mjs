@@ -26,6 +26,9 @@ test('skill buys riding time: a rider in the flow gets further on the same batte
 test('what the flow saves goes slowly after a fall: the battery does not run three times as fast from one moment to the next', () => {
   let e = 0; for (let i = 0; i < 300; i++) e = settle(e, 1, 1 / 60); assert.ok(e > .9, 'soon there'); for (let i = 0; i < 360; i++) e = settle(e, 0, 1 / 60); assert.ok(e > .55, `six seconds after a fall ${e}`); for (let i = 0; i < 2400; i++) e = settle(e, 0, 1 / 60); assert.ok(e < .05, 'and gone in the end');
 });
+test('the drain climbs more slowly from the twelfth kilometre on: out there one fall took half a battery in 12 s', () => {
+  assert.ok(drain(12000) - drain(6000) > 2 * (drain(18000) - drain(12000))); assert.ok(drain(20000) < 2.5 * drain(0)); assert.ok(drain(20000) > drain(12000));
+});
 test('a battery is always in reach: the next pick-up is one while what is left still lasts to it, up to where the ride is meant to end', () => {
   for (const r of [0, 2000, 5000, 8000]) assert.ok(low(r) > drain(r) * 340 && low(r) <= 55, r + ': ' + low(r));
   assert.ok(low(30000) <= 55);

@@ -18,8 +18,10 @@ export class Falls {
   next(t, first) { if (first) return EASY; let n = 0; for (const [at, c] of this.log) if (t - at < STUMBLE.s) n += c; return Math.max(STUMBLE.least, Math.min(FALL, STUMBLE.most - n)); }
   add(t, first) { const c = this.next(t, first); this.log = this.log.filter(l => t - l[0] < STUMBLE.s); this.log.push([t, c]); return c; }
 }
-// what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing
-export const drain = ridden => (.054 + .005 * Math.max(0, ridden) / 1000);
+// what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing. It climbs all the way, but from FAR km on more slowly: out there one fall and its lost
+// flow took half a battery in 12 s
+const FAR = 12;
+export const drain = ridden => { const km = Math.max(0, ridden) / 1000; return .054 + .005 * Math.min(FAR, km) + .002 * Math.max(0, km - FAR); };
 // a rider in the flow (0..1) gets further on it: skill buys riding time
 export const THRIFT = .75, thrift = flow => 1 - THRIFT * Math.max(0, Math.min(1, flow));
 // ... and the flow it goes by comes soon and leaves slowly: a fall takes the chain at once, but not the battery with it (that went from half full to nothing in 12 s)
