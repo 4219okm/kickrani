@@ -7,13 +7,13 @@
 export const CH = ['hl', 'hr', 'fl', 'fr', 'up', 'tw', 'hd', 'hp', 'px', 'py', 'pz', 'yaw', 'pit', 'rol', 'sx', 'sy', 'sz', 'sp', 'sw', 'sr', 'whip', 'hlx', 'hly', 'hlz', 'hrx', 'hry', 'hrz', 'flx', 'fly', 'flz', 'frx', 'fry', 'frz'];
 const N = CH.length, FREE = CH.indexOf('hlx'), AT = Object.fromEntries(CH.map((k, i) => [k, i])), TAU = Math.PI * 2, ROUND = [AT.yaw, AT.whip];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3 - 2 * t);
-export const SAFE = .2, GATHER = 7 / 60, DOWN = 2.8, WAIT = .72;   // s: hands and feet are on again so long before the wheels are down; how long it takes to come together when something cuts a move short; m/s: how fast the body comes down at most when a ceiling comes; how much of a move is done before one asked for meanwhile takes over (after)
+export const SAFE = .2, GATHER = 7 / 60, DOWN = 2.8, WAIT = .72, HASTE = 1.35;   // s: hands and feet are on again so long before the wheels are down; how long it takes to come together when something cuts a move short; m/s: how fast the body comes down at most when a ceiling comes; how much of a move is done before one asked for meanwhile takes over (after), and how much faster it goes then
 // where hands and feet are at rest when they are free and nothing else is said
 const HOME = { hlx: -.5, hly: -.5, hlz: -.4, hrx: .5, hry: -.5, hrz: -.4, flx: -.1, fly: -.85, flz: -.1, frx: .1, fry: -.85, frz: .1 };
 const L = (x, y, z) => ({ hlx: x, hly: y, hlz: z }), R = (x, y, z) => ({ hrx: x, hry: y, hrz: z }), A = (x, y, z) => ({ flx: x, fly: y, flz: z }), B = (x, y, z) => ({ frx: x, fry: y, frz: z });
 const HANDS = v => ({ hl: v, hr: v }), FEET = v => ({ fl: v, fr: v }), ALL = v => ({ ...HANDS(v), ...FEET(v) });
 /* the moves. D: how long one takes, at least and at most (s); c: when the hands or feet are back (share of it: a slap); cue: when a sole scrapes the road; keys: [when, what], the rest stays as it was before.
-   air: done in the air, home before the ground; mir: may be done to the other side as well; full: how long it has to be to go all the way; shove: how far it may go in a step (m), where it is meant to be thrown */
+   air: done in the air, home before the ground; mir: may be done to the other side as well; safe: home so long before the ground, where that is not SAFE (nothing lets go in it); full: how long it has to be to go all the way; shove: how far it may go in a step (m), where it is meant to be thrown */
 export const MOVES = {
   // both hands off the bar and up in a V, and back
   nohand: { air: 1, mir: 1, D: [.3, .62], c: .86, keys: [[.13, { hl: .9, hr: .25, up: .3, ...L(-.6, .1, -.45), ...R(.5, .05, -.6) }], [.24, { ...HANDS(1), up: .7, ...L(-.66, .55, -.25), ...R(.6, .3, -.4) }], [.4, { up: 1, py: .05, hp: .2, rol: .05, ...L(-.6, .8, -.05), ...R(.66, .7, -.05) }], [.68, { up: 1, py: .06, ...HANDS(1), ...L(-.62, .78, .02), ...R(.7, .7, .02) }], [.84, { hl: .85, hr: .6, up: .5, py: .02, rol: .02, ...L(-.46, .2, -.65), ...R(.42, .05, -.72) }]] },
@@ -39,7 +39,7 @@ export const MOVES = {
   // both heels thrown up to one side and clicked together, a hand in the air across from them
   click: { air: 1, mir: 1, D: [.45, .68], c: .88, keys: [[.14, { py: -.03 }], [.32, { ...FEET(1), hl: 1, py: .24, rol: .42, px: .06, up: .5, ...L(-.72, .5, -.1), ...A(.3, -.66, .3), ...B(.86, -.42, .2) }], [.46, { rol: .5, py: .28, ...L(-.7, .7, 0), ...A(.62, -.62, .3), ...B(.74, -.58, .28) }], [.56, { ...A(.4, -.72, .3), ...B(.88, -.42, .24) }], [.68, { ...FEET(1), hl: 1, rol: .46, py: .24, px: .06, up: .5, ...L(-.7, .7, 0), ...A(.62, -.62, .3), ...B(.74, -.58, .28) }], [.88, { ...FEET(.4), hl: .4, rol: .06, py: .05, px: 0, up: .1, ...L(-.42, -.1, -.75), ...A(-.04, -.85, 0), ...B(.14, -.84, .1) }]] },
   // hands and feet stay: the scooter pulled up under them and its tail thrown aside. For when there is no time, or no hand to spare in a bend
-  tweak: { air: 1, mir: 1, D: [.2, .48], c: 2, keys: [[.34, { py: .05, sy: .12, sp: .3, sw: .44, rol: -.08 }], [.62, { py: .05, sy: .12, sp: .16, sw: .48, rol: -.08 }]] },
+  tweak: { air: 1, mir: 1, D: [.2, .48], c: 2, safe: .06, keys: [[.34, { py: .05, sy: .12, sp: .3, sw: .44, rol: -.08 }], [.62, { py: .05, sy: .12, sp: .16, sw: .48, rol: -.08 }]] },
   /* ---- wheels on the ground ---- */
   // one stroke of the rear foot on the road
   kick: { D: [.5, .5], c: 2, cue: .3, keys: [[.17, { fr: 1, py: -.03, pz: .02, up: -.05, rol: .03, ...B(.28, -.78, -.5) }], [.34, { fr: 1, py: -.14, pz: -.02, up: -.2, rol: .05, ...B(.32, -1.02, -.24) }], [.6, { fr: 1, py: -.1, pz: -.1, up: -.15, rol: .04, tw: -.1, ...B(.32, -.88, .66) }], [.76, { fr: 1, py: 0, pz: -.06, rol: .02, ...B(.3, -.6, .72) }]] },
@@ -57,7 +57,7 @@ export const MOVES = {
   onehand: { mir: 1, D: [1.5, 1.5], c: .93, keys: [[.18, { hr: 1, up: .5, ...R(.5, -.55, -.2) }], [.34, { hr: 1, up: .75, ...R(.52, -.8, .28) }], [.76, { hr: 1, up: .75, ...R(.6, -.74, .3) }], [.91, { hr: .5, up: .2, ...R(.45, -.25, -.65) }]] }
 };
 // what comes when: at a hop, at the second tap in the air, at a third in big air, on a long clear stretch
-export const POOLS = { hop: ['nohand', 'onefoot', 'click'], third: ['superman', 'star', 'flag', 'click'], send: ['send'], tweak: ['tweak'], leap: ['nohand', 'onefoot'], second: ['stepoff', 'whip', 'varial'], clear: ['tall', 'onehand'], rival: ['stepoff', 'varial', 'whip', 'nohand'] };
+export const POOLS = { hop: ['nohand', 'onefoot', 'click'], third: ['superman', 'star', 'flag', 'click'], send: ['send'], tweak: ['tweak'], leap: ['nohand', 'onefoot'], second: ['stepoff', 'whip', 'varial', 'star', 'flag'], clear: ['tall', 'onehand'], rival: ['stepoff', 'varial', 'whip', 'nohand', 'star'] };
 const SWAP = CH.map(k => { const m = { l: 'r', r: 'l' }[k[1]]; return /^[hf][lr]/.test(k) ? AT[k[0] + m + k.slice(2)] : AT[k]; }), FLIP = CH.map(k => /x$/.test(k) || ['yaw', 'rol', 'tw', 'hd', 'sw', 'sr', 'whip'].includes(k) ? -1 : 1);
 // a smooth line through a channel's keys that never swings past them (Fritsch and Carlson)
 function slopes(u, v) {
@@ -82,14 +82,14 @@ export class AirMoves {
   // the next of a pool, shuffled, never one twice running, nor the one named in not. Returns its name, or null: none this time, or no room for one
   begin(pool, o = {}) {
     const P = POOLS[pool], as = pool === 'leap' ? 'hop' : pool; let b = this.bag[pool]; if (!b || !b.length) { b = this.bag[pool] = P.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } }
-    const D = (o.left ?? Infinity) - SAFE, fit = k => (P.length < 2 || k !== this.last[as]) && k !== o.not && (!MOVES[k].air || D >= MOVES[k].D[0]), i = b.findIndex(fit), k = i < 0 ? P.filter(fit)[0] : b.splice(i, 1)[0];   // one there is time for
+    const T = o.left ?? Infinity, fit = k => (P.length < 2 || k !== this.last[as]) && k !== o.not && (!MOVES[k].air || T - (MOVES[k].safe ?? SAFE) >= MOVES[k].D[0]), i = b.findIndex(fit), k = i < 0 ? P.filter(fit)[0] : b.splice(i, 1)[0];   // one there is time for
     if (!k || !this.play(k, o)) return null; this.last[as] = k; return k;
   }
   // one of these pools (the first with one that fits) as soon as the running move is nearly through: it is not cut short for it
-  after(pools, o = {}) { if (this.now && MOVES[this.now].air && this.u < WAIT) { this.next = [pools, o]; return null; } this.next = null; for (const p of pools) { const k = this.begin(p, o); if (k) return k; } return null; }
+  after(pools, o = {}) { if (this.now && MOVES[this.now].air && this.u < WAIT) { this.next = [pools, { ...o, not: this.now }]; return null; } this.next = null; for (const p of pools) { const k = this.begin(p, o); if (k) return k; } return null; }
   // left: seconds until the wheels are down; side: to which side (-1 left, 1 right; else by chance); n: so many strokes
   play(name, { left = Infinity, side = 0, n = 1 } = {}) {
-    const m = MOVES[name], D = m.air ? Math.min(m.D[1], left - SAFE) : m.D[1]; if (D < m.D[0]) return false;
+    const m = MOVES[name], D = m.air ? Math.min(m.D[1], left - (m.safe ?? SAFE)) : m.D[1]; if (D < m.D[0]) return false;
     this.a.set(this.v); for (const c of ROUND) this.a[c] -= Math.round(this.a[c] / TAU) * TAU; this.gt = this.apart ? 0 : 1e9;
     this.now = name; this.u = 0; this.D = D; this.mir = m.mir && (side || (this.rnd() < .5 ? -1 : 1)) < 0; this.queue = n - 1; this.next = null; this.caught = null; if (m.from) { this.gt = 1e9; this.read(); this.say(); } return true;
   }
@@ -106,8 +106,8 @@ export class AirMoves {
   step(dt, left = Infinity, { room = 9, high = 9 } = {}) {
     this.caught = this.cue = null; let done = false; if (this.next && (!this.now || this.u >= WAIT)) this.after(this.next[0], { ...this.next[1], left });
     if (this.now) {
-      const m = MOVES[this.now], was = this.u, rem = (1 - was) * this.D, have = left - SAFE; let r = 1;
-      if (m.air && rem > have + dt) { if (rem > have * 1.8 + dt) { this.gather(); } else r = rem / Math.max(have, dt); }
+      const m = MOVES[this.now], was = this.u, rem = (1 - was) * this.D, have = left - (m.safe ?? SAFE); let r = this.next ? HASTE : 1;
+      if (m.air && rem > have + dt) { if (rem > have * 1.8 + dt) { this.gather(); } else r = Math.max(r, rem / Math.max(have, dt)); }
       if (this.now) { this.u += dt * r / this.D; if (was < m.c && this.u >= m.c) this.caught = this.now; if (was < m.cue && this.u >= m.cue) this.cue = this.now; if (this.u >= 1 - 1e-9) { if (this.queue > 0) { this.queue--; this.u = 0; } else { done = true; this.now = null; } } }
     }
     if (this.now) this.read(); else for (let c = 0; c < FREE; c++) this.v[c] = 0;

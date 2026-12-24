@@ -7,7 +7,7 @@ const AIR = Object.keys(MOVES).filter(k => MOVES[k].air), LOOSE = AIR.filter(k =
 const moved = (a, b) => Math.max(Math.hypot(b.px - a.px, b.py - a.py, b.pz - a.pz), Math.hypot(b.sx - a.sx, b.sy - a.sy, b.sz - a.sz));
 const apart = o => Math.hypot(o.sx - o.px, o.sy - o.py, o.sz - o.pz);
 test('each move, in every air from .5 to 2 s: from nothing to nothing, home .2 s before the wheels are down, no jump of the picture on the way', () => {
-  for (const name of AIR) { let n = 0; for (let air = .5; air <= 2; air += .05) for (const side of [-1, 1]) {
+  for (const name of LOOSE) { let n = 0; for (let air = .5; air <= 2; air += .05) for (const side of [-1, 1]) {
     const a = new AirMoves({ rnd: seq(7) }); if (!a.play(name, { left: air, side })) { assert.ok(air - SAFE < MOVES[name].D[0] + 1e-9, name + ' refused ' + air); continue; } n++;
     let was = COPY(a.out), t = 0; assert.ok(near0(was), name + ' begins at rest');
     for (; t < air; ) { a.step(DT, air - t); t += DT; const o = COPY(a.out), lim = MOVES[name].shove || .12; assert.ok(moved(was, o) <= lim, `${name} ${air.toFixed(2)} at ${t.toFixed(2)}: ${moved(was, o)}`); if (air - t <= SAFE - DT) assert.ok(near0(o), `${name} ${air.toFixed(2)} not home at ${(air - t).toFixed(2)}`); was = o; }
@@ -19,7 +19,7 @@ test('cut short at any step it comes together within .12 s, and the picture does
     for (let i = 0; i < Math.round(GATHER / DT); i++) { a.step(DT, 0); const o = COPY(a.out), m = moved(was, o); g = Math.max(g, m); was = o; } assert.ok(near0(was), `${name} cut at ${cut}: not together`); assert.ok(g <= Math.max(.12, far / GATHER * DT * 1.6), `${name} cut at ${cut}: ${g} of ${far}`); } }
 });
 test('when the air turns out shorter than it looked, everything is home before the ground all the same', () => {
-  for (const name of AIR) for (const [to, at] of [[.5, .15], [.35, .2], [.25, .3], [.7, .1]]) { const a = new AirMoves({ rnd: seq(5) }); let left = 1.7; if (!a.play(name, { left, side: 1 })) continue; for (let t = 0; left > 0; t += DT) { if (t >= at && left > to) left = to; a.step(DT, left); left -= DT; if (left < .1) assert.ok(near0(a.out), `${name}: ${to} s left at ${at}, still out at ${left.toFixed(2)}`); } }
+  for (const name of LOOSE) for (const [to, at] of [[.5, .15], [.35, .2], [.25, .3], [.7, .1]]) { const a = new AirMoves({ rnd: seq(5) }); let left = 1.7; if (!a.play(name, { left, side: 1 })) continue; for (let t = 0; left > 0; t += DT) { if (t >= at && left > to) left = to; a.step(DT, left); left -= DT; if (left < .1) assert.ok(near0(a.out), `${name}: ${to} s left at ${at}, still out at ${left.toFixed(2)}`); } }
 });
 test('another tap in the middle of one: the next takes over from where the body is, without a jump', () => {
   for (const one of AIR) for (const two of AIR) for (let at = 2; at < 40; at += 5) { const a = new AirMoves({ rnd: seq(9) }); if (!a.play(one, { left: 1.7, side: 1 })) continue; for (let i = 0; i < at; i++) a.step(DT, 1.7 - i * DT); const s = COPY(a.out), far = Math.max(Math.hypot(s.px, s.py, s.pz), Math.hypot(s.sx, s.sy, s.sz)); a.play(two, { left: 1.7, side: 1 }); assert.ok(moved(s, a.out) < 1e-9); let was = s; for (let i = 0; i < 8; i++) { a.step(DT, 1.7 - i * DT); const o = COPY(a.out); assert.ok(moved(was, o) <= .12 + (MOVES[two].shove || .12) + far / GATHER * DT * 1.6, `${one} to ${two} at ${at}`); was = o; } }
@@ -50,5 +50,8 @@ test('a third tap waits until the second move is nearly through, is never shorte
   const a = new AirMoves({ rnd: seq(5) }); assert.ok(a.after(['send', 'third'], { left: 1.5 }) === 'send'); const b = new AirMoves({ rnd: seq(5) }); assert.ok(POOLS.third.includes(b.after(['send', 'third'], { left: .7 })));
 });
 test('there is a move for every tap: whatever is drawn fits the time there is, and with hardly any the scooter is still pulled up', () => {
-  const a = new AirMoves({ rnd: seq(21) }); for (let i = 0; i < 200; i++) for (const left of [.5, .56, .76, .9]) { assert.ok(a.begin('hop', { left }), 'hop ' + left); } for (const left of [.66, .8, 1]) assert.ok(a.begin('second', { left })); for (const left of [.41, .5]) assert.equal(a.begin('second', { left }) || a.begin('tweak', { left }), 'tweak');
+  const a = new AirMoves({ rnd: seq(21) }); for (let i = 0; i < 200; i++) for (const left of [.5, .56, .76, .9]) { assert.ok(a.begin('hop', { left }), 'hop ' + left); } for (const left of [.66, .8, 1]) assert.ok(a.begin('second', { left })); for (const left of [.27, .41, .5]) assert.equal(a.begin('second', { left }) || a.begin('tweak', { left }), 'tweak');
+});
+test('the scooter pulled up and thrown aside is straight again as the wheels touch, and nobody has let go of anything', () => {
+  for (let air = .26; air < 1; air += .03) for (const side of [-1, 1]) { const a = new AirMoves({ rnd: seq(3) }); assert.ok(a.play('tweak', { left: air, side })); let far = 0; for (let t = 0; t < air; t += DT) { a.step(DT, air - t); far = Math.max(far, Math.abs(a.out.sw)); for (const k of OFF) assert.equal(a.out[k], 0); } assert.ok(far > .4); assert.ok(Math.abs(a.out.sw) < .06 && Math.abs(a.out.sp) < .06, `${air}: ${a.out.sw}`); }
 });

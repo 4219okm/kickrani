@@ -1365,7 +1365,7 @@ const due = (k, after = .1) => { BM.due = k; BM.at = -after; };   // to be shown
 function bodyMoves(dt) {
   if (mode === 'pause') return AM.out; if (mode !== 'play' || window.__nomoves) { AM.rest(); return AM.out; }
   const left = airLeft(), on = !P.air && !P.walk && !RD.rail && !RD.ramp, m = AM.now && BODY[AM.now], tag = MV.now ? MV.now + MV.done.length : ''; BM.quiet = AM.busy ? 0 : BM.quiet + dt; BM.arm += dt; BM.acc += (clamp((speed - BM.v) / Math.max(dt, .001), -20, 20) - BM.acc) * Math.min(1, dt * 6); BM.v = speed;
-  if (tag !== BM.trick) { BM.trick = tag; const k = { send: ['send', 'third'], grab: ['third'] }[MV.now]; if (k) { if (k.length < 2 || AM.now !== 'send') AM.after(k, { left, side: k.length > 1 ? airSide : 0 }); } else if (MV.now) AM.gather(); }   // to the side the camera has gone to, where the gap between the two is seen
+  if (tag !== BM.trick) { BM.trick = tag; const k = { send: RD.sent ? ['third'] : ['send', 'third'], grab: ['third'] }[MV.now]; if (k) { if (AM.now !== 'send') AM.after(k, { left, side: k.length > 1 ? airSide : 0 }); } else if (MV.now) AM.gather(); }   // to the side the camera has gone to, where the gap between the two is seen
   if (P.air && !RD.rail) { if (m && !m.air && AM.now !== 'mount') AM.gather(); else if (!m && !BM.done && !MV.now && RD.air > .22 && RD.air + left > 1.05) { BM.done = 1; show('leap'); } }
   else {
     BM.done = 0; if (m && !m.air && AM.now !== 'mount' && !(on && steady(.3))) AM.gather();
@@ -2860,7 +2860,7 @@ function updateCamera(dt, rdt) {
   // and whatever comes together, the rider's body stays within the picture: what would carry it out turns the camera with it
   if (play && camIntro >= CAM_IN) { cam.updateMatrixWorld(); const w = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, at = (x, y) => Math.atan(_body.set(x, y, viewZ).project(cam).x * w), a = at(P.x - Math.sin(P.lean) * 1.1, P.gy + P.y + 1.1), b = at(P.x, P.gy + P.y + 1), da = within(a, Math.atan(w * .58)) - a, db = within(b, Math.atan(w * .7)) - b;
     if (_body.z < 1) cam.rotateY(Math.abs(db) > Math.abs(da) ? db : da);
-    cam.updateMatrixWorld(); const h = Math.tan(cam.fov * Math.PI / 360), y = Math.atan(_body.set(P.x, P.gy + P.y + 1.75 + lift, viewZ).project(cam).y * h), m = Math.atan(h * .6), k = m * .75; if (_body.z < 1 && y > k && !P.fall) cam.rotateX(y - k - (m - k) * Math.tanh((y - k) / (m - k))); }   // nor does the head ever run into the words up there   // the body, and leaning far in a corner the wheels under it
+    cam.updateMatrixWorld(); const h = Math.tan(cam.fov * Math.PI / 360), y = Math.atan((rider && !P.walk ? rider.b.HeadTop_End.getWorldPosition(_body) : _body.set(P.x, P.gy + P.y + 1.75, viewZ)).project(cam).y * h), m = Math.atan(h * .6), k = m * .75; if (_body.z < 1 && y > k && !P.fall) cam.rotateX(y - k - (m - k) * Math.tanh((y - k) / (m - k))); }   // nor does the head ever run into the words up there   // the body, and leaning far in a corner the wheels under it
   if (play) nearFade(); else if (mode === 'over') endFade();
   shake = Math.max(0, shake - rdt * 1.6);
 }
