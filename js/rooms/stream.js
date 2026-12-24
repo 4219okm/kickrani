@@ -49,7 +49,7 @@ function ramp(P, a, b) {
   const { H, L } = P, r = P.r; trail(P, a, b); land(P, a, b);
   B.bank(P, a, b, 4.6, u => Y(u) - .1, .02, 1, { cope: 1 }); P.hard(4.85, (a + b) / 2, .3, (b - a) / 2, WL, 1.2, 'wall'); B.top(P, a, b, 1, 5.1, 7.6, 30, { trees: 7 });
   // its own wall down to the stream, the railing on it
-  B.bank(P, a, b, u => -HW(u) - .45, WL - .5, u => Y(u) + .1, 1, { green: 4 }); P.hard(-HW(30) - .75, (a + b) / 2, .12, (b - a) / 2, WL, 1.2, 'rail'); B.railing(P, a, 46, u => -HW(u) - .72, u => Y(u) + .24);
+  B.bank(P, a, b, u => -HW(u) - .45, WL - .5, u => Y(u) + .1, 1, { green: 4 }); P.hard(-HW(30) - .75, (a + b) / 2, .12, (b - a) / 2, WL, 1.2, 'fence'); B.railing(P, a, 46, u => -HW(u) - .72, u => Y(u) + .24);
   far(P, a, b); for (let u = a + 3; u < b; u += 6) L.tuft(-HW(u) - 1.6, WL - .1, P.z(u + r() * 3), .8, 1 + r() * .7, r() < .3 ? 6 : 1, [.62, .8, .38], r, .7); GR.willow(P, -9.5, WL + .2, 41, 9, 4.2, TINT.willow, { boughs: 9, strands: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.2 : WL + .6 });
 }
 // the bank across the water, its walk and trees; the houses behind
@@ -60,7 +60,7 @@ function down(P) { ramp(P, 13, 58); stream(P, 13.05, 58); B.birds(P, false, [[-8
 // the bend: the water runs round its outside; straight ahead the far bank, its trees, the flats behind them; the last stones by the way are cut as seats
 function bend(P) {
   const a = 58, b = 97; trail(P, a, b); land(P, a, b); stream(P, a, b); far(P, a, b); B.bank(P, a, b, wallR, u => Y(u) - .1, .02, 1); P.hard(4.95, 75, .3, 17, WL, 1.2, 'wall'); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 2.6, u => wallR(u) + 3.9, { trees: 6, back: 0 });
-  for (let u = a + 1.5; u < b - 8; u += 2.9) { const x = -HW(u) - .85; B.flat(P, x, u, .45, .62 + P.r() * .3, Y(u) - .3, Y(u) + .34, { n: 7 }); } P.hard(-HW(74) - .85, 74, .45, 15, WL, Y(74) + .34, 'stone');
+  for (let u = a + 1.5; u < b - 8; u += 2.9) { const x = -HW(u) - .85; B.flat(P, x, u, .45, .62 + P.r() * .3, Y(u) - .3, Y(u) + .34, { n: 7 }); } P.hard(-HW(74) - .85, 74, .45, 15, WL, Y(74) + .34, 'wall');
   B.birds(P, true, [[-8.2, WL - .06, 84, 1.2, -1]], { near: 38 }); B.riprap(P, a, b, u => shoreR(u) - .6, WL, 1.1); P.L.r = 0;
   B.spires(P, 48, 74, 97, -30, 30); B.flats(P, 48, 74, [[-30, -10, 176, 192, 54, 1], [30, 50, 160, 176, 60, 3]]);
 }

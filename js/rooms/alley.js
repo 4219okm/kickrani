@@ -1,95 +1,195 @@
-/* 먹자골목 뒷길: the lane behind the restaurants. The road ends at a row of houses; between two of them a lane barely two cars wide goes in, turns
-   square to the right between back doors, runs under wires, washing and a bridge of rooms, and turns square to the left out again. */
+/* 먹자골목: the lane of the eating houses, six metres from front to front. Through the gate; between open kitchens with steam over them, signs on edge right above the
+   head; square to the right round a court with an orange tent; on under a roof of tarpaulins where the wet ground carries the light of the lanterns; through the
+   neon frames of the singing rooms; square to the left past the charcoal grills, and out by the beer house. Its houses are its own: narrow, patched, tiled and
+   painted, none of the cafe street's. In the corners they stand square (js/rooms/homes.js rigid): straight blocks with joints, the inner one cut off slantwise. */
+import * as THREE from 'three';
 import { KIT } from '../promenade.js';
-const { G, W, HC, hex, mul, SIGN, LAMP, CLOTH, GLOW } = KIT;
-const FACE = 4.15, len = 240;   // how far the fronts stand from the middle
-const C = { slab: hex('#8f8b84'), dark: hex('#5d5a55'), asph: hex('#6a6a6c'), lane: hex('#8c8a86'), gut: hex('#a9a69e'), pat: hex('#8f8c85'), kerb: hex('#a5a29b'), pipe: hex('#b9b7b0'), gas: hex('#c9a23a'), unit: hex('#cfcfca'), fan: hex('#3c3f42'), crate: ['#3d6f9e', '#a8483c', '#4f7a4a', '#c08a34'].map(v => hex(v)), pole: hex('#98958d'), line: hex('#d8d4c8') };
+import * as FC from '../facade.js';
+import * as TX from '../tex.js';
+import * as GR from './greens.js';
+import * as HM from './homes.js';
+const { G, W, HC, hex, mul, LAMP, GLOW, CLOTH, ROOM } = KIT, { lerp } = GR, any = HM.any;
+const FACE = 3.05, len = 240, R0 = 30 / (Math.PI / 2), CUT = R0 - 2.95, F1 = 62 + R0, F2 = 170 + R0, COVER = [100, 131], SONG = [134, 147];   // the fronts; a corner's radius, the slant of its inner house; where the way turns off (in the metres of the leg before); the tarpaulins; the singing rooms
+const C = { lane: hex('#6f6d6a'), slab: hex('#8f8b84'), kerb: hex('#a5a29b'), asph: hex('#6a6a6c'), line: hex('#d8d4c8'), gas: hex('#c9a23a'), pipe: hex('#b9b7b0'), duct: hex('#a9adad'), red: hex('#c0362a'), blue: hex('#2f5f96'), green: hex('#3f7a4c'), orange: hex('#d9742a'), steel: hex('#9fa3a3'), lamp: hex('#ff8a3c'), warm: hex('#ffe3b0') };
+/* ---------- signs: trades, nothing but trades ---------- */
+const up = (t, bg, fg, o = {}) => (g, w, h, r) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = o.edge || fg; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = fg; const L = [...t], q = (h - 36) / L.length; L.forEach((c, i) => HM.word(g, c, 0, 18 + q * i, w, q, .9, 900)); g.globalAlpha = .12; g.fillStyle = '#2a1c10'; for (let i = 0; i < 16; i++) g.fillRect(r() * w, r() * h, 1 + r() * 3, h * .2 * r()); g.globalAlpha = 1; };
+const two = (t, s, bg, fg, f2) => (g, w, h, r) => { HM.board('', bg, fg)(g, w, h, r); g.fillStyle = fg; HM.word(g, t, 0, h * .02, w * .68, h * .96, .82, 900); g.fillStyle = f2; const L = s.split('/'); L.forEach((c, i) => HM.word(g, c, w * .67, h * (.1 + .8 * i / L.length), w * .32, h * .8 / L.length, .78, 700)); };
+const menu = (t, rows, bg, fg) => (g, w, h, r) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; HM.word(g, t, 0, 6, w, h * .24, .8, 900); rows.forEach(([a, b], i) => { const y = h * (.27 + .7 * i / rows.length), q = h * .7 / rows.length; g.font = `700 ${q * .62}px "Noto Sans KR",sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(a, w * .08, y + q / 2); g.textAlign = 'right'; g.fillText(b, w * .92, y + q / 2); }); void r; };
+const S = HM.sheet([['arch', 1024, 150, (g, w, h) => { g.fillStyle = '#7f1f18'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f0b83c'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#ffe9b0'; HM.word(g, '먹 자 골 목', 0, 0, w, h, .82, 900); }],
+  ['gukbap', 512, 104, two('국밥', '24시/얼큰', '#c5301f', '#fff4d0', '#ffd25a')], ['gogi', 512, 104, two('숯불 고깃집', '1인분/됩니다', '#1f1e1d', '#ffb43a', '#f2ece0')], ['hof', 512, 104, two('생맥주 호프', '노가리/안주', '#e2a21a', '#3a1c08', '#7a2010')], ['jeon', 512, 104, two('전집', '파전/막걸리', '#f0e6cc', '#7a2418', '#3b5a2a')], ['norae', 512, 104, HM.board('노래방', '#33176e', '#ff8ade', { edge: '#59e0ff' })], ['gop', 512, 104, two('곱창 전골', '포장/됩니다', '#8e1f1a', '#ffe27a', '#fff')], ['jok', 512, 104, two('족발 보쌈', '야식/배달', '#f0bd1c', '#a81616', '#33241a')], ['sun', 512, 104, two('순댓국', '아침/식사', '#f4f1e8', '#1d4f9a', '#b8281c')], ['dak', 512, 104, two('닭갈비', '볶음밥/서비스', '#d94f1a', '#fff6e0', '#ffe07a')], ['hoe', 512, 104, two('횟집', '물회/매운탕', '#155a9c', '#ffffff', '#ffe07a')], ['hae', 512, 104, two('해장국', '새벽/부터', '#1f6a3c', '#ffffff', '#ffe07a')], ['pocha', 512, 104, two('포차', '우동/꼬치', '#d9621c', '#fff6e0', '#fff')],
+  ...[['b0', '국밥', '#c5301f', '#fff4d0'], ['b1', '고기', '#1f1e1d', '#ffb43a'], ['b2', '호프', '#e2a21a', '#3a1c08'], ['b3', '전', '#f0e6cc', '#7a2418'], ['b4', '노래방', '#33176e', '#ff8ade'], ['b5', '곱창', '#8e1f1a', '#ffe27a'], ['b6', '족발', '#f0bd1c', '#a81616'], ['b7', '횟집', '#155a9c', '#fff'], ['b8', '해장국', '#1f6a3c', '#fff'], ['b9', '닭갈비', '#d94f1a', '#fff']].map(([k, t, a, b]) => [k, 120, 300, up(t, a, b)]),
+  ['m0', 256, 256, menu('차림표', [['국밥', '9,000'], ['수육', '18,000'], ['순대', '8,000'], ['막걸리', '4,000']], '#efe7d2', '#5a1d14')], ['m1', 256, 256, menu('오늘 안주', [['파전', '12,000'], ['김치전', '10,000'], ['두부', '9,000'], ['도토리묵', '9,000']], '#23352a', '#f0ead8')], ['m2', 256, 256, menu('고기', [['삼겹살', '15,000'], ['목살', '15,000'], ['갈비', '19,000'], ['된장', '3,000']], '#e9c45a', '#3a1c0c')], ['self', 256, 90, HM.board('물은 셀프', '#f4f1e8', '#1d4f9a')], ['open', 256, 90, HM.board('영업 중', '#c5301f', '#fff')], ['two', 256, 110, HM.board('2층 노래방', '#33176e', '#59e0ff')]], 1024);
+const lit = () => { const s = S(); if (!s.on) { s.on = 1; const m = s.mat; m.onBeforeCompile = sh => { sh.uniforms.uNight = FC.uniforms.uNight; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * ( .14 + .75 * uNight );'); }; m.customProgramCacheKey = () => 'alleysign'; } return s; };
+const put = (P, id, x, y, w, h, z, t) => HM.sign(P, lit, id, P.H.at, x, y, w, h, z, t);
+const TRADE = { gukbap: ['b0', 'm0'], gogi: ['b1', 'm2'], hof: ['b2', 'm1'], jeon: ['b3', 'm1'], norae: ['b4'], gop: ['b5', 'm2'], jok: ['b6', 'm0'], sun: ['b0', 'm0'], dak: ['b9', 'm2'], hoe: ['b7', 'm1'], hae: ['b8', 'm0'] };
+const SKINS = [[W.BRICK, hex('#7d4334')], [W.STUCCO, hex('#b5ab97')], [W.BRICK, hex('#5f4a40')], [W.SEAM, hex('#6f8288')], [W.STUCCO, hex('#8fa08c')], [W.OLD, hex('#a58a68')], [W.STUCCO, hex('#c2b7a2')], [W.BRICK, hex('#9b7b5c')], [W.CONC, hex('#95928b')]];
+/* ---------- materials of its own ---------- */
+const MATS = {}, once = (k, f) => MATS[k] || (MATS[k] = f());
+// patched concrete that has just been hosed down: dry it is rough and pale, in the puddles smooth and dark
+const wetM = () => once('wet', () => { const N = 1024, draw = wet => g => { const r = TX.rng(1000); g.fillStyle = wet ? '#9a9a9a' : '#6d6a66'; g.fillRect(0, 0, N, N); const at = f => { for (const X of [-N, 0, N]) for (const Y of [-N, 0, N]) { g.save(); g.translate(X, Y); f(); g.restore(); } };
+    for (let i = 0; i < 9; i++) { const x = r() * N, y = r() * N, w = 120 + r() * 260, h = 90 + r() * 200, k = 88 + r() * 36; if (!wet) { g.fillStyle = `rgb(${k},${k - 3},${k - 8})`; at(() => g.fillRect(x, y, w, h)); g.strokeStyle = 'rgba(30,28,26,.5)'; g.lineWidth = 2; at(() => g.strokeRect(x, y, w, h)); } }
+    for (let i = 0; i < 5000; i++) { const k = r() < .5 ? 30 : 190; g.fillStyle = wet ? `rgba(${k},${k},${k},.12)` : `rgba(${k},${k - 4},${k - 10},.13)`; g.fillRect(r() * N, r() * N, 1 + r() * 4, 1 + r() * 4); }
+    for (let i = 0; i < 17; i++) { const x = r() * N, y = r() * N, a = 50 + r() * 150, b = 36 + r() * 90, q = r() * 3; at(() => { const e = g.createRadialGradient(x, y, 4, x, y, a); e.addColorStop(0, wet ? 'rgba(20,20,20,1)' : 'rgba(34,33,34,.82)'); e.addColorStop(.72, wet ? 'rgba(24,24,24,1)' : 'rgba(40,38,38,.7)'); e.addColorStop(1, 'rgba(60,60,60,0)'); g.fillStyle = e; g.beginPath(); g.ellipse(x, y, a, b, q, 0, 7); g.fill(); }); }
+    for (let i = 0; i < 26; i++) { const x = r() * N, y = r() * N; g.strokeStyle = 'rgba(24,22,20,.4)'; g.lineWidth = 1.4; at(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 40, y + 34); g.lineTo(x + 52, y + 96); g.stroke(); }); } }, a = TX.canvasTex(N, N, draw(0), { repeat: 1 }), b = TX.canvasTex(N, N, draw(1), { repeat: 1, srgb: false }); b.colorSpace = THREE.NoColorSpace; for (const t of [a, b]) t.repeat.set(1 / 5, 1 / 5);
+  return new THREE.MeshStandardMaterial({ map: a, roughnessMap: b, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 1.25 }); });
+// steam: wisps that climb inside a soft oval
+const steamM = () => once('steam', () => { const t = TX.canvasTex(256, 512, (g, w, h) => { const r = TX.rng(5); g.clearRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, a = 18 + r() * 46; for (const X of [-w, 0, w]) for (const Y of [-h, 0, h]) { const q = g.createRadialGradient(x + X, y + Y, 1, x + X, y + Y, a); q.addColorStop(0, `rgba(255,252,246,${.1 + r() * .16})`); q.addColorStop(1, 'rgba(255,252,246,0)'); g.fillStyle = q; g.fillRect(x + X - a, y + Y - a, a * 2, a * 2); } } }, { repeat: 1 }), al = TX.canvasTex(64, 128, (g, w, h) => { const I = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = Math.sin(Math.PI * x / w), v = y / h, k = 255 * s * s * Math.min(1, v * 1.6) * Math.min(1, (1 - v) * 6); I.data.set([k, k, k, 255], (y * w + x) * 4); } g.putImageData(I, 0, 0); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; al.colorSpace = THREE.NoColorSpace; al.wrapS = al.wrapT = THREE.RepeatWrapping;
+  return new THREE.MeshBasicMaterial({ map: t, alphaMap: al, vertexColors: true, transparent: true, depthWrite: false, opacity: .8, side: THREE.DoubleSide }); });
+let steamAt = 0; const rise = P => P.tick((u, dt) => { const n = performance.now(); if (n - steamAt < 4) return; steamAt = n; const o = steamM().map.offset; o.y = (o.y - dt * .22 + 1) % 1; });
+function steam(P, x, y, z, w = 1.5, h = 2.6, k = .75) { const q = P.own(steamM(), { cast: false, recv: false, order: 6 }); for (const [a, b] of [[1, 0], [0, 1]]) q.quad([x - a * w / 2, y, z - b * w / 2], [x + a * w / 2, y, z + b * w / 2], [x + a * w / 2 + .3, y + h, z + b * w / 2], [x - a * w / 2 + .3, y + h, z - b * w / 2], 0, [k, k, k], [0, 1, 1, 1, 1, 0, 0, 0]); }
+// the light of something bright on wet ground: a long soft streak toward the rider
+const streakM = () => once('streak', () => new THREE.MeshBasicMaterial({ map: TX.canvasTex(64, 256, (g, w, h) => { const I = g.createImageData(w, h), r = TX.rng(8); for (let y = 0; y < h; y++) { const j = .7 + .5 * r(); for (let x = 0; x < w; x++) { const s = Math.sin(Math.PI * x / w), v = Math.sin(Math.PI * y / h), k = 255 * s * s * v * j; I.data.set([k, k, k, 255], (y * w + x) * 4); } } g.putImageData(I, 0, 0); }), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const streak = (P, x, u, w, l, c) => P.own(streakM(), { cast: false, recv: false, order: 1 }).quad([x - w, .035, P.z(u - l)], [x + w, .035, P.z(u - l)], [x + w, .035, P.z(u + l)], [x - w, .035, P.z(u + l)], 0, c, [0, 1, 1, 1, 1, 0, 0, 0]);
+/* ---------- what stands about ---------- */
+const at = (f, x, z) => [f.x + f.ux * x + f.wx * z, f.z + f.uz * x + f.wz * z];
+const prop = (P, k, f, x, z, yaw, y = f.y) => { const [X, Z] = at(f, x, z); HM.prop(P, k, X, P.dc - Z, y, yaw, P.mob ? 42 : 70); };
+// red plastic stools round a drum with a grill in it, or a low steel table; two or three people eat there. In the frame that is on
+function table(P, f, x, z, o = {}) {
+  const { D, r } = P, y = 0; if (o.drum) { D.rod([x, y, z], [x, .7, z], .29, W.PLAIN, hex('#7c4a34'), 12); D.rod([x, .7, z], [x, .74, z], .43, W.PLAIN, C.steel, 14); D.disc(x, .745, z, .43, W.PLAIN, hex('#b4b8b8'), 14); D.disc(x, .75, z, .17, GLOW, hex('#ff7a2c'), 10); for (let i = -2; i <= 2; i++) D.box(x - .17, x + .17, .755, .765, z + i * .06 - .008, z + i * .06 + .008, W.PLAIN, HC.black, 'T'); }
+  else { D.box(x - .42, x + .42, .66, .71, z - .32, z + .32, W.PLAIN, o.top || hex('#b9bdbd'), 'FBRLTD'); for (const a of [-1, 1]) for (const b of [-1, 1]) D.rod([x + a * .36, 0, z + b * .26], [x + a * .36, .66, z + b * .26], .015, W.PLAIN, C.steel, 4); }
+  for (let i = 0; i < 4; i++) { const a = r() * 6.3, q = .1 + r() * .16, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (i < 2) { D.rod([X, .75, Z], [X, .8, Z], .05, W.PLAIN, HC.white, 7, .075); } else D.rod([X, .75, Z], [X, .97, Z], .03, W.PLAIN, i % 2 ? hex('#3f7a4c') : hex('#d9c06a'), 6, .022); }
+  const n = o.n ?? 3, a0 = o.a ?? r() * 6; for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / n + (r() - .5) * .3, X = x + Math.cos(a) * .82, Z = z + Math.sin(a) * .74; stool(P, X, Z); if (r() < (o.full ?? .72)) prop(P, 'pmSit' + Math.floor(r() * 3), f, X, Z, Math.atan2(-Math.cos(a) * f.ux - Math.sin(a) * f.wx, -Math.cos(a) * f.uz - Math.sin(a) * f.wz)); }
+}
+const stool = (P, x, z, c = C.red, y = 0) => { const { D } = P; D.rod([x, y, z], [x, y + .4, z], .17, W.PLAIN, c, 8, .13); D.rod([x, y + .4, z], [x, y + .44, z], .15, W.PLAIN, mul(c, 1.12), 8); D.disc(x, y + .441, z, .15, W.PLAIN, mul(c, 1.2), 8); };
+function crates(P, x, z, n, r = P.r) { for (let i = 0; i < n; i++) { const c = any(r, [C.red, C.blue, C.green, C.orange]), y = i * .3, d = (r() - .5) * .05; P.D.box(x - .22 + d, x + .22 + d, y + .01, y + .29, z - .17, z + .17, W.PLAIN, mul(c, .75 + r() * .3), 'FRLT'); P.D.box(x - .15 + d, x + .15 + d, y + .1, y + .2, z + .17, z + .176, W.PLAIN, mul(c, .3), 'F'); } }
+const bottles = (P, x, z, n = 2) => { for (let i = 0; i < n; i++) { const X = x + i * .36; P.D.rod([X, 0, z], [X, 1.06, z], .15, W.PLAIN, hex('#83888a'), 9); P.D.rod([X, 1.06, z], [X, 1.24, z], .15, W.PLAIN, hex('#83888a'), 9, .05); P.D.rod([X, 1.24, z], [X, 1.36, z], .08, W.PLAIN, hex('#5c4c3a'), 7); } P.D.rod([x, 1.3, z], [x + .5, 1.6, z - .14], .012, W.PLAIN, C.orange, 4); };
+const kegs = (P, x, z, n) => { for (let i = 0; i < n; i++) { const X = x + (i % 2) * .44, y = Math.floor(i / 2) * .6; P.D.rod([X, y, z], [X, y + .58, z], .2, W.PLAIN, i % 3 ? hex('#b2b6b6') : hex('#8f9494'), 11); P.D.rod([X, y + .18, z], [X, y + .22, z], .212, W.PLAIN, hex('#7d8282'), 11); P.D.rod([X, y + .38, z], [X, y + .42, z], .212, W.PLAIN, hex('#7d8282'), 11); } };
+// a red paper lantern on its cable
+function lantern(P, x, y, z, c = C.red, k = 1) { const { D } = P, R = [[0, .1], [.07, .19], [.2, .24], [.33, .19], [.4, .1]]; for (let i = 0; i < 4; i++) D.rod([x, y - R[i + 1][0] * k, z], [x, y - R[i][0] * k, z], R[i + 1][1] * k, LAMP, mul(c, [1, 1.25, 1.25, 1][i]), 9, R[i][1] * k); D.rod([x, y, z], [x, y + .05, z], .09 * k, W.PLAIN, HC.black, 7); D.rod([x, y - .46 * k, z], [x, y - .4 * k, z], .09 * k, W.PLAIN, HC.black, 7); }
+const lanterns = (P, a, b, n, sag, k = 1) => { P.cable(a, b, sag, .013, HC.black, 9); for (let i = 1; i <= n; i++) { const t = i / (n + 1); lantern(P, lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t) - .06, P.z(lerp(a[2], b[2], t)), i % 3 ? C.red : hex('#e8a22c'), k); } };
 
-// what hangs on a front and stands before it. f: the front's frame, w: its width
-function clutter(P, f, w, k) {
-  const { D, H } = P, r = P.r, h = w / 2;
+/* ---------- one house ---------- */
+// its front on the frame f, w wide. o: t: the trade, k: skin, n: storeys above, open: the kitchen and its tables stand open to the lane, blade: side its sign on edge is on, awn: colour of the awning
+function front(P, f, w, o) {
+  const { H, D, r } = P, h = w / 2, skin = SKINS[o.k % SKINS.length], T = TRADE[o.t], g0 = 2.95, top = g0 + .9 + (o.n ?? 2) * 2.75, dep = o.dep ?? 2, wall = (a, b, y0, y1, z = 0) => H.quad([a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z], skin[0], skin[1]);
   P.on(f, () => {
-    // the units of the air conditioning on their brackets, their pipes down the wall
-    for (let i = 0, n = 2 + Math.floor(r() * 3); i < n; i++) { const x = -h + .9 + r() * (w - 1.8), y = 4.1 + Math.floor(r() * 2) * 3.05 + r() * .3; D.box(x - .42, x + .42, y, y + .66, .12, .46, W.PLAIN, C.unit, 'FRLTD'); D.disc && fan(D, x - .1, y + .33, .49); D.box(x + .24, x + .4, y + .08, y + .58, .46, .48, W.PLAIN, C.fan, 'F'); D.rod([x + .36, y, .1], [x + .36, .2, .1], .03, W.PLAIN, C.pipe, 4); }
-    // rain pipe, gas pipe and its meters
-    { const x = h - .18; D.rod([x, 0, .09], [x, 9.4, .09], .055, W.PLAIN, C.pipe, 6); const g = -h + .35; D.rod([g, .3, .07], [g, 8.6, .07], .022, W.PLAIN, C.gas, 4); D.rod([g, 3.45, .07], [g + w * .5, 3.45, .07], .022, W.PLAIN, C.gas, 4); if (k % 2) for (let i = 0; i < 3; i++) D.box(g + .12 + i * .34, g + .38 + i * .34, 1.3, 1.62, .02, .2, W.PLAIN, C.unit, 'FRLT'); }
-    // a sign on edge, two storeys tall: the trade, lit at night
-    { const i = (k * 5 + 3) % 16, x = (k % 2 ? -1 : 1) * (h - .55), y = 4.3 + r() * .5, u = i % 4 / 4, v = Math.floor(i / 4) / 4, uv = [u + .004, v + .246, u + .246, v + .246, u + .246, v + .004, u + .004, v + .004]; H.box(x - .07, x + .07, y, y + 1.02, .22, 1.16, W.PLAIN, HC.black, 'FTDB');
-      for (const q of [1, -1]) { const X = x + q * .075; q > 0 ? H.quad([X, y + .03, 1.14], [X, y + .03, .24], [X, y + .99, .24], [X, y + .99, 1.14], SIGN + W.BLADE, [1, 1, 1], uv) : H.quad([X, y + .03, .24], [X, y + .03, 1.14], [X, y + .99, 1.14], [X, y + .99, .24], SIGN + W.BLADE, [1, 1, 1], uv); } D.rod([x, y + .8, 0], [x, y + .8, .3], .02, W.PLAIN, HC.black, 4); }
+    wall(-h, h, g0, top); H.box(-h, h, top, top + .12, -.3, .08, W.CONC, HC.conc, 'FTD'); for (const s of [-1, 1]) { const q = [[s * h, 0, 0], [s * h, 0, -dep], [s * h, top, -dep], [s * h, top, 0]]; s > 0 ? H.quad(...q, skin[0], mul(skin[1], .85)) : H.quad(q[1], q[0], q[3], q[2], skin[0], mul(skin[1], .85)); }
+    // below: the frame of the shop
+    const p = .22; for (const s of [-1, 1]) H.box(s * (h - p / 2) - p / 2, s * (h - p / 2) + p / 2, 0, g0, -.1, .02, skin[0], mul(skin[1], .8), 'FRL');
+    if (o.open) inside(P, f, w - p * 2, g0, o); else { const c = [hex('#c2c4c3'), hex('#6a4a34'), hex('#3a3d40')][o.k % 3]; wall(-h + p, h - p, 0, .5, -.06); const n = Math.max(2, Math.round((w - .5) / 1.15)); for (let i = 0; i < n; i++) { const a = lerp(-h + p, h - p, i / n), b = lerp(-h + p, h - p, (i + 1) / n), k = Math.floor(r() * 8), u = k % 4 / 4, v = (k >> 2) / 2; H.quad([a, .5, -.05], [b, .5, -.05], [b, g0, -.05], [a, g0, -.05], KIT.PANE, [1.1, 1, .82], [u + .006, v + .49, u + .244, v + .49, u + .244, v + .01, u + .006, v + .01]); D.box(a - .035, a + .035, .45, g0, -.05, .03, W.PLAIN, c, 'FRL'); } D.box(-h + p, h - p, .47, .53, -.05, .05, W.PLAIN, c, 'FT'); D.box(-h + p, h - p, 2.3, 2.36, -.05, .03, W.PLAIN, c, 'FTD'); if (T && T[1]) put(P, T[1], (r() - .5) * (w - 2.4), .85, .95, .95, .02); }
+    // the board over it, a lamp or two on arms, the awning
+    H.box(-h + .06, h - .06, g0, g0 + .82, 0, .2, W.PLAIN, HC.black, 'FTDRL'); put(P, o.t, 0, g0 + .04, w - .26, .74, .21); for (const x of [-.28, .28]) { D.rod([x * w, g0 + .9, .1], [x * w, g0 + 1.08, .62], .014, W.PLAIN, HC.black, 4); D.box(x * w - .16, x * w + .16, g0 + 1, g0 + 1.06, .54, .74, LAMP, C.warm, 'FBRLTD'); }
+    if (o.awn) { const n = Math.round(w / .5), z1 = .95; for (let i = 0; i < n; i++) { const a = lerp(-h + .05, h - .05, i / n), b = lerp(-h + .05, h - .05, (i + 1) / n), c = i % 2 ? hex('#d9d3c2') : o.awn; H.quad([a, 2.52, z1], [b, 2.52, z1], [b, 2.94, .06], [a, 2.94, .06], CLOTH, c); D.quad([a, 2.34, z1], [b, 2.34, z1], [b, 2.52, z1], [a, 2.52, z1], CLOTH, mul(c, .9)); D.quad([b, 2.51, z1], [a, 2.51, z1], [a, 2.93, .06], [b, 2.93, .06], CLOTH, mul(c, .45)); } }
+    // above: windows, units, pipes, the big duct of a grill house
+    const N = o.n ?? 2, m = Math.max(1, Math.round(w / 2.6)); for (let i = 0; i < N; i++) for (let j = 0; j < m; j++) { const x = (j + .5 - m / 2) * (w / m) + (r() - .5) * .3, y = g0 + 1.55 + i * 2.75; HM.win(P, x, y, 1.1 + r() * .6, 1.25, { bars: r() < .3, k: Math.floor(r() * 8) }); if (r() < .4) HM.acUnit(P, x + (r() < .5 ? -.2 : .2), y - .95, 0); }
+    { const x = h - .13; D.rod([x, 0, .1], [x, top, .1], .05, W.PLAIN, C.pipe, 6); const g = -h + .3; D.rod([g, .4, .06], [g, top - .8, .06], .02, W.PLAIN, C.gas, 4); if (o.k % 2) HM.meters(P, -h + .4, 1.15, 2); }
+    if (o.duct) { const x = o.duct * h * .55, y = top + 1.1; D.box(x - .24, x + .24, g0 + .95, y, .06, .5, W.SEAM, C.duct, 'FRLT'); for (let v = g0 + 1.6; v < y; v += 1.35) D.box(x - .27, x + .27, v, v + .06, .03, .53, W.PLAIN, HC.zinc, 'FRLT'); D.rod([x, y, .28], [x, y + .3, .28], .33, W.PLAIN, HC.zinc, 9, .12); }
+    if (o.blade && T) for (const [j, id] of [T[0], ...(o.more || [])].entries()) { const x = o.blade * (h - .5) - o.blade * j * 1.3, y = 3.9 + j * 1.2 + (r() - .5) * .3; P.seen.push(y); H.box(x - .09, x + .09, y, y + 1.9, .3, 1.08, W.PLAIN, HC.black, 'FTD'); for (const v of [.3, 1.6]) D.rod([x, y + v, 0], [x, y + v, .4], .025, W.PLAIN, HC.black, 4); }
   });
+  // the two faces of the signs on edge: turned a quarter from the front
+  if (o.blade && T) for (const [j, id] of [T[0], ...(o.more || [])].entries()) { const x = o.blade * (h - .5) - o.blade * j * 1.3, y0 = P.seen.shift(); for (const s of [-1, 1]) { const [X, Z] = at(f, x + s * .1, .69), yaw = Math.atan2(f.wx, f.wz) + s * Math.PI / 2; P.on(HM.frame(X, f.y, Z, yaw), () => put(P, id, 0, y0 + .04, .74, 1.82, .01)); } }
 }
-const fan = (K, x, y, z) => { const n = 10; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283; K.quad([x, y, z], [x + Math.cos(a) * .25, y + Math.sin(a) * .25, z], [x + Math.cos(b) * .25, y + Math.sin(b) * .25, z], [x + Math.cos(b) * .25, y + Math.sin(b) * .25, z], W.PLAIN, C.fan); } };
-// along the foot of the walls: crates, kegs, bins, pots, a gas bottle, stools round a drum
-function foot(P, s, u, k) {
-  const { D, L } = P, r = P.r, x = s * (FACE - .38), X = (v, w) => [Math.min(s * v, s * w), Math.max(s * v, s * w)];
-  if (k === 0) for (let j = 0, n = 3; j < n; j++) for (let i = 0, m = 1 + Math.floor(r() * 4); i < m; i++) { const c = C.crate[Math.floor(r() * 4)], v = u + j * .46; P.box(D, x + s * r() * .05, v, .19, .2, i * .29 + .02, i * .29 + .29, W.PLAIN, mul(c, .8 + r() * .3)); P.box(D, x - s * .192, v, .005, .15, i * .29 + .1, i * .29 + .2, W.PLAIN, mul(c, .35), 'RL'); }
-  if (k === 1) { for (const v of [0, .55]) P.box(D, x, u + v, .22, .24, .02, .98, W.PLAIN, hex('#3f5648')), P.box(D, x, u + v, .25, .27, .98, 1.05, W.PLAIN, hex('#33473b')); }
-  if (k === 2) for (let i = 0; i < 4; i++) { const v = u + i * .42, h = .26 + r() * .16; D.rod([x, 0, P.z(v)], [x, h, P.z(v)], .13, W.PLAIN, [hex('#8f5a44'), hex('#4c5358'), hex('#a39a89')][i % 3], 8, .17); L.tuft(x, h - .04, P.z(v), .6, .55 + r() * .5, r() < .5 ? 7 : 4, [.9, 1, .9], r, .3); }
-  if (k === 3) { for (const v of [0, .34]) D.rod([x, 0, P.z(u + v)], [x, 1.1, P.z(u + v)], .14, W.PLAIN, hex('#7f8f97'), 8, .12); P.box(D, x + s * .12, u + .17, .03, .5, .8, .84, W.PLAIN, HC.black); }
-  if (k === 4) { D.rod([x - s * .1, 0, P.z(u)], [x - s * .1, .72, P.z(u)], .28, W.PLAIN, hex('#84898b'), 10); D.disc(x - s * .1, .73, P.z(u), .34, W.PLAIN, hex('#b9bcbc'), 10); for (const v of [-.62, .62]) { D.rod([x, 0, P.z(u + v)], [x, .44, P.z(u + v)], .15, W.PLAIN, hex('#b0483a'), 8, .13); D.disc(x, .44, P.z(u + v), .15, W.PLAIN, hex('#c45746'), 8); } }
-  if (k === 5) { P.box(D, x, u, .06, .7, .9, 1.9, W.PLAIN, HC.black); P.box(D, x - s * .065, u, .005, .6, 1.0, 1.8, W.PLAIN, hex('#d9d4c4'), 'RL'); }
+// the shop stands open: a warm room two and a half metres deep, the kitchen at its back, tables to the very edge of the lane
+function inside(P, f, w, g0, o) {
+  const { H, D, r } = P, h = w / 2, d = 2.5, wall = any(r, ['#b08a5e', '#c7b28a', '#a86f4a', '#9aa58a'].map(v => hex(v))), Q = (a, b, c, e, k, t) => H.quad(a, b, c, e, k, t);
+  Q([-h, 0, -d], [h, 0, -d], [h, g0, -d], [-h, g0, -d], ROOM + W.WOOD, wall); Q([-h, 0, 0], [-h, 0, -d], [-h, g0, -d], [-h, g0, 0], ROOM + W.PLAIN, mul(wall, .8)); Q([h, 0, -d], [h, 0, 0], [h, g0, 0], [h, g0, -d], ROOM + W.PLAIN, mul(wall, .8)); Q([-h, .03, 0], [h, .03, 0], [h, .03, -d], [-h, .03, -d], ROOM + W.STONE, hex('#8b8078')); Q([-h, g0 - .02, -d], [h, g0 - .02, -d], [h, g0 - .02, 0], [-h, g0 - .02, 0], ROOM + W.PLAIN, hex('#7a6a58'));
+  for (const x of w > 5 ? [-w * .27, w * .27] : [0]) { D.box(x - .5, x + .5, g0 - .1, g0 - .03, -1.5, -1.32, GLOW, C.warm, 'DF'); }
+  // the kitchen: a steel bench with pots, a hood, bottles on a shelf, the menu
+  D.box(-h + .1, h * .3, .03, .9, -d + .02, -d + .6, ROOM + W.PLAIN, C.steel, 'FTR'); for (let i = 0; i < 3; i++) { const x = -h + .5 + i * .62; if (x > h * .25) break; D.rod([x, .9, -d + .32], [x, 1.2 + r() * .16, -d + .32], .2, ROOM + W.PLAIN, i % 2 ? hex('#8a8d8d') : hex('#c9c2b0'), 10); } D.box(-h + .1, h * .3, 1.95, 2.35, -d + .02, -d + .7, ROOM + W.SEAM, C.duct, 'FRD');
+  for (let i = 0; i < 9; i++) { const x = h * .4 + i * (h * .5 / 9); D.rod([x, 1.5, -d + .12], [x, 1.76, -d + .12], .035, ROOM + W.PLAIN, i % 3 ? hex('#3f7a4c') : hex('#c9b06a'), 5, .02); } D.box(h * .36, h - .1, 1.46, 1.5, -d + .02, -d + .26, ROOM + W.WOOD, HC.woodDark, 'FT'); if (TRADE[o.t][1]) put(P, TRADE[o.t][1], h * .64, 1.86, .9, .9, -d + .03, [1.15, 1.1, 1]);
+  const n = w > 5 ? 2 : 1; for (let i = 0; i < n; i++) table(P, f, n > 1 ? (i - .5) * w * .5 : .2, -1.05, { drum: o.t === 'gogi' || o.t === 'gop' || o.t === 'dak', top: i ? hex('#c78a4a') : undefined }); D.rod([h - .5, .03, -1.9], [h - .5, .03, -1.9], .01, W.PLAIN, HC.black, 3);
 }
-// a concrete post with its transformer and the bundles that hang from it
-function post(P, s, u) {
-  const { H, D } = P, x = s * (FACE - .32), z = P.z(u); H.rod([x, 0, z], [x, 9.6, z], .16, W.CONC, C.pole, 8, .11); for (let i = 0; i < 6; i++) H.rod([x, .3 + i * .28, z], [x, .44 + i * .28, z], .164, W.PLAIN, i % 2 ? HC.black : C.gas, 8, .163);
-  for (const y of [8.1, 9]) H.box(x - .9, x + .9, y, y + .09, z - .05, z + .05, W.PLAIN, HC.zinc, 'FBTD'); for (const v of [-.42, .42]) H.rod([x + v, 6.9, z + .02], [x + v, 7.8, z + .02], .24, W.PLAIN, HC.zinc, 9);
-  for (let k = 0; k < 5; k++) H.box(x - .16 * s - .2, x - .16 * s + .2, 3.2 + k * .5, 3.5 + k * .5, z - .2, z + .2, W.PLAIN, k % 2 ? HC.dark : C.unit, 'FBRLT'); }
-// the ground: worn slabs, a drain down the middle, patches of asphalt
-function ground(P, a, b) {
-  P.floor(a, b, -FACE - .5, FACE + .5, .02, G.ASPH, C.lane); P.floor(a, b, u => P.line(u)[0] - .22, u => P.line(u)[0] + .22, .028, G.GRAIN, C.gut);
-  for (const s of [-1, 1]) P.floor(a, b, s > 0 ? FACE - .85 : -FACE - .1, s > 0 ? FACE + .1 : -FACE + .85, .035, G.SETT, C.kerb);
-  for (let u = a + 5; u < b - 4; u += 11 + P.r() * 9) { const x = -2 + P.r() * 3, w = 1 + P.r() * 1.4; P.floor(u, u + 1.5 + P.r() * 2.5, x, x + w, .03, P.r() < .5 ? G.GRAIN : G.ASPH, P.r() < .5 ? C.pat : C.asph); }
-}
-// the fronts of one side from a to b, each width metres; which: designs
-function side(P, s, a, b, list, first) {
-  const w = (b - a) / list.length; list.forEach((i, k) => { const u = a + w * (k + .5), f = P.frame(s, s * FACE, u, .02), set = P.house(f, i, { W: w, awn: k % 3 === first % 3 ? KIT.DESIGNS[i].awn : null, stair: 0, bare: 1, terr: 0, blade: 0, n: 3 + (i + k) % 2 }); clutter(P, f, w, k + first + (s > 0 ? 3 : 0)); });
-}
-const LAMPS = hex('#ffd9a0');
-function overhead(P, a, b) {   // every few metres something passes over the rider: wires, a line of lamps, washing, a sheet of cloth
-  let k = 0; for (let u = a + 2; u < b - 1; u += 5.2 + P.r() * 2.4, k++) { const y = 4.9 + P.r() * 1.6, v = u + (P.r() - .5) * 3;
-    for (let j = 0; j < 3; j++) P.cable([-FACE, y + j * .17, u], [FACE, y + .3 + j * .12, v], .35 + j * .1);
-    if (k % 3 === 1) for (let j = 1; j < 9; j++) { const t = j / 9, x = -FACE + 2 * FACE * t, z = P.z(u + (v - u) * t), Y = y + .3 * t - 1.4 * t * (1 - t) - .16; P.D.box(x - .05, x + .05, Y - .1, Y, z - .05, z + .05, LAMP, LAMPS, 'FBRLD'); }
-    if (k % 3 === 2) for (let j = 1; j < 7; j++) { const t = j / 7.5, x = -FACE + 2 * FACE * t, z = P.z(u + (v - u) * t), Y = y + .3 * t - 1.4 * t * (1 - t), w = .26 + P.r() * .1, h = .5 + P.r() * .4, c = hex(['#d9d6cf', '#6c86a0', '#b98a7a', '#e2d7b8', '#5d6b5c'][Math.floor(P.r() * 5)]); P.D.quad([x - w, Y - h, z], [x + w, Y - h, z], [x + w, Y, z], [x - w, Y, z], CLOTH, c); P.D.quad([x + w, Y - h, z - .01], [x - w, Y - h, z - .01], [x - w, Y, z - .01], [x + w, Y, z - .01], CLOTH, mul(c, .7)); }
-  }
-}
-function feet(P, a, b) { for (const s of [-1, 1]) { let k = Math.floor(P.r() * 6); for (let u = a + 1.5 + P.r() * 3; u < b - 1.5; u += 3.2 + P.r() * 4.2) { foot(P, s, u, k % 6); k += 1 + Math.floor(P.r() * 3); } } }
+// from the frame's point of view what is told to the second half of a house: where its sign on edge hangs
+const house = (P, f, w, o) => { P.seen = []; front(P, f, w, o); };
+// what stands before a front: [kind, x along it]
+function before(P, f, list) { P.on(f, () => { for (const [k, x, n] of list) { if (k === 'crates') crates(P, x, .24, n || 4), crates(P, x + .48, .24, (n || 4) - 2); if (k === 'gas') bottles(P, x, .24, n || 2); if (k === 'kegs') kegs(P, x, .26, n || 4); if (k === 'stools') for (let i = 0; i < (n || 6); i++) stool(P, x + (i % 2) * .4, .24, i % 5 === 4 ? C.blue : C.red, Math.floor(i / 2) * .13); if (k === 'pot') { P.D.box(x - .3, x + .3, 0, .62, .04, .52, W.PLAIN, C.steel, 'FRLT'); P.D.rod([x, .62, .28], [x, 1.02, .28], .27, W.PLAIN, hex('#9a9d9c'), 12); P.D.disc(x, 1.0, .28, .25, W.PLAIN, hex('#e3dcc6'), 12); steam(P, x, 1, .3, 1.5, 2.8); } if (k === 'board') { P.D.box(x - .32, x + .32, .06, 1.02, .14, .2, W.PLAIN, HC.black, 'FBRLT'); put(P, n || 'm1', x, .12, .58, .84, .215); } if (k === 'plant') HM.prop && P.L.tuft(...(([X, Z]) => [X, .02, Z])(at(f, x, .3)), .7, .9, 7, [.7, .9, .5], P.r, .3); } }); }
+// signs that hang across the lane on two wires, to be read as one comes
+const across = (P, id, u, y, w, h) => { const z = P.z(u); for (const s of [-1, 1]) P.D.rod([s * w * .4, y + h, z], [s * FACE, y + h + .7, z], .012, W.PLAIN, HC.black, 3); P.H.box(-w / 2 - .05, w / 2 + .05, y - .05, y + h + .05, z - .06, z + .06, W.PLAIN, HC.black, 'FBRLTD'); HM.sign(P, lit, id, P.frame(0, 0, u - .07), 0, y, w, h, .01); };
+const wires = (P, u, y) => { const r = P.r; for (let j = 0; j < 3; j++) P.cable([-FACE, y + j * .16, u], [FACE, y + .4 + j * .13, u + 1.5 + r() * 2], .3 + j * .1, .012); };
+// the ground, wet: from wall to wall, into the courts at the corners, a drain in the middle
+function ground(P, a, b, l = -FACE - 3, h = FACE + 3) { const K = P.own(wetM(), { cast: false }), n = Math.ceil((b - a) / Math.min(P.max, 3)), d0 = P.room.d0; for (let k = 0; k < n; k++) { const p = lerp(a, b, k / n), q = lerp(a, b, (k + 1) / n), t = .92 + .16 * GR.noise(p * .3, 1); K.quad([l, .02, P.z(p)], [h, .02, P.z(p)], [h, .02, P.z(q)], [l, .02, P.z(q)], 0, [t, t, t], [l, d0 + p, h, d0 + p, h, d0 + q, l, d0 + q]); } for (let u = a; u < b - .5; u += 1) P.floor(u + .03, u + .97, -.16, .16, .028, G.GRAIN, u % 3 < 1 ? C.kerb : C.slab, 9); }
 
-// the street the road runs into: across the way, and the row of houses that closes it
-function mouth(P) {
-  const { K, H } = P; P.floor(-.05, 11.4, -72, 62, .008, G.ASPH, C.asph, 4); for (const x of [-72, 5.2]) P.floor(5.5, 5.66, x, x + (x < 0 ? 58 : 56), .02, G.GRAIN, C.line);
-  P.floor(11.4, 11.65, -72, 62, .15, G.GRAIN, C.kerb); K.box(-72, 62, 0, .15, P.z(11.5) - .1, P.z(11.4), G.GRAIN, C.kerb, 'F'); for (const [x0, x1] of [[-72, -FACE], [FACE, 62]]) P.floor(11.65, 15, x0, x1, .15, G.WEAVE, C.slab);
-  P.floor(11.3, 15, -FACE, FACE, u => u < 12.5 ? .02 + .0 * u : .02, G.SETT, C.dark);
-  const row = (s, list) => { let x = FACE; for (const [i, w, o] of list) { const f = P.frame(0, s * (x + w / 2), 15, .15); P.house(f, i, { W: w, stair: 0, ...o }); x += w; } };
-  row(-1, [[3, 9.6, { n: 4 }], [6, 11.5], [0, 10.5], [8, 12], [5, 12.5], [1, 11.5]]); row(1, [[9, 9, { n: 4 }], [2, 12], [4, 9.5], [11, 11], [7, 10.5]]);
-  // the arch over the way in
-  for (const s of [-1, 1]) { H.box(s * (FACE - .3) - .14, s * (FACE - .3) + .14, 0, 5.4, P.z(14.6) - .14, P.z(14.6) + .14, W.PLAIN, HC.steel, 'FBRL'); }
-  H.box(-FACE + .1, FACE - .1, 4.5, 5.6, P.z(14.6) - .16, P.z(14.6) + .16, W.PLAIN, hex('#7a2f28'), 'FBTD'); for (let i = 0; i < 9; i++) { const x = -FACE + .5 + i * (2 * FACE - 1) / 8; P.D.box(x - .07, x + .07, 4.3, 4.44, P.z(14.6) + .02, P.z(14.6) + .16, LAMP, LAMPS, 'FRLD'); }
+/* ---------- the pieces ---------- */
+const right = (P, u, w, o) => house(P, HM.frame(FACE, .02, P.z(u), -Math.PI / 2), w, o), left = (P, u, w, o) => house(P, HM.frame(-FACE, .02, P.z(u), Math.PI / 2), w, o), rf = (P, u) => HM.frame(FACE, .02, P.z(u), -Math.PI / 2), lf = (P, u) => HM.frame(-FACE, .02, P.z(u), Math.PI / 2), row = (P, fn, u0, list) => { let u = u0; for (const [w, o] of list) { fn(P, u + w / 2, w, o); u += w; } return u; };
+// the square before it, the row of houses that closes it, and the gate in the gap between them
+function gate(P) {
+  const { H, D } = P; P.floor(-.05, 14, -46, 46, .015, G.SLAB, C.slab, 5); P.floor(12.6, 14.2, -46, 46, .03, G.SETT, hex('#5d5a55'), 5); let x = -FACE; const F = (X, w, o) => house(P, HM.frame(X, .02, P.z(14), 0), w, o);
+  for (const [w, o] of [[6.4, { t: 'sun', k: 0, n: 3, awn: C.blue, blade: 1 }], [7, { t: 'jok', k: 1, n: 2, open: 1, duct: -1 }], [6.6, { t: 'hae', k: 3, n: 3 }], [7.4, { t: 'gogi', k: 2, n: 2, awn: C.red }], [8, { t: 'hoe', k: 4, n: 3 }]]) { F(x - w / 2, w, o); x -= w; } x = FACE; for (const [w, o] of [[6.8, { t: 'gukbap', k: 5, n: 2, open: 1, blade: -1 }], [7, { t: 'dak', k: 8, n: 3, awn: C.orange }], [6.4, { t: 'hof', k: 7, n: 2, open: 1 }], [8, { t: 'norae', k: 3, n: 3 }], [7.6, { t: 'gop', k: 0, n: 2 }]]) { F(x + w / 2, w, o); x += w; }
+  for (const s of [-1, 1]) { H.rod([s * 2.95, 0, P.z(12.4)], [s * 2.95, 4.9, P.z(12.4)], .11, W.PLAIN, C.red, 9); H.rod([s * 2.95, 0, P.z(12.4)], [s * 2.95, .5, P.z(12.4)], .17, W.PLAIN, HC.black, 9); P.hard(s * 2.98, 12.4, .13, .13, 0, 4.8, 'pole'); } H.box(-3.3, 3.3, 3.55, 4.5, P.z(12.4) - .12, P.z(12.4) + .12, W.PLAIN, HC.black, 'FBTDRL'); HM.sign(P, lit, 'arch', P.frame(0, 0, 12.27), 0, 3.6, 6.4, .86, .01); for (let i = 0; i <= 16; i++) { const X = -3.1 + i * 6.2 / 16; D.box(X - .05, X + .05, 4.54, 4.64, P.z(12.4) - .05, P.z(12.4) + .05, LAMP, C.warm, 'FBRLT'); D.box(X - .05, X + .05, 3.42, 3.52, P.z(12.4) - .05, P.z(12.4) + .05, LAMP, C.warm, 'FBRLD'); }
+  { const f = HM.frame(8, .02, P.z(10.6), 0); P.on(f, () => { table(P, f, 0, 0, { n: 4 }); table(P, f, 2.7, -.4, { n: 3 }); }); const g = HM.frame(-8.6, .02, P.z(10.2), 0); P.on(g, () => { table(P, g, 0, 0, { n: 4, drum: 1 }); table(P, g, -2.8, .2, { n: 3 }); }); }
+  for (const [X, u] of [[-6.4, 3], [6.8, 4], [-13, 6], [13.6, 7]]) GR.tree(P, X, u, .02, { s: .85 + P.r() * .25 });
 }
-// where it comes out: the same the other way round, seen from inside: only the street and what stands across it
-function way(P) { const { K } = P; P.floor(len - 11.4, len + .05, -72, 62, .008, G.ASPH, C.asph, 4); for (const [x0, x1] of [[-72, -FACE], [FACE, 62]]) P.floor(len - 15, len - 11.4, x0, x1, .15, G.WEAVE, C.slab); P.floor(len - 15, len - 11.4, -FACE, FACE, .02, G.SETT, C.dark); }
+// 1: open kitchens on both sides
+function kitchens(P) {
+  ground(P, 14, 62); row(P, left, 14, [[2.6, { t: 'sun', k: 0, n: 3 }], [6.2, { t: 'gukbap', k: 1, n: 2, open: 1, blade: -1, awn: C.red }], [5.4, { t: 'hoe', k: 8, n: 3, blade: 1 }], [6.8, { t: 'gogi', k: 2, n: 2, open: 1, duct: 1 }], [5.6, { t: 'jok', k: 6, n: 3, blade: 1, awn: C.blue }], [6.6, { t: 'gop', k: 0, n: 2, open: 1, duct: -1, blade: 1 }], [5.6, { t: 'hae', k: 4, n: 2, awn: C.green }], [5.2, { t: 'dak', k: 7, n: 3, open: 1, blade: 1 }], [4, { t: 'sun', k: 3, n: 2 }]]);
+  row(P, right, 14, [[4, { t: 'gukbap', k: 5, n: 2 }], [5.8, { t: 'hae', k: 3, n: 3, blade: 1, awn: C.green }], [6.8, { t: 'jok', k: 7, n: 2, open: 1, blade: -1 }], [5, { t: 'norae', k: 4, n: 3, blade: 1 }], [6.6, { t: 'dak', k: 0, n: 2, open: 1, duct: 1, awn: C.orange }], [5.6, { t: 'hof', k: 6, n: 3, blade: -1 }], [6.6, { t: 'sun', k: 8, n: 2, open: 1, blade: 1 }], [7.6, { t: 'hoe', k: 1, n: 3, blade: -1, awn: C.blue }]]);
+  for (const [u, l] of [[24, [['pot', 0], ['stools', 1.2, 8]]], [37, [['crates', -1, 5], ['gas', .6]]], [46.5, [['pot', -.6], ['board', 1.2, 'm2']]], [56, [['kegs', 0, 3]]]]) before(P, lf(P, u), l); for (const [u, l] of [[20, [['gas', -.6], ['board', 1, 'm0']]], [29.6, [['pot', .4]]], [35, [['crates', 0, 6], ['stools', -1.4, 5]]], [43.4, [['pot', -1], ['plant', .8]]], [51, [['stools', -.8, 10], ['gas', .6]]], [59, [['crates', .2, 4]]]]) before(P, rf(P, u), l);
+  across(P, 'jeon', 29, 3.35, 3.3, .7); across(P, 'pocha', 52, 3.3, 3.3, .7); for (const [u, y] of [[18, 5.2], [34, 5], [46, 5.6], [60, 5]]) wires(P, u, y); lanterns(P, [-FACE, 4.1, 21], [FACE, 4.3, 24], 6, .5); lanterns(P, [-FACE, 4.4, 40], [FACE, 4.1, 42.5], 6, .5);
+}
+// a pitched tent of orange tarpaulin on poles, open all round: [x0, x1, u0, u1] in the frame of the leg
+function tent(P, x0, x1, u0, u1, c, id) {
+  const { H, D } = P, y0 = 2.35, y1 = 3.15, z0 = P.z(u0), z1 = P.z(u1), m = (z0 + z1) / 2, q = (a, b, e, g, k) => { H.quad(a, b, e, g, CLOTH, k); D.quad(b, a, g, e, CLOTH, mul(k, .7)); }; for (const x of [x0, x1]) for (const z of [z0, z1]) H.rod([x, 0, z], [x, y0, z], .035, W.PLAIN, C.steel, 5);
+  const n = 4; for (let i = 0; i < n; i++) { const a = lerp(x0, x1, i / n), b = lerp(x0, x1, (i + 1) / n), k = mul(c, i % 2 ? 1 : .86); q([a - .1, y0, z0 + .2], [b, y0, z0 + .2], [b, y1, m], [a, y1, m], k); q([b, y0, z1 - .2], [a, y0, z1 - .2], [a, y1, m], [b, y1, m], mul(k, .9)); q([a, y0 - .24, z0 + .2], [b, y0 - .24, z0 + .2], [b, y0, z0 + .2], [a, y0, z0 + .2], mul(k, .95)); }
+  H.rod([x0, y1, m], [x1, y1, m], .03, W.PLAIN, C.steel, 5); D.box((x0 + x1) / 2 - .5, (x0 + x1) / 2 + .5, y1 - .22, y1 - .16, m - .05, m + .05, GLOW, C.warm, 'D'); if (id) HM.sign(P, lit, id, P.frame(0, 0, P.dc - z0 - .24), (x0 + x1) / 2, y0 - .02, 2.2, .5, .01);
+}
+// 2: the corner to the right. Its houses go on square; the court between them and the bend belongs to the tent
+function court(P) {
+  ground(P, 62, 92, -14, FACE + .6); const leg = 40, near = 76;
+  HM.rigid(P, leg, near, () => { row(P, left, 62, [[5.6, { t: 'hof', k: 2, n: 2, open: 1, blade: -1, dep: .6 }], [6.4, { t: 'jok', k: 5, n: 3, awn: C.blue, blade: 1, dep: .6 }], [F1 + FACE - 74, { t: 'gukbap', k: 0, n: 2, open: 1, dep: .6 }]]);
+    const F = F1 + FACE; let x = -FACE; for (const [w, o] of [[6.6, { t: 'jeon', k: 5, n: 2, open: 1, awn: C.green }], [5.8, { t: 'gogi', k: 6, n: 3, duct: 1, blade: -1 }], [7, { t: 'hoe', k: 3, n: 2, open: 1 }]]) { house(P, HM.frame(x + w / 2, .02, P.z(F), 0), w, { ...o, dep: .6 }); x += w; }
+    tent(P, -2.5, 1.7, 80.3, 83.4, C.orange, 'pocha'); const f = HM.frame(-.4, .02, P.z(81.9), 0); P.on(f, () => { table(P, f, -1.1, 0, { n: 4, full: .9 }); table(P, f, 1, .1, { n: 3, full: .9, top: hex('#c78a4a') }); }); const g = HM.frame(-2.2, .02, P.z(77), 0); P.on(g, () => { table(P, g, 0, 0, { n: 3, drum: 1, full: .9 }); steam(P, 0, .8, 0, 1.2, 2, .5); });
+    before(P, HM.frame(-FACE, .02, P.z(72.6), Math.PI / 2), [['crates', -.8, 6], ['gas', .7, 3]]); before(P, HM.frame(5, .02, P.z(F), 0), [['pot', 0], ['stools', 1.4, 9]]); lanterns(P, [-FACE, 4.2, 73], [4.2, 4.2, F], 8, .6); lanterns(P, [-FACE, 4.6, 66], [8.6, 4.4, F], 11, .8); });
+  slant(P, leg, near, 62, 1, F1, [{ t: 'sun', k: 1, n: 3, blade: 1 }, { t: 'norae', k: 7, n: 3, more: ['two'], blade: -1 }]);
+}
+// the inner house of a corner, cut off at 45 degrees: u: where the corner begins, s: to which side it turns, FF: where the way turns off
+function slant(P, leg, near, u, s, FF, two) { const a = CUT, b = CUT * Math.SQRT2 * 1 - CUT, X = s * R0, L = (a - b) * Math.SQRT2, w = L / 2; void FF; HM.rigid(P, leg, near, () => { for (const i of [0, 1]) { const t = (i + .5) / 2, x = X - s * lerp(a, b, t), F = u + lerp(b, a, t); house(P, HM.frame(x, .02, P.z(F), -s * Math.PI / 4), w, { ...two[i], dep: .4 }); if (i === 0) before(P, HM.frame(x, .02, P.z(F), -s * Math.PI / 4), [['stools', 0, 7]]); }
+  // the bits of straight front up to the slant, on both sides of it
+  const f = b; if (f > .4) house(P, HM.frame(s * FACE, .02, P.z(u + f / 2), -s * Math.PI / 2), f, { t: 'sun', k: 3, n: 2, dep: .4 }); }); }
+// 3: under the tarpaulins
+function covered(P) {
+  const { H, D, r } = P, a = 92, b = 134; ground(P, a, b); row(P, left, a, [[6, { t: 'jeon', k: 1, n: 2, open: 1, awn: C.green }], [5.4, { t: 'gukbap', k: 6, n: 2, blade: 1 }], [6.6, { t: 'gop', k: 2, n: 3, open: 1, duct: 1 }], [5.6, { t: 'hof', k: 8, n: 2, open: 1 }], [6, { t: 'dak', k: 4, n: 2, awn: C.orange }], [6.4, { t: 'jok', k: 0, n: 2, open: 1 }], [6, { t: 'hae', k: 3, n: 3 }]]);
+  row(P, right, a, [[5, { t: 'hoe', k: 0, n: 3, blade: 1 }], [6.4, { t: 'jeon', k: 5, n: 2, open: 1 }], [5.8, { t: 'sun', k: 7, n: 2, awn: C.blue }], [6.8, { t: 'gogi', k: 2, n: 2, open: 1, duct: -1 }], [5.2, { t: 'jeon', k: 1, n: 3 }], [6.8, { t: 'gukbap', k: 6, n: 2, open: 1 }], [6, { t: 'gop', k: 4, n: 3, awn: C.red }]]);
+  // the roof: pieces of tarpaulin and ribbed plastic from house to house, no two alike, daylight in the gaps
+  let u = COVER[0], k = 0; while (u < COVER[1] - 1) { const l = 2.6 + r() * 2.2, v = Math.min(COVER[1], u + l), y = 4.05 + r() * .35, d = (r() - .5) * .5, c = [C.blue, hex('#b9c4b4'), C.orange, hex('#4f7f6a'), hex('#b8ae98')][k++ % 5], n = 4; for (let i = 0; i < n; i++) { const p = i / n, q = (i + 1) / n, Yq = t => y + d * t - .34 * 4 * t * (1 - t), X = t => lerp(-FACE - .1, FACE + .1, t); D.quad([X(p), Yq(p), P.z(v)], [X(q), Yq(q), P.z(v)], [X(q), Yq(q), P.z(u)], [X(p), Yq(p), P.z(u)], CLOTH, mul(c, .62)); H.quad([X(p), Yq(p) + .02, P.z(u)], [X(q), Yq(q) + .02, P.z(u)], [X(q), Yq(q) + .02, P.z(v)], [X(p), Yq(p) + .02, P.z(v)], CLOTH, c); } H.rod([-FACE, y + .06, P.z(u)], [FACE, y + d + .06, P.z(u)], .035, W.PLAIN, HC.zinc, 5); u = v + (r() < .45 ? .5 + r() * .5 : .04); }
+  for (let v = COVER[0] + 1; v < COVER[1]; v += 3.4) { lanterns(P, [-FACE + .1, 3.75, v], [FACE - .1, 3.75, v + .8], 5, .22, .92); for (const x of [-1.7, 0, 1.7]) streak(P, x + (r() - .5) * .5, v + .4, .34, 1.7, [.34, .1, .035]); }
+  for (const [v, l] of [[95, [['pot', .6], ['gas', -1.6]]], [106.6, [['pot', -1]]], [115, [['kegs', 0, 6]]], [125, [['pot', .8], ['stools', -1, 8]]]]) before(P, lf(P, v), l); for (const [v, l] of [[100, [['pot', -.4], ['board', 1.3, 'm1']]], [112, [['crates', 0, 6]]], [119.4, [['pot', 0]]], [129, [['gas', -.4, 3], ['stools', 1, 10]]]]) before(P, rf(P, v), l); across(P, 'gogi', 97, 3.4, 3.3, .7);
+}
+const NEON = [hex('#ff4fb8'), hex('#3fd8ff'), hex('#b46bff'), hex('#ffd23f')];
+// 4: the singing rooms are built right across: one rides through their hall of neon frames. Then the corner to the left with the charcoal grills
+function songs(P) {
+  const { H, D, r } = P, [a, b] = SONG, y = 3.65; ground(P, 134, 170); const dark = hex('#221a33'), z0 = P.z(a), z1 = P.z(b);
+  P.wall(a, b, -2.98, 0, y, -1, W.PLAIN, dark, H, 4); P.wall(a, b, 2.98, 0, y, 1, W.PLAIN, dark, H, 4); P.roof(a, b, -3, 3, y, W.PLAIN, mul(dark, .8), 4); for (const s of [-1, 1]) P.hard(s * 3.2, (a + b) / 2, .3, (b - a) / 2, 0, y, 'wall');
+  // the house over it, seen as one comes and as one looks back
+  for (const [f, w] of [[HM.frame(0, .02, z0, 0), 6.1], [HM.frame(0, .02, z1, Math.PI), 6.1]]) P.on(f, () => { H.quad([-w / 2, y, 0], [w / 2, y, 0], [w / 2, 9.6, 0], [-w / 2, 9.6, 0], W.STUCCO, hex('#6f6a86')); H.box(-w / 2, w / 2, y - .02, y + .95, 0, .18, W.PLAIN, HC.black, 'FTD'); put(P, 'norae', 0, y + .04, 4.6, .86, .19); for (const x of [-1.7, 0, 1.7]) HM.win(P, x, 5.6, 1.2, 1.2, { k: 2 }); for (const x of [-1.7, 1.7]) HM.acUnit(P, x, 7.3, 0); });
+  for (let u = a + .4, i = 0; u < b; u += 1.55, i++) { const c = NEON[i % 4], z = P.z(u); for (const s of [-1, 1]) D.box(s * 2.9 - .04, s * 2.9 + .04, .15, y - .1, z - .04, z + .04, GLOW, c, 'FBRL'); D.box(-2.9, 2.9, y - .14, y - .06, z - .04, z + .04, GLOW, c, 'FBD'); streak(P, -2.3, u, .5, .8, mul(c, .28)); streak(P, 2.3, u, .5, .8, mul(c, .28)); streak(P, 0, u, 1.1, .5, mul(c, .1)); }
+  for (const s of [-1, 1]) for (let u = a + 2; u < b - 1; u += 3.2) { const f = HM.frame(s * 2.96, .02, P.z(u), -s * Math.PI / 2); P.on(f, () => { D.box(-.5, .5, .02, 2.1, 0, .05, W.WOOD, hex('#3f2a52'), 'FT'); D.box(-.26, .26, 1.2, 1.7, .05, .06, GLOW, any(r, NEON), 'F'); }); }
+  row(P, left, 147, [[6.4, { t: 'hof', k: 7, n: 2, open: 1, blade: -1 }], [5.6, { t: 'gop', k: 3, n: 3, awn: C.red }], [5.4, { t: 'jok', k: 1, n: 2, blade: 1 }], [5.6, { t: 'gukbap', k: 5, n: 2, open: 1 }]]); row(P, right, 147, [[5.4, { t: 'hae', k: 8, n: 2, awn: C.green, blade: -1 }], [6.6, { t: 'gogi', k: 0, n: 2, open: 1, duct: 1 }], [5.4, { t: 'hoe', k: 6, n: 3, blade: 1 }], [5.6, { t: 'dak', k: 2, n: 2, open: 1, duct: -1 }]]);
+  for (const [v, l] of [[151, [['kegs', 0, 6]]], [161, [['crates', 0, 5], ['gas', 1.2]]], [167, [['pot', 0]]]]) before(P, lf(P, v), l); for (const [v, l] of [[150, [['stools', 0, 9]]], [156, [['pot', -1], ['board', 1.4, 'm2']]], [164, [['plant', 0], ['crates', .9, 3]]]]) before(P, rf(P, v), l); across(P, 'dak', 158, 3.3, 3.3, .7); wires(P, 153, 5); wires(P, 165, 5.2); lanterns(P, [-FACE, 4.2, 150], [FACE, 4.2, 152.5], 6, .5);
+}
+function grills(P) {
+  ground(P, 170, 200, -FACE - .6, 14); const leg = 150, near = 184, F = F2 + FACE;
+  HM.rigid(P, leg, near, () => { row(P, right, 170, [[6.2, { t: 'gogi', k: 5, n: 2, open: 1, duct: 1, dep: .6 }], [5.8, { t: 'hof', k: 2, n: 3, blade: -1, awn: C.orange, dep: .6 }], [F - 182, { t: 'gop', k: 8, n: 2, open: 1, duct: -1, dep: .6 }]]);
+    let x = FACE; for (const [w, o] of [[7, { t: 'gogi', k: 2, n: 3, open: 1, duct: 1, awn: C.red }], [6, { t: 'jeon', k: 1, n: 2, blade: 1 }], [6.4, { t: 'hae', k: 4, n: 2, open: 1 }]]) { house(P, HM.frame(x - w / 2, .02, P.z(F), 0), w, { ...o, dep: .6 }); x -= w; }
+    for (const [X, u, n] of [[-.6, F - 1.5, 4], [1.6, F - 2.8, 4], [1.3, F - .95, 3]]) { const f = HM.frame(X, .02, P.z(u), 0); P.on(f, () => { table(P, f, 0, 0, { drum: 1, n, full: .95 }); steam(P, 0, .78, 0, 1.3, 2.3, .6); }); } before(P, HM.frame(FACE, .02, P.z(180), -Math.PI / 2), [['crates', -.6, 6], ['gas', .8, 3]]); lanterns(P, [FACE, 4.2, 180], [-4.4, 4.2, F], 8, .6); lanterns(P, [FACE, 4.6, 172], [-8.6, 4.4, F], 11, .8); });
+  slant(P, leg, near, 170, -1, F2, [{ t: 'hae', k: 6, n: 3, blade: -1 }, { t: 'sun', k: 0, n: 2, blade: 1 }]);
+}
+// 5: the beer house, and out onto the street
+function last(P) {
+  const { H, D } = P; ground(P, 200, 226); row(P, left, 200, [[6.4, { t: 'jok', k: 3, n: 3, blade: -1, awn: C.blue }], [6.8, { t: 'hof', k: 7, n: 2, open: 1 }], [6, { t: 'hoe', k: 1, n: 3, blade: 1 }], [6.4, { t: 'dak', k: 0, n: 2, open: 1, duct: 1 }]]); row(P, right, 200, [[6.2, { t: 'gukbap', k: 4, n: 2, open: 1, blade: 1 }], [6, { t: 'norae', k: 2, n: 3, more: ['b2'], blade: -1 }], [7, { t: 'hof', k: 5, n: 2, open: 1, awn: hex('#d9a52c') }], [6.4, { t: 'gogi', k: 8, n: 3, blade: 1 }]]);
+  for (const [v, l] of [[203, [['crates', 0, 5]]], [210, [['kegs', -.6, 8], ['stools', 1, 8]]], [222, [['pot', 0]]]]) before(P, lf(P, v), l); for (const [v, l] of [[203, [['pot', .5]]], [209, [['board', 0, 'm1'], ['gas', 1]]], [216, [['kegs', 0, 6]]]]) before(P, rf(P, v), l);
+  across(P, 'hof', 212, 3.35, 3.3, .7); wires(P, 206, 5.2); wires(P, 219, 5); for (const u of [202, 208.4, 214.8, 221]) { P.cable([-FACE, 4.4, u], [FACE, 4.4, u + 2.4], .55, .012, HC.black, 9); for (let i = 1; i < 10; i++) { const t = i / 10, X = lerp(-FACE, FACE, t), Yq = 4.4 - .55 * 4 * t * (1 - t) - .1; D.box(X - .045, X + .045, Yq - .1, Yq, P.z(u + 2.4 * t) - .045, P.z(u + 2.4 * t) + .045, LAMP, C.warm, 'FBRLD'); } }
+  P.floor(225.4, 228.6, -46, 46, .15, G.WEAVE, C.slab, 6); P.floor(225.4, 228.6, -FACE, FACE, .155, G.SETT, hex('#5d5a55')); P.floor(228.6, len + .05, -72, 62, .008, G.ASPH, C.asph, 4); P.floor(228.5, 228.7, -72, 62, .15, G.GRAIN, C.kerb); H.box(-46, 46, .02, .15, P.z(225.4) - .02, P.z(225.4), W.PLAIN, C.kerb, 'F'); P.H.box(-46, 46, 0, .15, P.z(228.7) - .01, P.z(228.7), W.PLAIN, C.kerb, 'B');
+  // seen as one looks back from the street: the row goes on to both sides
+  let x = -FACE; for (const [w, o] of [[7, { t: 'dak', k: 0, n: 2 }], [8, { t: 'sun', k: 6, n: 3 }], [8, { t: 'hoe', k: 3, n: 2 }]]) { house(P, HM.frame(x - w / 2, .15, P.z(225.4), Math.PI), w, { ...o, dep: 3 }); x -= w; } x = FACE; for (const [w, o] of [[7, { t: 'gogi', k: 8, n: 3 }], [8, { t: 'jeon', k: 1, n: 2 }], [8, { t: 'gukbap', k: 4, n: 3 }]]) { house(P, HM.frame(x + w / 2, .15, P.z(225.4), Math.PI), w, { ...o, dep: 3 }); x += w; }
+}
+export const pieces = [[0, 62, P => { gate(P); kitchens(P); }], [62, 92, court], [92, 134, covered], [134, 170, songs], [170, 200, grills], [200, len, last]].map(([a, b, f]) => [a, b, P => { rise(P); f(P); GR.done(P, GR.leafy('green', 0xffffff)); }]);
+export const roof = u => u > COVER[0] && u < COVER[1] ? 3.62 : u > SONG[0] && u < SONG[1] ? 3.6 : Math.abs(u - 12.4) < .4 ? 3.4 : undefined;
+export const mood = u => u > SONG[0] - 1.5 && u < SONG[1] + 1.5 ? { k: .92, expo: 1.3, hemi: .7, env: .5, tint: 0xd8b8ff, gloss: .5 } : u > COVER[0] - 4 && u < SONG[0] ? { k: .62 * GR.sm((u - COVER[0] + 4) / 7), expo: 1.3, hemi: 1, env: .8, tint: 0xffd2a0, gloss: .5 } : null;
 
-export const pieces = [
-  [0, 62, P => { mouth(P); ground(P, 15, 62); side(P, -1, 24.6, 62, [6, 10, 1, 3], 0); side(P, 1, 24, 62, [5, 0, 8, 6], 1); overhead(P, 20, 62); feet(P, 16, 62); post(P, -1, 33); post(P, 1, 55); }],
-  [62, 124, P => { ground(P, 62, 124); side(P, -1, 62, 124, [2, 9, 4, 7, 0, 11], 2); side(P, 1, 62, 124, [1, 3, 10, 6, 8, 5, 9], 0); overhead(P, 62, 124); feet(P, 62, 124); post(P, -1, 79); post(P, 1, 108); }],
-  [124, 178, P => { ground(P, 124, 178); side(P, -1, 124, 178, [8, 6, 3, 1, 10], 1); side(P, 1, 124, 178, [7, 2, 11, 0, 4], 2); overhead(P, 124, 178); feet(P, 124, 178); post(P, -1, 141); post(P, -1, 170); bridge(P, 132, 139); }],
-  [178, 240, P => { ground(P, 178, 225); side(P, -1, 178, 225, [5, 9, 2, 6], 0); side(P, 1, 178, 225, [3, 10, 1, 8, 0], 1); overhead(P, 178, 224); feet(P, 178, 222); post(P, 1, 196); way(P); }]
-];
-// rooms built across the lane from house to house: one rides under them
-function bridge(P, a, b) {
-  const { H, D } = P; for (const [y0, y1] of [[3.9, 6.9]]) { P.roof(a, b, -FACE, FACE, y0, W.CONC, HC.conc); for (const [u, k] of [[a, 'F'], [b, 'B']]) { const z = P.z(u); k === 'F' ? H.quad([-FACE, y0, z], [FACE, y0, z], [FACE, y1, z], [-FACE, y1, z], W.BRICK, HC.red) : H.quad([FACE, y0, z], [-FACE, y0, z], [-FACE, y1, z], [FACE, y1, z], W.BRICK, HC.red); }
-    const z = P.z(a) + .03; for (const x of [-2.4, 0, 2.4]) { H.quad([x - .8, y0 + .9, z], [x + .8, y0 + .9, z], [x + .8, y0 + 2.4, z], [x - .8, y0 + 2.4, z], KIT.PANE, [1, 1, 1], [.006, .49, .244, .49, .244, .01, .006, .01]); D.box(x - .88, x + .88, y0 + .82, y0 + .9, z, z + .08, W.PLAIN, HC.coping, 'FTD'); }
-    for (const x of [-1.6, 1.6]) D.box(x - .5, x + .5, y0 - .06, y0, P.z(b) + 3, P.z(a) - 3, GLOW, hex('#ffe9c4'), 'D'); }
-}
 /* ---------- what is in the way ---------- */
+const bx = (K, x0, x1, y0, y1, z0, z1, c, l = W.PLAIN, f = 'FBRLT') => K.box(x0, x1, y0, y1, z0, z1, l, c, f);
 export const en = { '골목 배달 오토바이!': 'Delivery bike ahead!' };
+export const things = {
+  gascart: { dim: [.42, .36, 1.35], n: 2, say: '가스통에 부딪힘', why: ['가스통 충돌', '가스통은 뛰어넘을 수 없어요. 옆 칸으로 비켜 가세요.'], en: ['Hit a gas bottle', 'Hit a gas bottle', 'Gas bottles are too tall to jump. Take the next lane.'], make(K) { for (const x of [-.18, .18]) { K.rod([x, .08, 0], [x, 1.08, 0], .16, W.PLAIN, hex('#83888a'), 10); K.rod([x, 1.08, 0], [x, 1.24, 0], .16, W.PLAIN, hex('#83888a'), 10, .06); K.rod([x, 1.24, 0], [x, 1.35, 0], .09, W.PLAIN, hex('#5c4c3a'), 7); } bx(K, -.4, .4, .02, .09, -.24, .24, C.red); for (const x of [-.36, .36]) K.rod([x, .06, -.22], [x, 1.2, -.3], .018, W.PLAIN, C.red, 5); K.rod([-.36, 1.2, -.3], [.36, 1.2, -.3], .018, W.PLAIN, C.red, 5); } },
+  plstools: { dim: [.62, .38, .46], n: 3, say: '플라스틱 의자에 걸림', why: ['플라스틱 의자에 걸림', '낮은 의자는 살짝 뛰면 넘어갑니다.'], en: ['Caught on plastic stools', 'Caught on plastic stools', 'The low stools take only a small jump.'], make(K, r, k) { for (const [x, z] of [[-.4, .05], [.02, -.1], [.42, .08]]) { const c = r() < .75 ? C.red : C.blue; K.rod([x, 0, z], [x, .4, z], .18, W.PLAIN, c, 8, .14); K.rod([x, .4, z], [x, .44, z], .16, W.PLAIN, mul(c, 1.12), 8); K.disc(x, .441, z, .16, W.PLAIN, mul(c, 1.2), 8); } void k; } }
+};
 export function rows(r) {
-  const out = [], L = [-2.1, 0, 2.1], any = a => a[Math.floor(r() * a.length)]; let free = 1;
-  const still = ['crates', 'board', 'table', 'bins', 'kegs'];
+  const out = [], L = [-1.85, 0, 1.85], any1 = a => a[Math.floor(r() * a.length)]; let free = 1; const still = ['crates', 'gascart', 'plstools', 'bins', 'kegs'];
   // about every 20 m two of three lanes are taken (none where a corner hides the way: the next one comes when it is seen in time); the clear one, marked by its cups, is never the last one again
-  for (const u of [33, 53, 73, 122, 145, 163, 180, 229]) {
+  for (const u of [33, 53, 73, 122, 145, 163, 180, 218]) {
     const c = free === 1 ? (r() < .5 ? 0 : 2) : r() < .65 ? 1 : 2 - free; free = c; const t = [0, 1, 2].filter(i => i !== c), hop = r() < .3;
-    out.push([u, any(still), L[t[0]] + (r() - .5) * .3]); out.push(r() < .4 ? [u + 2, 'walk', L[t[1]] * 1.05, { to: r() < .5 ? 1 : -1 }] : [u + (r() - .5) * 3, any(still), L[t[1]] + (r() - .5) * .3]);
+    out.push([u, any1(still), L[t[0]] + (r() - .5) * .2]); out.push(r() < .4 ? [u + 2, 'walk', L[t[1]] * 1.05, { to: r() < .5 ? 1 : -1 }] : [u + (r() - .5) * 3, any1(still), L[t[1]] + (r() - .5) * .2]);
     if (hop) out.push([u, 'pallet', L[c]]); out.push([u, 'cups', L[c], { n: 4, hop: hop ? 1 : 0 }]);
   }
-  out.push([112, 'pbike', any([-1.6, 1.6])]); return out;
+  out.push([112, 'pbike', any1([-1.4, 1.4])]); return out;
 }
