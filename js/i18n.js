@@ -113,13 +113,14 @@ const EN = {
   // what a fall was
   '자동차와 부딪힘': 'Hit a car', '택시와 부딪힘': 'Hit a taxi', '버스와 부딪힘': 'Hit a bus', '오토바이와 부딪힘': 'Hit a motorbike', '맞은편 차와 부딪힘': 'Hit an oncoming car', '고라니와 부딪힘': 'Hit a water deer', '보행자와 부딪힘': 'Hit a pedestrian', '자전거와 부딪힘': 'Hit a cyclist', '강아지 앞에서 넘어짐': 'Fell for a dog', '배달 로봇과 부딪힘': 'Hit a robot',
   '고깔에 부딪힘': 'Hit a cone', '펜스에 부딪힘': 'Hit a fence', '방호벽에 부딪힘': 'Hit a barrier', '나무에 부딪힘': 'Hit a tree', '기둥에 부딪힘': 'Hit a pole', '시설물에 부딪힘': 'Hit street furniture', '볼라드에 부딪힘': 'Hit a bollard', '분리수거함에 부딪힘': 'Hit the bins', '벽에 부딪힘': 'Hit a wall', '벽에 충돌': 'Hit a wall', '모퉁이는 미리 안쪽으로 붙어 도세요.': 'Keep to the inside before a corner.', '벤치에 부딪힘': 'Hit a bench', '소화전에 부딪힘': 'Hit a hydrant', '자전거 거치대에 부딪힘': 'Hit a bike rack', '세워 둔 킥보드에 부딪힘': 'Hit parked scooters', '정류장에 부딪힘': 'Hit a bus shelter', '안내기에 부딪힘': 'Hit a kiosk', '화분에 부딪힘': 'Hit a planter', '테이블에 부딪힘': 'Hit a table', '충전기에 부딪힘': 'Hit a charger',
-  '최고의 순간': 'Best moment', '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
+  '지도 데이터 © OpenStreetMap contributors (ODbL)': 'Map data © OpenStreetMap contributors (ODbL)',
   '제때 도착! 두 배': 'In time! Double', '놓쳤어요 · 다음 정류장에서 기다려요': 'Missed · waiting at the next stop', '모두 전달하면 메달': 'serve them all for a medal', '다 모으면 메달': 'get them all for a medal', '묘기! +3,000': 'Trick! +3,000',
   '긁힘': 'Scrape', '긁힘 +1초': 'Scrape +1 s', '완벽 -0.5초': 'Perfect -0.5 s', '배터리 끝 · 이 배달까지만!': 'Battery empty · this job is the last!', '아슬아슬!': 'Close call!', '초근접!': 'By a hair!', '틈새 돌파!': 'Threaded the gap!', '새 색': 'New colour', '새 색이 열렸어요': 'New colour', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
   '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '무사 통과!': 'Safe and sound!', '가운데면 더 많이': 'more in the middle',
   '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
+  [/^찾은 장소 ([\d/]+)$/, (m, a) => `Places found ${a}`], [/^다음 장소까지 ([\d.]+)(k?m)?$/, (m, a, u) => `${a} ${u} to the next place`],
   [/^버스 넘기 \+([\d,]+)$/, (m, a) => `Over the bus +${a}`], [/^황금 컵 모두! \+([\d,]+)$/, (m, a) => `All the golden cups! +${a}`], [/^황금 컵 (\d+)\/(\d+) \+([\d,]+)$/, (m, a, b, c) => `Golden cup ${a}/${b} +${c}`], [/^무사 통과! \+([\d,]+)$/, (m, a) => `Safe and sound! +${a}`],
   [/^가운데 = 배터리 \+(\d+)$/, (m, a) => `Middle = battery +${a}`], [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`],
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],

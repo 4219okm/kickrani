@@ -82,11 +82,13 @@ html[lang=en] #start h2{font-size:clamp(38px,12vw,48px)}
 #over,#result,#card{justify-content:flex-end;padding-bottom:14px}#over .pn,#result .pn,#card .pn{position:relative;margin-top:auto}
 #over .pn::before,#result .pn::before,#card .pn::before{content:'';position:absolute;z-index:-1;inset:-84px -60px -14px;background:linear-gradient(rgba(14,20,30,0),rgba(14,20,30,.93) 84px)}   /* as high as what stands on it */
 #over .pn,#result .pn{gap:7px}#over h2,#result h2{font-size:23px}.score{font:400 54px/1 var(--disp);font-variant-numeric:tabular-nums}
-#why2,.sub{font-size:14px;opacity:.85}#best{font-size:15px;font-weight:700;color:var(--amber)}#best:empty,#moment:empty,#rNext:empty{display:none}
-#moment{font-size:15px;font-weight:700}#moment span{opacity:.75;font-weight:400;margin-right:8px}
+#why2,.sub{font-size:14px;opacity:.85}#best{font-size:15px;font-weight:700;color:var(--amber)}#best:empty,#rNext:empty{display:none}
+/* the ride's places on a line, the found ones lit */
+.places{position:relative;display:flex;justify-content:space-between;align-items:center;height:18px;padding:0 6px}.places::before{content:'';position:absolute;left:12px;right:12px;top:8px;height:2px;border-radius:1px;background:rgba(255,255,255,.28)}
+.places i{position:relative;flex:none;width:12px;height:12px;border-radius:50%;background:#5d6673}.places .on{background:var(--lime)}.places .here{box-shadow:0 0 0 3px #0e141e,0 0 0 5px #fff}#toNext{color:var(--amber);font-variant-numeric:tabular-nums}#placesStart{font-variant-numeric:tabular-nums}
 #lookNew{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85;text-wrap:balance}#lookNew:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.35)}#lookNew.got{opacity:1;color:var(--amber);font-weight:700;font-size:15px}
 #over .alt,#result .alt{background:rgba(255,255,255,.14)}
-@media(max-height:760px){#why2{display:none}}#did{font-size:14px;opacity:.85}#rGoal{font-size:15px;font-weight:700;color:var(--lite)}#rGoal:empty{display:none}.next{min-height:54px;font-size:18px}
+@media(max-height:760px){#why2{display:none}}#rGoal{font-size:15px;font-weight:700;color:var(--lite)}#rGoal:empty{display:none}.next{min-height:54px;font-size:18px}
 #result.fail #rTitle{color:#ff7a8a}#rMedal{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:18px}#rMedal .med{width:20px;height:20px}
 #rGrades{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap;font-size:14px;opacity:.9;font-variant-numeric:tabular-nums}
 .share{display:flex;gap:8px;justify-content:center}.share .chip{background:none;opacity:.85;text-decoration:underline;text-underline-offset:4px;color:#fff}
@@ -130,7 +132,7 @@ body.paused #hud{opacity:0}body.paused #count,body.paused #pauseBtn,body.paused 
 #start{align-items:flex-start;text-align:left;padding:clamp(14px,6vh,56px) clamp(16px,5vw,72px) clamp(10px,4vh,36px)}#start.ready{background:linear-gradient(90deg,rgba(9,12,18,.78),rgba(9,12,18,.5) 32%,rgba(9,12,18,0) 56%)}#start .pn{width:min(400px,48vw)}#start h2,html[lang=en] #start h2{font-size:clamp(46px,11vh,84px)}#start.ready .credit{text-align:left}
 #over,#result,#card,#looks{align-items:flex-start;justify-content:safe center;padding-left:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(14,20,30,.93) 34%,rgba(14,20,30,.66) 44%,rgba(14,20,30,0) 58%)}#over .pn,#result .pn,#card .pn{margin-top:0}#over .pn::before,#result .pn::before,#card .pn::before{display:none}#over .pn,#result .pn,#card .pn,#looks .pn{width:min(400px,41vw)}#looks h2{display:block;text-align:left;margin-bottom:4px}
 .page .pn{width:min(760px,100%)}#mList{grid-template-columns:1fr 1fr}#zones .pn{width:min(860px,100%)}#zMap{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.map{height:min(66vh,520px)}.zcards{margin:0}.mapc{grid-column:1/-1;margin:0!important}}
-@media(max-height:460px) and (orientation:landscape){.ov{padding-top:8px;padding-bottom:8px}.cta{min-height:50px;font-size:23px;border-radius:16px}button{min-height:44px}.gHead{font-size:13px}.goals li{padding:2px 10px;font-size:13px}#startPanel{gap:6px}.tag{font-size:14px;margin-top:4px!important}.keys{display:none}#start h2,html[lang=en] #start h2{font-size:44px}#pauseOv h2{display:none}#pauseOv .pn{gap:7px;width:min(420px,100%)}#pauseOv .alt{min-height:46px}.ctl{margin-top:4px}.map{height:58vh}.top{padding:6px 16px}.score{font-size:42px}#over .pn,#result .pn,#card .pn{gap:5px}.gBox{padding:6px 8px;gap:4px}.next{min-height:46px}#over{background:linear-gradient(90deg,rgba(14,20,30,.94) 62%,rgba(14,20,30,.5))}#over .pn{width:min(720px,100%);grid-template-columns:1fr 1fr;column-gap:20px;align-items:center}#over .gBox{grid-column:2;grid-row:1/span 4}#over #lookNew,#overNext{grid-column:2}#over .row{grid-column:1/-1}#moment{display:none}#cName{font-size:28px!important}#cLine{font-size:15px}#cMed li{min-height:36px}#lookNew{font-size:12px!important}#lookRows{gap:6px}.sw{margin-top:3px}.sw button{max-width:38px}#looks h2{display:none}}
+@media(max-height:460px) and (orientation:landscape){.ov{padding-top:8px;padding-bottom:8px}.cta{min-height:50px;font-size:23px;border-radius:16px}button{min-height:44px}.gHead{font-size:13px}.goals li{padding:2px 10px;font-size:13px}#startPanel{gap:6px}.tag{font-size:14px;margin-top:4px!important}.keys{display:none}#start h2,html[lang=en] #start h2{font-size:44px}#pauseOv h2{display:none}#pauseOv .pn{gap:7px;width:min(420px,100%)}#pauseOv .alt{min-height:46px}.ctl{margin-top:4px}.map{height:58vh}.top{padding:6px 16px}.score{font-size:42px}#over .pn,#result .pn,#card .pn{gap:5px}.gBox{padding:6px 8px;gap:4px}.next{min-height:46px}#over{background:linear-gradient(90deg,rgba(14,20,30,.94) 62%,rgba(14,20,30,.5))}#over .pn{width:min(720px,100%);grid-template-columns:1fr 1fr;column-gap:20px;align-items:center}#over .dBox{grid-column:2;grid-row:1/span 3}#over .pBox{grid-column:1}#over #lookNew,#over .next{grid-column:2}#over .row{grid-column:1/-1}#cName{font-size:28px!important}#cLine{font-size:15px}#cMed li{min-height:36px}#lookNew{font-size:12px!important}#lookRows{gap:6px}.sw{margin-top:3px}.sw button{max-width:38px}#looks h2{display:none}}
 @media(max-height:350px) and (orientation:landscape){#start{padding-top:8px;padding-bottom:6px}#startPanel{gap:4px}#result .pn{gap:2px}#result .score{font-size:36px}#result .cta{min-height:46px}#result .next{min-height:42px}}
 
 /* ---- on the picture while riding ---- */
@@ -207,7 +209,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <div class="ov" id="start">
 <button id="langBtn" class="chip">English</button>
 <div class="brand"><h2 data-en="Kickrani<span>Pangyo</span>">킥라니<span>판교</span></h2>
-<p class="tag" data-en="Weave through traffic, deliver the coffee">차 사이를 누비며 커피를 배달하세요</p></div>
+<p class="tag" data-en="Coffee by alley, rooftop, tunnel and wood">골목 사이사이, 옥상과 지하, 숲길로 커피 배달</p></div>
 <div class="pn">
 <div id="loading">
 <div class="tips" aria-hidden="true">
@@ -217,8 +219,7 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 </div>
 <div class="bar"><i id="lbar"></i></div><p id="ltxt">판교를 불러오고 있어요 0%</p></div>
 <div id="startPanel" hidden>
-<div class="gBox"><p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
-<ul class="goals" id="goalsStart"></ul></div>
+<div class="gBox"><p class="gHead"><span data-en="Places found">찾은 장소</span><span id="placesStart"></span></p><div class="places" id="stripStart"></div></div>
 <button id="go" class="cta" data-en="Ride">출발</button>
 <div class="row"><button id="missionsBtn" class="alt" data-en="Missions">임무</button><button id="looksBtn" class="alt" data-en="Style">꾸미기</button></div>
 <p class="keys hKey" data-en="← → steer · Space jump · Shift boost">← → 피하기 · 스페이스 점프 · Shift 부스트</p>
@@ -272,9 +273,8 @@ kbd{font:700 13px "Noto Sans KR",sans-serif;background:var(--bg);border:1px soli
 <p id="why2"></p>
 <div class="score" id="res">0</div>
 <p id="best"></p>
-<p id="did"></p>
-<p id="moment"></p>
-<div class="gBox"><p class="gHead"><span data-en="Today's goals">오늘의 목표</span></p>
+<div class="gBox pBox"><p class="gHead"><span id="placesOver"></span><span id="toNext"></span></p><div class="places" id="stripOver"></div></div>
+<div class="gBox dBox"><p class="gHead"><span data-en="Today's goals">오늘의 목표</span><span id="gStreak"></span></p>
 <ul class="goals" id="goalsOver"></ul></div>
 <p id="lookNew" hidden></p>
 <button id="again" class="cta" data-en="Ride again">다시 달리기</button>

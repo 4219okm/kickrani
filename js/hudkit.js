@@ -62,9 +62,3 @@ export function fitSide(x, w, side, W, grow, pad = 12) {
 export function popRows(ps, y0, base, max) {
   let y = y0; return ps.map(p => { const k0 = 1.25, fs = Math.min(base * Math.min(1.35, p.s), base * max / (p.w * k0)); y += fs * k0; const r = { y, fs, k0 }; y += fs * .3; return r; });
 }
-
-// the ride's best moment for the end panel, in Korean (i18n.js turns it into English)
-export function bestMoment({ chain, orders = 0, perfect = 0 } = {}) {
-  if (chain && chain.n > 1) return `×${chain.n} 연속 · ${chain.pts.toLocaleString('en-US')}점`;
-  return perfect ? `완벽한 전달 ${perfect}번` : orders ? `배달 ${orders}번` : '';
-}

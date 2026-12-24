@@ -1,6 +1,6 @@
 // The first rides' prompts, what a fall and a result say, where words on the picture stand (js/hudkit.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, popRows, bestMoment } from '../../js/hudkit.js';
+import { Lesson, SHOW, fallLine, CAUSE, medalLines, fitSide, popRows } from '../../js/hudkit.js';
 const ride = (l, sec, s = {}) => { const seen = []; for (let i = 0; i < sec * 60; i++) { l.tick(1 / 60, s); seen.push(l.tip); } return seen; };
 
 const taught = (l, sec = 1) => { for (const s of [{ jumped: true }, { steered: true }, { ring: true, done: true }, { gauge: true, boosted: true }]) { ride(l, sec, { ring: s.ring, gauge: s.gauge }); l.tick(1 / 60, s); ride(l, sec); } };
@@ -56,7 +56,4 @@ test('a word at the side stays whole on the screen at its largest', () => {
 test('lines under one another never touch, at their largest', () => {
   const ps = [{ s: 1.35, w: 300 }, { s: 1.05, w: 150 }, { s: 1, w: 500 }], rows = popRows(ps, 200, 19, 366); let b = 200;
   rows.forEach((r, i) => { assert.ok(r.y - r.fs * r.k0 * .95 >= b - .01, i + ' starts above ' + b); b = r.y; assert.ok(ps[i].w * r.fs / 19 * r.k0 <= 366.1); });
-});
-test('the best moment of a ride: its richest chain, else its deliveries, else nothing', () => {
-  assert.equal(bestMoment({ chain: { n: 7, pts: 2340 }, orders: 3 }), '×7 연속 · 2,340점'); assert.equal(bestMoment({ chain: { n: 1, pts: 60 }, orders: 3, perfect: 2 }), '완벽한 전달 2번'); assert.equal(bestMoment({ orders: 3 }), '배달 3번'); assert.equal(bestMoment({}), '');
 });

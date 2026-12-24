@@ -1485,14 +1485,12 @@ function goalList(ul) {
 }
 // the first rides' short prompts, one at a time, each gone once it is done (js/hudkit.js Lesson)
 const tut = { rides: 0, x: 0, tap: false, served: false }, LES = new HK.Lesson(); try { tut.rides = +localStorage.getItem('kickrani-rides') || 0; tut.served = tut.rides > 0; } catch (e) { }
-function tutNew() { say = sideWord = topChain = null; goalKm = 0; scS = 0; if (zoneRide) { LES.end(); return; }   // a mission teaches nothing and counts as no ride
+function tutNew() { say = sideWord = null; goalKm = 0; scS = 0; if (zoneRide) { LES.end(); return; }   // a mission teaches nothing and counts as no ride
   tut.x = P.x - P.cx; tut.tap = false; tut.rides++; LES.begin(tut.rides); ridesKeep(); }
 // a first ride counts once a customer has been served: given up before that, the next one is the first again
 function ridesKeep() { try { localStorage.setItem('kickrani-rides', tut.rides > 1 || tut.served ? tut.rides : 0); } catch (e) { } }
 const TIPS = { jump: MOB ? '톡 치면 점프해요' : '스페이스를 누르면 점프해요', steer: MOB ? '손가락을 좌우로 밀어 보세요' : '← → 로 방향을 바꿔 보세요', boost: MOB ? '부스트를 눌러 보세요' : 'Shift를 누르면 부스트!', ok: '좋아요!' };
-let topChain = null;   // the richest chain of this ride, for its end panel
 function tutStep(dt) {
-  if (RD.bank && (!topChain || RD.bank.pts > topChain.pts)) topChain = RD.bank;
   if (OR.done > 0 && !tut.served && !run) { tut.served = true; ridesKeep(); }
   if (run || auto || TW.active() || CR.busy || AIR.k && AIR.t < DIVE_GO) return;
   if (RD.big && P.air && RD.air < .2) LES.ramp();
@@ -1616,19 +1614,20 @@ function crash(r, o, last_) {   // last_: the end of the ride, whatever the batt
 // the end panel's figures: the points large, how far, today's best (once something keeps it), the best ever, the ride's best moment
 function overFigures(m, s, nw, had) {
   const n = v => v.toLocaleString('en-US'), nb = nw.all; $('res').textContent = L(`${n(s)}점`); $('best').textContent = L(nb && had ? '최고 기록 갱신!' : nb ? '첫 기록!' : nw.today ? '오늘 최고 기록!' : `최고 기록까지 ${n(Math.max(1, REC.all - s))}점`);
-  $('did').textContent = L(`${(m / 1000).toFixed(1)}km 달리며 ${OR.done}번 배달했어요`); nextWorth();
-  const t = HK.bestMoment({ chain: topChain, orders: 0, perfect: OR.perfect }), e = $('moment'); e.textContent = ''; if (t) { const l = document.createElement('span'); l.textContent = L('최고의 순간'); e.append(l, L(t)); }
+  nextWorth(); const u = dist - CO.START, on = CO.roomsOn(), q = PL.next(u); placeStrip('Over', on ? PL.last(u) : -1); $('toNext').textContent = on ? L(`다음 장소까지 ${q.left < 995 ? Math.max(10, Math.round(q.left / 10) * 10) + 'm' : (q.left / 1000).toFixed(1) + 'km'}`) : '';
 }
 // the end panel: soon after the crash, at once on a tap
 let overT = 0, overTimer = 0;
 function overShow() { clearTimeout(overTimer); if (mode !== 'over' || run || !$('over').hidden) return; $('over').hidden = false; $('again').focus(); }
 function overSkip() { if (performance.now() - overT > 350) overShow(); }
-function goal2() { if (dist - rideFrom > 300) fresh.push(...WR.add('ride')); mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); if (GL.done === 3) for (const o of WR.add('streak', GL.streak)) fresh.push(o); lookNews(); }
+function goal2() { if (dist - rideFrom > 300) fresh.push(...WR.add('ride')); mode = 'play'; goal('km', goalKm); goal('score', Math.floor(score)); goalKm = 0; mode = 'over'; GL.save(); goalList($('goalsOver')); $('gStreak').textContent = GL.streak > 1 && GL.last ? L(`${GL.streak}일 연속`) : ''; if (GL.done === 3) for (const o of WR.add('streak', GL.streak)) fresh.push(o); lookNews(); }
 // the end page's second button: the next thing worth doing, by its name: the first mission not finished yet, else the first one without a gold medal
 let worthId = null;
 // the places of the ride (js/found.js). A ride that got past the first of them can be taken up again at the last one it reached, with a full battery and by
 // the same rules; it counts as a ride of its own. That button stands where the mission's would. goOn: the metre the next start takes for a free ride's
 const PL = new Places(ROOMS, CO.START, LOOP, (() => { try { return localStorage; } catch (e) { return null; } })()); let goOn = null, goRoom = null;
+// how many are found and the line of them all, on the first page and on a ride's last one
+function placeStrip(where, here) { const n = `${PL.found.size}/${PL.list.length}`; $('places' + where).textContent = where === 'Over' ? L(`찾은 장소 ${n}`) : n; PL.strip($('strip' + where), here, L(`찾은 장소 ${n}`)); }
 $('overOn').onclick = () => { if (mode !== 'over' || !goRoom) return; goOn = goRoom.d0; start(goOn); };
 function nextWorth() {
   goRoom = CO.roomsOn() ? PL.from(dist - CO.START) : null; $('overOn').hidden = !goRoom; if (goRoom) $('overOn').textContent = L(`${goRoom.name}부터 이어서`);
@@ -1652,7 +1651,7 @@ function home(focus) {
   for (const k of ['over', 'result', 'missions', 'zones', 'looks']) $(k).hidden = true; document.body.classList.remove('menu', 'over');
   if (run || mode !== 'title' || dist !== CO.START) toTitle(); else { titlePanel(); if (airOwed && !AIR.k) airOpen(); $('start').hidden = false; } $(focus).focus();
 }
-function titlePanel() { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); goalList($('goalsStart')); $('gStreak').textContent = GL.streak > 1 && GL.last ? L(` · ${GL.streak}일 연속 달성`) : ''; }
+function titlePanel() { const k = dayKey(new Date()); if (k !== GL.key) GL.open(k); placeStrip('Start', -1); }
 
 /* ================= simulation ================= */
 const _v = new THREE.Vector3();
@@ -3196,5 +3195,5 @@ if (location.hash === '#dev') window.__K = { CROWD, LK, SHL, POST, PROBE, GFX, S
     return r; } };
 // dev only: zone 1's set pieces, the badges, the mission locks (#dev opens every mission; setDevOpen(false) shows the locks)
 if (window.__K) Object.assign(window.__K, { tut, MFX, BD, CROWDENV, renderList, setDevOpen(v) { devOpen = v; }, setZone() { zi = 0; } }), Object.defineProperty(window.__K, 'banner', { get: () => banner });   // setZone(): as if a place were just being reached
-if (window.__K) Object.assign(window.__K, { PL, GA }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
+if (window.__K) Object.assign(window.__K, { PL, GA, GL }), Object.defineProperty(window.__K, 'rideFrom', { get: () => rideFrom });
 if (window.__K) window.__K.coffeeRun = CR.dev;   // dev: the coffee run's state, force(d), resetSeen(), setRetry(v)
