@@ -2521,7 +2521,7 @@ function wheelFx(dt, look) {
 // the rider's shade lies on the road under them, however high they are: small and faint up there, it shows where they will come down
 function groundShade(r) {
   const b = rider.blob, y = RD.ramp ? 0 : Math.max(0, r.position.y - P.gy), on = mode !== 'lobby' && r.parent === scene && !AIR.high; b.visible = on; if (!on) return;
-  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .045 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, r.rotation.y, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k); b.material.color.setScalar(FX.uniforms.wetK.value < .01 ? 1 : 0);
+  if (b.parent !== scene) scene.add(b); const k = 1 / (1 + y * .16); { const q = RD.ramp, up = q ? Math.max(0, r.position.y - P.gy) : 0; b.position.set(r.position.x, P.gy + .045 + up + (q ? .02 : 0), r.position.z); b.rotation.set(q ? Math.atan(rampRise(q.r, q.r.len + q.z)) : 0, r.rotation.y, P.br || 0, 'YXZ'); } b.scale.set(.8 * lerp(1.25, 1, k) * (y > .2 ? 1.2 : 1), 1, 1.9 * lerp(.62, 1, k)); b.material.opacity = b.material.userData.o * lerp(.45, 1, k); b.material.color.setRGB(FX.uniforms.wetK.value < .01 ? 1 : 0, lerp(1, .42, clamp(y * 1.6, 0, 1)), 0);
 }
 // the fall as it looks: the body over and over, the scooter off on its side (js/ride.js fallPose, js/actors.js Rider.tumble)
 const _fhip = new THREE.Vector3();
