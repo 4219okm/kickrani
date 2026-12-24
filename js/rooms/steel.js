@@ -88,7 +88,7 @@ function doors(P, K, x, s, y, h, col) {
 }
 // one that stands on its end, 12 m high: its middle (x, u), hx half its width across the way, its foot at y; the colour from its foot to its head
 export function upright(P, f, X, y, w, col, o = {}) {
-  const K = P.own(steel(P.mob)), h = o.h ?? LONG, x0 = X - w / 2, x1 = X + w / 2, z1 = -DEEP; P.on(f, () => { const q = (a, b, p, c) => face(K, a([0]), b([0]), b([1]), a([1]), p, c), Y = t => y + h * t[0];
+  const K = P.own(steel(P.mob)), h = o.h ?? LONG, x0 = X - w / 2, x1 = X + w / 2, z1 = -DEEP; P.on(f, () => {
     const turn = (a, b, c) => { const [X0, Y0, X1, Y1] = AT[o.v ? 'B' : 'A'], e = 2, u0 = (X0 + e) / TW, u1 = (X1 - e) / TW, v0 = (Y0 + e) / TH, v1 = (Y1 - e) / TH; K.quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]], 0, c, [u0, v0, u0, v1, u1, v1, u1, v0]); };
     turn([x0, 0], [x1, 0], foot(col, .85)); turn([x1, 0], [x1, z1], foot(col, .85)); turn([x0, z1], [x0, 0], foot(col, .85)); if (o.back) turn([x1, z1], [x0, z1], foot(col, .85)); face(K, [x0, y + h, 0], [x1, y + h, 0], [x1, y + h, z1], [x0, y + h, z1], 'END', col);
     for (const a of [x0, x1 - .17]) bar(K, a, a + .17, y, y + h, -.1, .05, mul(col, .94), 'FRL'); for (const b of [y, y + h - .17]) bar(K, x0, x1, b, b + .17, -.1, .055, mul(col, .8), 'FTD'); for (const [a, b] of [[x0 - .05, x0], [x1, x1 + .05]]) for (const z of [-.17, z1]) bar(K, a, b, y, y + h, z, z + .17, mul(col, .9), 'FRLB'); }, [P.H, P.D, P.GL, P.K, K]);
