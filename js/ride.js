@@ -20,6 +20,26 @@ export const flightTime = r => (r.up + Math.sqrt(r.up * r.up + 2 * r.G * r.h)) /
 export const giveWay = (x, rx) => Math.abs(x - rx) < 1.8 ? (Math.sign(x - rx) || 1) * .55 : 0;
 // a cup's height t seconds after the lip, for a run of them along the flight
 export const arcY = (r, t) => r.h + r.up * t - r.G / 2 * t * t;
+// how steep the way is under the wheels: the gentler of what lies behind and what lies ahead of them, so that a ledge, which breaks off within a
+// metre, tips nobody over. y: its height by the metre
+export const bedSlope = (y, d) => { const a = (y(d - .9) - y(d - 2.2)) / 1.3, b = (y(d + 2.2) - y(d + .9)) / 1.3; return Math.abs(a) < Math.abs(b) ? a : b; };
+// how much room there is over the way at d. top: the ceiling over the floor by the metre (undefined: none), y: the floor's height. One that begins
+// further on, or steps down there, is felt from 8 m before it: the rider comes down to it, not through its edge
+export function headroom(top, y, d) { let m = 99; const y0 = y(d); for (let s = 0; s <= 8; s++) { const t = top(d + s); if (t !== undefined) m = Math.min(m, t + y(d + s) - y0 + s * .35); } return m; }
+// under a ceiling: y the height just reached, was the one a step ago, lim the highest there is room for. It ends a jump; where it is the ceiling that
+// has come down (measured from a floor that falls away at an edge) it eases the rider under it, at 7 m/s at most
+export const underTop = (y, was, lim, dt = 1 / 60) => y <= lim ? y : Math.max(lim, Math.min(y, was) - 7 * dt);
+// the height of the way ahead as the eye has it: a slope as it is, a ledge taken over about a third of a second
+export class EyeLead {
+  constructor() { this.y = null; this.o = this.v = 0; }
+  step(y, dz, dt) {   // y: that height now, dz: metres ridden since the last
+    if (this.y === null || Math.abs(dz) > 12) { this.o = this.v = 0; this.y = y; return y; }
+    const up = y - this.y, slope = clamp(up, -Math.abs(dz) * .5, Math.abs(dz) * .5); this.o -= up - slope; this.y = y;
+    const w = 9, n = Math.max(1, Math.ceil(dt / .01)), h = dt / n; for (let i = 0; i < n; i++) { this.v += (-w * w * this.o - 2 * w * this.v) * h; this.o += this.v * h; } return y + this.o;
+  }
+}
+// the lean (rad, to the left positive) there is room for beside a wall. left, right: metres from the rider to where the way ends on each side
+export const leanRoom = (lean, left, right) => { const m = q => Math.asin(clamp((q + .36) / 1.55, 0, .9)); return clamp(lean, -m(right), m(left)); };
 export const airPitch = vy => clamp(vy * .0145, -.14, .2);   // nose up as it leaves, 8 degrees down as it lands
 
 /* ---------- the kerb ----------

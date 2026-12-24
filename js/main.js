@@ -69,7 +69,7 @@ import * as FR from './firstride.js';
 import { Count, BEAT, QUICK } from './count.js';
 import { picture, townMap, wayPoint, loopWay } from './places.js';
 import { drawGesture } from './gesture.js';
-import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch, shove, shoveAt, SHOVE, FALL as FALLT, FALL_LEN, fallNew, fallStep, fallOver, fallPose, clearOf, guardStep, SCRAPE, scrapeHold } from './ride.js';
+import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch, shove, shoveAt, SHOVE, FALL as FALLT, FALL_LEN, fallNew, fallStep, fallOver, fallPose, clearOf, guardStep, SCRAPE, scrapeHold, bedSlope, headroom, underTop, EyeLead, leanRoom } from './ride.js';
 BEND.install(THREE);
 
 GFX.patchShaders();   // haze and shadow range: before any material compiles
@@ -1218,7 +1218,7 @@ function rivalStep(dt) {
 function rivalShow(dt) {
   if (!RV.on) { if (rvR) rvR.root.visible = rvR.blob.visible = false; return; } if (!rvR) { rvR = ACT.Rider.another(); rvR.wear?.(...RVC[RV.n % RVC.length]); scene.add(rvR.root, rvR.blob); rvR.root.rotation.order = 'YXZ'; warm(rvR.root); }
   const r = rvR.root, z = dist - RV.d + viewZ * Math.min(1.4, RV.v / Math.max(4, speed)), g = CO.py(RV.d); r.visible = z < 7 && z > -330; rvR.blob.visible = r.visible; if (!r.visible) return;
-  const bk = RM.bankAt(RV.d, RV.x); r.position.set(CO.px(RV.d) + RV.x, RV.y + bk[0], z); r.rotation.set(Math.atan(CO.slopeY(RV.d)) * (RV.air ? 0 : 1) + (RV.air ? clamp(RV.vy * .02, -.2, .25) : 0), RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean + Math.atan(bk[1]) * .9);
+  const bk = RM.bankAt(RV.d, RV.x); r.position.set(CO.px(RV.d) + RV.x, RV.y + bk[0], z); RV.pit = (RV.pit || 0) + ((RV.air ? clamp(RV.vy * .02, -.2, .25) : Math.atan(bedSlope(CO.py, RV.d))) - (RV.pit || 0)) * Math.min(1, dt * 14); r.rotation.set(RV.pit, RV.yaw - Math.atan(CO.slopeX(RV.d + 2)), RV.lean + Math.atan(bk[1]) * .9);
   rvR.blob.position.set(r.position.x, g + bk[0] + .022, z); rvR.blob.rotation.set(0, RV.yaw, Math.atan(bk[1]) * .9); rvR.blob.scale.set(.8, 1, 1.9); if (z > -90) rvR.pose(dt, { lean: RV.lean, airborne: RV.air, boost: false, crouch: clamp((RV.v - 12) / 40, 0, .26) + (RV.air ? .12 : 0), push: clamp(RV.vx / 7, -1, 1), slide: RV.slide });
 }
 const RD = { air: 0, big: 0, rail: null, kick: 0, draft: 0, wob: 0, railT: 0, bankT: 0, bank: null, spk: 0 };
@@ -1273,7 +1273,7 @@ function railStep(dt, dz) {
   for (const r of LN.near()) {
     const u = dist - r.d; if (u < -.2 || u > r.len - 3) continue; const x = CO.px(dist) + r.off, top = CO.py(dist) + railTop(r, u);
     const front = r.made && u < 2.4 && !P.air && Math.abs(P.x - x) < .75, over = P.air && RD.air > .1 && railCatch({ x, y: top }, P.x, h, P.vy, 1.05);
-    if (front || over) { if (MV.now) landed(P.vy); RD.rail = r; RD.railT = 0; RD.railE = h - top; MV.grindOn(r.name); P.vy = 0; P.air = true; P.lean *= .3; A.SFX.railOn(); shake = Math.max(shake, .16); burst(P.x, h + .05, .3, 16, 2, 0xffd890); try { navigator.vibrate?.(12); } catch (x) { } return; }
+    if (front || over) { if (MV.now) landed(P.vy); RD.rail = r; RD.railT = 0; RD.railE = h - top; MV.grindOn(r.name); P.vy = 0; P.air = true; A.SFX.railOn(); shake = Math.max(shake, .16); burst(P.x, h + .05, .3, 16, 2, 0xffd890); try { navigator.vibrate?.(12); } catch (x) { } return; }
   }
 }
 // the ramps near the rider: a mission's own and the street's. z: how far past its lip, x: its axis there, sl: how far that swings a metre
@@ -2081,7 +2081,7 @@ function stepIn(dt) {
   else if (P.x > hi) { if (P.vx > 1) { shake = .15; } P.vx = Math.min(P.vx, 0); P.x = Math.max(hi, P.x - 9 * dt); }
   else if (P.x < lo) { if (P.vx < -1) { shake = .15; } P.vx = Math.max(P.vx, 0); P.x = Math.min(lo, P.x + 9 * dt); }
   // it tips over with the push (so before it has got anywhere), holds the lean while it goes aside and comes upright as it straightens
-  { const to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (1 - .65 * clamp(-P.sv * Math.sign(P.bend) / 1.8, 0, 1)) * (Math.abs(P.bend) > 18 ? .62 + .38 * SL.on : 1) * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7), w = 15.5; P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
+  { let to = P.walk ? 0 : clamp(clamp(-P.sv * .056 - P.sa * .0105, -.56, .56) - Math.atan(P.bend / 9.8) * .8 * (1 - .65 * clamp(-P.sv * Math.sign(P.bend) / 1.8, 0, 1)) * (Math.abs(P.bend) > 18 ? .62 + .38 * SL.on : 1) * (RD.gr = clamp((RD.gr ?? 1) + (P.air ? -dt : dt) / .3, 0, 1)), -.7, .7); const w = 15.5; if (RD.rail) to *= .3; if (wall) to = leanRoom(to, P.x - lo, hi - P.x); P.lv = (P.lv || 0) + (w * w * (to - P.lean) - 2 * .6 * w * (P.lv || 0)) * dt; P.lean = clamp(P.lean + P.lv * dt, -.78, .78); }
   // tricks, carving, the chain
   for (const e of MV.step(dt, { lat: self || P.walk || P.down > 0 ? 0 : P.vx / vLat * 1.15, ground: !P.air, grind: RD.rail ? dz : 0 })) moveEvent(e);
   if (LN && !TW.active()) railStep(dt, dz);
@@ -2089,7 +2089,7 @@ function stepIn(dt) {
   // vertical (P.y is the height above the course surface)
   if (P.air) RD.air += dt;
   if (!RD.rail) { P.vy -= GRAV() * dt; P.y += P.vy * dt; }
-  if (P.y > 0) { const top = RM.roofAt(dist); if (top !== undefined && P.y > top - 1.75) { P.y = Math.max(0, top - 1.75); if (P.vy > 0) P.vy = 0; } }
+  if (P.y > 0) { const top = headroom(RM.roofAt, CO.py, dist); if (P.y > top - 1.75) { P.y = underTop(P.y, P.y - Math.max(0, P.vy) * dt, Math.max(0, top - 1.75), dt); if (P.vy > 0) P.vy = 0; } }
   rampStep(dt, dz);
   if (P.y <= (RD.ramp ? RD.ramp.y : 0) && !RD.rail && !(P.air && P.vy > 0 && CO.roomAt(dist) && P.vy > (RD.gv || 0) && !RD.ramp)) { if (P.air) { if (RD.gv && !RD.ramp) P.vy -= RD.gv; landed(P.vy); { const h = clamp((-P.vy - 3) / 11, 0, 1); A.SFX.land(h); RD.sq = Math.max(RD.sq || 0, .25 + h * .75); shake = Math.max(shake, .08 + h * .42); FEEL.y.kick(-(.1 + h * .62) * CALM); FEEL.r.kick((P.lean * .2 + (h > .6 ? fxRnd(-.05, .05) : 0)) * CALM); if (h > .45) { stop = .03 + h * .05; ringAt = { x: P.x, k: h, t: 0, d: dist }; burst(P.x, P.gy + .1, .2, Math.round(30 * h), 2.6, 0xd8d0c0); } } burst(P.x, P.gy + .1, .3, 16, 1.2, 0xd8d0c0); } P.y = RD.ramp ? RD.ramp.y : 0; P.vy = 0; P.air = false; P.jumps = 0; RD.lip = 0; if (RD.soon > 0) { RD.soon = 0; jump(); } }
   RD.soon = Math.max(0, (RD.soon || 0) - dt); P.inv = Math.max(0, P.inv - dt);
@@ -2484,7 +2484,7 @@ function groundShade(r) {
 const _fhip = new THREE.Vector3();
 function fallVisual(dt, r) {
   const s = P.fall, t = Math.max(0, s.t - FIXED + Math.min(FIXED, acc)); r.visible = true; r.rotation.order = 'YXZ'; rider.upright();
-  P.yaw += (-Math.atan(CO.slopeX(dist + 2)) - P.yaw) * Math.min(1, dt * 14); r.rotation.set(Math.atan(CO.slopeY(dist)), P.yaw, 0); r.position.set(P.x, P.gy + P.y, viewZ);
+  P.yaw += (-Math.atan(CO.slopeX(dist + 2)) - P.yaw) * Math.min(1, dt * 14); RD.bed = Math.atan(bedSlope(CO.py, dist)); r.rotation.set(RD.bed, P.yaw, 0); r.position.set(P.x, P.gy + P.y, viewZ);
   rider.pose(dt, { lean: 0, airborne: false, boost: false, crouch: .12, push: 0, grab: 0, tuck: 0, rail: 0 }); r.updateMatrixWorld(true); r.worldToLocal(rider.b.Hips.getWorldPosition(_fhip));
   const p = fallPose({ ...s, t }, _fhip.y), up = Math.max(0, p.y - _fhip.y); r.position.y += up; r.position.z += p.z; r.updateMatrixWorld(true); rider.tumble(p, t, up, _fhip, P.gy + P.y); groundShade(r); RD.pit = 0; RD.sq = 0;
   headLight.position.set(P.x + p.sc.x, P.gy + .4, viewZ + p.sc.z); headLight.target.position.set(P.x + Math.sin(p.sc.yaw) * -6, P.gy, viewZ - 9);
@@ -2502,7 +2502,7 @@ function updatePlayerVisual(dt, look) {
   r.visible = true; glowRider(r, RD.prot > 0 && mode === 'play' && !P.walk ? Math.min(1, RD.prot * 2) * (.55 - .45 * Math.cos(RD.prot * 15)) : 0);   // nothing hurts yet: a light breathes over the rider
   RD.ey = (RD.ey || 0) * Math.exp(-dt * 26); r.position.set(P.x, P.gy + P.y + Math.min(0, RD.ey), viewZ); r.rotation.order = 'YXZ';
   const yawT = -Math.atan(CO.slopeX(dist + 2)) - (P.walk ? 0 : Math.atan2(P.vx, Math.max(speed, 14)) * .8); P.yaw += (yawT - P.yaw) * Math.min(1, dt * 14);   // it points where it is going
-  const pitch = Math.atan(CO.slopeY(dist)), rise = RD.ramp ? Math.atan(rampRise(RD.ramp.r, RD.ramp.r.len + RD.ramp.z)) : 0;
+  const pitch = RD.bed = (RD.bed || 0) + ((P.air && !RD.rail && CO.roomAt(dist) ? 0 : Math.atan(bedSlope(CO.py, dist))) - (RD.bed || 0)) * (1 - Math.exp(-dt * 16)), rise = RD.ramp ? Math.atan(rampRise(RD.ramp.r, RD.ramp.r.len + RD.ramp.z)) : 0;
   { const to = P.air && !RD.rail ? RD.lip ? airPitch(P.vy) : .02 + clamp(P.vy * .024, -.2, .3) : rise - Math.min(.04, (speed - 16) * .002); RD.pit = (RD.pit || 0) + (to - (RD.pit || 0)) * (1 - Math.exp(-dt * 25)); }   // up the slope of a ramp, off its lip, nose down to land
   r.rotation.set(RD.pit + pitch + (RD.wob ? Math.sin(T * 34) * .05 * RD.wob : 0), P.yaw - SL.yaw + MV.yaw - (P.air ? 0 : MV.side * clamp(MV.carve * .9, 0, 1) * .2) + (RD.rail ? Math.sign(RD.rail.off) * .32 : 0), P.lean + (RD.wob ? Math.sin(T * 27) * .22 * RD.wob : 0) + (RD.rail ? Math.sin(T * 9) * .05 : 0) + (P.br = (P.br || 0) + (Math.atan(P.bs || 0) * .9 - (P.br || 0)) * Math.min(1, dt * 14)));
   RD.sq = Math.max(0, (RD.sq || 0) - dt * 3.4); groundShade(r);
@@ -2644,10 +2644,12 @@ function endFade() {
   const c = cam.position, rx = cine ? cineG.position.x : P.x, rz = cine ? cineG.position.z : 0;
   for (const o of dyn) { const g = o.g, u = g.userData; if (!u.len) continue; if (Math.abs(g.position.z - rz) > 16 && Math.abs(g.position.z - c.z) > 16) { if (o.faded) fadeCar(o, 1); continue; } fadeCar(o, clamp((sightGap(o, c, rx, rz) - .3) / 1.2, 0, 1)); }
 }
+const EYE = new EyeLead(), FLO = new EyeLead(); let eyeD = 0;   // how high the way lies where the camera looks
 let camIntro = 9, camPunch = 0, camCrashT = -1, camYaw = 0, camLagX = 0, camVX = 0, camRoll = 0, camGY = 0, camHum = 0, camOff = 0, camHold = 0, camHoldV = 0, camLead = 0, holdWas = 0;
 function updateCamera(dt, rdt) {
   if (window.__camO) { const o = window.__camO; cam.fov = o.fov || 50; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); return; }
   const k = (r) => Math.min(1, rdt * r);
+  const fl = FLO.step(P.gy, dist - eyeD, rdt), up0 = Math.max(0, P.gy + P.y - fl);   // the ground as the camera has it: off a ledge it falls away in a third of a second, not in one picture; up0: the rider's height over it
   camIntro += rdt; camPunch = Math.max(0, camPunch - rdt * 2.2);
   const sp = clamp((speed - 17) / 27, 0, 1), bo = boost > 0 ? Math.min(1, boost * 2, (4.5 - boost) * 5 + .3) : 0, tall = cam.aspect < 1;
   // the lens opens with the pace and shuts again slowly: at a stroll the street is near and heavy, flat out it flies apart
@@ -2657,17 +2659,17 @@ function updateCamera(dt, rdt) {
   // the camera trails along the course (behind on the path), looking at the path ahead: turns into doors, up ramps
   const u = P.x - P.cx;
   camVX += ((u - camLagX) * 30 - camVX * 11) * rdt; camLagX += camVX * rdt;
-  airK += ((P.air && !RD.rail && (RD.big || RD.gap || P.y > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
+  airK += ((P.air && !RD.rail && (RD.big || RD.gap || up0 > 2.6) ? 1 : 0) - airK) * k(P.air ? 3.2 : 4.5); railK += ((RD.rail ? 1 : 0) - railK) * k(4);
   fovT += AIRC.v[2] + airK * (tall ? 2 : 5) * CALM + MV.flow * 5 * CALM + clamp(RD.kick / 8, 0, 1) * 6 * CALM;
   { const a = CO.roomsOn() ? RA.at(CO.roomAt(dist)) : RA.OPEN, f = k(2.6); for (let i = 0; i < 3; i++) AIRC.v[i] += (a.cam[i] - AIRC.v[i]) * f; }   // each place has its own way of being looked at
-  slideK += (SL.on - slideK) * k(7); const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, P.y * .42) + railK * .5 - slideK * .55 + AIRC.v[0];
-  const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = CO.py(dist + 24);
-  camGY += ((P.gy * .55 + by * .45) - camGY) * k(5);
+  slideK += (SL.on - slideK) * k(7); const back = CAM_B + sp * .5 + bo * .15 - camPunch * .5 + airK * (tall ? .2 : .6) + Math.min(1.6, up0 * .42) + railK * .5 - slideK * .55 + AIRC.v[0];
+  const bx = CO.px(dist - back), ax = CO.px(dist + 26 + sp * 4), by = CO.py(dist - back), ay = EYE.step(CO.py(dist + 24), dist - eyeD, rdt); eyeD = dist;
+  camGY += ((fl * .55 + by * .45) - camGY) * k(5);
   // in a jump the camera goes up with the rider (over the bus the ramp clears); it never sinks into a slope behind
   // and on a climb it leads by what the easing would trail (or it ends up down at the wheels, looking at the rider's back)
-  const climb = clamp(CO.slopeY(dist) * speed * .37, -1.6, 1.6);
-  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3 - slideK * .3 + Math.min(0, AIRC.v[1]) * .5, camGY + CAM_H + AIRC.v[1] - (sp * .5 + bo * .1 + slideK * .42) * CALM + climb + P.y * .27), back);   // the faster, the lower: the road comes up under the lens
-  const far = BEND.put(0, 0, -26 - sp * 4), look = camLook.set(ax + u * .85 + P.vx * .1 + far.x * .85, camGY * .3 + ay * .7 + 1.05 + P.y * .46 + far.y * .7, far.z);
+  const climb = clamp(bedSlope(CO.py, dist) * speed * .37, -1.6, 1.6);
+  const want = _v.set(bx + camLagX * .85 - P.lean * .4, Math.max(by + 1.3 - slideK * .3 + Math.min(0, AIRC.v[1]) * .5, camGY + CAM_H + AIRC.v[1] - (sp * .5 + bo * .1 + slideK * .42) * CALM + climb + up0 * .27), back);   // the faster, the lower: the road comes up under the lens
+  const far = BEND.put(0, 0, -26 - sp * 4), look = camLook.set(ax + u * .85 + P.vx * .1 + far.x * .85, camGY * .3 + ay * .7 + 1.05 + up0 * .46 + far.y * .7, far.z);
   if (airK > .01 || railK > .01) {   // up there the rider stands against the sky; along a rail the camera swings out over the side the rail is not on
     if (airK < .2) airSide = P.x - P.cx > .3 ? -1 : 1; want.x += airSide * 1.9 * airK; if (RD.rail) railS = -Math.sign(RD.rail.off); want.x += railS * 1.5 * railK; want.y -= .55 * railK; look.x += (P.x - look.x) * .35 * Math.max(airK, railK); }
   // where the way swings aside (into a door) the camera comes round with the rider: never further to the side of them than a good half of what the lens shows there
@@ -2704,7 +2706,7 @@ function updateCamera(dt, rdt) {
   const snap = mode === 'play' && camIntro < CAM_IN;
   camPos.x += (want.x - camPos.x) * (snap ? 1 : k(9)); camPos.y += (want.y - camPos.y) * (snap ? 1 : k(P.fall ? 16 : P.air ? 7 : 11)); camPos.z += (want.z - camPos.z) * (snap ? 1 : k(bo > 0 ? 2.5 : 4));
   if (mode === 'play' && !snap) { const m = (3 + speed * .1) * rdt; camPos.x += clamp(camAside(camPos.x, camPos.y, camPos.z + viewZ) - camPos.x, -m, m); }
-  if (mode === 'play' && CO.roomsOn()) { const top = RM.roofAt(dist - camPos.z); if (top !== undefined) camPos.y = Math.min(camPos.y, CO.py(dist - camPos.z) + top - .35); }
+  if (mode === 'play' && CO.roomsOn()) { const d = dist - camPos.z; camPos.y = underTop(camPos.y, camPos.y, CO.py(d) + headroom(RM.roofAt, CO.py, d) - .35, rdt); }
   // handheld drift + road vibration + impact shake
   const play = mode === 'play';
   const vib = (play && !P.air ? .0025 + speed * .00017 + sp * sp * .009 + bo * .008 : 0) * CALM, sh = shake * shake * .3, dr = play ? .03 + sp * .03 : .02;   // close to the road a little goes a long way

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver, clearOf, guardStep, SCRAPE, scrapeHold, giveWay, arcY } from '../../js/ride.js';
+import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver, clearOf, guardStep, SCRAPE, scrapeHold, giveWay, arcY, bedSlope, headroom, underTop, EyeLead, leanRoom } from '../../js/ride.js';
 const DT = 1 / 60;
 
 test('a ramp is climbed: from the road to its lip without a step, a quarter of a second for the big one', () => {
@@ -69,4 +69,25 @@ test('along a car scraped once the rider is held a hand off it, however hard the
 });
 test('cars give a ramp between the lanes a little room; a run of cups follows the flight', () => {
   assert.equal(giveWay(0, 1.5), -.55); assert.equal(giveWay(3, 1.5), .55); assert.equal(giveWay(-3, 1.5), 0); const r = RAMPS.big, T = flightTime(r); assert.ok(Math.abs(arcY(r, 0) - r.h) < 1e-9 && Math.abs(arcY(r, T)) < 1e-9 && arcY(r, r.up / r.G) > 6);
+});
+
+test('a ledge is no slope: what rides over it keeps the slope before it, then has the one behind it', () => {
+  const ledge = d => d < 100 ? .2 * d : d < 101 ? 20 - 8 * (d - 100) : 12 + .1 * (d - 101); for (let d = 90; d < 110; d += .1) { const k = bedSlope(ledge, d); assert.ok(Math.abs(k - (d < 100 ? .2 : .1)) < .002 || k > .099 && k < .201 && d > 97.7 && d < 103.3, `${k} at ${d.toFixed(1)}`); }
+  const hill = d => 3 * Math.sin(d / 14); for (let d = 0; d < 90; d += .7) assert.ok(Math.abs(bedSlope(hill, d) - 3 / 14 * Math.cos(d / 14)) < .03, 'a slope that is one is felt as it is');
+});
+test('a ceiling stops who jumps up to it; one that comes down over them (the floor falls away at an edge) does not throw them down', () => {
+  assert.equal(underTop(1.2, 1.1, 2.05), 1.2); assert.equal(underTop(2.2, 2, 2.05, DT), 2.05, 'up against it'); let y = 3.4, n = 0; const lim = 1.25; while (y > lim) { const w = y; y = underTop(y, y, lim, DT); assert.ok(w - y < .12, `${(w - y).toFixed(2)} m in one step`); n++; } assert.ok(n > 14 && y === lim);
+  assert.equal(underTop(1.5, 1.6, .9, DT) < 1.5, true, 'falling already: not held up by it'); assert.ok(underTop(-2, -2, -1.5, DT) === -2, 'below ground as well');
+});
+test('the edge of a lower ceiling ahead is felt before it is reached', () => {
+  const top = d => d < 40 ? undefined : 3, flat = () => 0; assert.equal(headroom(top, flat, 20), 99); let was = 99; for (let d = 32; d < 45; d += .5) { const h = headroom(top, flat, d); assert.ok(h >= 3 && h <= was && (was === 99 || was - h < .71), `${h} at ${d}`); was = h; } assert.equal(was, 3);
+  assert.equal(headroom(d => d < 50 ? 3 : undefined, d => d < 50 ? 4 : 0, 49), 3, 'and one that ends with its floor, not after it');
+});
+test('the eye takes a ledge ahead over a third of a second, a slope as it comes', () => {
+  const e = new EyeLead(), way = d => d < 60 ? .3 * d : .3 * d - 9; let was = null, worst = 0, d = 0; for (let i = 0; i < 240; i++) { d += 33 * DT; const y = e.step(way(d), 33 * DT, DT); if (was !== null) worst = Math.max(worst, Math.abs(y - was)); if (i > 5 && d < 59) assert.ok(Math.abs(y - way(d)) < .02, `${y - way(d)} off on the slope`); was = y; }
+  assert.ok(worst < .6, `${worst.toFixed(2)} m in one picture`); assert.ok(Math.abs(was - way(d)) < .05, 'and is there after it'); assert.equal(e.step(50, 900, DT), 50, 'set down somewhere else it looks there at once');
+});
+test('beside a wall the rider does not lean into it', () => {
+  assert.equal(leanRoom(-.7, 3, 3), -.7, 'in the middle of the way'); const r = leanRoom(-.7, 3, 0); assert.ok(r > -.3 && r < -.15, `${(r * 57.3).toFixed(0)} degrees against the right wall`); assert.equal(leanRoom(.7, 3, 0), .7, 'away from it as far as they like'); assert.ok(leanRoom(.7, 0, 3) < .3);
+  let was = .2; for (let q = 0; q < 1.4; q += .05) { const l = -leanRoom(-.7, 3, q); assert.ok(l >= was - 1e-9 && l - was < .08); was = l; }
 });
