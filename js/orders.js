@@ -8,8 +8,8 @@ export const PAY = {
   PERFECT: { n: 2, pts: 300, batt: 30, kick: 7 }, GOOD: { n: 1, pts: 160, batt: 7, kick: 4 }, SLOPPY: { n: 1, pts: 60, batt: 4, kick: 1.5 }, MISS: { n: 0, pts: 0, batt: 0, kick: 0 }
 };
 export const FALL = 14, FIRST = 170, GAP = [230, 330], PICK = 18;   // PICK: what a battery on the road gives (%)
-export const EASY = 7, AGAIN = 22, SOON = 20;
-// what a fall costs. first: the player's first ride, on which every one is cheap; n: falls so far this ride; since: seconds since the last, was:
+export const EASY = 7, AGAIN = 22, SOON = 20, EASY_RIDES = 3;
+// what a fall costs. first: one of the player's first rides (EASY_RIDES), on which every one is cheap; n: falls so far this ride; since: seconds since the last, was:
 // what that one cost: the second of a row is the dear one, a third is not made worse
 export const fallCost = ({ first, n, since, was }) => first ? EASY : n && since < SOON && was !== AGAIN ? AGAIN : FALL;
 // what a metre costs (%), ridden metres into the ride: going faster gets further on it, standing costs nothing

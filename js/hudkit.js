@@ -40,9 +40,10 @@ export class Lesson {
 export const CAUSE = {
   car: '자동차와 부딪힘', taxi: '택시와 부딪힘', bus: '버스와 부딪힘', bike: '오토바이와 부딪힘', pbike: '오토바이와 부딪힘', oncoming: '맞은편 차와 부딪힘', gorani: '고라니와 부딪힘',
   ped: '보행자와 부딪힘', pwalk: '보행자와 부딪힘', walker: '보행자와 부딪힘', waiting: '보행자와 부딪힘', shopper: '보행자와 부딪힘', jogger: '보행자와 부딪힘', cyclist: '자전거와 부딪힘', dog: '강아지 앞에서 넘어짐', robot: '배달 로봇과 부딪힘',
-  cone: '고깔에 부딪힘', fence: '펜스에 부딪힘', jersey: '방호벽에 부딪힘', tree: '나무에 부딪힘', pole: '기둥에 부딪힘', furn: '벤치에 부딪힘', kiosk: '안내기에 부딪힘', planter: '화분에 부딪힘', terrace: '테이블에 부딪힘', charger: '충전기에 부딪힘', water: '물에 빠짐'
+  cone: '고깔에 부딪힘', fence: '펜스에 부딪힘', jersey: '방호벽에 부딪힘', tree: '나무에 부딪힘', pole: '기둥에 부딪힘', furn: '시설물에 부딪힘', bench: '벤치에 부딪힘', hydrant: '소화전에 부딪힘', bollard: '볼라드에 부딪힘', rack: '자전거 거치대에 부딪힘', kicks: '세워 둔 킥보드에 부딪힘', shelter: '정류장에 부딪힘', wall: '벽에 부딪힘', bins: '분리수거함에 부딪힘', kiosk: '안내기에 부딪힘', planter: '화분에 부딪힘', terrace: '테이블에 부딪힘', charger: '충전기에 부딪힘', water: '물에 빠짐'
 };
-export const fallLine = (why, mission, cost) => [CAUSE[why] || '넘어짐', mission ? '+3초' : '', cost ? '배터리 -' + cost : ''].filter(Boolean).join(' · ');
+// (what it cost in battery flies to the gauge as a figure of its own: js/main.js lose)
+export const fallLine = (why, mission) => [CAUSE[why] || '넘어짐', mission ? '+3초' : ''].filter(Boolean).join(' · ');
 
 // a mission's end: what was reached, and the next medal up with the seconds missing. first: never finished before
 const TIER = ['bronze', 'silver', 'gold', 'dev'];
@@ -55,15 +56,4 @@ export function medalLines(res, medals) {
 export function fitSide(x, w, side, W, grow, pad = 12) {
   const k = Math.min(1, (W - 2 * pad) / (w * grow)), full = w * k * grow;
   return { k, x: side > 0 ? Math.max(pad, Math.min(x, W - pad - full)) : Math.min(W - pad, Math.max(x, pad + full)) };
-}
-// lines under one another from y0 down: each with the size that lets it fit across `max` at its largest (k0 times its size), none touching the next.
-// ps: {s: how big, w: its width at the size `base`}
-export function popRows(ps, y0, base, max) {
-  let y = y0; return ps.map(p => { const k0 = 1.25, fs = Math.min(base * Math.min(1.35, p.s), base * max / (p.w * k0)); y += fs * k0; const r = { y, fs, k0 }; y += fs * .3; return r; });
-}
-
-// the ride's best moment for the end panel, in Korean (i18n.js turns it into English)
-export function bestMoment({ chain, orders = 0, perfect = 0 } = {}) {
-  if (chain && chain.n > 1) return `×${chain.n} 연속 · ${chain.pts.toLocaleString('en-US')}점`;
-  return perfect ? `완벽한 전달 ${perfect}번` : orders ? `배달 ${orders}번` : '';
 }

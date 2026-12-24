@@ -1,6 +1,6 @@
 // A player's first ride: its street, made by hand (js/firstride.js), and the clear first seconds of every later one.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as FR from '../../js/firstride.js'; import { RAMPS, flightTime } from '../../js/ride.js'; import { spots } from '../../js/orders.js';
+import * as FR from '../../js/firstride.js'; import { RAMPS, flightTime } from '../../js/ride.js'; import { spots } from '../../js/orders.js'; import { ROOMS, standable } from '../../js/roomplan.js';
 // half the way's width there (js/course.js needs three.js, so its numbers are written down here)
 const HW = [[326, 3.4], [420, 2.6], [486, 2.4], [496, 3], [506, 3.4], [546, 2.6], [650, 2.4], [700, 2.6], [1e9, 4]], hwAt = m => HW.find(q => m <= q[0])[1], at = k => FR.THINGS.filter(t => t.k === k);
 
@@ -25,4 +25,8 @@ test('the first ring stands on the right; missed, the next ones stand where the 
 });
 test('on every later ride nothing is met within the first six seconds, whichever way it goes', () => {
   const s = (z, v) => FR.soon({ z, v }); assert.equal(s(100, 0), true); assert.equal(s(170, 0), false); assert.equal(s(170, -5), true, 'coming nearer'); assert.equal(s(200, -5), false); assert.equal(s(100, 12), false, 'going on ahead'); assert.equal(s(-10, 0), false, 'behind');
+});
+test('the first room of the course has rows of its own: nothing of the first ride falls into it, nor does its ring', () => {
+  const l = 7788, inside = m => ROOMS.some(r => { const d = ((m - 830) % l + l) % l; return d > r.d0 - 14 && d < r.d1 + 6 || d - l > r.d0 - 14; });
+  for (const t of FR.THINGS) assert.ok(!inside(t.m), `${t.k} at ${t.m}`); assert.ok(!inside(FR.RING)); assert.ok(!standable(l - 3) && standable(l - 20), 'the lap closes in front of a room');
 });

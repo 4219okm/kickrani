@@ -150,9 +150,9 @@ export const things = {
 export function rows(r) {
   const out = [], any = a => a[Math.floor(r() * a.length)], L = [-2.2, 0, 2.2], put = (u, open, list, o = {}) => { for (const i of [0, 1, 2]) if (i !== open) { const k = any(list); out.push(k === 'walk' ? [u + 1.5, 'walk', L[i], { to: r() < .5 ? 1 : -1, who: 'office', jog: r() < .3 ? 1 : 0 }] : [u + (r() - .5) * 2, k, L[i] + (r() - .5) * .3]); } out.push([u, 'cups', L[open], { n: 4, ...o }]); };
   out.push([20, 'cups', 1.7, { n: 6 }], [40, 'cups', 1.7, { n: 6 }]); if (r() < .6) out.push([8, 'walk', any([-2.2, 0]), { to: 1, jog: 1 }]);
-  put(80, any([0, 1, 2]), ['walk', 'robot', 'walk', 'pot']); if (r() < .5) out.push([96, 'walk', any([-1.9, 1.9]), { to: -1, who: 'office' }]);
-  put(112, any([0, 2]), ['pot', 'barrow', 'walk']); { const h = any([0, 1, 2]); put(129, h, ['pot', 'lounger', 'barrow', 'walk']); if (r() < .5) { out.push([129, 'lounger', L[h], { turn: 0 }], [129, 'cups', L[h], { n: 3, hop: 1 }]); } }
-  out.push([150, 'cups', 0, { n: 5, hop: 1 }]); for (const x of L) out.push([184, 'hurdle', x, { turn: 0 }]); out.push([184, 'cups', any(L), { n: 5, hop: 1 }]); if (r() < .5) out.push([170, 'walk', any([-2.2, 2.2]), { to: 1, jog: 1 }]);
-  out.push([212, 'cups', -1.7, { n: 6 }], [248.5, 'cups', 0, { n: 3, hop: 1 }], [267, 'cups', 0, { n: 5 }], [330, 'cups', any([-1.4, 1.4]), { n: 4 }]); return out;
+  out.push([31, any(['walk', 'robot']), any([-2, 0]), { to: -1, who: 'office' }], [80, 'cups', any([-1.9, 1.9]), { n: 5 }]);
+  put(115, any([0, 2]), ['pot', 'barrow', 'walk']); { const h = any([0, 1, 2]); put(133, h, ['pot', 'lounger', 'barrow', 'walk']); if (r() < .5) { out.push([133, 'lounger', L[h], { turn: 0 }], [133, 'cups', L[h], { n: 3, hop: 1 }]); } }
+  out.push([150, 'cups', 0, { n: 5, hop: 1 }]); { const T = [-2.85, -.95, .95, 2.85], o = Math.floor(r() * 4); T.forEach((x, i) => { if (i !== o) out.push([184, 'hurdle', x, { turn: 0 }]); }); out.push([184, 'cups', T[o] * .93, { n: 5 }]); }   // four lanes edge to edge, one of them without if (r() < .5) out.push([170, 'walk', any([-2.2, 2.2]), { to: 1, jog: 1 }]);
+  out.push([212, 'cups', -1.7, { n: 6 }], [248.5, 'cups', 0, { n: 3, hop: 1 }], [263, any(['pot', 'barrow', 'lounger']), any([-1.9, 1.9]), {}], [264, 'cups', 0, { n: 5 }], [330, 'cups', any([-1.4, 1.4]), { n: 4 }]); return out;
 }
 export const en = { '다리 난간대': 'bridge beam' };

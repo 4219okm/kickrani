@@ -69,20 +69,27 @@ export function shift(m, off, trim = 0) {
   if (m.shuttle) s.shuttle = { ...m.shuttle, d: m.shuttle.d + off };
   return s;
 }
-// the banner's line: the job, the road, what to do there
-export function notice(m, road, lang) {
+// the banner's one short line: the job and what to do (where, the ride's own signs say)
+export function notice(m, lang) {
   const en = lang === 'en', n = m.handoffs.length, nm = m.name[lang] || m.name.ko;
-  const what = n ? (en ? `${n} customer${n > 1 ? 's' : ''} on ${road}` : `${road} 손님 ${n}명`)
-    : m.cups ? (en ? `${m.cups.at.length} golden cups on ${road}` : `${road} 황금 컵 ${m.cups.at.length}개`)
-    : m.shuttle ? (en ? `catch it on ${road}` : `${road} 셔틀 따라잡기`) : road;
-  return `${en ? 'New order' : '배달 요청'} · ${nm} — ${what}`;
+  const what = n ? (en ? `${n} customer${n > 1 ? 's' : ''}` : `손님 ${n}명`)
+    : m.cups ? (en ? `${m.cups.at.length} golden cups` : `황금 컵 ${m.cups.at.length}개`)
+    : m.shuttle ? (en ? 'catch it' : '따라잡기') : '';
+  return what ? `${nm} · ${what}` : nm;
 }
 const MED = { dev: ['개발자 메달', 'Developer medal'], gold: ['금메달', 'Gold'], silver: ['은메달', 'Silver'], bronze: ['동메달', 'Bronze'] };
 const FAIL = { clock: ['시간 초과', 'out of time'], cups: ['황금 컵이 모자라요', 'too few golden cups'], served: ['손님을 놓쳤어요', 'missed a customer'], photo: ['고라니 사진이 없어요', 'no photo of the deer'] };
+// what was missing for the medal above, in two or three words: cups before a fall, a fall before seconds
+const NEXT = { dev: ['개발자까지', 'developer'], gold: ['금까지', 'gold'], silver: ['은까지', 'silver'] };
+export function toNext(q, en) {
+  if (!q || !q.next) return ''; const what = q.cups ? en ? `${q.cups} more` : `${q.cups}개` : q.clean ? en ? 'no falls' : '안 넘어지기' : en ? `${Math.max(.1, q.secs).toFixed(1)} s faster` : `${Math.max(.1, q.secs).toFixed(1)}초`;
+  return en ? ` · ${what} for ${NEXT[q.next][1]}` : ` · ${NEXT[q.next][0]} ${what}`;
+}
 // the result strip's line, short enough for a phone: the prize, or else that it is a best
 export function stripText(m, res, lang) {
   const en = lang === 'en', k = en ? 1 : 0, nm = m.name[lang] || m.name.ko;
   if (res.failed) return `${nm} · ${en ? 'Failed' : '실패'} · ${(FAIL[res.failed] || FAIL.clock)[k]}`;
+  if (res.of) return `${nm} · ${en ? `cups ${res.cups}/${res.of}` : `컵 ${res.cups}/${res.of}`} · ${MED[res.medal][k]}${toNext(res.lack, en)}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : ''}`;   // a cup run
   const q = res.part, t = q ? en ? `${q.got} of ${q.of} ${q.what === 'cups' ? 'golden cups' : 'customers'}` : `${q.what === 'cups' ? '황금 컵' : '손님'} ${q.got}/${q.of}` : en ? `${res.time.toFixed(1)} s` : `${res.time.toFixed(1)}초`;   // part: finished, not all of them served
   return `${nm} · ${t} · ${res.medal ? MED[res.medal][k] : en ? 'No medal yet' : '메달은 다음에'}${res.pay ? ` · +${res.pay.toLocaleString('en-US')}` : res.newBest ? en ? ' · New best' : ' · 최고 기록' : ''}`;
 }
@@ -90,7 +97,7 @@ export function stripText(m, res, lang) {
 // the end panel's line of a ride that ended inside an event
 export const endLine = (m, lang) => `${m.name[lang] || m.name.ko} · ${lang === 'en' ? 'ended on the way' : '배달 중에 끝났어요'}`;
 
-/* The ride's events. ctx: plan(dist) -> the next one from there on, where the course has runs of its own (js/roomruns.js), else nothing; list, opener() -> the first one of this ride (or nothing), help(v): battery as an event begins, rec(id) -> {best, medal}, loop, dist (getter), road(d) -> the road's name there, lang,
+/* The ride's events. ctx: plan(dist) -> the next one from there on, where the course has runs of its own (js/roomruns.js), else nothing; list, opener() -> the first one of this ride (or nothing), help(v): battery as an event begins, rec(id) -> {best, medal}, loop, dist (getter), lang,
    prepare(def): the banner is up (clear the road ahead, the event's own traffic), begin(def, retry): the clock starts
    (retry: the rider is put back at the start first), resume(): the event is over, the ride's own traffic again, pay({pts, batt}): a medal's pay,
    el: { banner, strip, text, again } (the page's elements). def is the mission moved to where it is ridden (shift). */
@@ -109,7 +116,7 @@ export function createRide(ctx) {
       if (!next) next = ctx.plan?.(Math.max(d, rest)) || plan(ctx.list, ctx.rec, Math.max(d, rest), ctx.loop, seen, first);
       if (next && d >= next.at) {
         cur = shift(next.def, next.off, next.trim); seen.add(cur.id); phase = 'notice'; setRetry(false);
-        ctx.el.banner.textContent = notice(next.def, ctx.road(cur.rooms ? places(cur)[0] : cur.d0), ctx.lang); show(ctx.el.banner, true); bannerT = 3.5;
+        ctx.el.banner.textContent = notice(next.def, ctx.lang); show(ctx.el.banner, true); bannerT = 3.5;
         ctx.prepare(cur);
       }
     }

@@ -15,7 +15,7 @@ test('rideEvent: 출발 offers the run over the roofs as an event, the bot finis
   assert.equal(r0.mode, 'play');
   assert.ok(await until(p, "(__K.run || __K.setBatt(50), __K.RIDE.phase !== 'idle')", 60), 'no event came up');
   assert.equal(await vis(p, 'evBanner'), true);
-  assert.match(await p.textContent('#evBanner'), /배달 요청 · 옥상 컵 줍기 — 언덕 주택가 황금 컵 5개/);
+  assert.match(await p.textContent('#evBanner'), /^옥상 컵 줍기 · 황금 컵 5개$/);
   const s = await p.evaluate(() => ({ d: __K.st.dist, id: __K.RIDE.cur.id }));
   assert.equal(s.id, 'R4'); assert.ok(s.d >= 2240, 'lap 1: after the cafe street ' + s.d);
   assert.ok(await until(p, '!!__K.run', 20));
