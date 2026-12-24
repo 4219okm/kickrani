@@ -25,6 +25,7 @@ const EN = {
   '판교역로 횡단': 'Pangyoyeok-ro Crossing', '횡단보도 건너 차도 합류': 'Cross and rejoin the road',
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
   // the places of the new course (js/roomplan.js) and the line under each name
+  '컨테이너 시장': 'Container Market', '컨테이너 속으로': 'through the containers', '지붕 위로': 'over the roofs',
   '먹자골목 뒷길': 'Behind the Eateries', '좁은 골목': 'a narrow lane', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
   '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '담장 골목': 'walled lanes', '전망 길': 'a view', '계단': 'steps',
   '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
@@ -117,12 +118,13 @@ const EN = {
   '제때 도착! 두 배': 'In time! Double', '놓쳤어요 · 다음 정류장에서 기다려요': 'Missed · waiting at the next stop', '모두 전달하면 메달': 'serve them all for a medal', '다 모으면 메달': 'get them all for a medal', '묘기! +3,000': 'Trick! +3,000',
   '긁힘': 'Scrape', '긁힘 +1초': 'Scrape +1 s', '완벽 -0.5초': 'Perfect -0.5 s', '배터리 끝 · 이 배달까지만!': 'Battery empty · this job is the last!', '아슬아슬!': 'Close call!', '초근접!': 'By a hair!', '틈새 돌파!': 'Threaded the gap!', '새 색': 'New colour', '새 색이 열렸어요': 'New colour', '다음에 열릴 색': 'Next colour', '커피를 더 모아요': 'Collect more coffee', '첫 기록!': 'Your first record!', '오늘 최고 기록!': "Today's best!", '손님을 놓쳤어요': 'A customer was left out', '고라니 사진이 없어요': 'No photo of the deer', '오늘의 목표 모두 달성': "All of today's goals done", '손님을 지나쳤어요': 'Missed the customer', '처음으로': 'Title',
   '완벽한 전달': 'Perfect hand-off', '전달': 'Delivered', '무사 통과!': 'Safe and sound!', '가운데면 더 많이': 'more in the middle',
-  '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
+  '육교 난간': 'Footbridge rail', '데크 난간': 'Boardwalk rail', '가드레일': 'Guard rail', '통나무 난간': 'Log rail', '화강암 턱': 'Granite ledge', '착지 실패': 'Bad landing', '연속 끊김': 'chain lost'
 };
 const RULES = [
   [/^찾은 장소 ([\d/]+)$/, (m, a) => `Places found ${a}`], [/^다음 장소까지 ([\d.]+)(k?m)?$/, (m, a, u) => `${a} ${u} to the next place`],
   [/^버스 넘기 \+([\d,]+)$/, (m, a) => `Over the bus +${a}`], [/^황금 컵 모두! \+([\d,]+)$/, (m, a) => `All the golden cups! +${a}`], [/^황금 컵 (\d+)\/(\d+) \+([\d,]+)$/, (m, a, b, c) => `Golden cup ${a}/${b} +${c}`], [/^무사 통과! \+([\d,]+)$/, (m, a) => `Safe and sound! +${a}`],
-  [/^가운데 = 배터리 \+(\d+)$/, (m, a) => `Middle = battery +${a}`], [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`],
+  [/^황금 컵 (\d+)\/(\d+)$/, (m, a, b) => `Golden cups ${a}/${b}`], [/^컵 (\d+)\/(\d+)$/, (m, a, b) => `Cups ${a}/${b}`], [/^딸기 라떼 3잔! \+(\d+)$/, (m, a) => `3 berry lattes! +${a}`],
+  [/^가운데 = 배터리 \+(\d+)$/, (m, a) => `Middle = battery +${a}`],
   [/^완벽 -0\.5초 · \+([\d,]+)$/, (m, a) => `Perfect -0.5 s · +${a}`], [/^-([\d.]+)초$/, (m, a) => `-${a} s`], [/^최고보다 ([-+][\d.]+)초$/, (m, a) => `${a} s vs best`], [/^손님 (\d+)\/(\d+)$/, (m, a, b) => `Customers ${a}/${b}`],
   ...UI_RULES,
   [/^목표 달성! (.+)$/, (m, a) => `Goal met! ${a}`], [/^ · (\d+)일 연속 달성$/, (m, a) => ` · ${a} days in a row`], [/^(\d+)일 연속$/, (m, a) => `${a} days in a row`], [/^최고 기록까지 ([\d,.]+)점$/, (m, a) => `${a} ${a === '1' ? 'pt' : 'pts'} to your best`],

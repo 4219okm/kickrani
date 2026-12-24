@@ -12,7 +12,8 @@ export const THINGS = [
   ...row(8, i => { const t = T * (i + 1) / 9; return { k: 'cup', m: RAMP + PACE * t, u: 0, y: 1 + arcY(RAMPS.wide, t) }; }),
   ...row(13, i => ({ k: 'cup', m: 150 + i * 9, u: 2.6 * smooth(i / 12), y: .9 })),   // over to the ring
   ...row(14, i => ({ k: 'cup', m: 306 + i * 13, u: 0, y: .9 })),   // along the boardwalk
-  { k: 'walk', m: 598, u: -1.5 }, { k: 'cone', m: 742, u: -3 }, { k: 'cone', m: 846, u: 3 }, { k: 'walk', m: 930, u: 3.6 }, { k: 'cone', m: 1010, u: -3 }, { k: 'cone', m: 1090, u: 0 }
+  { k: 'walk', m: 598, u: -1.5 }, { k: 'cone', m: 668, u: 1.5 }, { k: 'cone', m: 742, u: -3 },   // then the container market (830 to 1020), which has rows of its own (js/rooms/market.js)
+  { k: 'cone', m: 1090, u: 0 }
 ].sort((a, b) => a.m - b.m);
 // which of the free places (0 left, 1 middle, 2 right) a ring takes before the first delivery: the right one, to be steered to; missed before: where the
 // rider is by now. u: how far from the middle they ride, hw: half the way's width

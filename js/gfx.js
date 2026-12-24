@@ -14,7 +14,7 @@ import { PHOTO_PARS, PHOTO_USE, uniforms as photoUniforms } from './skyphoto.js'
 export const HAZE = {
   sun: new Float32Array([0, 1, 0, 0]),    // direction to the sun (world), strength of the glow around it
   glow: new Float32Array([1, .8, .6]),    // colour the haze takes toward the sun
-  h: new Float32Array([14, 1 / 110, .42, 0]) // height where the haze starts to thin, 1 / thinning span, density left aloft
+  h: new Float32Array([14, 1 / 110, .42, 0]) // height where the haze starts to thin, 1 / thinning span, density left aloft, how much darker than the haze the sky stands above it (grey days)
 };
 export function patchShaders() {
   const C = THREE.ShaderChunk;
@@ -47,6 +47,7 @@ export function patchShaders() {
 	float hazeS = max( dot( normalize( vFogRay ), uHazeSun.xyz ), 0.0 );
 	hazeS *= hazeS;
 	vec3 hazeCol = fogColor + uHazeGlow * ( hazeS * hazeS * 0.4 + pow( hazeS, 12.0 ) * 0.6 ) * uHazeSun.w;
+	hazeCol *= 1.0 - uHazeH.w * smoothstep( 0.02, 0.3, normalize( vFogRay ).y );   // what fades away high up fades into the sky behind it, not into the pale haze: no ghost towers in the rain
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeCol, fogFactor );
 #endif`;
   // looked along toward a low sun even dull ground shines: the worn stones all lie flat to so shallow a look. Only what lies level, only toward a low sun
