@@ -26,6 +26,7 @@ const EN = {
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
   // the places of the new course (js/roomplan.js) and the line under each name
   '꽃시장 온실': 'a glasshouse of flowers', '돌아 오르는 길': 'round and up', '끊긴 다리': 'the broken deck',
+  '백화점': 'Department Store', '에스컬레이터 위로': 'up the escalator', '아트리움을 뛰어넘어': 'a leap over the atrium',
   '지하상가': 'Underground Arcade', '계단 아래로': 'down the steps', '피아노 치는 모퉁이': 'the piano corner',
   '하역장': 'Loading Dock', '셔터 밑으로': 'under the shutter', '화물차를 뛰어넘어': 'over the lorry',
   '컨테이너 시장': 'Container Market', '컨테이너 속으로': 'through the containers', '지붕 위로': 'over the roofs',

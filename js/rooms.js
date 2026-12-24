@@ -38,10 +38,11 @@ import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
 import * as dock from './rooms/dock.js';
 import * as link from './rooms/link.js';
+import * as mall from './rooms/mall.js';
 import * as bridge from './rooms/bridge.js';
 import { THINGS } from './rooms/things.js'; import { init as fleet } from './rooms/fleet.js';
 
-const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, stream, weir, campus, sky, sunken, grove, metro, dock, link, bridge };
+const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, stream, weir, campus, sky, sunken, grove, metro, dock, link, bridge, mall };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
 export const EN = Object.assign({}, SAYS, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
@@ -172,6 +173,6 @@ export function rails(dist) {
 export function folk(a, b) { const r = CO.roomAt((a + b) / 2), out = []; if (r) for (const f of MAKERS[r.id].folk || []) { const lap = Math.floor(a / CO.LOOP) * CO.LOOP, d = r.d0 + f.u + lap; if (d >= a && d < b) out.push({ ...f, d, y: f.y ?? CO.py(d) }); } return out; }
 // the sides of a way that rise like a pipe's (a room's bank(u, x)): how high the ground is there over its middle and how steep, x to the right of the way's line
 const LEVEL = [0, 0]; export function bankAt(d, x) { const r = CO.roomAt(d), m = r && MAKERS[r.id].bank; return m ? m(into(r, d), x) : LEVEL; }
-// is there a gap under the rider at d: how far it still is to its other side, and the least they leave the edge with (m/s up)
-export function leap(d) { const r = CO.roomAt(d); if (!r || !r.leaps) return null; const u = into(r, d); for (const [a, b, lift = 0] of r.leaps) if (u >= a - 1 && u < b) return { id: r.id + a, left: b - u, lift }; return null; }
+// is there a gap under the rider at d: how far it still is to its other side, the least they leave the edge with (m/s up), and how long the slow motion is
+export function leap(d) { const r = CO.roomAt(d); if (!r || !r.leaps) return null; const u = into(r, d); for (const [a, b, lift = 0, slow = .3] of r.leaps) if (u >= a - 1 && u < b) return { id: r.id + a, left: b - u, lift, slow }; return null; }
 export { ROOM as BY_ID, KIT };

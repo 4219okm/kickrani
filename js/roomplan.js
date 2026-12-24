@@ -11,9 +11,9 @@
    swing: [[u0, u1, rad], ...]: the way swings gently aside and back again (they add up to nothing): no corner, a view that opens
    lead: [d0, d1, rad]: how the road before the room turns towards it (metres of the lap); enter: [x, y] where it begins if not in the middle of the street
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
-   across at any pace; lift: the least they leave the edge with, m/s up
+   across at any pace; lift: the least they leave the edge with, m/s up. A fourth number: how long the slow motion over it is (.3, js/main.js)
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
-   out: [a, from, at, w] what its closed walls hide (wayOut, below)
+   out: [a, from, at, w, far] what its closed walls hide (wayOut, below)
    street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
@@ -30,8 +30,13 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 3.8], [172, 0, 6.4, 3.8], [196, 0, 6.4, 3.8], [197, 0, 6.4, 3.8, 'j'], [261, 0, 6.4, 3.8], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
     corners: [[80, 175, 3 * Q, 26], [222, 255, Q, 27.5]], leaps: [[197, 210, 5.6]] },
 
+  /* ---- the department store: up its escalator, along the first gallery, over the atrium, down between two escalators, out onto the terrace ---- */
+  { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '에스컬레이터 위로 · 아트리움을 뛰어넘어', vmax: 31, wall: 1, out: [16, 226, 296, 12.5, 92], col: '#d6a04a',
+    keys: [[0, 0, 0, 4], [12, 0, 0, 3.8], [31, 0, 0, 3.6], [59, 0, 6, 3.4, 'l'], [66, 0, 6, 3.35], [100, 0, 6, 3.35], [107, 0, 6, 3.6], [108, 0, 4, 3.8, 'j'], [141, 0, 4, 3.8], [146.5, 0, 3.4, 3.7, 'l'], [158, 0, 3.4, 3.6], [204, 0, 3.4, 3.7], [227, 0, 0, 3.6], [265, 0, 0, 3.6], [296, 0, 0, 3.6], [304, 0, 0, 3.8], [353, 0, 0, 4]],
+    corners: [[158, 191, Q, 27.5], [232, 265, -Q, 27.5]], leaps: [[108, 136, 5, .75]] },
+
   /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
-  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6], col: '#ef7f8e',
+  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6, 129], col: '#ef7f8e',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [15, 0, 0, 3.5], [26, 0, -3.4, 3.5, 'l'], [60, 0, -3.4, 3.5], [104, 0, -3.4, 3.5], [116, 0, 0, 3.6, 'l'], [124, 0, 0, 3.8], [135, 0, 0, 4]],
     corners: [], swing: [[32, 58, .45], [66, 92, -.45]] },
 
@@ -146,6 +151,8 @@ export function hourAt(d, loop = 7788, out = []) {
   // below ground: from the lap before to this one, on through the night or the day, never back
   const was = (k + 2) % 3, a = (was ? pick(SETS[was], DOWN[0], 1) : pick(HOURS, DOWN[0], 1)) % 1; let b = (k ? SETS[k][0][1] : pick(HOURS, DOWN[1], 1)) % 1; if (b < a) b += 1; const t = (m - DOWN[0]) / (DOWN[1] - DOWN[0]); out[0] = a + (b - a) * t; return out;
 }
-// between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width]): what lies beyond is seen through
+// between closed walls (out: [from where in the room on, from where on its way out is in sight, where that is, half its width, and how far beyond it rooms are still in sight]): what lies beyond is seen through
 // the way out alone, or not at all (shut). ahead: metres to it; null: anything may be seen (js/main.js unfold hides the rest: a phone need not draw a town behind a wall)
 export const wayOut = (r, u) => { const o = r && r.out; return !o || u < o[0] || u > o[2] - 12 ? null : { ahead: o[2] - u, w: o[3], shut: u < o[1] }; };
+// metres ahead beyond which no other room is in sight from this one: none past the way out before that is seen itself, then as far as said (1e9: all may be)
+export const roomsTill = (r, u) => r && r.out && r.out[4] ? r.out[2] + (u < r.out[1] ? 0 : r.out[4]) - u : 1e9;

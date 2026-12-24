@@ -91,6 +91,17 @@ function mats(floor, cx) {
   return M;
 }
 
+// the same white, the same shop fronts and the same petals for the store as a room (js/rooms/mall.js): white(): uv.x of 100 or more is a soffit (hallWhite); fronts(list): one mesh of
+// walls [[x, z], [x, z], foot, height, seed, kind, { L, H, u, v }: the whole wall it is a part of, and where in it], seen from the side they run along from right to left; petals(at, n, geo): at(i) puts one: { x, y, z, rx, ry, rz, s, c }
+const OWN = {}, own = (k, f) => OWN[k] || (OWN[k] = f());
+export const white = () => own('white', hallWhite), storeMat = () => own('store', () => FC.patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7, metalness: 0, emissive: 0xffffff }), {}, '', STORE, 'store1'));
+export function fronts(list) { const b = new Build(); for (const [p, q, y, h, sd, kd, o = {}] of list) { const n = b.p.length, v = o.v || 0; b.wall(p, q, v, v + h, [o.L ?? Math.hypot(q[0] - p[0], q[1] - p[1]), o.H ?? h, sd, kd], o.u || 0); for (let i = n + 1; i < b.p.length; i += 3) b.p[i] += y - v; } return b.mesh(storeMat(), true, true); }
+export function petals(n, at, mob) {
+  const mat = own('petal', () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .15, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: .1, envMapIntensity: 1.3 }));
+  const geo = new THREE.PlaneGeometry(1.05, .5, 3, 2), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setXYZ(i, x, y * Math.sqrt(Math.max(.02, 1 - Math.pow(Math.abs(x) / .56, 2.2))), .26 * x * x + .7 * y * y); } geo.computeVertexNormals(); const m = new THREE.InstancedMesh(geo, mat, n);
+  for (let i = 0; i < n; i++) { const o = at(i); m.setMatrixAt(i, _m.compose(_p.set(o.x, o.y, o.z), _q.setFromEuler(_e.set(o.rx, o.ry, o.rz)), _s.setScalar(o.s))); m.setColorAt(i, o.c); } _s.setScalar(1); m.castShadow = !mob; m.receiveShadow = false; m.computeBoundingSphere(); return m;
+}
+
 /* ---------- shoppers who stand still: posed once, thinned out to a few hundred triangles, all of a kind in one draw ---------- */
 function still(kind, r, pose, t, cell) {
   const f = PPL.figure(kind, r, 0), mx = new THREE.AnimationMixer(f.root), a = mx.clipAction(PPL.clip(pose)); a.play(); a.time = t * a.getClip().duration; mx.update(0); f.root.scale.setScalar(f.tall); f.root.updateMatrixWorld(true); f.mesh.skeleton.update();
