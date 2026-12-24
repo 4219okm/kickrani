@@ -15,7 +15,7 @@ export const SHOWS = {
   park: { u: 375, clear: [358, 392], say: '오리 가족!', en: 'Ducks!', own: 'ducks', x: 1.2, cups: -2.1 },
   under: { u: 118, clear: [104, 132], own: 'truck', x: 0 },   // it rumbles by overhead: heard and felt, nothing to go round
   site: { u: 60, clear: [44, 76], say: '크레인 조심!', en: 'Crane load!', own: 'load', x: 1.7, cups: -1.9 },
-  stream: { u: 246, clear: [228, 270], say: '자전거 행렬!', en: 'Bike convoy!', cups: -1.7, rows: [0, 1, 2, 3].map(i => [i * 3.4, 'pbike', 1.6 + (i % 2) * .4, {}]) },
+  stream: { u: 246, clear: [228, 270], say: '자전거 행렬!', en: 'Bike convoy!', cups: -1.7, rows: [0, 1, 2, 3].map(i => [i * 3.6, 'own', 1.5 + (i % 2) * .6, { show: 'bicycle', toward: 3.4 }]) },
   weir: { u: 262, clear: [246, 286], say: '달리기 모임!', en: 'Running club!', cups: -1.9, rows: [[0, 1.1], [1.8, 2], [3.4, 1.2], [5.2, 2.1], [6.8, 1.4]].map(([u, x]) => [u, 'walk', x, { to: 1, jog: 1 }]) },
   campus: { u: 214, clear: [200, 232], say: '로봇 행렬!', en: 'Robots!', cups: -1.5, rows: [0, 1, 2, 3, 4].map(i => [i * 2.3, 'robot', 1.7 - (i % 2) * .35, {}]) },
   sky: { u: 186, clear: [162, 208], say: '빛을 따라가요!', en: 'Follow the lights!', own: 'panes', x: 0 },
@@ -33,7 +33,7 @@ const BUILT = new Set(['bollard', 'turnstile', 'flap', 'arm']);
 export function stage(room, list, on, side = 1) {
   const s = SHOWS[room.id]; if (!s || s.mine) return s && !on ? list.filter(q => !(q[3] && q[3].show)) : list; if (!on) return list;
   const hw = lineAt(room, s.u)[2], in1 = x => Math.max(.4 - hw, Math.min(hw - .4, x * side)), out = sweep(room.id, list);
-  if (s.own) out.push([s.u, 'own', in1(s.x), { show: s.own, side, told: s.say || 1, hw }]); for (const [du, k, x, o] of s.rows || []) out.push([s.u + du, k, in1(x), { ...o, told: du ? 1 : s.say }]);
+  if (s.own) out.push([s.u, 'own', in1(s.x), { show: s.own, side, told: s.say || 1, hw }]); for (const [du, k, x, o] of s.rows || []) out.push([s.u + du, k, in1(x), { ...o, told: du ? 1 : s.say, by: 1 }]);
   if (s.cups !== undefined) out.push([s.u, 'cups', in1(s.cups), { n: 6, show: 1 }]); return out.sort((p, q) => p[0] - q[0]);
 }
 // nothing else of the way's things where the surprise is (js/roomsets.js may have put something there)
