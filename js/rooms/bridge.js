@@ -16,7 +16,7 @@ import * as FL from './fleet.js';
 import * as BL from './flowers.js';
 import { World, towers } from './world.js';
 const { G, W, HC, hex, mul, PANE, LAMP, GLOW, CLOTH } = KIT, R = ROOMS.find(r => r.id === 'bridge'), len = R.d1 - R.d0, WHITE = [1, 1, 1], lerp = (a, b, t) => a + (b - a) * t;
-const C = { deck: hex('#77838a'), aisle: hex('#a0988c'), walk: hex('#a8a49b'), girder: hex('#e1e4e2'), under: hex('#b4bcc0'), steel: hex('#c9ced1'), pale: hex('#c4bfb3'), slab: hex('#b0a99c'), asph: hex('#4e4f53'), line: hex('#d6d3ca'), lineY: hex('#d9a92e'), kerb: hex('#a9a69e'), lawn: hex('#6f8a4c'), soil: hex('#5b4a38'), wood: hex('#b08a5c'), cream: hex('#e6ddc6'), sail: hex('#f7f2e6'),
+const C = { deck: hex('#77838a'), aisle: hex('#a0988c'), walk: hex('#a8a49b'), girder: hex('#e1e4e2'), under: hex('#b4bcc0'), steel: hex('#c9ced1'), pale: hex('#c4bfb3'), slab: hex('#b0a99c'), asph: hex('#4e4f53'), line: hex('#d6d3ca'), lineY: hex('#d9a92e'), kerb: hex('#a9a69e'), lawn: hex('#6f8a4c'), soil: hex('#5b4a38'), wood: hex('#b08a5c'), cream: hex('#e6ddc6'), sail: hex('#f7f2e6'), line: hex('#ffdc9a'),
   white: hex('#dfe1dd'), glass: hex('#a7c3c6'), yel: hex('#e0a420'), black: hex('#25272a'), lamp: hex('#ffe2b4'), grow: hex('#ffc4dc'), blue: hex('#5f93cc'), org: hex('#e07a2c'), zinc: hex('#9aa0a3') };
 const Y = u => lineAt(R, u)[1], E = 4.3, [CURL, TURN] = R.corners, [GAP] = R.leaps, IN = 5, OUT = 60, ROOF = [4.6, 7.8], HALF = 8.6, STAIR = [261, 282];   // half the deck's width; the curl and the corner; the gap; the glasshouse's ends, its eaves and ridge, half its width; the stairs
 const MAP = new World(R), LANE = MAP.at(200)[1], KERB = -8.6, LEG3 = MAP.at(290)[0];   // F of the leg over the road, X where the road's side begins, X of the last leg
@@ -59,7 +59,7 @@ function deck(P, a, b, o = {}) {
   const K = P.K, B = P.H, U = P.own(SOFF(), { cast: false }), y = u => Y(u) + .02, lo = k => u => Math.max(.0, Y(u) - k);
   band(P, K, a, b, -E, y, E, y, G.GRAIN, C.deck); ribbon(P, a, b, y);
   for (const s of [-1, 1]) { const x = s * E, f = (x0, y0, x1, y1, L, c, k = B) => s > 0 ? band(P, k, a, b, x1, y1, x0, y0, L, c) : band(P, k, a, b, x0, y0, x1, y1, L, c);
-    f(x, lo(.8), x, u => Y(u) + .16, W.PLAIN, C.girder); f(x, u => Y(u) + .16, x - s * .14, u => Y(u) + .16, W.PLAIN, C.white); f(x - s * .14, u => Y(u) + .16, x - s * .14, u => Y(u) + .1, LAMP, C.lamp); f(x - s * .14, u => Y(u) + .1, x - s * .14, u => Y(u), W.PLAIN, C.white);
+    f(x, lo(.8), x, u => Y(u) + .16, W.PLAIN, C.girder); f(x, u => Y(u) + .16, x - s * .14, u => Y(u) + .16, W.PLAIN, C.white); f(x - s * .14, u => Y(u) + .16, x - s * .14, u => Y(u) + .02, GLOW, C.line); if (!o.low) f(x + s * .02, lo(.36), x + s * .02, lo(.26), GLOW, C.line);
     if (!o.low) f(s * 2.3, lo(1.3), x, lo(.8), 0, C.girder, U); if (!o.bare) for (const [p, q] of o.open ? [[a, Math.min(b, o.open[s > 0 ? 1 : 0][0])], [Math.max(a, o.open[s > 0 ? 1 : 0][1]), b]] : [[a, b]]) if (q > p + .1) T.guard(P, p, q, x - s * .07, u => Y(u) + .14, 1.0, { len: 2.4 }); }
   if (!o.low) band(P, U, a, b, 2.3, lo(1.3), -2.3, lo(1.3), 0, C.girder); for (const [s, p, q] of o.pots || []) trough(P, p, q, s);
 }
