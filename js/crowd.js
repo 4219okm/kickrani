@@ -1,6 +1,7 @@
 // The people of the town who never come into the rider's way: along both pavements, about the square, past the cafes, on the far bank of
 // the stream. Each figure is one of the modelled people caught in four moments of a step, its triangles thinned out (js/thin.js); all who
 // wear the same figure are one draw, and the shader blends from moment to moment, so a hundred people cost about ten draws.
+// env.stage: where the coffee run's shots are taken (js/coffeerun.js) nobody walks through the picture.
 // They stand and walk only where the rider can never be, clear of trees and furniture. Dice of their own: nothing here touches a ride's.
 import * as THREE from 'three';
 import * as PPL from './people.js';
@@ -109,7 +110,7 @@ export function tick(dist, t, dt, env) {
   while (cells.length && cells[0][0] < first) cells.shift();
   for (const k of KIND) k.n = 0; let b = 0;
   if (on) for (const [, l] of cells) for (const o of l) {
-    if (o.v) { o.d += o.v * dt; if (o.d < o.d0 && o.v < 0 || o.d > o.d1 && o.v > 0) { o.v = -o.v; o.yaw += Math.PI; o.tw = Math.PI; } } if (o.vx) { o.x += o.vx * dt; if (o.x < o.lo && o.vx < 0 || o.x > o.hi && o.vx > 0) { o.vx = -o.vx; o.yaw += Math.PI; o.tw = Math.PI; } } if (o.tw) o.tw = Math.max(0, o.tw - 6 * dt); const a = o.d - dist; if (a < -12 || a > AHEAD) continue; const k = o.k; if (k.n >= CAP) continue;
+    if (o.v) { o.d += o.v * dt; if (o.d < o.d0 && o.v < 0 || o.d > o.d1 && o.v > 0) { o.v = -o.v; o.yaw += Math.PI; o.tw = Math.PI; } } if (o.vx) { o.x += o.vx * dt; if (o.x < o.lo && o.vx < 0 || o.x > o.hi && o.vx > 0) { o.vx = -o.vx; o.yaw += Math.PI; o.tw = Math.PI; } } if (o.tw) o.tw = Math.max(0, o.tw - 6 * dt); const a = o.d - dist; if (a < -12 || a > AHEAD || env.stage != null && o.x > 5 && Math.abs(a - env.stage) < 12) continue; const k = o.k; if (k.n >= CAP) continue;
     const e = Math.min(1, (AHEAD - a) / 6);   // the furthest grow in: no one stands there all at once
     k.m.setMatrixAt(k.n, _m.compose(_p.set(o.x, o.y, -a), _q.setFromAxisAngle(_y, o.yaw + o.tw), _s.setScalar(o.s * e))); k.st.setXY(k.n, o.ph, o.v || o.vx ? Math.max(.8, Math.abs(o.v || o.vx) / (k.at === 'j' ? 3 : 1.3)) : .5 + o.ph * .3); k.m.setColorAt(k.n, _c.setRGB(...o.c)); k.n++;
     if (a < 42 && env.shade) env.shade(o.x, o.y, -a, o.yaw + o.tw, .2, .12, 1.68, 0, 2);
