@@ -15,7 +15,7 @@ import { standers } from './market.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 const { KIT, G, W, HC, hex, mul, GLOW, CLOTH, mat, laid, strip, across, guard, guardX, tree, bed, vine } = T;
 const R = ROOMS.find(r => r.id === 'mall'), len = R.d1 - R.d0, wayY = u => lineAt(R, u)[1];
-const IN = 12, UP0 = 31, UP1 = 59, F = 6, EDGE = 107, LAND = 136, ST = 4, M = 3.4, END = 158, WELL = [204, 227], TURN = 232, OUT = 296;   // the doors; the escalator; the gallery's floor and its end; the stage, the floor it stands on; the hall's end wall; the way down; the revolving door
+const IN = 12, UP0 = 25, UP1 = 44, GAL = 46, F = 6, EDGE = 107, LAND = 136, ST = 4, M = 3.4, END = 158, WELL = [204, 227], TURN = 232, OUT = 296;   // the doors; the escalator; the gallery's floor and its end; the stage, the floor it stands on; the hall's end wall; the way down; the revolving door
 const XL = -13, XR = 17, SH = -4.4, F2 = F + 5.9, TOP = 16.6, CX = (XL + XR) / 2, RV = (XR - XL) / 2, RISE = 5.2, CE = 7.8;   // the hall's walls, the shops along the gallery, the second gallery, where the vault springs, its middle, half its width and its rise; the ceiling of the other rooms
 const C = {
   white: hex('#e9e6df'), off: hex('#d3cfc6'), trav: hex('#c9b99f'), brass: hex('#b98d47'), dark: hex('#2b2927'), stone: hex('#b6afa3'), walk: hex('#a39e95'), band: hex('#76726c'), teal: hex('#2f6f6c'), plum: hex('#6d3347'), rose: hex('#d3958f'), coral: hex('#d2603f'), must: hex('#d8a02f'), cream: hex('#e6dcc6'), sage: hex('#7f9a7c'), blue: hex('#3f6a8c'), skin: hex('#d8c7b4'), pearl: hex('#dcd8d0'),
@@ -132,7 +132,7 @@ function scene(P, s, x, a, b, y, h, tint, what = 'dress', d = 1.6) {
   }, [H, D, B]);
 }
 
-/* ================= 0-31: the street front, its doors, the hall behind them ================= */
+/* ================= 0-25: the street front, its doors, the hall behind them ================= */
 function front(P) {
   const { K, H, D } = P, r = P.r, z = P.z(IN), w = 4.3, h = 4.5;
   P.floor(-.05, IN, -46, 46, .0, G.WEAVE, C.walk); for (let i = 0; i < 3; i++) P.floor(1 + i * 3.6, 1.6 + i * 3.6, -46, 46, .012, G.SETT, C.band); P.floor(7.6, IN, -w, w, .02, G.GRAIN, C.trav); P.floor(8.6, IN - .6, -3.2, 3.2, .028, G.WEAVE, hex('#6e2f38'), 3);
@@ -150,34 +150,34 @@ function front(P) {
     ['tall1', 'tall2', 'tall3'].forEach((id, i) => { const x = s * (8 + i * 5.7), u = IN - .32; sgn(P, P.frame(0, x, u), id, 0, 7.6, 2, 8, .02); H.box(x - 1.15, x + 1.15, 15.6, 15.72, P.z(IN), P.z(u) + .06, W.PLAIN, C.brass, 'FBRLTD'); H.box(x - 1.05, x + 1.05, 7.5, 7.6, P.z(u) - .04, P.z(u) + .05, W.PLAIN, C.brass, 'FBRLTD'); }); for (const [x, u] of [[24, 4.5], [33, 6]]) tree(P, s * x, u, .4, 1.1, 0); }
 }
 function entrance(P) {
-  front(P); const a = IN, b = UP0, { H, D } = P, r = P.r; T.doors(P, IN + .9, 8.4, 0, 4.4); sides(P, a, b); mark(P, SIGNS, 'rug', 0, 22, 6.2, 6.2, .03);
+  front(P); const a = IN, b = UP0, { H, D } = P, r = P.r; T.doors(P, IN + .9, 8.4, 0, 4.4); sides(P, a, b); mark(P, SIGNS, 'rug', 0, 19.4, 6.2, 6.2, .03);
   // over the doors a gallery runs across; the hall's near end is white above it (seen only looking back)
   wbox(P, XL, XR, F - .55, F, a + .1, a + 3.2, C.white, 'BD'); guardX(P, -9.4, 13.2, a + 3.2, F);
   // a desk of flowers and one of scents in front, columns, trees
-  kiosk(P, -8, 24, 0, 1.5, C.rose); kiosk(P, 9.6, 22, 0, 1.6, C.cream); for (const [x, u] of [[-6.9, 17], [6.9, 17], [7.2, 29.5]]) column(P, x, u, 0, F - .55 + (x > 7 ? 0 : 0)); plant(P, 5.6, 26, 0, 4.4); plant(P, -5.4, 27, 0, 3.8); gifts(P, 11.4, 28.4, 0, 3, .5);
-  for (const [x, u] of [[-6, 20.5], [6.2, 20], [-11, 28]]) figure(D, x, .3, P.z(u), any(r, GOODS), Math.floor(r() * 3)), P.box(H, x, u, .5, .5, 0, .3, W.STONE, C.cream, 'FBRLT');
-  for (const [u, k] of [[15.5, .5], [21.5, .42], [27.5, .5]]) pane(P, -6, 5, u, 3, 3.4, .03, k); beam(P, [15, TOP, 31], [-4, 0, 22], 3, .13);
-  standers(P, [[-9.8, 0, 22.6, 1.4, 1], [11.8, 0, 21, -1.6, 0], [8.4, 0, 19.6, .4, 3], [-7.4, F, 15, 0, 1], [14.6, F, 24, -1.6, 0], [15.2, F2, 19, -1.4, 1]]); flush(P);
+  kiosk(P, -9.8, 21.6, 0, 1.5, C.rose); kiosk(P, 10, 21, 0, 1.6, C.cream); for (const x of [-6.9, 6.9]) column(P, x, 17, 0, F - .55); plant(P, 5.9, 23.4, 0, 4.4); plant(P, -5.9, 23.6, 0, 3.8); gifts(P, 13, 17.2, 0, 3, .5);
+  for (const [x, u] of [[-6.4, 20.6], [6.4, 20.2], [-12, 17.6]]) figure(D, x, .3, P.z(u), any(r, GOODS), Math.floor(r() * 3)), P.box(H, x, u, .5, .5, 0, .3, W.STONE, C.cream, 'FBRLT');
+  for (const [u, k] of [[15.5, .5], [21.5, .42]]) pane(P, -6, 5, u, 3, 3.4, .03, k); beam(P, [15, TOP, 31], [-4, 0, 22], 3, .13);
+  standers(P, [[-11.8, 0, 20.4, 1.4, 1], [12.4, 0, 20, -1.6, 0], [8.4, 0, 18.4, .4, 3], [-7.4, F, 15, 0, 1], [14.6, F, 22, -1.6, 0], [15.2, F2, 19, -1.4, 1]]); flush(P);
 }
 
-/* ================= 31-59: the standing escalator ================= */
+/* ================= 25-44: the standing escalator ================= */
 function escalator(P) {
-  const { H, D } = P, r = P.r, a = UP0, b = 60, X = 3.72, y = wayY; sides(P, a, b);
+  const { H, D } = P, r = P.r, a = UP0, b = GAL, X = 3.72, y = wayY; sides(P, a, b);
   // its steps: each a tread with a yellow nose and a riser with a line of light
-  const S = SIGNS(), K = P.own(S.mat, { cast: false }), [p, q, s, t] = S.uv.step, n = 38, L = (UP1 - UP0) / n; for (let i = 0; i < n; i++) { const u0 = UP0 + i * L, u1 = u0 + L, y1 = y(u1 - .02), y0 = y(u0 + .01), z0 = P.z(u0), z1 = P.z(u1); for (let j = 0; j < 3; j++) { const x0 = -X + j * 2 * X / 3, x1 = x0 + 2 * X / 3; K.quad([x0, y0 + .02, z0], [x1, y0 + .02, z0], [x1, y1 + .005, z1], [x0, y1 + .005, z1], 0, i % 2 ? [1.25, 1.25, 1.25] : [1.05, 1.05, 1.05], [p, t, s, t, s, q, p, q]); } if (i % 2 === 0) strip(P, -X, X, y0 + .022, y0 + .05, u0, u0 + .045, i % 4 ? C.amber : C.warm, 'FT', false); }
+  const S = SIGNS(), K = P.own(S.mat, { cast: false }), [p, q, s, t] = S.uv.step, n = 26, L = (UP1 - UP0) / n; for (let i = 0; i < n; i++) { const u0 = UP0 + i * L, u1 = u0 + L, y1 = y(u1 - .02), y0 = y(u0 + .01), z0 = P.z(u0), z1 = P.z(u1); for (let j = 0; j < 3; j++) { const x0 = -X + j * 2 * X / 3, x1 = x0 + 2 * X / 3; K.quad([x0, y0 + .02, z0], [x1, y0 + .02, z0], [x1, y1 + .005, z1], [x0, y1 + .005, z1], 0, i % 2 ? [1.25, 1.25, 1.25] : [1.05, 1.05, 1.05], [p, t, s, t, s, q, p, q]); } if (i % 2 === 0) strip(P, -X, X, y0 + .022, y0 + .05, u0, u0 + .045, i % 4 ? C.amber : C.warm, 'FT', false); }
   // its sides: white below, light along the foot, glass, a black hand rail
   for (const e of [-1, 1]) { P.wall(a, UP1, e * X, u => y(u) - .1, u => y(u) + .22, e, W.PLAIN, HC.steel, H, 4); for (const o of [0, .5]) P.wall(a, UP1, e * (X + o), u => Math.max(0, y(u) - 1), u => y(u) + .22, o ? -e : e, 0, C.white, white(P), 4); P.H.quad([e * X, y(a) + .22, P.z(a)].map((v, i) => i ? v : Math.min(e * X, e * (X + .5))), [Math.max(e * X, e * (X + .5)), y(a) + .22, P.z(a)], [Math.max(e * X, e * (X + .5)), F + .22, P.z(UP1)], [Math.min(e * X, e * (X + .5)), F + .22, P.z(UP1)], W.PLAIN, HC.white);
     for (let i = 0; i < 7; i++) { const u0 = lerp(a, UP1, i / 7), u1 = lerp(a, UP1, (i + 1) / 7); strip(P, e * (X - .02) - .02, e * (X - .02) + .02, y(u0) + .24, y(u0) + .3, u0, u0 + .01, C.warm, 'F'); const B = own1(P), w0 = e * X - .015 * e; B.quad(...(e > 0 ? [[w0, y(u1) + .24, P.z(u1)], [w0, y(u0) + .24, P.z(u0)], [w0, y(u0) + .29, P.z(u0)], [w0, y(u1) + .29, P.z(u1)]] : [[w0, y(u0) + .24, P.z(u0)], [w0, y(u1) + .24, P.z(u1)], [w0, y(u1) + .29, P.z(u1)], [w0, y(u0) + .29, P.z(u0)]]), 0, C.warm); D.rod([e * (X + .25), y(u0) + 1.12, P.z(u0)], [e * (X + .25), y(u1) + 1.12, P.z(u1)], .055, W.PLAIN, HC.black, 6); }
     T.sheet(P, a, UP1, e * (X + .25), u => y(u) + .22, u => y(u) + 1.1); { const z = P.z(a); H.box(e * (X + .25) - .27, e * (X + .25) + .27, 0, .34, z, z + 1.1, W.PLAIN, HC.white, 'FRLT'); D.rod([e * (X + .25), .34, z + .5], [e * (X + .25), 1.12, z], .055, W.PLAIN, HC.black, 6); } P.hard(e * (X + .3), (a + UP1) / 2, .25, (UP1 - a) / 2, 0, F + 1); }
   // beside it one that runs, with people on it
   runner(P, -7.4, a + 2, 0, UP1 - 1, F, 1);
-  wbox(P, -9.4, -X - .5, F - .55, F, UP1 - 1.4, 60, C.white, 'FD'); P.floor(UP1 - 1.4, 60, -9.4, -X, F, G.GRAIN, C.stone);
+  wbox(P, -9.4, -X - .5, F - .55, F, UP1 - 1.4, GAL, C.white, 'FD'); P.floor(UP1 - 1.4, GAL, -9.4, -X, F, G.GRAIN, C.stone);
   // under the gallery ahead a real shop looks at who comes in
-  kiosk(P, 9.4, 44, 0, 1.7, C.sage); plant(P, 6.4, 36, 0, 5); plant(P, 6.2, 53, 0, 5.6); for (const u of [36, 48]) { column(P, 12.6, u, 0, F - .55, .28); column(P, -9, u, 0, F - .55, .28); }
-  for (const [u, k] of [[33.5, .42], [39.5, .5], [45.5, .42], [51.5, .5]]) { pane(P, 4.6, 13, u, 3, 2.6, .03, k); paneL(P, XL + .06, u + 3, 2.6, 4, F2 + .4, TOP, k * 1.1); } beam(P, [15, TOP, 48], [-2, 1, 38], 3, .12); beam(P, [15, TOP, 60], [-1, 5, 50], 3, .12);
+  kiosk(P, 9.8, 36, 0, 1.7, C.sage); plant(P, 6.4, 28.6, 0, 5); plant(P, 6.4, 42, 0, 5.6); for (const u of [30, 42]) { column(P, 12.6, u, 0, F - .55, .28); column(P, -9, u, 0, F - .55, .28); }
+  for (const [u, k] of [[27.5, .42], [33.5, .5], [39.5, .42]]) { pane(P, 4.6, 13, u, 3, 2.6, .03, k); paneL(P, XL + .06, u + 3, 2.6, 4, F2 + .4, TOP, k * 1.1); } beam(P, [15, TOP, 37], [-2, 1, 27], 3, .12); beam(P, [15, TOP, 48], [-1, 5, 38], 3, .12);
   // banners of cloth hang from the vault on both sides of the way
-  for (const [x, u, c] of [[-5.6, 40, C.coral], [5.6, 46, C.must], [-5.6, 52, C.teal]]) banner(P, x, u, 11.2, c);
-  standers(P, [[14.4, F, 38, -1.7, 1], [14.3, F, 39, -1.4, 0], [14.6, F, 52, -1.6, 3], [15.2, F2, 46, -1.6, 0], [-10.6, F, 42, 1.6, 1], [11.6, 0, 43, -1.4, 3], [7.8, 0, 46, 2.6, 1], [-7.4, 1.9, 42.6, Math.PI, 0], [-7.6, 3.4, 48.4, Math.PI, 1], [-7.2, 4.9, 53.8, Math.PI, 3]]); flush(P);
+  for (const [x, u, c] of [[-5.6, 30, C.coral], [5.6, 35, C.must], [-5.6, 40, C.teal]]) banner(P, x, u, 11.2, c);
+  const on = u => .05 + F * (u - a - 2) / (UP1 - a - 3); standers(P, [[14.4, F, 30, -1.7, 1], [14.3, F, 31, -1.4, 0], [14.6, F, 41, -1.6, 3], [15.2, F2, 36, -1.6, 0], [-10.6, F, 34, 1.6, 1], [12.2, 0, 35, -1.4, 3], [7.7, 0, 37.6, 2.6, 1], ...[[-7.4, 31.4, 0], [-7.6, 35, 1], [-7.2, 38.8, 3]].map(([x, u, w]) => [x, on(u), u, Math.PI, w])]); flush(P);
 }
 // an escalator that runs: from (u0, y0) to (u1, y1) at x, 1.1 m between its glass sides. dir: 1 its steps move away from the rider
 const stepsM = dir => once('steps' + dir, () => new THREE.MeshStandardMaterial({ map: TX.canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#63686c'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 4) { g.fillStyle = '#34383b'; g.fillRect(x, 0, 1.6, h); } for (const y of [0, h / 2]) { const q = g.createLinearGradient(0, y, 0, y + h / 2); q.addColorStop(0, 'rgba(0,0,0,.75)'); q.addColorStop(.3, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, y, w, h / 2); g.fillStyle = '#e8b520'; g.fillRect(0, y + h / 2 - 5, w, 4); } g.fillStyle = '#e8b520'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); }, { repeat: 1 }), roughness: .55, metalness: .3, vertexColors: true }));
@@ -190,29 +190,33 @@ function runner(P, x, u0, ya, u1, yb, dir) {
 // a long cloth that hangs from the vault, its foot at y
 function banner(P, x, u, y, c, w = .8) { const { H, D } = P, t = vy(x), z = P.z(u), m = 3; D.rod([x - w, t - 1.5, z], [x + w, t - 1.5, z], .03, W.PLAIN, C.brass, 5); for (const e of [-w, w]) D.rod([x + e, t - 1.5, z], [x + e, t, z], .01, W.PLAIN, HC.black, 3); for (let i = 0; i < m; i++) { const a = lerp(y, t - 1.5, i / m), b = lerp(y, t - 1.5, (i + 1) / m), za = z + Math.sin(i * 1.4) * .12, zb = z + Math.sin((i + 1) * 1.4) * .12, k = mul(c, .92 + i * .06); H.quad([x - w, a, za], [x + w, a, za], [x + w, b, zb], [x - w, b, zb], CLOTH, k); H.quad([x + w, a, za], [x - w, a, za], [x - w, b, zb], [x + w, b, zb], CLOTH, k); } H.box(x - w, x + w, y + .55, y + .72, z + .02, z + .16, W.PLAIN, C.cream, 'F'); }
 
-/* ================= 59-108: the gallery ================= */
-const GX = 3.62, BAYS = [['dress', 'women', 66, '#f4c79a'], ['beauty', 'beauty', 78], ['coat', 'men', 90, '#cfd6c4']];
+/* ================= 44-108: the gallery ================= */
+const BENCH = [57, 24, 3.3, .52];   // the long bench along the glass: where it begins, its length, the middle of its seat, its height
+const GX = 3.62, BAYS = [['dress', 'women', 52, '#f4c79a'], ['beauty', 'beauty', 64], ['coat', 'men', 76, '#cfd6c4'], ['bags', 'bags', 88, '#f3dcb2']];
 function shops(P) {
-  const { H, D, K } = P, r = P.r, a = 60, b = 108; sides(P, a, b);
+  const { H, D, K } = P, r = P.r, a = GAL, b = 108; sides(P, a, b);
   // what is under it: a shop that looks at the doors, and the front along the hall
-  shop(P, 'beauty', 0, -6.6, 61.2, .01); facing(P, -.5, GX + .3, 61.2, 0, F - .5, .5); along(P, -1, GX + .3, 61.2, EDGE, 0, F - .5, .67); facing(P, XL, -12.6, 61.2, 0, F - .5, .4);
+  shop(P, 'beauty', 0, -6.6, GAL + .2, .01); facing(P, -.5, GX + .3, GAL + .2, 0, F - .5, .5); along(P, -1, GX + .3, GAL + .2, EDGE, 0, F - .5, .67); facing(P, XL, -12.6, GAL + .2, 0, F - .5, .4);
   // the gallery's slab, its polished floor, brass along it
-  wbox(P, XL, GX + .3, F - .55, F - .004, 59, 59.1, C.white, 'F'); soffit(P, 59, 62, XL, GX + .3, F - .55, 1); P.wall(59, EDGE, GX + .3, F - .55, F, -1, 0, C.white, white(P)); strip(P, GX + .27, GX + .33, F - .57, F - .5, 59, EDGE, C.warm, 'RD'); for (const [x0, x1, m] of [[SH, -3.5, mat.floor('warm')], [-3.5, -3.38, mat.floor('dark')], [-3.38, 3.2, mat.floor('pale')], [3.2, 3.32, mat.floor('dark')], [3.32, GX + .3, mat.floor('warm')]]) laid(P, m, 59, EDGE, x0, x1, F + .01, [1, 1, 1], 8);
+  wbox(P, XL, GX + .3, F - .55, F - .004, UP1, UP1 + .1, C.white, 'F'); soffit(P, UP1, GAL + 1, XL, GX + .3, F - .55, 1); P.wall(UP1, EDGE, GX + .3, F - .55, F, -1, 0, C.white, white(P)); strip(P, GX + .27, GX + .33, F - .57, F - .5, UP1, EDGE, C.warm, 'RD'); for (const [x0, x1, m] of [[SH, -3.5, mat.floor('warm')], [-3.5, -3.38, mat.floor('dark')], [-3.38, 3.2, mat.floor('pale')], [3.2, 3.32, mat.floor('dark')], [3.32, GX + .3, mat.floor('warm')]]) laid(P, m, UP1, EDGE, x0, x1, F + .01, [1, 1, 1], 8);
   for (const [what, id, u, tint] of BAYS) { sgn(P, P.frame(-1, SH + .1, u), id, 0, F + 4.36, 3.4, .92, .04); if (what === 'beauty') { shop(P, what, -1, SH, u, F); continue; }
     P.wall(u - 6, u + 6, SH, F + 4, F2 - .55, -1, W.STUCCO, C.cream); for (let i = 0; i < 3; i++) scene(P, -1, SH, u - 5.55 + i * 3.75, u - 1.95 + i * 3.75, F, 3.95, tint, i === 1 ? 'bags' : what); for (let i = 0; i < 4; i++) H.box(SH - .5, SH + .09, F, F + 4.1, P.z(u - 5.62 + i * 3.75) - .1, P.z(u - 5.88 + i * 3.75) + .1, W.STONE, C.trav, 'FBR'); }
   // the last bay: a wall of moving colour before the leap
-  H.box(SH - .5, SH, F, F2 - .55, P.z(EDGE), P.z(96), W.STONE, C.trav, 'FR'); T.own(P, mat.screen(), { cast: false }).box(SH, SH + .08, F + .5, F + 4.6, P.z(EDGE - .7), P.z(96.9), 0, [1, 1, 1], 'R'); for (const [y0, y1] of [[.38, .5], [4.6, 4.72]]) P.wall(96.8, EDGE - .6, SH + .1, F + y0, F + y1, -1, W.PLAIN, C.brass);
+  H.box(SH - .5, SH, F, F2 - .55, P.z(EDGE), P.z(94), W.STONE, C.trav, 'FR'); T.own(P, mat.screen(), { cast: false }).box(SH, SH + .08, F + .5, F + 4.6, P.z(EDGE - .7), P.z(94.9), 0, [1, 1, 1], 'R'); for (const [y0, y1] of [[.38, .5], [4.6, 4.72]]) P.wall(94.8, EDGE - .6, SH + .1, F + y0, F + y1, -1, W.PLAIN, C.brass);
   // the glass along the drop, with a brass rail; lamps set into the floor's edge
-  guard(P, 60, EDGE, GX + .12, F, 1.08, { len: 3, c: hex('#d9b26a') }); for (let u = 61; u < EDGE - 1; u += 3) strip(P, GX - .2, GX - .08, F + .012, F + .02, u, u + 1.1, C.warm, 'T', true); P.hard(GX + .2, (60 + EDGE) / 2, .1, (EDGE - 60) / 2, F, F + 1.1);
+  guard(P, GAL, EDGE, GX + .12, F, 1.08, { len: 3, c: hex('#d9b26a') }); for (let u = GAL + 1; u < EDGE - 1; u += 3) strip(P, GX - .2, GX - .08, F + .012, F + .02, u, u + 1.1, C.warm, 'T', true); { const [u0, l, x, h] = BENCH, K = P.own(mat.steel()); H.box(x - .15, GX, F + h - .1, F + h, P.z(u0 + l), P.z(u0), W.WOOD, hex('#b98d5e'), 'FBRLT'); for (let u = u0 + .5; u < u0 + l; u += 2.3) H.box(x - .06, GX - .06, F, F + h - .1, P.z(u) - .07, P.z(u) + .07, W.PLAIN, C.brass, 'FBL'); K.box(x - .17, x - .13, F + h - .07, F + h + .012, P.z(u0 + l), P.z(u0), 0, hex('#e0b060'), 'FLT'); strip(P, x - .06, x - .02, F + h - .13, F + h - .1, u0, u0 + l, C.warm, 'LD'); P.hard(x + .2, u0 + l / 2, .15, l / 2, F, F + h); }
+  // mannequins on low blocks stand before the pillars between the shops
+  for (const [u, k] of [[58, 0], [70, 1], [82, 2]]) { P.box(H, SH + .42, u, .34, .34, F, F + .3, W.STONE, C.cream, 'FBRLT'); figure(D, SH + .42, F + .3, P.z(u), GOODS[(u + k) % 8], k, C.brass); P.hard(SH + .42, u, .3, .3, F, F + 2); }
+  P.hard(GX + .2, (GAL + EDGE) / 2, .1, (EDGE - GAL) / 2, F, F + 1.1);
   // the second gallery over the shops
-  wbox(P, XL, SH + .9, F2 - .55, F2, 60, 60.1, C.white, 'F'); P.wall(60, EDGE, SH + .9, F2 - .55, F2, -1, 0, C.white, white(P)); soffit(P, 60, EDGE, SH - .1, SH + .9, F2 - .55, 1); strip(P, SH + .87, SH + .93, F2 - .57, F2 - .5, 60, EDGE, C.warm, 'RD'); P.floor(60, EDGE, -9, SH + .9, F2, G.GRAIN, C.stone); guard(P, 60, EDGE, SH + .82, F2, 1.08, { len: 3, bare: 1 }); along(P, -1, -9, 60, EDGE, F2, TOP - F2, .37); facing(P, XL, SH - .02, 60.2, F, F2 - F - .5, .7);
+  wbox(P, XL, SH + .9, F2 - .55, F2, GAL, GAL + .1, C.white, 'F'); P.wall(GAL, EDGE, SH + .9, F2 - .55, F2, -1, 0, C.white, white(P)); soffit(P, GAL, EDGE, SH - .1, SH + .9, F2 - .55, 1); strip(P, SH + .87, SH + .93, F2 - .57, F2 - .5, GAL, EDGE, C.warm, 'RD'); P.floor(GAL, EDGE, -9, SH + .9, F2, G.GRAIN, C.stone); guard(P, GAL, EDGE, SH + .82, F2, 1.08, { len: 3, bare: 1 }); along(P, -1, -9, GAL, EDGE, F2, TOP - F2, .37); facing(P, XL, SH - .02, GAL + .2, F, F2 - F - .5, .7);
   // blade signs over the way, one a shop; big lamps like pearls between them
-  for (const [id, u] of [['women', 60.6], ['beauty', 72], ['men', 84]]) { const f = P.frame(0, SH + 1.9, u); D.rod([SH + 1.1, F2 - .6, P.z(u)], [SH + 1.1, F + 4.9, P.z(u)], .02, W.PLAIN, C.brass, 4); D.rod([SH + 2.7, F2 - .3, P.z(u)], [SH + 2.7, F + 4.9, P.z(u)], .02, W.PLAIN, C.brass, 4); H.box(SH + .9, SH + 2.9, F + 4.25, F + 4.92, P.z(u) - .05, P.z(u) + .05, W.PLAIN, C.dark, 'FBRLTD'); sgn(P, f, id, 0, F + 4.29, 1.88, .59, .06); }
-  for (const [u, y, q] of [[66, 11.4, .55], [68.5, 12.6, .38], [79, 11.8, .5], [81, 13, .34], [92, 11.4, .55], [94.4, 12.6, .38]]) globe(P, 1.2 + (u % 2 ? .9 : 0), u, y, q, vy(1.2));
+  for (const [id, u] of [['women', GAL + .6], ['beauty', 58], ['men', 70], ['bags', 82]]) { const f = P.frame(0, SH + 1.9, u); D.rod([SH + 1.1, F2 - .6, P.z(u)], [SH + 1.1, F + 4.9, P.z(u)], .02, W.PLAIN, C.brass, 4); D.rod([SH + 2.7, F2 - .3, P.z(u)], [SH + 2.7, F + 4.9, P.z(u)], .02, W.PLAIN, C.brass, 4); H.box(SH + .9, SH + 2.9, F + 4.25, F + 4.92, P.z(u) - .05, P.z(u) + .05, W.PLAIN, C.dark, 'FBRLTD'); sgn(P, f, id, 0, F + 4.29, 1.88, .59, .06); }
+  for (const [u, y, q] of [[54, 11.6, .5], [56.4, 12.8, .36], [66, 11.4, .55], [68.5, 12.6, .38], [79, 11.8, .5], [81, 13, .34], [92, 11.4, .55], [94.4, 12.6, .38]]) globe(P, 1.2 + (u % 2 ? .9 : 0), u, y, q, vy(1.2));
   // on the hall's floor below
-  kiosk(P, 9.6, 70, 0, 1.8, C.rose); kiosk(P, 9.2, 86, 0, 1.6, C.must); plant(P, 7, 78, 0, 5.4, 1.2); plant(P, 11.6, 95, 0, 5.8, 1.2); gifts(P, 6.8, 95, 0, 4, .55); for (const u of [66, 78, 90, 102]) column(P, 12.6, u, 0, F - .55, .28);
-  for (const [u, k] of [[60, .5], [66, .62], [72, .5], [78, .62], [84, .5], [90, .62], [96, .5]]) { pane(P, -3.3, GX, u, 3, 2.6, F + .025, k); pane(P, 5, 13, u + 2.9, 3, 2.8, .03, k * .7); } for (const u of [70, 82, 94]) beam(P, [14, TOP, u + 8], [0, F, u], 2.8, .13);
-  standers(P, [[14.3, F, 68, -1.6, 1], [14.4, F, 69.1, -1.4, 0], [14.3, F, 83, -1.7, 3], [14.5, F, 96, -1.6, 0], [15.2, F2, 74, -1.5, 1], [15.2, F2, 90, -1.7, 3], [-4.6, F2, 70, 1.6, 0], [-4.7, F2, 71, 1.4, 1], [-4.6, F2, 88, 1.6, 3], [11.8, 0, 71, -1.5, 1], [7.2, 0, 87, 1.3, 0], [11, 0, 84.4, -.6, 3]]); flush(P);
+  kiosk(P, 9.6, 54, 0, 1.6, C.teal); kiosk(P, 9.6, 70, 0, 1.8, C.rose); kiosk(P, 9.2, 86, 0, 1.6, C.must); plant(P, 7, 61, 0, 5.2, 1.1); plant(P, 7, 78, 0, 5.4, 1.2); plant(P, 11.6, 95, 0, 5.8, 1.2); gifts(P, 6.8, 95, 0, 4, .55); for (const u of [54, 66, 78, 90, 102]) column(P, 12.6, u, 0, F - .55, .28);
+  for (const [u, k] of [[48, .5], [54, .62], [60, .5], [66, .62], [72, .5], [78, .62], [84, .5], [90, .62], [96, .5]]) { pane(P, -3.3, GX, u, 3, 2.6, F + .025, k); pane(P, 5, 13, u + 2.9, 3, 2.8, .03, k * .7); } for (const u of [58, 70, 82, 94]) beam(P, [14, TOP, u + 8], [0, F, u], 2.8, .13);
+  standers(P, [[14.4, F, 54, -1.6, 3], [15.2, F2, 57, -1.5, 0], [-4.7, F2, 55, 1.5, 1], [11.8, 0, 55, -1.5, 0], [14.3, F, 68, -1.6, 1], [14.4, F, 69.1, -1.4, 0], [14.3, F, 83, -1.7, 3], [14.5, F, 96, -1.6, 0], [15.2, F2, 74, -1.5, 1], [15.2, F2, 90, -1.7, 3], [-4.6, F2, 70, 1.6, 0], [-4.7, F2, 71, 1.4, 1], [-4.6, F2, 88, 1.6, 3], [11.8, 0, 71, -1.5, 1], [7.2, 0, 87, 1.3, 0], [11, 0, 84.4, -.6, 3]]); flush(P);
 }
 
 /* ================= 108-158: the atrium, the hanging petals, the stage ================= */
@@ -325,6 +329,7 @@ function small(P, x, u) { const { H } = P, z = P.z(u), d = Math.PI / 180, R2 = 1
   const a = K.mesh(KIT.M.wall, false), b = k.mesh(mat.pane(), false, false); b.renderOrder = 3; o.add(a, b); P.stand(o, x, 0, u); P.tick((q, dt) => { if (q > u - 90 && q < u + 6) o.rotation.y += dt * .7; }); }
 
 /* ================= 296-353: the terrace ================= */
+const EB = 4.08;   // the inner edge of the terrace's beds
 export const ARCHES = [306, 314.5, 323, 331.5, 340];
 function terrace(P) {
   const { K, H, D, L } = P, r = P.r, a = OUT, b = len, bulb = C.warm; P.floor(a, b, -34, 34, 0, G.SLAB, C.walk); P.floor(a + .4, b, -4.1, 4.1, .012, G.PLANK, hex('#cdaa7e'), 6); for (const s of [-1, 1]) { P.floor(a, b, s * 4.1 - .12, s * 4.1 + .12, .02, G.GRAIN, C.band); }
@@ -335,7 +340,7 @@ function terrace(P) {
   ARCHES.forEach((u, i) => { const n = 14, at = t => { const A = Math.PI * t; return [Math.cos(A) * 4.9, 1.9 + Math.sin(A) * 3.2]; }; let o = null; for (const e of [-1, 1]) { H.rod([e * 4.9, 0, P.z(u)], [e * 4.9, 1.9, P.z(u)], .09, W.PLAIN, HC.white, 7); P.hard(e * 4.9, u, .12, .12, 0, 2, 'pole'); } for (let j = 0; j <= n; j++) { const q = at(j / n); if (o) H.rod([o[0], o[1], P.z(u)], [q[0], q[1], P.z(u)], .09, W.PLAIN, HC.white, 6); o = q; if (j % 2) blob(own1(P), egg, q[0], q[1] - .2, P.z(u), .09, .09, .09, 0, bulb); if (j < 5 || j > n - 5 || i % 2) vine(P, q[0], q[1] + .05, P.z(u), .6, .42, .4, P.mob ? 11 : 18, i % 2 ? 3 : 2, .42, [1.05, 1.05, 1]); } vine(P, -4.9, 1.2, P.z(u), .3, 1.1, .3, 14, 1, .36); vine(P, 4.9, 1.2, P.z(u), .3, 1.1, .3, 14, 1, .36); });
   for (let i = 0; i < ARCHES.length - 1; i++) for (const x of [-3, 0, 3]) { const y = 1.9 + Math.sqrt(1 - (x / 4.9) ** 2) * 3.2; P.cable([x, y, ARCHES[i]], [x, y, ARCHES[i + 1]], .35, .012, HC.black, 6); for (let j = 1; j < 5; j++) { const t = j / 5; blob(own1(P, true), egg, x, y - .35 * 4 * t * (1 - t) - .1, P.z(lerp(ARCHES[i], ARCHES[i + 1], t)), .07, .09, .07, 0, bulb); } }
   // stone beds along both sides, their edges are for sliding along; behind them tables under parasols, trees
-  for (const [s, u0, u1] of [[-1, 300, 319], [1, 311, 330], [-1, 326, 344]]) { bed(P, ...(s > 0 ? [4.42, 6.2] : [-6.2, -4.42]), u0, u1, 0, .48, 'bloom', { n: 46, d: 2.4, tall: .5 }); P.hard(s * 5.3, (u0 + u1) / 2, .88, (u1 - u0) / 2, 0, .5); strip(P, ...(s > 0 ? [4.38, 4.42] : [-4.42, -4.38]), .05, .1, u0, u1, C.warm, s > 0 ? 'L' : 'R'); }
+  for (const [s, u0, u1] of [[-1, 300, 319], [1, 311, 330], [-1, 326, 344]]) { bed(P, ...(s > 0 ? [EB, 6.1] : [-6.1, -EB]), u0, u1, 0, .48, 'bloom', { n: 46, d: 2.4, tall: .5, w: .3 }); P.hard(s * 5.2, (u0 + u1) / 2, .92, (u1 - u0) / 2, 0, .5); strip(P, ...(s > 0 ? [EB - .04, EB] : [-EB, -EB + .04]), .05, .1, u0, u1, C.warm, s > 0 ? 'L' : 'R'); }
   for (const [x, u, c] of [[8.6, 303, C.coral], [9.4, 314, C.cream], [-9, 309, C.must], [-9.4, 321, C.coral], [9, 325, C.must], [-9, 333, C.cream], [9.4, 336, C.coral], [-14.4, 314, C.cream], [14.6, 319, C.must]]) parasol(P, x, u, c);
   for (const [x, u, k, s] of [[13.4, 307, 0, 1.2], [-13.6, 303, 0, 1.15], [-14, 327, 3, 1.1], [14.4, 331, 0, 1.2], [-20, 341, 0, 1.2], [21, 343, 3, 1.1], [-21, 312, 0, 1.2], [22, 313, 0, 1.2]]) { tree(P, x, u, .02, s, k); P.box(H, x, u, 1.1, 1.1, 0, .42, W.STONE, HC.pale, 'FBRLT'); }
   for (const s of [-1, 1]) T.hedge(P, ...(s > 0 ? [26, 27.6] : [-27.6, -26]), a + 2, b - 4, 0, 1.2);
@@ -346,15 +351,15 @@ function parasol(P, x, u, c) { const { D, H } = P, z = P.z(u), n = 8; D.rod([x, 
 
 // what stands round a corner or behind the front is not drawn before the rider can see it: from there on it is
 const seen = (from, make) => P => { make(P); const o = P.stand(new THREE.Object3D(), 0, 0, P.dc); P.tick(u => { if (o.parent) o.parent.visible = u > from; }); };
-export const pieces = T.packed([[0, UP0, entrance], [UP0, 60, seen(-90, escalator)], [60, 108, seen(-75, shops)], [108, END, seen(-26, atrium)], [END, WELL[0], seen(28, scents)], [WELL[0], TURN, seen(126, slide)], [TURN, 266, seen(160, windows)], [266, OUT, seen(200, doorHall)], [OUT, len, seen(214, terrace)]]);
+export const pieces = T.packed([[0, UP0, entrance], [UP0, GAL, seen(-90, escalator)], [GAL, 108, seen(-75, shops)], [108, END, seen(-26, atrium)], [END, WELL[0], seen(28, scents)], [WELL[0], TURN, seen(126, slide)], [TURN, 266, seen(160, windows)], [266, OUT, seen(200, doorHall)], [OUT, len, seen(214, terrace)]]);
 export const roof = u => u < 7.6 || u > OUT + 8 ? undefined : u < IN ? 6.6 : u < IN + 3.2 ? 4.4 : u < 108 ? TOP - wayY(u) : u < END - .4 ? TOP - 5 : u < OUT - DR ? CE - .2 - wayY(u) : u < OUT + DR ? DH : 4.4;
 export const mood = u => u > IN - 2 && u < END - 1 ? { k: .6, expo: 1.42, env: .95, hemi: 1.5, tint: 0xfff3e2, gloss: 1, fog: 0xcfc4b4, near: 90, far: 480, lamp: { gap: 12, y: 5, k: 26, col: 0xffdcb0, far: 26 } }
   : u >= END - 1 && u < OUT + 1 ? { k: .72, expo: 1.5, env: .8, hemi: 1.35, tint: 0xffe9d2, gloss: 1, fog: 0xa8927c, near: 70, far: 380, lamp: { gap: 8, y: 3.4, k: 22, col: 0xffd2a0, far: 18 } } : u >= OUT + 1 ? { k: 0, expo: 1.05 } : null;
 
 /* ---------- what is in the way ---------- */
-export const rails = [{ u: RAIL[0], len: RAIL[1], x: RAILX, h: .55, name: '에스컬레이터 사이', kind: 'steel', rise: 1 }, { u: 300.5, len: 18, x: -4.0, h: .5, name: '테라스 꽃단', kind: 'stone' }, { u: 311.5, len: 18, x: 4.0, h: .5, name: '테라스 꽃단', kind: 'stone' }, { u: 326.5, len: 17, x: -4.0, h: .5, name: '테라스 꽃단', kind: 'stone' }];
+export const rails = [{ u: RAIL[0], len: RAIL[1], x: RAILX, h: .55, name: '에스컬레이터 사이', kind: 'steel', rise: 1 }, { u: BENCH[0], len: BENCH[1], x: BENCH[2], h: BENCH[3], name: '난간 앞 긴 의자', kind: 'wood' }, { u: 300.5, len: 18, x: -EB - .14, h: .5, name: '테라스 꽃단', kind: 'stone' }, { u: 311.5, len: 18, x: EB + .14, h: .5, name: '테라스 꽃단', kind: 'stone' }, { u: 326.5, len: 17, x: -EB - .14, h: .5, name: '테라스 꽃단', kind: 'stone' }];
 export const folk = [
-  ...[[4, -8], [6, 9.4], [8, -13], [3, 14]].map(([u, x], i) => ({ u, x, y: .02, at: i % 2 ? 'w' : 's', v: i % 2 ? (i % 4 === 1 ? 1.2 : -1.2) : 0 })), { u: 19, x: 8.6, y: 0, lo: 5.4, hi: 15 }, { u: 34, x: 8.4, y: 0, at: 'w', v: 1.2 }, { u: 56, x: 14.8, y: F, at: 'w', v: 1.2 }, { u: 74, x: 11.4, y: 0, at: 'w', v: -1.2, low: 1 },
+  ...[[4, -8], [6, 9.4], [8, -13], [3, 14]].map(([u, x], i) => ({ u, x, y: .02, at: i % 2 ? 'w' : 's', v: i % 2 ? (i % 4 === 1 ? 1.2 : -1.2) : 0 })), { u: 19, x: 8.6, y: 0, lo: 5.4, hi: 15 }, { u: 33, x: 8.2, y: 0, at: 'w', v: 1.2 }, { u: 50, x: 14.8, y: F, at: 'w', v: 1.2 }, { u: 74, x: 11.4, y: 0, at: 'w', v: -1.2, low: 1 },
   { u: 92, x: 14.8, y: F, at: 'w', v: -1.2 }, { u: 116, x: -5.4, y: 0, at: 's', low: 1 }, { u: 125, x: 7, y: 0, lo: 4.6, hi: 11, low: 1 }, { u: 131, x: -7, y: 0, lo: -11, hi: -4.6, low: 1 }, { u: 148, x: -9.6, y: M, at: 'w', v: 1.2 }, { u: 152, x: 8.6, y: M, at: 's', yaw: -.4 },
   { u: 270, x: -8, y: 0, at: 'w', v: 1.2 }, { u: 276, x: 7.8, y: 0, at: 's', yaw: 1.4 }, { u: 288, x: 10.6, y: 0, at: 'w', v: -1.2 }, ...[[304, 8.2], [309.6, -8.2], [315, 9], [322, -8.6], [326, 8.4], [334, -8.4], [337, 8.8], [340, -11]].map(([u, x], i) => ({ u, x, y: .02, at: i % 3 === 2 ? 'w' : 's', v: i % 3 === 2 ? 1.2 : 0, yaw: x > 0 ? 1.4 : -1.4 }))
 ];
@@ -374,9 +379,9 @@ const LAMP2 = KIT.LAMP;
 export function rows(r, lap) {
   const out = [], one = a => a[Math.floor(r() * a.length)], S = r() < .5 ? 1 : -1;
   // behind the doors one thing at the side; up the escalator only cups, in a gentle wave
-  out.push([22.5, one(['presents', 'sale', 'dummy']), S * 2.5], [22.5, 'cups', -S * 1, { n: 4 }], [38, 'cups', -S * 1.3, { n: 4, gap: 2.4 }], [51, 'cups', S * 1.2, { n: 4, gap: 2.4 }]);
-  // along the gallery by turns: at the shops, at the glass, at the shops
-  out.push([67, one(['folded', 'hangers']), -S * 2.2], [67, 'cups', S * 1, { n: 4 }], [80, one(['dummy', 'hangers', 'presents']), S * 2.3], [80, one(['dummy', 'sale']), S * .9], [80, 'cups', -S * 1.7, { n: 4 }], [94, one(['folded', 'presents']), -S * 1.5], [94, 'cups', S * 1.6, { n: 4 }]);
+  out.push([18, one(['presents', 'sale', 'dummy']), S * 2.5], [18, 'cups', -S * 1, { n: 4 }], [32, 'cups', -S * 1.2, { n: 4, gap: 2.4 }], [42, 'cups', S * .4, { n: 3, gap: 2.4 }]);
+  // along the gallery by turns: at the shops, at the glass, at the shops. (Its floor comes in sight only at the escalator's head: so figures first, who are seen over it, the others from 86 m on; between them the bench along the glass.)
+  out.push([49, 'dummy', -S * 2.2], [49, 'cups', S * 1.2, { n: 4 }], [69, 'cups', BENCH[2] - .1, { n: 6, gap: 3, y: .4 }], [87, one(['hangers', 'presents', 'dummy']), S * 2.3], [87, one(['dummy', 'sale']), S * .9], [87, 'cups', -S * 1.7, { n: 4 }], [95.5, one(['folded', 'presents', 'dummy']), -S * 2.4], [95.5, 'cups', S * .8, { n: 4 }]);
   // over the atrium, through what hangs there
   out.push([122, 'cups', 0, { n: 7, gap: 3, y: 2.2 }], [150, one(['presents', 'folded', 'sale']), S * 2.4], [150, 'cups', -S * 1, { n: 4 }], [172, 'cups', -.6, { n: 5 }], [197, 'cups', S * 1.6, { n: 4 }]);
   // down: cups on the steps or on the smooth side
@@ -384,5 +389,5 @@ export function rows(r, lap) {
   { const o = one([-1, 0, 1]); for (const i of [-1, 0, 1]) if (i !== o) out.push([284 + (i ? 0 : 1.2), one(['dummy', 'hangers', 'presents', 'folded', 'sale']), i * 2.35]); out.push([284, 'cups', o * 2.2, { n: 4 }]); }
   out.push([309, one(['presents', 'sale']), S * 2.2], [309, 'cups', -S * 1.2, { n: 4 }], [323, 'cups', S * 1.4, { n: 4 }]); out.push([323, one(['hangers', 'folded']), -S * 2]); out.push([339, one(['folded', 'sale', 'presents']), 0], [339, 'cups', one([-1, 1]) * 2.2, { n: 4 }]); return out;
 }
-export const places = [[62, 95], [143, 153], [194, 200], [268, 290], [302, 345]];
-export const en = { '에스컬레이터 사이': 'between the escalators', '테라스 꽃단': 'terrace planter' };
+export const places = [[86, 96], [143, 153], [194, 200], [268, 290], [302, 345]];
+export const en = { '에스컬레이터 사이': 'between the escalators', '테라스 꽃단': 'terrace planter', '난간 앞 긴 의자': 'the long bench' };
