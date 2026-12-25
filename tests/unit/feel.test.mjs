@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { nearTier, threaded, danger, Spring, steerPush, steerFor, scrape, cutIn, warnDue, crosses, earned } from '../../js/feel.js';
+import { nearTier, threaded, danger, Spring, Glide, Unwind, steerPush, steerFor, scrape, cutIn, warnDue, crosses, earned } from '../../js/feel.js';
 
 test('a pass is graded by its gap: wide, near, very near', () => {
   assert.equal(nearTier(1.2), 0); assert.equal(nearTier(.9), 1); assert.equal(nearTier(.45), 1); assert.equal(nearTier(.44), 2); assert.equal(nearTier(0), 2); assert.equal(nearTier(-.5), 0);
@@ -49,3 +49,11 @@ test('a car begins to cut in between 3 and 1.6 s before the rider is there: the 
   assert.equal(cutIn(30, 2.3, 40), false, '.7 s: too late'); assert.equal(cutIn(70, 2.3, 40), true); assert.equal(cutIn(120, 2.3, 40), true); assert.equal(cutIn(130, 2.3, 40), false, 'too early to matter'); assert.equal(cutIn(30, 2.3, 14), true); assert.equal(cutIn(30, 2.3, 0), false);
 });
 test('no close call is paid for the first three seconds after a fall', () => { assert.equal(earned(20, 18), false); assert.equal(earned(20.9, 18), false); assert.equal(earned(21, 18), true); assert.equal(earned(5, -99), true); });
+test('Glide: there without a jump and without swinging past, the same at any number of pictures a second', () => {
+  const run = hz => { const g = new Glide(11); let was = 0, most = 0, top = 0; for (let i = 0; i < hz; i++) { const x = g.to(1, 1 / hz); most = Math.max(most, x - was); top = Math.max(top, x); was = x; } return { most, top, end: was }; };
+  const a = run(60), b = run(120); assert.ok(a.most < .08 && a.top <= 1, JSON.stringify(a)); assert.ok(a.end > .999 && Math.abs(a.end - b.end) < 1e-3, JSON.stringify([a, b]));
+});
+test('Unwind: a turn finished ends where it began, one cut off comes home the short way within half a second, neither in one picture', () => {
+  const run = cut => { const u = new Unwind(); let was = 0, most = 0; for (let i = 0; i < 90; i++) { const t = i / 30, a = t < cut ? 2 * Math.PI * t : 0, x = u.step(a, t < cut, 1 / 60); let d = x - was; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; most = Math.max(most, Math.abs(d)); was = x; } return { most, end: was }; };
+  for (const cut of [1, .6, .3]) { const r = run(cut); assert.ok(r.most < .75 && Math.abs(r.end) < .02, cut + JSON.stringify(r)); }
+});

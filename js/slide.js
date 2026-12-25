@@ -56,6 +56,6 @@ export class Corners {
   even(d) { const m = ((d % this.loop) + this.loop) % this.loop; for (const c of this.list) if (m > c.a - 38 && m < c.b + 24) return clamp((c.b - c.a) / 2, 12, 20); return 0; }
 }
 // how far the eye is turned from where the way goes at d (rad, right positive): it looks where the way goes on the whole over w metres to either side, so it turns
-// in before the corner does and is not yet round as it ends: the same turn, spread over more time. heading: the way's bearing by the metre; at: where the drawing has its middle; lead: looking so
+// in before the corner does and is not yet round as it ends: the same turn, spread over more time. heading: the way's bearing by the metre; lead: looking so
 // much further on, of w (whoever hangs into the corner is out of it sooner)
-export function glance(heading, d, w, at = d, lead = 0) { let s = 0; for (let i = 0; i < 16; i++) s += heading(d + w * ((i + .5) / 8 - 1 + lead)); return SLIDE.aside * Math.tanh((s / 16 - heading(d)) / SLIDE.aside) + heading(d) - heading(at); }
+export function glance(heading, d, w, lead = 0) { let s = 0; for (let i = 0; i < 16; i++) s += heading(d + w * ((i + .5) / 8 - 1 + lead)); return SLIDE.aside * Math.tanh((s / 16 - heading(d)) / SLIDE.aside); }

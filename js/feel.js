@@ -31,6 +31,23 @@ export class Spring {
   rest() { this.x = this.v = 0; }
 }
 
+// something drawn that must never jump, whatever it is told to be: it goes there like a thing with weight and stops without swinging past
+// (critically damped, w: 1/s; the exact way there, so the same on every screen)
+export class Glide {
+  constructor(w) { this.w = w; this.x = this.v = 0; }
+  to(t, dt) { const w = this.w, y = this.x - t, n = this.v + w * y, e = Math.exp(-w * dt); this.x = t + (y + n * dt) * e; this.v = (this.v - w * n * dt) * e; return this.x; }
+  set(x) { this.x = x; this.v = 0; }
+}
+// a turn right round that is cut off part of the way (the ground came first) goes on from where it was seen, the short way home, instead of being gone
+// from one picture to the next. a: the angle asked for, busy: a turn is running
+export class Unwind {
+  constructor() { this.g = new Glide(13); this.was = 0; }
+  step(a, busy, dt) {
+    const d = this.was - a, off = d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI; if (!busy && Math.abs(off) > .02) this.g.set(this.g.x + off);
+    this.was = a; const x = this.g.to(0, dt); return Math.abs(x) < 1e-4 ? a : a + x;
+  }
+  rest() { this.was = 0; this.g.set(0); }
+}
 // the push of the steering: answers at once, but a rider with some speed sideways has weight: it takes time to build up, to throw over and to
 // let run out. v, a: sideways speed and push now; want: the speed asked for; w: how quick (1/s). Returns the new [v, a]
 export function steerPush(v, a, want, w, dt) {

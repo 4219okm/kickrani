@@ -274,11 +274,12 @@ export function makeSkyCity({ scene, mob, noise, front, label, square, cut = m =
       return () => { for (const o of gone) { if (!o.isSprite) o.geometry.dispose(); if (o.material !== bm) { o.material.map?.dispose(); o.material.dispose(); } } }; },
     // eye: the camera on the first screen, where the names are read; beside: its text covers the left half of a wide screen, no names under it
     // d: distance on the lap; sky: 0 on the ride .. 1 up in the air; far: the haze's far end; k: how much of the marks (route, names) shows
-    update({ deep, d, head, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
+    // at: where the rider stands in the picture (z)
+    update({ deep, d, at = 0, head, sky, high, night, fogFar, dt, marks, show, cam, sunCol, beside, eye }) {
       root.visible = show; if (!show) return;
       poseAt(d, pose); if (head !== undefined) pose[2] = head; const c = Math.cos(pose[2]), s = Math.sin(pose[2]); root.rotation.y = pose[2];
       // the map point under the rider comes to the origin: x' = x cos + z sin, z' = -x sin + z cos, with z = -n
-      root.position.set(-(pose[0] * c - pose[1] * s), 0, -(-pose[0] * s - pose[1] * c));
+      root.position.set(-(pose[0] * c - pose[1] * s), 0, at - (-pose[0] * s - pose[1] * c));
       for (const m of blocks) { const q = m.geometry.boundingSphere, x = q.center.x * c + q.center.z * s + root.position.x, z = -q.center.x * s + q.center.z * c + root.position.z; m.visible = sky > 0 || z < q.radius && x * x + z * z < (2050 + q.radius) ** 2; }
       stand.visible = sky > 0 && high; base.visible = !sky && !deep; U.uRide.value = sky > 0 ? 0 : 1; U.uNight.value = night; U.uCap.value = sky > 0 ? 1 / 7000 : 680 / Math.max(80, fogFar) / 2100;
       air.visible = sky > 0; if (!parts || sky <= 0) return;

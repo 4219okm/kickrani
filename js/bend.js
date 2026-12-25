@@ -55,24 +55,26 @@ const FOLD = .5, SOFT = .34;
 export const inner = (x, k) => { const q = x * k; return q > FOLD ? (FOLD + SOFT * (1 - Math.exp(-(q - FOLD) / SOFT))) / k : x; };
 
 // ---- three.js ----
-const NOW = { n: new Float32Array(NODES * 4), c: 0, on: false };   // what is drawn this frame
+// what is drawn this picture. z: where the rider stands in it: a little behind 0 when the picture falls between two steps of the game (js/main.js between). The way
+// turns about that point: about any other, everything close by would swing from side to side in a corner with every picture that comes early or late
+const NOW = { n: new Float32Array(NODES * 4), c: 0, z: 0, on: false };
 const _o = { x: 0, y: 0, z: 0, a: 0 };
 // where something at (x, y, z) of the course is drawn (world; ahead is negative), and how far it is turned (a, rad, right positive). One object, used again
 export function put(x, y, z, o = _o) {
   if (!NOW.on) { o.x = x; o.y = y; o.z = z; o.a = 0; return o; }
-  const s = -z, v = (s + BACK + NOW.c) / CELL, u = Math.max(0, Math.min(NODES - 1.001, v)), i = Math.floor(u), t = u - i, n = NOW.n, m = k => n[i * 4 + k] * (1 - t) + n[i * 4 + 4 + k] * t;
+  const s = NOW.z - z, v = (s + BACK + NOW.c) / CELL, u = Math.max(0, Math.min(NODES - 1.001, v)), i = Math.floor(u), t = u - i, n = NOW.n, m = k => n[i * 4 + k] * (1 - t) + n[i * 4 + 4 + k] * t;
   const a = m(3), i0 = Math.max(0, i - 1), i1 = Math.min(NODES - 1, i + 2), k0 = (n[i * 4 + 7] - n[i0 * 4 + 3]) / ((i + 1 - i0) * CELL), k1 = (n[i1 * 4 + 3] - n[i * 4 + 3]) / ((i1 - i) * CELL), X = inner(x, k0 + (k1 - k0) * t), r = (v - u) * CELL, C = Math.cos(a), S = Math.sin(a);
-  o.x = m(0) + X * C + r * S; o.y = y + m(1); o.z = -m(2) + X * S - r * C; o.a = a; return o;
+  o.x = m(0) + X * C + r * S; o.y = y + m(1); o.z = NOW.z - m(2) + X * S - r * C; o.a = a; return o;
 }
 // the way's own line: how far it is drawn beside and above where it stands
 export const bendX = z => put(0, 0, z).x, bendY = z => put(0, 0, z).y;
 let uN = null, uC = null;
 export const GLSL = `uniform vec4 bendN[ ${NODES} ]; uniform vec4 bendC;
-vec3 bendWay( vec3 w ){ if ( bendC.z < .5 ) return w; float v = ( ${BACK}. - w.z + bendC.x ) / ${CELL}., u = clamp( v, 0., ${NODES - 1}. - .001 ), i = floor( u ), t = u - i; int j = int( i );
+vec3 bendWay( vec3 w ){ if ( bendC.z < .5 ) return w; float v = ( ${BACK}. + bendC.y - w.z + bendC.x ) / ${CELL}., u = clamp( v, 0., ${NODES - 1}. - .001 ), i = floor( u ), t = u - i; int j = int( i );
   vec4 a = bendN[ j ], b = bendN[ j + 1 ], n = mix( a, b, t ); int p = max( 0, j - 1 ), q = min( ${NODES - 1}, j + 2 );
   float k = mix( ( b.w - bendN[ p ].w ) / ( float( j + 1 - p ) * ${CELL}. ), ( bendN[ q ].w - a.w ) / ( float( q - j ) * ${CELL}. ), t ), g = w.x * k, r = ( v - u ) * ${CELL}., C = cos( n.w ), S = sin( n.w );
   float x = g > ${FOLD} ? ( ${FOLD} + ${SOFT} * ( 1. - exp( - ( g - ${FOLD} ) / ${SOFT} ) ) ) / k : w.x;
-  return vec3( n.x + x * C + r * S, w.y + n.y, - n.z + x * S - r * C ); }`;
+  return vec3( n.x + x * C + r * S, w.y + n.y, bendC.y - n.z + x * S - r * C ); }`;
 export const uniforms = () => ({ bendN: { value: uN }, bendC: { value: uC } });
 export function install(THREE) {
   // one set of values for every material: clone() hands back the same one (of an array three.js copies only the list), so setting it once a frame is enough
@@ -98,10 +100,10 @@ export function install(THREE) {
     const { x, y, z } = s.center, r = s.radius; if (r < 14) { const o = put(x, y, z); S.center.set(o.x, o.y, o.z); S.radius = r * 1.35; return test.call(this, S); }
     for (const k of [0, .55, -.55]) { const o = put(x, y, z - r * k); S.center.set(o.x, o.y, o.z); S.radius = r * .95; if (test.call(this, S)) return true; } return false; };
 }
-export function set(way, d) {   // way: null for none
+export function set(way, d, z = 0) {   // way: null for none; d: how far along it the rider is, z: where they stand
   if (!way) { NOW.on = false; uC.set(0, 0, 0, 0); return; }
-  NOW.c = way.nodes(d, NOW.n); const n = NOW.n; NOW.on = false; for (let i = 0; i < NODES * 4; i++) if (i % 4 !== 2 && Math.abs(n[i]) > 1e-4) { NOW.on = true; break; }
-  for (let i = 0; i < NODES; i++) uN[i].set(n[i * 4], n[i * 4 + 1], n[i * 4 + 2], n[i * 4 + 3]); uC.set(NOW.c, 0, NOW.on ? 1 : 0, 0);
+  NOW.z = z; NOW.c = way.nodes(d, NOW.n); const n = NOW.n; NOW.on = false; for (let i = 0; i < NODES * 4; i++) if (i % 4 !== 2 && Math.abs(n[i]) > 1e-4) { NOW.on = true; break; }
+  for (let i = 0; i < NODES; i++) uN[i].set(n[i * 4], n[i * 4 + 1], n[i * 4 + 2], n[i * 4 + 3]); uC.set(NOW.c, z, NOW.on ? 1 : 0, 0);
 }
 
 // geometry with long pieces along the way gets vertices in between, or it would cut the corner. az: how much each local axis runs along
