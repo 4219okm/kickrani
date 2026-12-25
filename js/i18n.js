@@ -31,7 +31,7 @@ const EN = {
   '운중천 둔치': 'Unjungcheon Bank', '흰 다리 밑으로': 'under the white bridge', '물 위로 훌쩍': 'one leap over the water',
   '사옥 벽돌길': 'Office Row', '유리 사옥 사이로': 'between glass offices', '데크에서 훌쩍': 'off the deck in one leap',
   '벽돌 상가 거리': 'Brick Shopping Street', '붉은 벽돌 아치': 'red-brick arches', '주황 차양': 'orange awnings', '가운데 꽃밭': 'flower beds down the middle', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
-  '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '꽃담 골목': 'a lane of flowers', '전망 길': 'a view', '계단': 'steps',
+  '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '서판교 주택 거리': 'West Pangyo Houses', '낮은 담과 잔디 마당': 'low walls and lawns', '계단 길': 'public steps', '소나무 언덕': 'a hill of pines',
   '테라스하우스 단지': 'Terraced Houses', '2층 공동 데크': 'a shared deck on the second floor', '유리 현관방': 'entrance rooms of glass', '계단식 지붕 정원': 'planted roofs in steps', '잔디밭 산책길': 'a path over the lawns', '연못 데크': 'a deck across the pond', '메타세쿼이아': 'metasequoias', '토끼굴': 'The Rabbit Hole', '큰길 밑 지하보도': 'a foot tunnel under the main road', '자전거 길': 'a bicycle lane',
   '수공간 광장': 'Water Court', '물 위의 돌판': 'slabs on the water', '자작나무 섬': 'islands of birches', '굽은 데크': 'a curved deck', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
   '운중천 징검다리': 'Stepping Stones', '물가로': 'down to the water', '돌에서 돌로': 'from stone to stone', '다리 밑': 'under the bridge', '운중천 여울': 'The Weir', '갈대 사이로': 'between the reeds', '보를 뛰어넘어': 'over the weir', '물에 잠긴 길로': 'along the flooded ford',
