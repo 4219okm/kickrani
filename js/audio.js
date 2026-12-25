@@ -151,7 +151,7 @@ export const SFX = {
     else if (k === 'clank') { tone(810 + r * 240, .22, 'square', .022, -60, 0, p, .5); tone(1370 + r * 300, .16, 'triangle', .04, -40, .01, p, .5); noise(.05, .1, 2600, 'bandpass', 0, p); }
     else if (k === 'beep') n(3, i => tone(1050, .2, 'square', .014, 0, i * .46, p));
     else if (k === 'step') n(2, i => noise(.03, .06, 2100, 'bandpass', i * .27, p, 2, 0, .5));
-    else if (k === 'peck') n(7, i => noise(.02, .1, 1300, 'bandpass', i * .055, p, 3, 0, .2));
+    else if (k === 'scops') n(3, i => tone([1130, 1210, 960][i] + r * 60, i ? .16 : .1, 'sine', .035, -40, [0, .2, .44][i], p, .5));   // the small owl of the hills by night
     else if (k === 'chime') seqTo([784, 659, 988], .32, .03, .24, p);
     else if (k === 'piano') seqTo([[262, 392, 523, 659], [220, 330, 523, 659], [175, 262, 440, 523], [196, 294, 392, 587]][PIANO++ % 4], .55, .034, .14, p);   // four chords, one after another, as long as one rides by
     else if (k === 'gate') n(1 + Math.floor(r * 2), i => tone(1760, .06, 'square', .016, 0, i * .18, p, .4));
