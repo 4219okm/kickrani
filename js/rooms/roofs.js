@@ -245,6 +245,7 @@ export function brink(P) {
   B.box(-10, 10, 0, t - .42, P.z(5), P.z(0), L, c, 'BRL'); P.on(P.frame(2, 0, 5, 0), () => { for (let k = 0; k < 3; k++) bays(P, 20, ['wWdWlw', 'WlWWsW', 'WWlWWs'][k], { up: .35 + k * 3.5 }); });
 }
 const finish = (f, at) => P => { f(P); if (at) gone(P, at); GR.done(P, GR.leafy('brook', 0xffffff)); };
+export { door, shrub, gone, deck, lip, frost };   // the street of houses that leads up to it (hill.js) is built with them too
 export const pieces = [[0, 62, first, 97], [62, 116, second, 152], [116, 172, third, 188], [172, 230, garden, 246], [230, 290, last]].map(([a, b, f, at]) => [a, b, H.tidy(finish(f, at))]);
 export const rails = [{ u: 34.5, len: 17.5, x: 3.8, h: .9, name: '공동 데크 난간', kind: 'steel', rise: 1 }, { u: 194.5, len: 12, x: -3.85, h: .85, name: '지붕 정원 난간', kind: 'steel', rise: 1 }, { u: 271.5, len: 17.5, x: -3.95, h: .9, name: '꼭대기 난간', kind: 'steel', rise: 1 }];
 export const folk = [

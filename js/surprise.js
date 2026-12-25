@@ -11,7 +11,7 @@ export const SHOWS = {
   alley: { u: 160, clear: [151, 169], say: '파라솔이 굴러요!', en: 'Rolling parasol!', own: 'parasol', x: 1.9, cups: -1.6 },
   estate: { u: 24, clear: [16, 31], say: '공이 와요!', en: 'A ball!', own: 'ball', x: 0, cups: 1.6 },
   garage: { mine: 1 },   // a car backs out of its bay: a row of the room's own (opts.show)
-  hill: { u: 202, clear: [192, 218], say: '귤이 쏟아져요!', en: 'Tangerines!', own: 'fruit', x: 1.5, cups: -1.6 },
+  hill: { u: 202, clear: [192, 218], say: '로봇 잔디깎이 탈출!', en: 'Runaway robot mower!', own: 'mower', x: 1.5, cups: -1.6 },
   roofs: { u: 207, clear: [197, 216], say: '빨래가 날려요!', en: 'Flying washing!', own: 'sheets', x: 0, cups: 0 },
   park: { u: 375, clear: [358, 392], say: '오리 가족!', en: 'Ducks!', own: 'ducks', x: 1.2, cups: -2.1 },
   under: { u: 118, clear: [104, 132], own: 'truck', x: 0 },   // it rumbles by overhead: heard and felt, nothing to go round
