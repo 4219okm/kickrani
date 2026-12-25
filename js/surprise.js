@@ -20,7 +20,7 @@ export const SHOWS = {
   weir: { u: 262, clear: [246, 286], say: '달리기 모임!', en: 'Running club!', cups: -1.9, rows: [[0, 1.1], [1.8, 2], [3.4, 1.2], [5.2, 2.1], [6.8, 1.4]].map(([u, x]) => [u, 'walk', x, { to: 1, jog: 1 }]) },
   campus: { u: 214, clear: [200, 232], say: '로봇 행렬!', en: 'Robots!', cups: -1.5, rows: [0, 1, 2, 3, 4].map(i => [i * 2.3, 'robot', 1.7 - (i % 2) * .35, {}]) },
   sky: { u: 186, clear: [162, 208], say: '서류가 날려요!', en: 'Flying paperwork!', own: 'papers', x: 0, cups: 0 },
-  sunken: { u: 260, clear: [246, 278], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
+  sunken: { u: 198, clear: [184, 212], say: '바닥분수!', en: 'Floor jets!', own: 'jets', x: 1.3, cups: -2.3 },
   grove: { u: 112, clear: [84, 166], say: '불이 나가요!', en: 'Lights out!', own: 'dark', x: 0, cups: 0 },
   shore: { u: 134, clear: [122, 150], say: '점심 산책!', en: 'Lunch-hour walkers!', cups: -1.9, rows: [[0, 1], [1.6, 2.1], [3.2, 1.2], [4.9, 2.2], [6.4, 1.3]].map(([u, x]) => [u, 'walk', x, { to: 1, who: 'office' }]) },
   link: { u: 82, clear: [67, 98], say: '가방이 굴러가요!', en: 'Runaway suitcase!', own: 'suitcase', x: 1.7, cups: -1.6 },
