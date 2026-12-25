@@ -5,7 +5,6 @@
    the railing (it can be ridden), up six steps to the garden path, square to the left before a house of concrete and timber, under the bridge between two houses to the walk of planks
    that goes on up to the terraced houses. What is written of the real place: two storeys and a half, low edges, the slopes, the pine hills; the houses themselves are made up.
    Heights: 0 the lower street. A plot (site): d metres into it from the street's edge, a metres along it. */
-import * as THREE from 'three';
 import { KIT } from '../promenade.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 import * as H from './homes.js';
