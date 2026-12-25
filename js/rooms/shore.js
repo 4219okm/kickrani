@@ -141,7 +141,7 @@ export const rails = [{ u: 52, len: 32, x: -4.5, h: .42, name: '물가 돌의자
 export const folk = [
   { u: 20, x: 17, y: .05, v: 1.2 }, { u: 31, x: 18.4, y: .05, v: -1.2 }, { u: 44, x: 16.2, y: .05, v: 1.3 }, { u: 57, x: 17.6, y: .05, v: -1.1 },
   ...[0, 1, 2, 3].map(i => ({ u: FOOT - .6 + (i % 2) * 1.2, x: -4 - i * 5, y: bow(-4 - i * 5) + .02, lo: -24 + i, hi: 12 - i, low: 1 })), ...[[-28, 44], [-23, 50], [-20, 46], [-26, 56]].map(([X0, F0], i) => { const q = MAP.from(X0, F0, 0, 96); return { u: q[1], x: q[0], y: LOW + .05, at: i === 1 ? 's' : 'j', v: i % 2 ? 1.2 : -1.2, low: 1 }; }),
-  ...[126, 137, 150].map((u, i) => ({ u, x: (i % 2 ? 1 : -1) * 6.2, y: 0, at: 's', yaw: i, low: 1 })).filter(q => q.u > 170), { u: 160.6, x: -5.6, y: .45, at: 's', yaw: 1.57, low: 1 }, { u: 165, x: 6.4, y: 0, v: 1.2 }, { u: 174, x: -6.6, y: 0, v: -1.2 }
+  ...[126, 137, 150].map((u, i) => ({ u, x: (i % 2 ? 1 : -1) * 6.2, y: 0, at: 's', yaw: i, low: 1 })).filter(q => q.u > 170), { u: 162.4, x: -6.2, y: 0, at: 's', yaw: 1.57, low: 1 }, { u: 165, x: 6.4, y: 0, v: 1.2 }, { u: 174, x: -6.6, y: 0, v: -1.2 }
 ];
 const box = (K, x0, x1, y0, y1, z0, z1, c, l = W.PLAIN, f = 'FBRLT') => K.box(x0, x1, y0, y1, z0, z1, l, c, f);
 export const things = {
