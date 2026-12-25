@@ -23,7 +23,7 @@ export const SHOWS = {
   sunken: { u: 260, clear: [246, 278], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
   grove: { u: 112, clear: [84, 166], say: '불이 나가요!', en: 'Lights out!', own: 'dark', x: 0, cups: 0 },
   shore: { u: 134, clear: [122, 150], say: '점심 산책!', en: 'Lunch-hour walkers!', cups: -1.9, rows: [[0, 1], [1.6, 2.1], [3.2, 1.2], [4.9, 2.2], [6.4, 1.3]].map(([u, x]) => [u, 'walk', x, { to: 1, who: 'office' }]) },
-  link: { u: 82, clear: [67, 98], say: '풍선이 날려요!', en: 'Balloons!', own: 'balloons', x: 0, cups: 0 },
+  link: { u: 82, clear: [67, 98], say: '가방이 굴러가요!', en: 'Runaway suitcase!', own: 'suitcase', x: 1.7, cups: -1.6 },
   mall: { u: 281, clear: [268, 294], say: '장난감 기차!', en: 'Toy train!', cups: -1.8, rows: [[0, 'own', 1.5, { show: 'toytrain', toward: 2.4 }]] },
   metro: { u: 164, clear: [150, 186], say: '열차 도착!', en: 'Train is in!', cups: -1.9, rows: [[0, .7], [1.7, 2.2], [3.3, 1.3], [5, 2.7], [6.6, .6], [8.2, 1.9]].map(([u, x], i) => [u, 'walk', x, { to: 1, who: 'office' }]) },
 };

@@ -35,8 +35,8 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.8], [25, 0, 0, 3.6], [44, 0, 6, 3.4, 'l'], [52, 0, 6, 3.05], [84, 0, 6, 3.05], [90, 0, 6, 3.35], [100, 0, 6, 3.35], [107, 0, 6, 3.6], [108, 0, 4, 3.8, 'j'], [141, 0, 4, 3.8], [146.5, 0, 3.4, 3.7, 'l'], [158, 0, 3.4, 3.6], [204, 0, 3.4, 3.7], [227, 0, 0, 3.6], [265, 0, 0, 3.6], [296, 0, 0, 3.6], [304, 0, 0, 3.8], [353, 0, 0, 4]],
     corners: [[158, 191, Q, 27.5], [232, 265, -Q, 27.5]], leaps: [[108, 136, 5, .75]] },
 
-  /* ---- behind the department store: down the steps, a low arcade that swings to the right and back, up the steps before the food alley ---- */
-  { id: 'link', d0: 865, d1: 1000, name: '지하상가', sub: '계단 아래로 · 피아노 치는 모퉁이', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6, 129], col: '#ef7f8e',
+  /* ---- behind the department store: down the steps, the bright passage to the station that swings to the right and back, up the steps before the brick street ---- */
+  { id: 'link', d0: 865, d1: 1000, name: '판교역 연결통로', sub: '큰 벽 패널 · 둥근 기둥 · 화강석 바닥', vmax: 31, wall: 1, deep: [6, 116, 44], out: [31, 72, 105.4, 4.6, 129], col: '#6f93b8',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.6], [15, 0, 0, 3.5], [26, 0, -3.4, 3.5, 'l'], [60, 0, -3.4, 3.5], [104, 0, -3.4, 3.5], [116, 0, 0, 3.6, 'l'], [124, 0, 0, 3.8], [135, 0, 0, 4]],
     corners: [], swing: [[32, 58, .45], [66, 92, -.45]] },
 

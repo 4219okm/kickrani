@@ -27,7 +27,7 @@ const EN = {
   // the places of the new course (js/roomplan.js) and the line under each name
   '꽃시장 온실': 'a glasshouse of flowers', '돌아 오르는 길': 'round and up', '끊긴 다리': 'the broken deck',
   '백화점': 'Department Store', '에스컬레이터 위로': 'up the escalator', '아트리움을 뛰어넘어': 'a leap over the atrium',
-  '지하상가': 'Underground Arcade', '계단 아래로': 'down the steps', '피아노 치는 모퉁이': 'the piano corner',
+  '판교역 연결통로': 'Pangyo Station Passage', '큰 벽 패널': 'large wall panels', '둥근 기둥': 'round columns', '화강석 바닥': 'granite floor',
   '운중천 둔치': 'Unjungcheon Bank', '흰 다리 밑으로': 'under the white bridge', '물 위로 훌쩍': 'one leap over the water',
   '사옥 벽돌길': 'Office Row', '유리 사옥 사이로': 'between glass offices', '데크에서 훌쩍': 'off the deck in one leap',
   '벽돌 상가 거리': 'Brick Shopping Street', '붉은 벽돌 아치': 'red-brick arches', '주황 차양': 'orange awnings', '가운데 꽃밭': 'flower beds down the middle', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',

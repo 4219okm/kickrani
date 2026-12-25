@@ -168,26 +168,25 @@ function first(P) {
   for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) { const f = P.frame(0, s * (FACE + PIER / 2 + 3 + i * 6), FROM); f.s = 1; bay(P, f, 3, 300 + s * (30 + i * 6), { shop: i ? 0 : 1, awn: i ? C.orange : null, open: !i, flag: undefined, tub: 1, pipe: s < 0 && !i, top: 1, sign: s > 0 && !i ? 3 : undefined, green: i && s < 0 }); } H.box(s > 0 ? 17.7 : -46, s > 0 ? 46 : -17.7, 0, 3.2, P.z(FROM + 2), P.z(FROM), W.STONE, C.stoneD, 'FT'); HM.hedge(P, s * 18.2, FROM - .8, s * 44, FROM - .8, 1.2, 1.1, { dens: .6, size: .5 }); for (const x of [20, 27, 35]) GR.tree(P, s * x, FROM - 2.4, 0, { s: .95 + r() * .2, type: 0, bg: 0 }); for (const u of [3.4]) { H.rod([s * 6.4, 0, P.z(u)], [s * 6.4, .5, P.z(u)], .62, W.STONE, C.stone, 12, .74); P.L.dome(s * 6.4, .72, P.z(u), .62, .5, .62, 16, 1, .34, r, { seg: 7, ring: 2, tint: [.75, .95, .5] }); } }
   { const f = P.frame(1, FACE, FROM), z = P.z(FROM); void f; for (const s of [-1, 1]) on(P, null, (A, D, G0, B) => { const c = [.9, .82, .77], x0 = s > 0 ? FACE : -FACE - PIER / 2, x1 = s > 0 ? FACE + PIER / 2 : -FACE; B.quad([x0, 0, z], [x1, 0, z], [x1, TOP, z], [x0, TOP, z], 0, c, [x0, 0, x1, 0, x1, -TOP, x0, -TOP]); A.box(x0 - .07, x1 + .07, 0, .94, z - .3, z + .07, W.STONE, C.stone, 'FRLT'); A.box(x0 - .1, x1 + .1, BAND, FL, z - .3, z + .2, W.STONE, C.stone, 'FRLTD'); A.box(x0 - .1, x1 + .1, TOP, TOP + .15, z - .4, z + .1, W.STONE, C.stone, 'FRLT'); }); }
   bridge(P); table(P, -1, 24.6, 0); table(P, -1, 27.6, 1); table(P, 1, 41.4, 2);
-  // right behind the roofs: the towers of flats
-  HM.tower(P, 31, 74, [-17, 9, 95, 109], 66, 41, 1); HM.tower(P, 31, 66, [-46, -25, 78, 92], 58, 43, 3); HM.tower(P, 31, 30, [-43, -27, 18, 46], 62, 47, 1); HM.tower(P, 31, 22, [27, 43, 6, 30], 60, 53, 3);
+  // right behind the roofs: the towers of flats (on a phone all in one paint: each paint is a draw of its own)
+  HM.tower(P, 31, 74, [-17, 9, 95, 109], 66, 41, 1); HM.tower(P, 31, 66, [-46, -25, 78, 92], 58, 43, P.mob ? 1 : 3); HM.tower(P, 31, 30, [-43, -27, 18, 46], 62, 47, 1); HM.tower(P, 31, 22, [27, 43, 6, 30], 60, 53, P.mob ? 1 : 3);
   people(P, [[4.5, KERB, 21.4, -1.2, 0], [4.7, KERB, 22.3, 2.2, 1], [-4.6, KERB, 37.6, 1.7, 2], [-4.4, KERB, 38.6, .2, 3], [4.6, KERB, 56.4, -1.8, 4], [-9.5, 0, 6.2, .6, 1], [8.6, 0, 5.4, 2.6, 0], [4.4, KERB, 34.8, -1.5, 2]]);
 }
 function round(P) { ground(P, 62, 92); row(P, 62, 92); table(P, -1, 80, 2); people(P, [[-4.6, KERB, 68.4, 1.4, 1], [-4.5, KERB, 69.3, 2.6, 0], [4.5, KERB, 84, -1, 3]], 1); }
 function second(P) {
   ground(P, 92, 170); row(P, 92, 170); for (const [u, o] of BEDS) if (u > 92 && u < 170) bed(P, u, o); for (const [s, u, k] of [[1, 104, 0], [1, 107.2, 1], [-1, 133.4, 0], [1, 147, 2]]) table(P, s, u, k);
-  HM.tower(P, 130, 178, [-14, 14, 202, 216], 64, 61, 0); HM.tower(P, 130, 172, [22, 44, 186, 200], 54, 67, 3); HM.tower(P, 130, 136, [26, 41, 122, 150], 60, 71, 0); HM.tower(P, 130, 118, [-44, -28, 104, 128], 56, 73, 3);
+  HM.tower(P, 130, 178, [-14, 14, 202, 216], 64, 61, 0); HM.tower(P, 130, 172, [22, 44, 186, 200], 54, 67, P.mob ? 0 : 3); HM.tower(P, 130, 136, [26, 41, 122, 150], 60, 71, 0); HM.tower(P, 130, 118, [-44, -28, 104, 128], 56, 73, P.mob ? 0 : 3);
   people(P, [[-4.5, KERB, 101.6, 1.4, 0], [-4.6, KERB, 102.5, .3, 1], [4.6, KERB, 118.6, -1.4, 2], [-4.6, KERB, 119, 2, 3], [4.5, KERB, 131, -2, 4], [4.6, KERB, 132, -.6, 0], [-4.6, KERB, 158, 1.1, 1], [4.6, KERB, 165, -1.7, 2]]);
 }
-function back(P) { ground(P, 170, 200); row(P, 170, 200); table(P, 1, 186, 1); people(P, [[4.6, KERB, 176, -1.4, 3], [4.5, KERB, 177, -.3, 0], [-4.5, KERB, 192, 1.2, 2]], 0); }
-// out onto the street
+// round the second corner and out onto the street
 function last(P) {
-  const { H, r } = P; ground(P, 200, TO); row(P, 200, TO); table(P, -1, 206.6, 0); table(P, -1, 209.8, 1);
+  const { H, r } = P; ground(P, 170, 200); ground(P, 200, TO); row(P, 170, TO); table(P, 1, 186, 1); table(P, -1, 206.6, 0); table(P, -1, 209.8, 1);
   P.floor(TO, 228.6, -46, 46, .15, G.WEAVE, C.slab, 6); P.floor(228.6, LEN + .05, -72, 62, .008, G.ASPH, C.asph, 4); P.floor(228.5, 228.7, -72, 62, .155, G.GRAIN, C.stoneD); H.box(-46, 46, 0, .15, P.z(TO) - .02, P.z(TO), W.PLAIN, C.stoneD, 'F'); H.box(-46, 46, 0, .15, P.z(228.7) - .01, P.z(228.7), W.PLAIN, C.stoneD, 'B');
   for (let i = 0; i < 9; i++) P.floor(229.6, 238.8, -4.2 + i * .98, -3.7 + i * .98, .022, G.GRAIN, C.line, 10); for (const s of [-1, 1]) for (const x of [9, 17, 26]) GR.tree(P, s * x, 227.6, .15, { s: .9 + r() * .2, type: 0, bg: 0 });
-  people(P, [[4.6, KERB, 203.4, -1.3, 1], [4.5, KERB, 204.4, -2.4, 0], [-4.6, KERB, 221.6, 1.4, 4]], 1);
+  people(P, [[4.6, KERB, 176, -1.4, 3], [4.5, KERB, 177, -.3, 0], [-4.5, KERB, 192, 1.2, 2], [4.6, KERB, 203.4, -1.3, 1], [4.5, KERB, 204.4, -2.4, 0], [-4.6, KERB, 221.6, 1.4, 4]], 1);
 }
 const finish = f => P => { f(P); if (P.shop) { const m = P.shop.mesh(shopM(), false, true); m.geometry.computeBoundingSphere(); P.stand(m, 0, 0, P.dc); P.shop = null; } GR.done(P, GR.leafy('green', 0xffffff)); HM.towersUp(P); };
-export const pieces = [[0, 62, first], [62, 92, round], [92, 170, second], [170, 200, back], [200, LEN, last]].map(([a, b, f]) => [a, b, finish(f)]);
+export const pieces = [[0, 62, first], [62, 92, round], [92, 170, second], [170, LEN, last]].map(([a, b, f]) => [a, b, finish(f)]);
 export const roof = u => u > BR[0] - .4 && u < BR[1] + .4 ? SOF - .05 : undefined;
 export const mood = () => null;
 export const folk = [

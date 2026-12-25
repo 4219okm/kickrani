@@ -23,7 +23,7 @@ export const AIR = {
   grove: { echo: 0, shut: 0, hum: ['leaves', .05], cam: [-.5, -.42, 4], now: ['bird', .9, 'peck', 4] },
   metro: { echo: .7, shut: .7, hum: ['crowd', .07], cam: [-.45, -.32, 3], now: ['chime', 5, 'gate', 1.6] },
   shore: { echo: .06, shut: 0, hum: ['water', .05], cam: [.1, -.15, 3], now: ['bird', 1.7, 'duck', 4] },
-  link: { echo: .42, shut: .55, hum: ['crowd', .045], cam: [-.6, -.34, 5], now: ['piano', 1.15, 'step', 2.2] }
+  link: { echo: .42, shut: .55, hum: ['crowd', .045], cam: [-.45, -.3, 5], now: ['step', 1.3, 'chime', 6] }
 };
 // the air at a place: r: the room (or nothing), out 0..1: how much of its roof is behind (1: the open sky above)
 export function at(r, out = 0) { const a = r && AIR[r.id]; if (!a) return OPEN; if (!(a.shut > 0)) return a; const k = Math.max(0, Math.min(1, out)); return { ...a, shut: a.shut * (1 - k), echo: a.echo * (1 - k) + .12 * k }; }
