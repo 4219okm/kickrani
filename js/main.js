@@ -2027,7 +2027,7 @@ function finishMission() {
 /* ---------- the screens around a mission: the list, the result ---------- */
 const SV = makeSave(), MED = { dev: '개발자 메달', gold: '금메달', silver: '은메달', bronze: '동메달' }, TIER = ['bronze', 'silver', 'gold', 'dev'];
 const MEDC = { bronze: '#d08a4a', silver: '#d7dde6', gold: '#ffd23f', dev: '#9dff3a' }, secs = t => LANG === 'en' ? `${t.toFixed(1)} s` : `${t.toFixed(1)}초`;
-const ZONE_NAME = { ride: '골목·옥상 코스', pangyo: LANG === 'en' ? 'Pangyo' : '판교역', tancheon: '탄천' };
+const ZONE_NAME = { ride: '골목·테라스 코스', pangyo: LANG === 'en' ? 'Pangyo' : '판교역', tancheon: '탄천' };
 // the zone screen (spec 7.7): the two zones on one map, the real 판교 loop and the real 탄천 stretch where they lie; each opens its missions
 let listZone = 'ride';
 // where a mission starts on the map (js/places.js): metres east and north of exit 1. The trail's own drawing is laid from the map's origin, 7 m west and 88 m south of it

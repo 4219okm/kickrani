@@ -80,7 +80,7 @@ const ART = {
     box(g, 0, 72, 37, 28, '#5a3550'); box(g, 0, 70, 39, 4, '#e8c39c'); box(g, 66, 76, 34, 24, '#4b2c48'); box(g, 64, 74, 36, 4, '#e8c39c'); g.fillStyle = '#ffd98a'; for (const [x, y] of [[6, 80], [16, 80], [26, 80], [6, 89], [26, 89], [72, 84], [83, 84], [93, 92], [72, 92]]) g.fillRect(x, y, 5, 4);
     box(g, 6, 58, 10, 12, '#dfe6ea', 2); box(g, 6, 56, 10, 3, '#b9c4cc', 1); ring(g, 82, 62, 8); g.save(); g.translate(48, 52); g.rotate(-.2); rider(g, 0, 8, 30, '#8f7f9f', '#1b1230'); g.restore();
   },
-  R4(g) {   // washing on the roofs, a cup in the wind
+  R4(g) {   // washing on the terraces, a cup in the wind
     sky(g, ['#7d5aa6', '#f58f7c', '#ffd08a'], 70); glow(g, 30, 50, 46, 'rgba(255,226,150,.9)'); hills(g, 66, 12, '#a7688a', 7); box(g, 0, 70, 100, 30, '#c98f6b'); for (let i = 0; i < 6; i++) line(g, [i * 24 - 30, 100, 38 + i * 6, 70], .9, 'rgba(90,50,60,.35)');
     line(g, [0, 30, 48, 38, 100, 26], 1.2, '#4a2f4a'); [['#e8574f', 8], ['#fff3dc', 22], ['#3f7fb5', 36], ['#f3c14b', 66], ['#4f9d77', 80]].forEach(([c, x], i) => poly(g, [x, 33 + (x < 48 ? x / 9 : (100 - x) / 8 - 2), x + 11, 33 + (x < 48 ? x / 9 : (100 - x) / 8 - 2), x + 13 + i % 2 * 2, 53, x + 3, 54], c)); cup(g, 58, 74, 34);
   },

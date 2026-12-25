@@ -12,13 +12,13 @@ const third = async p => { await p.evaluate(() => { __K.tut.rides = 2; __K.tut.s
 const CAFE = [1700, 2300];   // the cafe street's metres on the first lap (KEEP in js/events.js): the start of an event counts, not its banner
 const vis = (p, id) => p.evaluate(id => !document.getElementById(id).hidden, id);
 
-test('rideEvent: 출발 offers the run over the roofs as an event, the bot finishes it and the ride goes on', () => withGame(async (p, errors) => {
+test('rideEvent: 출발 offers the run over the terraces as an event, the bot finishes it and the ride goes on', () => withGame(async (p, errors) => {
   await third(p);
   const r0 = await p.evaluate(() => { window.__god = 1; __K.setAuto(true); __K.set({ dist: 1800 }); return { next: __K.RIDE.next && __K.RIDE.next.def.id, mode: __K.st.mode }; });
   assert.equal(r0.mode, 'play');
   assert.ok(await until(p, "(__K.run || __K.setBatt(50), __K.RIDE.phase !== 'idle')", 60), 'no event came up');
   assert.equal(await vis(p, 'evBanner'), true);
-  assert.match(await p.textContent('#evBanner'), /^옥상 컵 줍기 · 황금 컵 5개$/);
+  assert.match(await p.textContent('#evBanner'), /^테라스 컵 줍기 · 황금 컵 5개$/);
   const s = await p.evaluate(() => ({ d: __K.st.dist, id: __K.RIDE.cur.id, d0: __K.RIDE.cur.d0 }));
   assert.equal(s.id, 'R4'); assert.ok(s.d0 >= CAFE[1] && s.d >= s.d0 - 151, `lap 1: it starts after the cafe street, its banner no more than 150 m before that ${s.d} ${s.d0}`);
   assert.ok(await until(p, '!!__K.run', 20));
@@ -27,7 +27,7 @@ test('rideEvent: 출발 offers the run over the roofs as an event, the bot finis
   assert.ok(await until(p, "!document.getElementById('evStrip').hidden", 120), 'no result strip');
   const r = await p.evaluate(() => ({ mode: __K.st.mode, run: __K.run, batt: __K.batt, d: __K.st.dist, retry: __K.RIDE.canRetry }));
   assert.equal(r.mode, 'play'); assert.equal(r.run, null); assert.equal(r.retry, true);
-  assert.match(await p.textContent('#evText'), /^옥상 컵 줍기 · 컵 \d\/5 · /);
+  assert.match(await p.textContent('#evText'), /^테라스 컵 줍기 · 컵 \d\/5 · /);
   assert.equal(await vis(p, 'result'), false, 'no result screen: the ride goes on');
   const after = await p.evaluate(() => { let down = 0, was = __K.batt; for (let i = 0; i < 24; i++) { __K.sim(.25); if (__K.batt < was) down++; was = __K.batt; } return { mode: __K.st.mode, d: __K.st.dist, down }; });
   assert.equal(after.mode, 'play'); assert.ok(after.d > r.d + 100); assert.ok(after.down > 12, 'the battery drains again after it (cups and a clean spell give some back in between) ' + after.down);

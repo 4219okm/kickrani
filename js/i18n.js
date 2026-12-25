@@ -11,7 +11,7 @@ const EN = {
   ...UI,
   // missions: the list and the result
   '넘어짐': 'Fell', '개발자 메달': 'Developer medal', '금메달': 'Gold', '은메달': 'Silver', '동메달': 'Bronze',
-  '탄천': 'Tancheon', '골목·옥상 코스': 'Alleys & Rooftops', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
+  '탄천': 'Tancheon', '골목·테라스 코스': 'Alleys & Terraces', '다시': 'Again', '다음 임무': 'Next mission', '목록': 'List', '배달 완료!': 'Delivered!', '완벽!': 'Perfect!', '완벽': 'Perfect', '좋음': 'Good', '겨우': 'Sloppy', '놓침': 'Missed', '손님은 다음 정류장에': 'next stop',
   '첫 완주!': 'First finish!', '최고 기록!': 'New best!', '가장 높은 메달이에요': 'The highest medal there is', '다시 도전하세요': 'Try again', '앞 임무를 마치면 열려요': 'Finish the one before',
   // zone 1 missions (1-2 .. boss): cups, tricks, the shuttle, the locks, failures
   '묘기! -2초': 'Trick! -2 s', '황금 컵 -1초': 'Golden cup -1 s', '놓침 · 셔틀이 앞서 가요': 'Missed · the shuttle pulls ahead', '황금 컵 배지': 'Golden cup badge',
@@ -32,7 +32,7 @@ const EN = {
   '사옥 벽돌길': 'Office Row', '유리 사옥 사이로': 'between glass offices', '데크에서 훌쩍': 'off the deck in one leap',
   '먹자골목': 'Food Alley', '김 나는 부엌 사이로': 'between steaming kitchens', '초롱 아래': 'under the lanterns', '노래방 통과': 'through the singing rooms', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
   '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '꽃담 골목': 'a lane of flowers', '전망 길': 'a view', '계단': 'steps',
-  '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
+  '테라스하우스 단지': 'Terraced Houses', '2층 공동 데크': 'a shared deck on the second floor', '유리 현관방': 'entrance rooms of glass', '계단식 지붕 정원': 'planted roofs in steps', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
   '공사장': 'Building Site', '관 속으로': 'through a pipe', '흙더미 도약': 'off the dirt heap', '짓다 만 건물': 'a half-built house', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
   '운중천 징검다리': 'Stepping Stones', '물가로': 'down to the water', '돌에서 돌로': 'from stone to stone', '다리 밑': 'under the bridge', '운중천 여울': 'The Weir', '억새': 'silver grass', '보를 뛰어넘어': 'over the weir', '물 위로': 'across the shallows',
   '공중 정원': 'Sky Garden', '유리 다리': 'glass bridges', '지상 9m': '9 m up', '선큰 광장': 'Sunken Plaza', '강철 틈새로': 'between steel blades', '대숲': 'a bamboo court', '분수 광장': 'fountains below the street', '계단 아래': 'down the steps', '분수': 'fountains', '식당가': 'food court',
