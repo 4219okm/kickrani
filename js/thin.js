@@ -58,8 +58,8 @@ export function farMat(mat) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uPaint = { value: u.c }; sh.uniforms.uPM = { value: new THREE.Vector2(u.metal, u.rough) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFar; varying vec3 vFar;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvFar = aFar.xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFar; uniform vec3 uPaint; uniform vec2 uPM;').replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= mix( vec3( 1. ), uPaint, vFar.x );')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( vFar.y, uPM.y, vFar.x );').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( vFar.z, uPM.x, vFar.x );');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFar; uniform vec3 uPaint; uniform vec2 uPM;').replace('#include <color_fragment>', '#include <color_fragment>\n\tvec3 far = clamp( vFar, 0., 1. ); diffuseColor.rgb = max( diffuseColor.rgb, 0. ) * mix( vec3( 1. ), uPaint, far.x );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( far.y, uPM.y, far.x );').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( far.z, uPM.x, far.x );');
   };
   m.customProgramCacheKey = () => 'farpaint'; FARM.set(mat, m); return m;
 }

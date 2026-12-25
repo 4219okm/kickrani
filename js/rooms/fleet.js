@@ -22,14 +22,14 @@ export function shape(k) {
 // a paint of the model's own by a number 0..1; a colour of the room's own as a paint over the picture's white
 export const paintOf = (s, q) => { let a = q * s.paints.reduce((e, w) => e + w.w, 0); for (const w of s.paints) if ((a -= w.w) < 0) return w.c; return s.paints[0].c; };
 export const paintAs = (s, c) => c.map((v, i) => v / s.white[i]);
-// lit: light it gets from lamps the scene knows nothing of (a hall's tubes)
+// lit: light it gets from lamps the scene knows nothing of (a hall's tubes). At a car's outline what is handed on from point to point runs past its ends: held within them, or hard white specks come out
 function mat(lit = 0) {
   if (MATS[lit]) return MATS[lit]; const m = MATS[lit] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1.15 }); m.name = 'fleet';
   m.onBeforeCompile = sh => {
     sh.uniforms.uLit = { value: lit };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFar; attribute vec3 iPaint; varying vec3 vFar, vPaint;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvFar = aFar.xyz; vPaint = iPaint;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFar, vPaint; uniform float uLit;').replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= mix( vec3( 1. ), vPaint, vFar.x );')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( vFar.y, .3, vFar.x );').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( vFar.z, .3, vFar.x );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uLit * ( .6 + .4 * normal.y );');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFar, vPaint; uniform float uLit;').replace('#include <color_fragment>', '#include <color_fragment>\n\tvec3 far = clamp( vFar, 0., 1. ); diffuseColor.rgb = max( diffuseColor.rgb, 0. ) * mix( vec3( 1. ), max( vPaint, 0. ), far.x );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( far.y, .3, far.x );').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix( far.z, .3, far.x );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uLit * ( .6 + .4 * normal.y );');
   };
   m.customProgramCacheKey = () => 'fleet'; return m;
 }
