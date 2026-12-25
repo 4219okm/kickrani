@@ -172,6 +172,9 @@ export const barrier = (P, x, u, y) => { const { H } = P, z = P.z(u); H.rod([x, 
 // trees that stand far out beside a corner, given on the map: [X, F, size]
 export const grown = (P, M, n0, n1, list) => M.build(P, n0, n1, Q => { for (const [x, f, s] of list) { const t = CITY.tree(x, s, P.mob ? 0 : undefined, true, false); t.position.y = -.1; Q.extra.push([t, f]); } });
 
+// what one rides toward before a bend: the far bank, its shrubs in groups, stones between them. s: the bend's outer side
+export function facing(P, V, a, b, s, n) { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, (i + r()) / n), d = V.toe(u, s) + V.run(u, s) * (.1 + r() * .8); for (let k = 0, m = 1 + Math.floor(r() * 3); k < m; k++) bush(P, V, s * (d + (r() - .5) * 3), u + (r() - .5) * 2.4, .7 + r() * 1.1); } studs(P, V, a, b, () => s * (V.toe(a, s) + r() * V.run(a, s)), n * 2, .46); }
+
 /* ---------- birds ---------- */
 // list: [x, y, u, yaw]; heron: white and long legged, else ducks. They fly up when the rider is near metres off, across to side s
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();

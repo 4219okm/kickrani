@@ -7,7 +7,7 @@ import { World } from './world.js';
 import * as GR from './greens.js';
 import * as HM from './homes.js';
 import * as B from './brook.js';
-const { G, W, HC, hex, mul } = KIT, { lerp, sm, clamp, noise } = GR, { C } = B, R = ROOMS.find(r => r.id === 'weir'), LEN = R.d1 - R.d0, MAP = new World(R);
+const { G, W, hex, mul } = KIT, { lerp, sm, clamp, noise } = GR, { C } = B, R = ROOMS.find(r => r.id === 'weir'), LEN = R.d1 - R.d0, MAP = new World(R);
 const L0 = [], way = u => lineAt(R, clamp(u, 0, LEN), L0), X = u => way(u)[0], Y = u => way(u)[1], HW = u => way(u)[2];
 const WL = -3.3, WH = -.9, B0 = 44, B1 = 55.4, CEIL = -.35, SLAB = [106, 124], RAMP = 124, EDGE = 142, LIP = 143.4, FORD = [157, 203], END = 306;   // the water below and above; the bridge; the slab over the ladder's outflow; the ramp, the weir's crest, the ford
 /* ---------- the lie of the land ---------- */
@@ -39,7 +39,7 @@ function lane(P) {
 // the bend: the bank rises close by on the left, the stream spreads on the right into the basin below the weir
 function bend(P) {
   const a = 62, b = SLAB[0]; B.path(P, V, a, b, 'dark'); V.ground(P, a, b); V.water(P, a, b, { rough: (x, u) => .16 + .3 * sm((u - 84) / 22) }); B.rim(P, V, a, b, -1, {}); B.rim(P, V, a, b, 1, {}); B.studs(P, V, a, b, (u, r) => -5.4 - r() * 6, 34, .4); B.riprap(P, a, 100, u => V.shore(u, -1) - .3, WL, .9, .28, .7);
-  B.green(P, V, a, b, { edge: 260, reed: 460, wild: 320, brush: 300 }); B.bushes(P, V, a, b, 16); B.birds(P, true, [[8.4, WL - .06, 99, 2.2, 1]], { near: 36 }); B.grown(P, MAP, 40, 110, [-22, -13, -5, 4, 12, 21, 30].map((x, i) => [x, 124 + (i * 7 % 5) * .5, .85 + (i * 3 % 5) * .08])); for (let i = 0; i < 9; i++) { const u = lerp(74, 104, P.r()); B.boulder(P, lerp(7.6, 13.4, P.r()), u, WL - .1, .3 + P.r() * .45, { tone: .75 }); }
+  B.green(P, V, a, b, { edge: 260, reed: 460, wild: 320, brush: 300 }); B.bushes(P, V, a, b, 16); B.facing(P, V, 68, 100, 1, 12); B.birds(P, true, [[8.4, WL - .06, 99, 2.2, 1]], { near: 36 }); B.grown(P, MAP, 40, 110, [-22, -13, -5, 4, 12, 21, 30].map((x, i) => [x, 124 + (i * 7 % 5) * .5, .85 + (i * 3 % 5) * .08])); for (let i = 0; i < 9; i++) { const u = lerp(74, 104, P.r()); B.boulder(P, lerp(7.6, 13.4, P.r()), u, WL - .1, .3 + P.r() * .45, { tone: .75 }); }
 }
 // the weir: three steps of stone, each with a sheet of water over it; the ladder for the fish, pool above pool; the ramp between them
 const STEPS = 3, DU = 2.7, DY = (WH - WL) / STEPS, X0 = 3.75, X1 = 15.6, LX = [-6.35, -3.75];
@@ -70,7 +70,7 @@ function pool(P) {
 // the bend out of the valley: a bank set with stones close by on the right, the pool narrowing on the left
 function turn(P) {
   const a = 200, b = 246; V.ground(P, a, b); slab(P, a, FORD[1], WH); B.path(P, V, FORD[1], b, 'dark'); V.water(P, a, b, { rough: () => .14 }); fence(P, 206, b, -1); B.rim(P, V, a, b, 1, {}); B.rim(P, V, a, b, -1, {}); B.studs(P, V, 202, b, (u, r) => 5.3 + r() * 8, 52, .44); B.riprap(P, a, b, u => V.shore(u, 1) - .2, WH - .05, .8, .26, .6, clear);
-  B.green(P, V, a, b, { edge: 240, reed: 340, wild: 320, brush: 200 }, { keep: (x, u) => u > 206 || Math.abs(x) > 4.6, brush: s => s > 0 }); B.bushes(P, V, a, b, 15); B.birds(P, true, [[-7.4, WH - .05, 238, 1, -1]], { near: 34 }); HM.mark(P, S, 'bike', X(212) - 1.2, 212, 1.05, 2.1, Y); HM.mark(P, S, 'feet', X(212) + 2.4, 212, .9, 1.8, Y);
+  B.green(P, V, a, b, { edge: 240, reed: 340, wild: 320, brush: 200 }, { keep: (x, u) => u > 206 || Math.abs(x) > 4.6, brush: s => s > 0 }); B.bushes(P, V, a, b, 15); B.facing(P, V, 204, 236, -1, 12); B.grown(P, MAP, 196, 262, [66, 75, 83, 92, 100, 109, 117, 126].map((f, i) => [-176.4 - (i * 7 % 5) * .5, f, .85 + (i * 3 % 5) * .08])); B.birds(P, true, [[-7.4, WH - .05, 238, 1, -1]], { near: 34 }); HM.mark(P, S, 'bike', X(212) - 1.2, 212, 1.05, 2.1, Y); HM.mark(P, S, 'feet', X(212) + 2.4, 212, .9, 1.8, Y);
 }
 // up between the grasses to the street; the stream goes off to the left and in under it
 function climb(P) {

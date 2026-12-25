@@ -44,7 +44,7 @@ function bend(P) {
   for (let u = 60.5; u < 86.5; u += 1.75) B.block(P, -HW(u) - 1.02 + (r() - .5) * .06, u, .26, .82, Y(u) - .5, Y(u) + .34 + (r() - .5) * .05, -9, (r() - .5) * .05, mul(C.granite, .9)); P.hard(-HW(74) - 1, 73.5, .28, 13.2, WL, Y(74) + .34, 'wall');
   B.riprap(P, a, b, u => V.shore(u, 1) + .3, WL, 1.1, .26, .62); B.rim(P, V, a, b, 1, { fence: 1 }); B.rim(P, V, a, b, -1, {}); B.studs(P, V, a, 84, (u, r) => 5 + r() * 5.5, 22);
   B.green(P, V, a, b, { edge: 200, reed: 320, wild: 260, brush: 120 }, { brush: s => s > 0 }); B.bushes(P, V, a, b, 14, (x, u) => x < 0 || u > 90); B.birds(P, true, [[-9.6, WL - .06, 84, 1.2, -1]], { near: 38 }); HM.mark(P, S, 'km', X(68) - .9, 68, 1.5, 1.7, Y);
-  B.flats(P, 100, 100, FLATS.slice(0, 2)); B.offices(P, MAP, 90, 330, OFF.slice(4), u => u < 262, .8);
+  B.facing(P, V, a, 90, -1, 12); B.flats(P, 100, 100, FLATS.slice(0, 2)); B.offices(P, MAP, 90, 330, OFF.slice(4), u => u < 262, .8);
 }
 // the red path goes on without the rider, along the foot of the right bank
 const side = u => lerp(1.2, 20.6, sm((u - 84) / 26));
@@ -78,14 +78,14 @@ function bank(P) {
   B.riprap(P, a, b, u => V.shore(u, -1) - .3, WL, .9, .28, .7); B.studs(P, V, a, b, (u, r) => -5.4 - r() * 6, 26, .36); B.green(P, V, a, b, { edge: 190, reed: 260, wild: 240, brush: 160 }, { keep: off, brush: s => s < 0 }); B.bushes(P, V, a, b - 1, 10, (x, u, k) => off(x, u, k)); B.azaleas(P, V, 198, 216, -1, 5.2); bench(P, -HW(206) - 1.15, 206.4, -1);
 }
 function beneath(P) {
-  const a = B0, b = B1, { K } = P; V.ground(P, a, b); V.water(P, a - .02, b + .02, { cells: 9, step: 3, rough: () => .14, foam: () => 0 }); for (let u = a, i = 0; u < b - .1; u += 3, i++) { const t = .8 + .16 * (i % 2) + P.r() * .08; P.floor(u + .02, u + 2.98, v => X(v) - HW(v), v => X(v) + HW(v), v => Y(v) + .012, G.GRAIN, mul(C.conc, t), 1.5); } P.floor(a, b, u => X(u) - HW(u) - .1, u => X(u) + HW(u) + .1, u => Y(u) - .015, G.GRAIN, hex('#3f3f3c'), 3); void K;
+  const a = B0, b = B1; V.ground(P, a, b); V.water(P, a - .02, b + .02, { cells: 9, step: 3, rough: () => .14, foam: () => 0 }); for (let u = a, i = 0; u < b - .1; u += 3, i++) { const t = .8 + .16 * (i % 2) + P.r() * .08; P.floor(u + .02, u + 2.98, v => X(v) - HW(v), v => X(v) + HW(v), v => Y(v) + .012, G.GRAIN, mul(C.conc, t), 1.5); } P.floor(a, b, u => X(u) - HW(u) - .1, u => X(u) + HW(u) + .1, u => Y(u) - .015, G.GRAIN, hex('#3f3f3c'), 3);
   B.bridge(P, a, b, { low: CEIL, top: ROAD, x0: -11.4, x1: 27, lampX: -3.9, cols: [[5.05, a + 3.4, 6.9], [15.6, a + 3.4, 6.9]], foot: (x, u) => Math.min(V.lie(x, u), WL) }); bench(P, -HW(240) - 1.3, 240, -1); bench(P, -HW(248) - 1.3, 248, -1); B.riprap(P, a, b, u => V.shore(u, -1) - .2, WL - .02, 1.4, .2, .4);
 }
 // out into the light on the dark path of the valley's upper half, round the bend; the street's houses stand beyond the bank ahead
 function out(P) {
   const a = B1, b = LEN; B.path(P, V, a, b + .05, 'dark'); V.ground(P, a, b); V.water(P, a, b + .05, { rough: (x, u) => .16 + .2 * sm((u - 300) / 20) }); B.rim(P, V, a + 1.5, b, -1, { no: u => u < 272 }); B.rim(P, V, a + 1.5, b, 1, { no: u => u < 270 }); B.riprap(P, a, b, u => V.shore(u, -1) - .3, WL, 1, .26, .62);
   B.studs(P, V, a + 2, b, (u, r) => u < 306 && r() < .7 ? 19 + r() * 9 : -5.2 - r() * 5, 44, .42); B.green(P, V, a + 1, b, { edge: 280, reed: 460, wild: 380, brush: 420 }); B.bushes(P, V, a + 3, b, 21); B.azaleas(P, V, 270, 300, 1, 25); GR.willow(P, 17.6, -2.9, 312, 8.6, 4.4, B.TINT.willow, { boughs: 9, low: () => WL + .7 });
-  B.birds(P, true, [[8.6, WL - .06, 298, -.6, 1]], { near: 42 }); B.grown(P, MAP, 250, 322, [52, 60, 69, 77, 86, 95, 104].map((f, i) => [257.6 + (i * 7 % 5) * .5, f, .85 + (i * 3 % 5) * .08])); B.flats(P, 250, 290, [[-30, -10, 356, 372, 54, 1], [4, 26, 350, 368, 60, 4], [40, 58, 344, 362, 57, 1]]);
+  B.facing(P, V, 276, 306, 1, 11); B.birds(P, true, [[8.6, WL - .06, 298, -.6, 1]], { near: 42 }); B.grown(P, MAP, 250, 322, [52, 60, 69, 77, 86, 95, 104].map((f, i) => [257.6 + (i * 7 % 5) * .5, f, .85 + (i * 3 % 5) * .08])); B.flats(P, 250, 290, [[-30, -10, 356, 372, 54, 1], [4, 26, 350, 368, 60, 4], [40, 58, 344, 362, 57, 1]]);
 }
 export const pieces = [[0, 13, mouth], [13, 58, down], [58, 97, bend], [97, 141.5, stonesA], [141.5, 194, stonesB], [194, B0, bank], [B0, B1, beneath], [B1, LEN, out]].map(([a, b, f]) => [a, b, B.finish(f)]);
 export const mood = u => u > B0 - 1 && u < B1 + 1 ? { k: .33 * sm((u - B0 + 1) / 5) * sm((B1 + 1 - u) / 5), expo: 1.25, hemi: 1, env: .8, gloss: .12 } : null;
