@@ -12,6 +12,7 @@ import * as ACT from './actors.js';
 import * as PZ from './plaza.js';
 import * as TX from './tex.js';
 import * as UM from './umbrellas.js';
+import { corner, kerb } from './carry.js';
 
 const { d0: D0, d1: D1 } = CO.CAFE, Y = CO.CAFE_Y, FACE = 11.8, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const NEAR = D0 - 7.4, FAR = D1 + 7, HALF = 6.5;   // the middles of the two streets that cross at its ends, and half their width
@@ -703,8 +704,8 @@ function extras(c, i) {
 const R0 = 7, QT = R0 * Math.PI / 2, OUT = QT + 112;
 const shell = o => { if (!o.box) { const b = o.box = new THREE.Group(); for (const c of o.g.children.slice()) b.add(c); o.g.add(b); } return o.box; };
 function lay(o, q, sx, sd, w0, w, yaw) {   // q metres past the start (or before the end) of its turn at w0; sx: to which side, sd: which way along d the road runs from w0 into the turn
-  const a = Math.min(q, QT) / R0, x = sx * (R0 * (1 - Math.cos(a)) + Math.max(0, q - QT)), d = w0 + sd * R0 * Math.sin(a), b = shell(o), dz = -(d - w), t = o.g.rotation.y, c = Math.cos(t), s = Math.sin(t), X = o.g.position.x + x;
-  b.position.set(c * x - s * dz, X > 4.6 || X < -13.6 ? .2 : 0, s * x + c * dz); b.rotation.y = yaw * a; o.g.visible = q < OUT;
+  const q0 = q; q = q > 0 ? corner(q) : q; const a = Math.min(q, QT) / R0, x = sx * (R0 * (1 - Math.cos(a)) + Math.max(0, q - QT)), d = w0 + sd * R0 * Math.sin(a), b = shell(o), dz = -(d - w), t = o.g.rotation.y, c = Math.cos(t), s = Math.sin(t), X = o.g.position.x + x;
+  b.position.set(c * x - s * dz, X > 4.6 || X < -13.6 ? .2 : 0, s * x + c * dz); b.rotation.y = yaw * a; o.g.visible = q0 < OUT;
 }
 export function turnOff(o, d, ahead, X) {
   if (CO.COURSE !== 'pangyo') return; const w = CO.wrap(d), on = o.t !== 'car' && o.t !== 'taxi' && o.t !== 'bus';
@@ -737,8 +738,8 @@ export function adopt(o, d) {
 }
 // where people walk: past the terraces on one side, along the lawns on the other, never on the riders' way
 export function stroll(o, d) {
-  const w = CO.wrap(d), g = o.g, R = CO.cafeRight(w), k = ((o.lx * 7.3) % 1 + 1) % 1, inside = near(d, -HALF), asked = o.at === undefined ? 0 : o.x - o.at;
+  const set = o.at === undefined, w = CO.wrap(d), g = o.g, R = CO.cafeRight(w), k = ((o.lx * 7.3) % 1 + 1) % 1, inside = near(d, -HALF), asked = o.at === undefined ? 0 : o.x - o.at;
   if (asked) o.aside = clamp((o.aside || 0) + asked, -.5, .5);   // the bell asked them to step aside: a little, they walk clear of the riders anyway
   if (o.lane > 0) { const x = lerp(6.75 + k * .9, 8.02 + k * .12, R), e = ease(w, D0 - 12, D0 + 4) * (1 - ease(w, D1 - 4, D1 + 12)); o.x = lerp(o.lx, x, e); } else { o.x = lerp(-7.05 - k * .2, -7.3 + k * 1.2, R); if (!inside) g.visible = false; }
-  o.at = o.x; const sx = o.x + (o.aside || 0) - g.position.x; g.position.x += Math.abs(sx) < .03 || Math.abs(sx) > 1.5 ? sx : sx * .06; g.position.y = inside && w > D0 && w < D1 ? groundAt(o.x, w) : .16;
+  o.at = o.x; const sx = o.x + (o.aside || 0) - g.position.x; if (set || Math.abs(sx) < .002 || Math.abs(sx) > 1.5) { g.position.x += sx; o.cw = 0; } else g.position.x += o.cw = (o.cw || 0) + clamp(clamp(sx * .06, -.022, .022) - (o.cw || 0), -.0016, .0016); const y = inside && w > D0 && w < D1 ? groundAt(o.x, w) : .16; g.position.y = set ? y : kerb(g.position.y, y, 1 / 60);
 }

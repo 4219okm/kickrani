@@ -12,10 +12,10 @@ export const THINGS = [
   ...row(8, i => { const t = T * (i + 1) / 9; return { k: 'cup', m: RAMP + PACE * t, u: 0, y: 1 + arcY(RAMPS.wide, t) }; }),
   ...row(13, i => ({ k: 'cup', m: 150 + i * 9, u: 2.6 * smooth(i / 12), y: .9 })),   // over to the ring
   ...row(14, i => ({ k: 'cup', m: 306 + i * 13, u: 0, y: .9 })),   // along the boardwalk
-  { k: 'cone', m: 536, u: 1.4 }, { k: 'walk', m: 598, u: -1.5 },   // then the loading yard and the container market (650 to 1020), which have rows of their own (js/rooms/dock.js, market.js)
-  // out of the market nothing is added: the street's own trees and posts stand every few metres there and leave one lane
+  { k: 'cone', m: 536, u: 1.4 }, { k: 'walk', m: 598, u: -1.5 },   // then the riverside and the way between the offices (650 to 1020), which have rows of their own (js/rooms/shore.js, offices.js)
+  // out of the offices nothing is added: the street's own trees and posts stand every few metres there and leave one lane
 ].sort((a, b) => a.m - b.m);
-// the places on the way there (the loading dock, the market) keep the same rule up to MILD: what lies about in them is thinned out until each thing stands alone, SPACE metres after
+// the places on the way there (the riverside, the offices) keep the same rule up to MILD: what lies about in them is thinned out until each thing stands alone, SPACE metres after
 // the one before it. What belongs to the building stays, and so do the cups that show the way. last, d: metres; k: its kind (js/main.js roomRows)
 export const SPACE = 60, BUILT = new Set(['cups', 'ramp', 'own', 'car', 'bollard', 'turnstile', 'flap', 'arm', 'decor']);
 export const alone = (last, d, k) => BUILT.has(k) || d - last >= SPACE;

@@ -1,8 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { AirMoves, MOVES, POOLS, CH, SAFE, GATHER } from '../../js/airmoves.js';
-const DT = 1 / 60, TAU = Math.PI * 2, OFF = ['hl', 'hr', 'fl', 'fr'], POS = ['px', 'py', 'pz', 'sx', 'sy', 'sz'], ANG = ['yaw', 'whip'];
-const seq = s => () => (s = (s * 16807) % 2147483647) / 2147483647, near0 = (o, e = 1e-6) => [...OFF, ...POS, 'up', 'pit', 'rol', 'sp', 'sw', 'sr', 'tw', 'hd', 'hp'].every(k => Math.abs(o[k]) < e) && ANG.every(k => Math.abs(o[k] / TAU - Math.round(o[k] / TAU)) < e);
-const AIR = Object.keys(MOVES).filter(k => MOVES[k].air), LOOSE = AIR.filter(k => k !== 'tweak'), COPY = o => { const r = {}; for (const k of CH) r[k] = o[k]; return r; };
+const DT = 1 / 60, TAU = Math.PI * 2, OFF = ['hl', 'hr', 'fl', 'fr'], POS = ['px', 'py', 'pz', 'sx', 'sy', 'sz'], ANG = ['yaw', 'whip', 'bar'];
+const seq = s => () => (s = (s * 16807) % 2147483647) / 2147483647, near0 = (o, e = 1e-6) => [...OFF, ...POS, 'up', 'pit', 'rol', 'sp', 'sw', 'sr', 'tw', 'hd', 'hp', 'arc', 'sid', 'man', 'hld', 'hrd'].every(k => Math.abs(o[k]) < e) && ANG.every(k => Math.abs(o[k] / TAU - Math.round(o[k] / TAU)) < e);
+const AIR = Object.keys(MOVES).filter(k => MOVES[k].air), HELD = ['tweak'], LOOSE = AIR.filter(k => !HELD.includes(k)), COPY = o => { const r = {}; for (const k of CH) r[k] = o[k]; return r; };
 // how far the body and the scooter go in a step, and how far a free hand or foot does (arms and legs about .55 and .8 m long)
 const moved = (a, b) => Math.max(Math.hypot(b.px - a.px, b.py - a.py, b.pz - a.pz), Math.hypot(b.sx - a.sx, b.sy - a.sy, b.sz - a.sz));
 const apart = o => Math.hypot(o.sx - o.px, o.sy - o.py, o.sz - o.pz);
@@ -52,6 +52,25 @@ test('a third tap waits until the second move is nearly through, is never shorte
 test('there is a move for every tap: whatever is drawn fits the time there is, and with hardly any the scooter is still pulled up', () => {
   const a = new AirMoves({ rnd: seq(21) }); for (let i = 0; i < 200; i++) for (const left of [.5, .56, .76, .9]) { assert.ok(a.begin('hop', { left }), 'hop ' + left); } for (const left of [.66, .8, 1]) assert.ok(a.begin('second', { left })); for (const left of [.27, .41, .5]) assert.equal(a.begin('second', { left }) || a.begin('tweak', { left }), 'tweak');
 });
-test('the scooter pulled up and thrown aside is straight again as the wheels touch, and nobody has let go of anything', () => {
-  for (let air = .26; air < 1; air += .03) for (const side of [-1, 1]) { const a = new AirMoves({ rnd: seq(3) }); assert.ok(a.play('tweak', { left: air, side })); let far = 0; for (let t = 0; t < air; t += DT) { a.step(DT, air - t); far = Math.max(far, Math.abs(a.out.sw)); for (const k of OFF) assert.equal(a.out[k], 0); } assert.ok(far > .4); assert.ok(Math.abs(a.out.sw) < .06 && Math.abs(a.out.sp) < .06, `${air}: ${a.out.sw}`); }
+test('a move with hands and feet on throws the deck well aside, and it is straight again as the wheels touch', () => {
+  for (const name of HELD) for (let air = MOVES[name].D[0] + (MOVES[name].safe ?? SAFE) + .001; air < 1; air += .03) for (const side of [-1, 1]) { const a = new AirMoves({ rnd: seq(3) }); assert.ok(a.play(name, { left: air, side })); let far = 0, turn = () => a.out.sw + a.out.whip; for (let t = 0; t < air; t += DT) { a.step(DT, air - t); far = Math.max(far, Math.abs(turn())); for (const k of OFF) assert.equal(a.out[k], 0); } assert.ok(far > .4, name + ' ' + far); assert.ok(Math.abs(turn()) < .06 && Math.abs(a.out.sp) < .06 && Math.abs(a.out.sr) < .06, `${name} ${air}: ${turn()}`); }
+});
+// what the riders teach, move by move
+const film = (name, o = {}) => { const a = new AirMoves({ rnd: seq(3) }), F = []; assert.ok(a.play(name, { left: 1.6, side: 1, ...o }), name); while (a.now) { const u = a.u; a.step(DT, 1.6 - F.length * DT); F.push({ u, ...COPY(a.out) }); } return F; }, first = (F, f) => F.findIndex(f), last = (F, f) => F.length - 1 - [...F].reverse().findIndex(f);
+test('they go down before they go up, nothing is let go in the first tenth, and the knees take the deck at the end', () => {
+  for (const name of AIR) if (name !== 'tweak') { const F = film(name); assert.ok(Math.min(...F.filter(q => q.u < .15).map(q => q.py)) < -.03, name + ' does not dip'); for (const q of F) if (q.u < .08 && name !== 'send') for (const k of OFF) assert.ok(q[k] < .45, `${name} ${k} let go at ${q.u}`); }
+});
+test('hands that were off are on the bar before both feet are on the deck, and the feet come back together', () => {
+  for (const name of LOOSE) { const F = film(name), H = q => Math.max(q.hl, q.hr), hands = last(F, q => H(q) > .3), feet = last(F, q => Math.max(q.fl, q.fr) > .3), both = F.some(q => H(q) > .9) && F.some(q => q.fl > .9 && q.fr > .9); if (both) assert.ok(hands < feet, `${name}: hands ${hands}, feet ${feet}`); if (F.some(q => q.fl > .9 && q.fr > .9)) for (const q of F) if (q.u > .75) assert.ok(Math.abs(q.fl - q.fr) < .02, name + ' one foot before the other'); }
+});
+test('where the trick is done with the feet the hands stay on the bar, and where it is done with the hands the feet stay on the deck', () => {
+  for (const name of ['onefoot', 'nofoot', 'cancan', 'click', 'whip', 'heelwhip', 'superman', 'nacnac', 'tweak']) for (const q of film(name)) assert.ok(q.hl === 0 && q.hr === 0, name); for (const name of ['nohand', 'grab', 'barspin', 'tweak']) for (const q of film(name)) assert.ok(q.fl === 0 && q.fr === 0, name);
+  for (const q of film('grab')) assert.ok(q.hl === 0, 'one hand stays on the bar'); assert.ok(film('grab').filter(q => q.hrd > .98 && q.hr > .98).length * DT > .15, 'and the other has the tail');
+});
+test('a tailwhip goes with the back foot and a heelwhip the other way, once round, the front foot out of the way first; the bar goes once round in a barspin with no hand on it', () => {
+  for (const [name, s] of [['whip', 1], ['heelwhip', -1]]) for (const side of [1, -1]) { const F = film(name, { side }), a = Math.max(...F.map(q => q.whip * s)); assert.ok(Math.abs(a - TAU) < .01, name + ' ' + a); assert.ok(first(F, q => q.fl > .5) < first(F, q => q.fr > .5)); const on = F.filter(q => q.fr < .5 && q.u < .5).map(q => Math.abs(q.whip)); assert.ok(Math.max(...on) > .15, 'the foot goes with the deck it kicks'); let was = 0; for (const q of F) { assert.ok(q.u >= .9 || q.whip * s >= was - 1e-6 || Math.abs(q.whip) < 1e-6, name + ' goes back'); was = q.whip * s; } }
+  const F = film('barspin'); assert.ok(Math.abs(Math.max(...F.map(q => q.bar)) - TAU) < .01); for (const q of F) if (q.bar > 1.6 && q.bar < 5) assert.ok(q.hl > .95 && q.hr > .95, 'a hand in the way of the bar');
+});
+test('sent ahead, the scooter is never further off than somebody stretched out could follow, and it is caught at the length of the arms', () => {
+  const a = new AirMoves({ rnd: seq(3) }); a.play('send', { left: 1.6, side: 1 }); let far = 0, at = null; for (let i = 0; a.now; i++) { a.step(DT, 1.6 - i * DT); const o = a.out, gap = o.pz - o.sz; far = Math.max(far, gap); if (at === null && a.u > .5 && o.hl < .5) at = gap; } assert.ok(far > .9 && far < 1.4, 'gap ' + far); assert.ok(at > .35 && at < .75, 'caught at ' + at);
 });

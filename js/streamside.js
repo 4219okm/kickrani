@@ -9,6 +9,8 @@ import * as PZ from './plaza.js';
 import * as STREET from './street.js';
 import * as ACT from './actors.js';
 import { SCAN, leafCopy } from './trees.js';
+import { glide, wrap, setOff } from './carry.js';
+const smooth = t => t * t * (3 - 2 * t);
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { C } = CITY, A = WAY.G0, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -378,19 +380,20 @@ export function tick(d, t, dt, sun, riding) {
   if (!LIFE || me < A - 260 || me > WAY.G1 + 40) return;
   for (const { m, f, l, s } of LIFE.fly) {
     l.forEach((b, i) => {
-      const a = b.d - me; if (!b.go && riding && a < 13 && a > -3 && Math.abs(b.x - WAY.x(me)) < 26) { b.go = 1e-3; b.wait = (b.ph % 1) * .5; b.h = Math.atan2(b.x < WAY.x(me) ? -1 : 1, 1.6) + (b.ph - 3) * .08; }
+      const a = b.d - me; if (!b.go && riding && a < 13 && a > -3 && Math.abs(b.x - WAY.x(me)) < 26) { b.go = 1e-3; b.wait = (b.ph % 1) * .5; b.off = b.at || [0, 0, b.yaw]; b.h = Math.atan2(b.x < WAY.x(me) ? -1 : 1, 1.6) + (b.ph - 3) * .08; }
       let x = b.x, y = b.y, z = Z(b.d), yaw = b.yaw, fl = 0, k = s;
-      if (b.go) { b.go += dt; const q = Math.max(0, b.go - b.wait), v = 6.5 * Math.min(1, q / .8); fl = Math.min(1, q * 5); x += Math.sin(b.h) * v * q * .8; z -= Math.cos(b.h) * v * q * .8 + q * 7; y += Math.min(16, q * q * .9 + q * 1.1); yaw = -b.h; if (q > 9) k = 0; }
-      else if (b.r) { const w = t * .16 + b.ph; x += Math.cos(w) * b.r; z += Math.sin(w) * b.r * 1.6; yaw = -w + Math.PI + .3 * Math.sin(t * .5 + b.ph); y += Math.sin(t * 2.2 + b.ph) * .008; }
+      if (b.go) { b.go += dt; const q = Math.max(0, b.go - b.wait), v = 6.5 * Math.min(1, q / .8); fl = Math.min(1, q * 5); x += Math.sin(b.h) * v * q * .8 + b.off[0]; z += b.off[1] - Math.cos(b.h) * v * q * .8 - setOff(q, .25) * 7; y += Math.min(16, q * q * .9 + setOff(q, .15) * 1.1); yaw = b.off[2] + wrap(-b.h - b.off[2]) * smooth(Math.min(1, q / .45)); if (q > 9) k = 0; }   // from where it was on its round, turning as it goes up
+      else if (b.r) { const w = t * .16 + b.ph; x += Math.cos(w) * b.r; z += Math.sin(w) * b.r * 1.6; yaw = -w + Math.PI + .3 * Math.sin(t * .5 + b.ph); y += Math.sin(t * 2.2 + b.ph) * .008; const h = b.at || (b.at = [0, 0, 0]); h[0] = Math.cos(w) * b.r; h[1] = Math.sin(w) * b.r * 1.6; h[2] = yaw; }
       m.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(fl * .2, yaw, 0)), _s.setScalar(k))); f.setXY(i, fl, b.ph);
     });
     m.instanceMatrix.needsUpdate = f.needsUpdate = true;
   }
   for (const o of LIFE.F) {
     const G = o.g;
-    if (o.b) { const S = WAY.span(o.b), L = S.x1 - S.x0; o.t += o.dir * o.v * dt / L; if (o.t > .96) o.dir = -1; if (o.t < .05) o.dir = 1; const x = S.x0 + L * o.t; G.position.set(x, S.y(x), Z(o.b) + o.w); G.rotation.y = o.dir > 0 ? Math.PI / 2 : -Math.PI / 2; G.visible = Math.abs(o.b - me - 40) < 130; }
-    else { o.d += o.dir * o.v * dt; if (o.d > D + 480) o.dir = -1; if (o.d < D + 110) o.dir = 1; const [rx, rz] = frame(WAY.upper, o.d), x = WAY.upper(o.d) + rx * o.w * o.dir; G.position.set(x, WAY.ground(x, o.d) + .07, Z(o.d) + rz * o.w * o.dir); G.rotation.y = (o.bike ? 0 : Math.PI) * (o.dir > 0 ? 1 : 0) + (o.bike && o.dir < 0 ? Math.PI : 0) - Math.atan2(rz, rx); G.visible = Math.abs(o.d - me - 45) < 95; }
-    if (G.visible) { G.userData.mixer?.update(dt); G.userData.pedal?.(dt); }
+    if (o.b) { const S = WAY.span(o.b), L = S.x1 - S.x0; o.t += o.dir * o.v * (o.on ?? 1) * dt / L; if (o.t > .96) o.dir = -1; if (o.t < .05) o.dir = 1; const x = S.x0 + L * o.t; G.position.set(x, S.y(x), Z(o.b) + o.w); G.rotation.y = o.dir > 0 ? Math.PI / 2 : -Math.PI / 2; G.visible = Math.abs(o.b - me - 40) < 130; }
+    else { o.d += o.dir * o.v * (o.on ?? 1) * dt; if (o.d > D + 480) o.dir = -1; if (o.d < D + 110) o.dir = 1; const [rx, rz] = frame(WAY.upper, o.d), x = WAY.upper(o.d) + rx * o.w * o.dir; G.position.set(x, WAY.ground(x, o.d) + .07, Z(o.d) + rz * o.w * o.dir); G.rotation.y = (o.bike ? 0 : Math.PI) * (o.dir > 0 ? 1 : 0) + (o.bike && o.dir < 0 ? Math.PI : 0) - Math.atan2(rz, rx); G.visible = Math.abs(o.d - me - 45) < 95; }
+    { const y = o.yw || (o.yw = { x: G.rotation.y, v: 0 }), to = G.rotation.y; G.rotation.y = glide(y, y.x + wrap(to - y.x), 6, dt, 4); o.on = Math.max(0, Math.cos(to - y.x)); }   // round on the spot at the end of their way, not from one picture to the next
+    if (G.visible) { G.userData.gait?.(o.v * Math.max(.35, o.on), dt); G.userData.pedal?.(dt * o.v / 6.2); }
   }
 }
 

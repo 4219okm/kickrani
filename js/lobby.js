@@ -1,5 +1,6 @@
 // 킥라니 — building interiors you can walk into while pushing the scooter:
 // sliding glass doors, office lobby (reception, LED media wall, speed gates, elevators) or a café.
+import { glide } from './carry.js';
 import * as THREE from 'three';
 import * as TX from './tex.js';
 import { C, crown, mesh, labelMesh, propOf } from './city.js';
@@ -301,8 +302,8 @@ function animate(dt, T, want) {
     for (const q of l.pp) q.d.position.x = q.x0 + q.s * smooth(l.k) * .95;
   }
   for (const p of people) {
-    p.g.userData.mixer?.update(dt);
-    if (p.walk) { const w = p.walk, pos = p.g.position; pos.x += p.dir * w.v * dt; if (pos.x > w.b) { p.dir = -1; } if (pos.x < w.a) { p.dir = 1; } p.g.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    if (p.walk) { const w = p.walk, pos = p.g.position, y = p.yw || (p.yw = { x: p.g.rotation.y, v: 0 }), to = p.dir * Math.PI / 2, on = Math.max(0, Math.cos(to - y.x)); pos.x += p.dir * w.v * on * dt; if (pos.x > w.b) { p.dir = -1; } if (pos.x < w.a) { p.dir = 1; } p.g.rotation.y = glide(y, to, 6, dt, 4); p.g.userData.gait?.(w.v * Math.max(.35, on), dt); }   // round on the spot at each end, the steps as long as the ground they cover
+    else p.g.userData.mixer?.update(dt);
   }
   room.traverse(c => { if (c.userData.spin) c.rotation.y += dt * c.userData.spin; });
   ledT += dt; if (kind === 'office' && ledT > 1 / 12) { ledT = 0; drawLed(T); }

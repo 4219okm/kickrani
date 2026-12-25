@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeRng } from './rng.js';
 // the metres of the course where a flock sits, and on what: the middle of a street, away from its crossings and its rings
 export const SPOTS = [-752, 2262, 3398, 4128, 4958, 6104, 7318], N = 34;
+const near = a => a - 6.28319 * Math.round(a / 6.28319);   // the short way round: they turn as they go up
 const LEAVE = .72, LAST = 6;   // s before the rider would be there: the first of them goes; how long they are seen flying
 export class Flight {
   constructor(seed = 5) { const r = makeRng(seed); this.t = 0; this.go = -1; this.b = Array.from({ length: N }, (_, i) => { const x = (r() - .5) * 7.4, u = (r() - .5) * 17, s = Math.abs(x) < .5 ? i % 2 ? 1 : -1 : Math.sign(x); return { x, u, yaw: r() * 6.283, s, ph: r() * 6.283, out: 1.6 + r() * 3.2, up: 2.6 + r() * 1.8, on: .52 + r() * .36, late: r() * .12, k: .92 + r() * .25, white: r() < .22 ? 1 : 0 }; }); this.v = 20; }
@@ -13,7 +14,7 @@ export class Flight {
   // where bird i is: [x, y, metres on along the way, yaw, how much its wings beat 0..1, size]
   at(i) {
     const b = this.b[i], q = this.go < 0 ? 0 : Math.max(0, this.go - b.late - (b.u + 8.5) * .008); if (!q) { const p = Math.sin(this.t * 1.1 + b.ph); return [b.x, 0, b.u, b.yaw + (p > .7 ? (p - .7) * 1.6 : 0), 0, b.k]; }
-    const e = Math.min(1, q / .5), w = q * e; return [b.x + b.s * b.out * w * (.55 + .45 * Math.min(1, q)), Math.min(6.5, b.up * w * 1.25) + Math.min(3, .2 * q * q), b.u + b.on * this.v * w, -b.s * (.15 + .25 * Math.min(1, q)), Math.min(1, q * 8), q > LAST ? 0 : b.k];
+    const e = Math.min(1, q / .5), w = q * e; return [b.x + b.s * b.out * w * (.55 + .45 * Math.min(1, q)), Math.min(6.5, b.up * w * 1.25) + Math.min(3, .2 * q * q), b.u + b.on * this.v * w, b.yaw + near(-b.s * (.15 + .25 * Math.min(1, q)) - b.yaw) * Math.min(1, q / .28) ** .7, Math.min(1, q * 8), q > LAST ? 0 : b.k];
   }
 }
 // a pigeon seen from a few metres: body, neck and head, tail, two wings of two leaves. aW: how far out on a wing a corner is (0 on the body), with its side as the sign

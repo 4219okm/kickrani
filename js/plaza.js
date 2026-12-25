@@ -48,7 +48,7 @@ export function light(day, night, haze, zen, sun) { if (M && M.pave) { const k =
 /* ---------- the towers round the square (js/facade.js) ---------- */
 function tower(t, k, fam, rich, split, word) {
   const [s, x, h, f] = t; let half = 0; for (let i = 1; i < f.length; i += 2) half = Math.max(half, Math.abs(f[i]));
-  const g = FC.office(f, h, k + 40, fam, { rich, road: [-Math.sign(x), 0], split: split ? Math.sign(x) * 14 : null, ends: !split }); g.position.set(x, 0, 0);
+  const g = FC.office(f, h, k + 40, fam, { rich, road: [-Math.sign(x), 0], split: split ? Math.sign(x) * 14 : null, ends: !split && !(s > 100 && s < 200) }); g.position.set(x, 0, 0);
   const m = split ? Math.sign(x) * 14 : 0; if (h > 17 && (rich || split)) NM.put(g, split ? f.map((v, i) => i % 2 ? v * .74 : m + (v - m) * .74) : f, h, word, { road: [-Math.sign(x), 0], rider: [0, 1], mob: MOB });   // a letter, high on its wall
   g.userData.tower = k + 1; g.userData.span = half; return { g, d0: CO.S(s), half };
 }
@@ -301,12 +301,12 @@ export function init({ mob, tex, uneven }) {
   M.granite.map.wrapS = M.granite.map.wrapT = THREE.RepeatWrapping; M.granite.map.repeat.set(1 / 1.1, 1 / 1.1);
   M.stairs = new THREE.MeshStandardMaterial({ roughness: .9, map: pic(128, 512, (g, w, h) => { for (let i = 0; i < 16; i++) { const k = Math.pow(1 - i / 16, 1.7), y = i / 16 * h, c = v => Math.round(v * (.1 + .8 * k)); g.fillStyle = `rgb(${c(196)},${c(190)},${c(180)})`; g.fillRect(0, y, w, h / 16); g.fillStyle = `rgba(0,0,0,${.25 + .3 * (1 - k)})`; g.fillRect(0, y + h / 32, w, h / 32); g.fillStyle = `rgba(224,178,58,${k})`; g.fillRect(0, y, w, 4); } }) });
   FC.init(mob); LM.init({ mob, water: M.water, pave: new THREE.MeshStandardMaterial({ ...cl(tex.pavers), color: 0xd9907a, vertexColors: true, envMapIntensity: .6 }) });
-  const big = ['navy', 'band', 'teal', 'sky'], wear = FC.dress(TOWERS.map((t, i) => ({ i, d: t[0], side: t[1] > 0 ? 1 : -1 })));   // the four on the square, and what the rest wear
+  const big = ['navy', 'band', 'check', 'check'], wear = FC.dress(TOWERS.map((t, i) => ({ i, d: t[0], side: t[1] > 0 ? 1 : -1 })));   // the four on the square, and what the rest wear
   let named = 0; const words = [...'ABCD'].map(c => c + '동').concat([...'ABCD'].map(c => '연구동 ' + c), [1, 2, 3, 4].map(n => '업무동 ' + n), [1, 2, 3, 4].map(n => n + '관'));   // each name once: two buildings called the same stood in one picture
   TOWERS.forEach((t, k) => {
     const near = Math.abs(t[0]) < 130 && t[2] > 60 && k < 4, office = t[0] > 500, front = near || office || Math.abs(t[1]) < 60, st = near ? big[k] : wear.get(k);
     let half = 0; for (let i = 1; i < t[3].length; i += 2) half = Math.max(half, Math.abs(t[3][i])); airWear[k] = 1 + FC.FAMILIES.indexOf(st); const word = front && t[2] > 17 ? words[named++] : null;
-    PIECES.push({ d: CO.S(t[0]) - half, make: () => { const o = tower(t, k, st, front, near, word); if (near) { o.g.userData.span = half + 170; for (const m of o.g.children) m.layers.enable(1); } return o; } });
+    PIECES.push({ d: CO.S(t[0]) - half, make: () => { const o = tower(t, k, st, front, near && k < 2, word); if (near) { o.g.userData.span = half + 170; for (const m of o.g.children) m.layers.enable(1); } return o; } });
   });
   PIECES.push({ d: CO.S(-164) - 8, make: () => sideStreet(-164, [[4.6, 70], [-60, -13.5]]) }, { d: CO.S(-138), make: squarePiece }, { d: CO.S(-98), make: LM.ringPiece }, { d: CO.S(-17), make: ribbonPiece }, { d: CO.S(-13), make: exitPiece }, { d: CO.S(326), make: waterPiece }, { d: CO.S(520) - 8, make: () => sideStreet(520, [[-60, -13.5]]) }, ...LM.pieces());
   return PIECES;

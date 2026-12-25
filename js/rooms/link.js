@@ -7,7 +7,7 @@ import { ROOMS, lineAt } from '../roomplan.js';
 import { rng } from '../tex.js';
 import * as H from './homes.js';
 import { tower } from './glass.js';
-import { standers } from './market.js';
+import { standers } from './people.js';
 import { Space, LIT, TUBE, GLOSS, ART, clamp, lerp, smooth, say, sheet, area, arrow } from './deep.js';
 const { G, W, HC, PANE, GLOW, hex, mul } = KIT, R = ROOMS.find(r => r.id === 'link'), len = R.d1 - R.d0, base = u => lineAt(R, u)[1];
 const Y0 = -3.4, HA = 3, TOP = Y0 + HA, X = 4.3;   // the arcade's floor, its height, its ceiling from the street; its walls

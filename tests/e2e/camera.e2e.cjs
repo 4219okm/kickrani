@@ -10,8 +10,9 @@ const view = (p, speed, boost) => p.evaluate(([speed, boost]) => {
   K.start(0); K.clearAhead(); K.sim(1); if (speed) K.set({ speed, boost: boost || 0 }); K.clearAhead();
   for (let i = 0; i < 360; i++) K.camStep(1 / 60);   // past the opening swoop, and settled
   K.rider.root.position.set(P.x, P.gy + P.y, 0);   // no frame has been drawn since the title screen, which stands on the square's slab
+  for (let i = 0; i < 120; i++) K.rider.pose(1 / 60, { lean: 0, airborne: false, boost: !!boost, crouch: Math.max(0, Math.min(.3, (K.st.speed - 14) / 46)), push: 0, tuck: 0, slide: 0 });   // and settled into the ride: as they stood when the page came up their head was a centimetre higher or lower, by chance
   K.scene.updateMatrixWorld(true); K.cam.updateMatrixWorld(true);
-  const at = (x, y, z) => { v.set(x, y, z).project(K.cam); return [+v.x.toFixed(3), +v.y.toFixed(3)]; };
+  const at = (x, y, z) => { v.set(x, y, z).project(K.cam); return [+v.x.toFixed(4), +v.y.toFixed(4)]; };   // four places: the margins below are a few thousandths
   const fwd = K.cam.getWorldDirection(new T.Vector3()), top = K.rider.b.HeadTop_End.getWorldPosition(new T.Vector3());
   return { up: +(K.cam.position.y - P.gy).toFixed(2), back: +K.cam.position.z.toFixed(2), fy: +fwd.y.toFixed(3),
     helmet: at(top.x, top.y + .06, top.z), wheel: at(P.x, P.gy, top.z + .5),

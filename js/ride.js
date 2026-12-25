@@ -85,7 +85,7 @@ export function touchdown(vy, vx, air, far) {
 /* ---------- a fall ----------
    stop: the blink of standstill as it hits (real time); brake: the slide to a halt; roll: the tumble; up: back on the scooter; guard: how long
    nothing hurts after it. s.v: speed along the way (it may turn round: a bounce), s.x: where the rider is across it. */
-export const FALL = { stop: .07, brake: .45, roll: .72, lie: .08, up: .5, guard: 2, go: 8 };
+export const FALL = { stop: .07, brake: .45, roll: .74, lie: .14, up: .62, guard: 2, go: 8 };
 export const FALL_LEN = FALL.roll + FALL.lie + FALL.up;
 const BODY = { x: .36, z: .45 };   // half the room a tumbling body takes
 export function fallNew(v, x, side, lean = 0) { return { t: 0, v: Math.min(v, 34), v0: Math.max(6, Math.min(v, 34)), x, vx: side * 1.4, side: side || 1, lean, bounced: 0, path: 0 }; }
@@ -140,16 +140,66 @@ export function guardStep(x, v, dt, boxes, lo, hi, lag = 0) {
 // it to the side (room to be hit counted off), out: the sideways speed away from it (+). Returns the speed away to have now
 export const SCRAPE = { off: .15, clear: .25, push: 7, t: .12 };
 export const scrapeHold = (q, out) => q < SCRAPE.off ? Math.max(out, Math.min(2.5, (SCRAPE.off - q) * 12)) : -kerbHold(-out, q - SCRAPE.off);
-// how the body and the scooter lie at this moment. y: the hips over the ground, hip: their height on the scooter; rx, ry: turned over
-// forward, rolled about its own length; z: ahead of (-) the place they come to rest; loose: how far the limbs fly; sc: the scooter; cam: how
-// far the camera has gone down to them
+/* What a body does in it, key by key, for one thrown to the right (mirrored for the other side). Two ways down: over the bars, the hands out first, then rolled over the
+   shoulder and the pack on to the seat of the trousers, feet ahead; or, off something that did not give way, pushed back from it and sat down hard. Both slide to the same rest, half lying on one arm;
+   a beat, a shake of the head; then a foot set down, a hand and a knee on the ground, the other hand takes the bar, and they stand up with it.
+   h: the hips over the ground (m); px, pz: across and along, pit, yaw, rol: the body turned (rad, forward negative); the rest as in js/airmoves.js. W: where a hand or foot goes from its shoulder or
+   hip as the street has it (right, up, back, in lengths of the limb), B: as the body has it. sole: how far a foot is held as for standing, dn: how far the ground is what holds them up */
+const W = (x, y, z) => [x, y, z, 1], B = (x, y, z) => [x, y, z], T2 = Math.PI * 2, OFF = { hl: 1, hr: 1, fl: 1, fr: 1, up: 1 };
+const OVER = [
+  [.07, { up: .3, pit: -.3, h: 1.03, pz: -.08, arc: -.2, hp: .3, hr: .25, fr: .5, L: B(-.2, -.3, -.8), R: B(.25, -.2, -.85), A: W(-.1, -.8, .3), D: W(.14, -.7, .45), sp: -.3, sy: .15, sz: .06, sr: -.12 }],
+  [.17, { ...OFF, pit: -1.12, yaw: .2, rol: -.12, h: 1.0, pz: -.45, px: .06, arc: .05, hp: .6, L: W(-.22, -.35, -.88), R: W(.26, -.42, -.84), A: W(-.12, .1, .92), D: W(.18, .22, .72), sp: -.24, sy: .13, sz: .3, sx: -.14, sr: -.5, sw: .15 }],
+  [.27, { ...OFF, pit: -1.85, yaw: .38, rol: -.4, h: .8, pz: -.85, px: .14, arc: -.3, hp: .1, L: W(-.3, -.9, -.4), R: W(.2, -.95, -.15), A: W(-.14, .42, .75), D: W(.18, .2, .62), sp: -.05, sy: .12, sz: .44, sx: -.38, sr: -1.15, sw: .34, dn: .2 }],
+  [.36, { ...OFF, pit: -2.7, yaw: .5, rol: -.55, h: .56, pz: -1.12, px: .24, arc: -.95, hp: -.5, tw: .2, L: W(-.55, -.55, -.35), R: B(.02, -.5, -.6), A: B(-.12, -.62, -.34), D: B(.13, -.5, -.5), sp: 0, sy: .1, sz: .42, sx: -.52, sr: -1.5, sw: .48, dn: .8 }],
+  [.46, { ...OFF, pit: -3.7, yaw: .46, rol: -.34, h: .38, pz: -1.22, px: .36, arc: -1.05, hp: -.6, tw: .1, L: B(-.4, -.55, -.5), R: B(.3, -.5, -.55), A: B(-.13, -.5, -.52), D: B(.13, -.44, -.58), sz: .34, sx: -.6, sr: -1.36, sw: .56, dn: 1 }],
+  [.57, { ...OFF, pit: -4.6, yaw: .36, rol: -.16, h: .2, pz: -1.12, px: .47, arc: -.7, hp: -.4, tw: 0, L: W(-.8, .1, -.1), R: W(.8, -.1, .3), A: W(-.14, .5, -.68), D: W(.16, .72, -.5), sz: .2, sx: -.68, sr: -1.44, sw: .62, dn: 1 }],
+  [.7, { ...OFF, pit: -5.25, yaw: .34, rol: -.12, h: .15, pz: -.96, px: .52, arc: -.45, hp: -.25, L: W(-.55, -.1, -.6), R: W(.55, -.7, .5), A: W(-.14, .2, -.8), D: W(.16, .16, -.95), sz: .06, sx: -.72, sr: -1.42, sw: .66, dn: 1 }]];
+const BACK = [
+  [.07, { up: .2, pit: -.4, h: 1.0, pz: -.16, arc: -.3, hp: .2, hr: .2, fr: .4, L: B(-.2, -.1, -.9), R: B(.25, -.1, -.9), A: W(-.1, -.85, .2), D: W(.14, -.75, .4), sp: -.2, sy: .1, sz: .03, sr: -.08 }],
+  [.17, { ...OFF, pit: -.42, h: .98, pz: -.12, px: .08, arc: -.45, hp: .3, L: W(-.3, -.05, -.88), R: W(.32, 0, -.86), A: W(-.12, -.82, .2), D: W(.14, -.7, .35), sp: -.1, sy: .1, sz: .1, sx: -.16, sr: -.5, sw: .15 }],
+  [.3, { ...OFF, pit: .3, yaw: .2, rol: .08, h: .74, pz: .16, px: .24, arc: -.3, hp: -.1, L: W(-.75, .5, -.2), R: W(.8, .3, .1), A: W(-.16, -.72, -.45), D: W(.2, -.45, -.75), sp: 0, sy: .12, sz: .2, sx: -.38, sr: -1.2, sw: .34 }],
+  [.42, { ...OFF, pit: .72, yaw: .3, rol: -.16, h: .24, pz: .34, px: .38, arc: -.55, hp: -.4, L: W(-.7, .25, -.5), R: W(.6, -.75, .4), A: W(-.14, .2, -.8), D: W(.18, .45, -.75), sy: .1, sz: .28, sx: -.56, sr: -1.5, sw: .48, dn: .8 }],
+  [.54, { ...OFF, pit: 1.2, yaw: .34, rol: -.12, h: .17, pz: .24, px: .47, arc: -.6, hp: -.5, L: W(-.8, .25, -.1), R: W(.8, -.3, .3), A: W(-.14, .55, -.55), D: W(.16, .72, -.5), sz: .24, sx: -.66, sr: -1.36, sw: .58, dn: 1 }],
+  [.7, { ...OFF, pit: .95, yaw: .34, rol: -.12, h: .15, pz: .1, px: .52, arc: -.45, hp: -.2, L: W(-.55, -.1, -.6), R: W(.55, -.7, .5), A: W(-.14, .2, -.8), D: W(.16, .16, -.95), sz: .2, sx: -.72, sr: -1.42, sw: .66, dn: 1 }]];
+// from the rest on, the same for both: t from the end of the roll
+const RISE = [
+  [.06, { ...OFF, pit: .74, yaw: .36, rol: -.12, h: .145, pz: -.86, px: .54, arc: -.4, hp: -.5, hd: -.28, L: W(-.1, -.4, -.82), R: W(.42, -.8, .4), A: W(-.13, .03, -.66), D: W(.14, .02, -.97), sole: .6, sy: .1, sx: -.72, sr: -1.42, sw: .66, dn: 1 }],
+  [.17, { ...OFF, pit: .66, yaw: .4, rol: -.1, h: .15, pz: -.84, px: .54, arc: -.42, hp: -.1, hd: .5, L: W(-.35, -.4, -.7), R: W(.4, -.82, .36), A: W(-.13, .02, -.58), D: W(.14, 0, -.8), sole: .8, sy: .1, sx: -.72, sr: -1.42, sw: .66, dn: 1 }],
+  [.32, { ...OFF, pit: -.72, yaw: .5, rol: -.06, h: .42, pz: -.72, px: .52, arc: -.3, hp: .2, hd: .3, hl: .35, L: W(-.7, -.45, -.4), R: W(.3, -.92, -.35), A: W(-.12, -.36, -.42), D: W(.12, -.36, .52), sole: 1, sy: .1, sx: -.68, sr: -1.3, sw: .58, dn: 1 }],
+  [.46, { ...OFF, pit: -.66, yaw: .36, h: .54, pz: -.5, px: .57, arc: -.12, hp: .2, hd: .1, hl: 0, L: W(-.5, -.5, -.6), R: W(.26, -.75, -.45), A: W(-.1, -.56, -.34), D: W(.12, -.52, .5), sole: 1, sy: .05, sx: -.42, sr: -.8, sw: .32, dn: .9 }],
+  [.6, { ...OFF, pit: -.3, yaw: .12, h: .82, pz: -.42, px: .53, arc: 0, hp: .1, hd: 0, hl: 0, L: W(-.4, -.6, -.6), R: W(.3, -.85, -.2), A: W(-.08, -.9, -.12), D: W(.1, -.84, .34), sole: 1, sx: -.12, sr: -.3, sw: .08, dn: .6 }]];
+const NUM = ['hl', 'hr', 'fl', 'fr', 'up', 'tw', 'hd', 'hp', 'arc', 'sid', 'px', 'pz', 'yaw', 'pit', 'rol', 'sx', 'sy', 'sz', 'sp', 'sw', 'sr', 'h', 'sole', 'dn', 'hlx', 'hly', 'hlz', 'hrx', 'hry', 'hrz', 'flx', 'fly', 'flz', 'frx', 'fry', 'frz'], LIMB = { L: 'hl', R: 'hr', A: 'fl', D: 'fr' }, HIP = 1.02;
+const flipped = NUM.map(k => { const m = { l: 'r', r: 'l' }[k[1]]; return NUM.indexOf(/^[hf][lr]/.test(k) ? k[0] + m + k.slice(2) : k); }), signs = NUM.map(k => /x$/.test(k) || ['yaw', 'rol', 'tw', 'hd', 'sid', 'sw', 'sr'].includes(k) ? -1 : 1);
+// v as the street has it, seen from a body turned by yaw, pit, rol (the turns undone in that order)
+function seen([x, y, z], yaw, pit, rol) {
+  let c = Math.cos(-yaw), n = Math.sin(-yaw); [x, z] = [x * c + z * n, z * c - x * n]; c = Math.cos(-pit); n = Math.sin(-pit); [y, z] = [y * c - z * n, y * n + z * c]; c = Math.cos(-rol); n = Math.sin(-rol); return [x * c - y * n, x * n + y * c, z];
+}
+// a list of keys as smooth lines through them that never swing past one (Fritsch and Carlson). A limb nobody has spoken of yet goes from where its first key has it
+function lines(keys) {
+  const t = [0, ...keys.map(k => k[0])], V = t.map(() => new Float64Array(NUM.length)); V[0][NUM.indexOf('h')] = HIP;
+  keys.forEach(([, k], i) => { for (const n in k) { if (LIMB[n]) { const v = k[n][3] ? seen(k[n], k.yaw || 0, k.pit || 0, k.rol || 0) : k[n]; 'xyz'.split('').forEach((a, j) => { const c = NUM.indexOf(LIMB[n] + a); V[i + 1][c] = v[j]; if (!i) V[0][c] = v[j]; }); } else V[i + 1][NUM.indexOf(n)] = k[n]; } });
+  const S = V.map(() => new Float64Array(NUM.length)), n = t.length; for (let c = 0; c < NUM.length; c++) { const d = i => (V[i + 1][c] - V[i][c]) / (t[i + 1] - t[i]); for (let i = 1; i < n - 1; i++) if (d(i - 1) * d(i) > 0) { const a = t[i] - t[i - 1], b = t[i + 1] - t[i], w1 = 2 * b + a, w2 = b + 2 * a; S[i][c] = (w1 + w2) / (w1 / d(i - 1) + w2 / d(i)); } }
+  return { t, V, S };
+}
+// the rise after either way down: over the bars they have turned once, so its angles lie a whole turn on; off a wall it all lies further back, and comes forward as they stand up
+const after = (dp, dz) => RISE.map(([t, k], i) => [FALL.roll + t, { ...k, pit: k.pit + dp, pz: k.pz + dz * [1, 1, .8, .45, .1][i], sz: (k.sz || 0) + dz * [1, 1, .8, .45, .1][i] * .9 }]), STAND = dp => [[FALL.roll + FALL.lie + FALL.up, { ...OFF, pit: dp, h: .93, px: .46, pz: -.38, hl: 0, L: B(-.4, -.6, -.6), R: B(.35, -.6, .5), A: B(-.02, -.94, .3), D: B(.02, -.94, -.28), sole: 1, sr: -.13 }]];
+const DOWN = [lines([...OVER, ...after(-T2, 0), ...STAND(-T2)]), lines([...BACK, ...after(0, .96), ...STAND(0)])], REST = { py: 0, whip: 0, man: 0, bar: 0, hld: 0, hrd: 0 }, ALL = { ...REST };   // REST: what only a trick turns
+// the lines D at t into a, m: mirrored
+function at({ t: T, V, S }, t, m, a) {
+  for (const k in a) a[k] = 0; let i = 0; while (i < T.length - 2 && T[i + 1] <= t) i++; const h = T[i + 1] - T[i], u = (t - T[i]) / h, u2 = u * u, u3 = u2 * u, A = 2 * u3 - 3 * u2 + 1, C = (u3 - 2 * u2 + u) * h, E = 3 * u2 - 2 * u3, F = (u3 - u2) * h, p = V[i], q = V[i + 1], P = S[i], Q = S[i + 1];
+  for (let c = 0; c < NUM.length; c++) { const j = m ? flipped[c] : c, v = A * p[j] + C * P[j] + E * q[j] + F * Q[j]; a[NUM[c]] = m ? v * signs[c] : v; } a.on = 1; return a;
+}
+/* what trunk and limbs do in the one that ends a ride (js/main.js updateCrash turns and throws the body itself): over the bars stretched out, the hands ahead; drawn up small for the turn; opened again
+   to meet the ground, down flat; and then the head comes up, is shaken, a hand goes to the helmet: nothing worse than that. Beside somebody on foot they only tip over: an arm out to break it, the knees drawn up, on their side. p: 0..1 of the way, and on */
+const FLY = lines([[.1, { ...OFF, arc: -.1, hp: .4, L: B(-.28, -.05, -.92), R: B(.28, -.1, -.92), A: B(-.12, -.9, .3), D: B(.14, -.78, .45) }], [.24, { ...OFF, arc: .22, hp: .55, L: B(-.34, .7, -.5), R: B(.34, .66, -.52), A: B(-.13, -.92, .24), D: B(.18, -.8, .45) }], [.42, { ...OFF, arc: -1, hp: -.4, tw: .1, L: B(-.2, -.5, -.6), R: B(.2, -.45, -.62), A: B(-.13, -.5, -.5), D: B(.14, -.44, -.56) }],
+  [.62, { ...OFF, arc: -.9, hp: -.35, tw: .15, L: B(-.35, -.3, -.7), R: B(.3, -.4, -.65), A: B(-.13, -.56, -.46), D: B(.16, -.5, -.5) }], [.82, { ...OFF, arc: -.05, hp: .4, L: B(-.55, .5, -.5), R: B(.55, .4, -.55), A: B(-.2, -.9, -.1), D: B(.24, -.86, -.12) }], [1, { ...OFF, arc: .06, hp: .15, hd: .85, L: B(-.68, .55, -.12), R: B(.72, -.05, -.16), A: B(-.16, -.97, .02), D: B(.3, -.93, .02) }],
+  [1.3, { ...OFF, arc: .06, hp: .15, hd: .85, L: B(-.68, .55, -.12), R: B(.72, -.05, -.16), A: B(-.16, -.97, .02), D: B(.3, -.93, .02) }], [1.6, { ...OFF, arc: .16, hp: .75, hd: .3, L: B(-.55, .5, -.2), R: B(.4, .5, .3), A: B(-.16, -.97, .02), D: B(.3, -.93, .02) }], [1.85, { ...OFF, arc: .18, hp: .7, hd: -.35, L: B(-.55, .5, -.2), R: B(-.04, .66, .46), A: B(-.16, -.97, .02), D: B(.3, -.93, .02) }], [2.1, { ...OFF, arc: .16, hp: .6, hd: .3, L: B(-.55, .5, -.2), R: B(-.04, .66, .46), A: B(-.16, -.97, .02), D: B(.3, -.93, .02) }], [2.4, { ...OFF, arc: .14, hp: .5, hd: 0, L: B(-.55, .5, -.2), R: B(-.04, .64, .46), A: B(-.16, -.97, .02), D: B(.3, -.93, .02) }]]);
+const TIP = lines([[.15, { ...OFF, arc: -.05, sid: .2, L: B(-.7, .4, -.3), R: B(.75, .3, -.4), A: B(-.16, -.88, -.1), D: B(.16, -.8, -.35) }], [.5, { ...OFF, arc: -.3, sid: .3, L: B(-.4, .1, -.8), R: B(.6, .5, -.4), A: B(-.14, -.72, -.45), D: B(.14, -.8, -.3) }], [1, { ...OFF, arc: -.4, sid: .15, hp: -.1, L: B(.1, -.2, -.85), R: B(.16, .5, -.6), A: B(-.06, -.66, -.55), D: B(.06, -.86, -.35) }]]), AIRBORNE = { ...REST };
+export const flyPose = (p, side = 1, soft) => at(soft ? TIP : FLY, clamp(p, 0, soft ? 1 : 2.4), side < 0, AIRBORNE);
+/* how the body and the scooter lie at this moment, the hips at `hip` when it began. y: the hips over the ground; rx: turned over forward, turn: the whole turns in it at the end; z: ahead of (-) the place where the ride goes on; am: all of it, for js/actors.js Rider.pose; sc: the
+   scooter; cam: how far the camera has gone down to them; q: how far they are up again */
 export function fallPose(s, hip = .95) {
-  const t = s.t, p = clamp(t / FALL.roll, 0, 1), q = smooth(clamp((t - FALL.roll - FALL.lie) / FALL.up, 0, 1)), low = .26, T = FALL.roll * .8, up = s.bounced ? 2.6 : 3.9, g = 2 * (hip + up * T - low) / (T * T);
-  let y = t < T ? hip + up * t - g * t * t / 2 : low + .1 * Math.sin(clamp((t - T) / (FALL.roll - T), 0, 1) * Math.PI);
-  const e = 1 - (1 - p) ** 1.7, turns = s.bounced ? .25 : 1.25, rx0 = -2 * Math.PI * turns * (s.bounced ? 1 - (1 - p) ** 3 : e), end = -2 * Math.PI * (turns - .25);
-  y = y + (hip - y) * q + .22 * Math.sin(q * Math.PI);
-  const lay = smooth(clamp(t / .28, 0, 1)) * (1 - smooth(clamp(q / .75, 0, 1)));
-  return { y, rx: rx0 + (end - rx0) * q, ry: s.bounced ? s.side * 2 * Math.PI * smooth(p) : s.side * .5 * Math.sin(p * Math.PI), rz: s.lean * (1 - p) * (1 - p), z: (s.bounced ? .35 : -1) * smooth(p) * (1 - q), loose: Math.sin(p * Math.PI) ** .7 * (1 - q), q,
-    sc: { x: -s.side * .75 * lay, z: 1.05 * lay, roll: -s.side * 1.42 * lay, yaw: s.side * .9 * lay, y: .1 * lay, slide: t < FALL.roll && Math.abs(s.v) > 2 ? 1 : 0 },
+  const t = clamp(s.t, 0, FALL_LEN), a = at(DOWN[s.bounced ? 1 : 0], t, s.side < 0, ALL); a.hw = smooth(clamp(t / .12, 0, 1)) * (1 - smooth(clamp((t - FALL_LEN + .2) / .2, 0, 1)));
+  return { am: a, turn: s.bounced ? 0 : -T2, y: hip + (a.h - hip) * a.hw, rx: a.pit, z: a.pz, q: smooth(clamp((t - FALL.roll - FALL.lie) / FALL.up, 0, 1)), sc: { x: a.sx, z: a.sz, yaw: a.sw, roll: a.sr, y: a.sy, slide: t < FALL.roll && Math.abs(s.v) > 2 ? 1 : 0 },
     cam: smooth(clamp(t / .16, 0, 1)) * (1 - smooth(clamp((t - FALL.roll - .02) / (FALL.up + .06), 0, 1))) };
 }

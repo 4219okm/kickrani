@@ -6,7 +6,7 @@ export const LEAD = 1.6;   // s before the rider is there
 // u: where it is met; clear: nothing else stands from there to there on that visit; say: its word, en; own: what js/roomshows.js draws, meant for x (times the side); cups: which side they show;
 // rows: what the rooms have anyway: [metres on, kind, x (times the side), opts]
 export const SHOWS = {
-  market: { u: 179, clear: [160, 190], say: '손수레 조심!', en: 'Runaway cart!', own: 'cart', x: 1.35, cups: -1.5 },
+  offices: { u: 179, clear: [160, 190], say: '손수레 조심!', en: 'Runaway cart!', own: 'cart', x: 1.35, cups: -1.5 },
   bridge: { u: 150, clear: [134, 168], say: '바람개비가 날려요!', en: 'Loose pinwheels!', own: 'vanes', x: 0, cups: 0 },
   alley: { u: 36, clear: [22, 50], say: '스쿠터 조심!', en: 'Scooter!', own: 'scooter', x: 1.9, cups: -1.4 },
   estate: { u: 24, clear: [16, 31], say: '공이 와요!', en: 'A ball!', own: 'ball', x: 0, cups: 1.6 },
@@ -22,7 +22,7 @@ export const SHOWS = {
   sky: { u: 186, clear: [162, 208], say: '빛을 따라가요!', en: 'Follow the lights!', own: 'panes', x: 0 },
   sunken: { u: 260, clear: [246, 278], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
   grove: { u: 112, clear: [84, 166], say: '불이 나가요!', en: 'Lights out!', own: 'dark', x: 0, cups: 0 },
-  dock: { u: 27, clear: [14, 34], say: '지게차 조심!', en: 'Forklift!', own: 'forklift', x: 2.1, cups: -1.6 },
+  shore: { u: 134, clear: [122, 150], say: '점심 산책!', en: 'Lunch-hour walkers!', cups: -1.9, rows: [[0, 1], [1.6, 2.1], [3.2, 1.2], [4.9, 2.2], [6.4, 1.3]].map(([u, x]) => [u, 'walk', x, { to: 1, who: 'office' }]) },
   link: { u: 82, clear: [67, 98], say: '풍선이 날려요!', en: 'Balloons!', own: 'balloons', x: 0, cups: 0 },
   mall: { u: 281, clear: [268, 294], say: '장난감 기차!', en: 'Toy train!', cups: -1.8, rows: [[0, 'own', 1.5, { show: 'toytrain', toward: 2.4 }]] },
   metro: { u: 164, clear: [150, 186], say: '열차 도착!', en: 'Train is in!', cups: -1.9, rows: [[0, .7], [1.7, 2.2], [3.3, 1.3], [5, 2.7], [6.6, .6], [8.2, 1.9]].map(([u, x], i) => [u, 'walk', x, { to: 1, who: 'office' }]) },
@@ -38,6 +38,8 @@ export function stage(room, list, on, side = 1) {
   if (s.own) out.push([s.u, 'own', in1(s.x), { show: s.own, side, told: s.say || 1, hw }]); for (const [du, k, x, o] of s.rows || []) out.push([s.u + du, k, in1(x), { ...o, told: du ? 1 : s.say, by: 1 }]);
   if (s.cups !== undefined) out.push([s.u, 'cups', in1(s.cups), { n: 6, show: 1 }]); return out.sort((p, q) => p[0] - q[0]);
 }
+// is this row part of a surprise: a thing made for it, or one of the people and cars that come for it
+export const ofShow = (k, o) => !!o && !!(k === 'own' && o.show || o.by);
 // nothing else of the way's things where the surprise is (js/roomsets.js may have put something there)
 export function sweep(id, list) { const c = SHOWS[id] && SHOWS[id].clear; return c ? list.filter(q => q[0] < c[0] || q[0] > c[1] || BUILT.has(q[1]) || q[3] && (q[3].show || q[3].told === 1 || typeof q[3].told === 'string' || q[3].y !== undefined || q[3].stand && Math.abs(q[2]) > 4.5)) : list; }
 export const EN = Object.fromEntries(Object.values(SHOWS).filter(s => s.say).map(s => [s.say, s.en]));

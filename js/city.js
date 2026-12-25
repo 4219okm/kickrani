@@ -78,7 +78,7 @@ export function initCity(aniso) {
   C.glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd9e6, roughness: .04, metalness: 0, transmission: 0, transparent: true, opacity: .32, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
   C.redSign = std(0xc8103f, { roughness: .4 });
   C.bark = new THREE.MeshStandardMaterial({ map: TX.bark(), roughness: .95 });
-  C.wind = { value: 0 };
+  C.wind = { value: 0 }; C.way = { value: 0 }; C.wind.way = C.way;   // the wind's clock; how far along the way the picture's zero is: what stands along it sways each in its own time
   // tree crowns: [seed, hue, lightness, saturation] - two zelkova greens, a yellower ginkgo, a deeper green
   C.leaves = [[11, 100, 0, 0], [23, 108, -2, -4], [37, 84, 2, 0], [51, 93, 1, -2]].map(([sd, h, l, sa]) => leafy(TX.foliage(sd, h, l, sa), true));
   C.hedge = leafy(TX.foliage(99, 106, -2, 0));
@@ -151,15 +151,16 @@ function leafy(tex, sway) {
   m.alphaToCoverage = true;
   m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uWind = C.wind;
-    if (sway) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uWind = C.wind; sh.uniforms.uWay = C.way;
+    if (sway) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uWay;').replace('#include <begin_vertex>', `#include <begin_vertex>
       {
       #ifdef USE_INSTANCING
-        float wx = ( modelMatrix * vec4( instanceMatrix[3].xyz, 1. ) ).x;   // a tree drawn in a batch: where this one stands
+        vec2 wx = ( modelMatrix * vec4( instanceMatrix[3].xyz, 1. ) ).xz;   // a tree drawn in a batch: where this one stands
       #else
-        float wx = modelMatrix[3].x;
+        vec2 wx = modelMatrix[3].xz;
       #endif
-        float ph = wx * 1.7 + position.y * .45 + position.x * .3 + position.z * .3, k = smoothstep(4., 9., position.y) * .07;
+        wx.y = uWay - wx.y;   // metres along the way: a row of trees sways each in its own time, and the gusts run along it
+        float ph = wx.x * 1.7 + wx.y * .83 + position.y * .45 + position.x * .3 + position.z * .3, k = smoothstep(4., 9., position.y) * .09 * ( .62 + .38 * sin( uWind * .43 + wx.y * .031 + 1.7 * sin( uWind * .17 + wx.y * .013 ) ) );
         transformed.x += sin(uWind * 1.6 + ph) * k; transformed.z += cos(uWind * 1.25 + ph * 1.3) * k; transformed.y += sin(uWind * 2.1 + ph * .7) * k * .4; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

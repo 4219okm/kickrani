@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, fallOver, clearOf, guardStep, SCRAPE, scrapeHold, giveWay, arcY, bedSlope, headroom, underTop, EyeLead, leanRoom } from '../../js/ride.js';
+import { RAMPS, rampY, rampSlope, flightTime, airPitch, KERB, kerbHold, kerbDrag, trickFits, flick, shove, shoveAt, SHOVE, FALL, FALL_LEN, fallNew, fallStep, fallPose, flyPose, fallOver, clearOf, guardStep, SCRAPE, scrapeHold, giveWay, arcY, bedSlope, headroom, underTop, EyeLead, leanRoom } from '../../js/ride.js';
+import { CH } from '../../js/airmoves.js';
 const DT = 1 / 60;
 
 test('a ramp is climbed: from the road to its lip without a step, a quarter of a second for the big one', () => {
@@ -44,9 +45,18 @@ test('the rider stays on the way, and where they fell across it', () => {
   const r = fall(30, 2.4); assert.ok(r.s.x > 2.2 && r.s.x < 3.6, `${r.s.x}`); const e = fall(30, 3.9, [{ x: 3.6, z: -.9, hx: .3, hz: .3 }]); assert.ok(e.s.x <= 4 && e.deep < .15, JSON.stringify([e.s.x, e.deep]));
 });
 test('the tumble begins and ends in the saddle, and does not jump in between', () => {
-  for (const bounced of [0, 1]) { const s = { ...fallNew(30, 0, 1), bounced }; let was = fallPose(s); assert.ok(Math.abs(was.y - .95) < 1e-9 && Math.abs(was.rx) < 1e-9 && was.cam === 0);
-    for (let t = DT; t <= FALL_LEN; t += DT) { s.t = t; const p = fallPose(s); assert.ok(Math.abs(p.y - was.y) < .13 && Math.abs(p.rx - was.rx) < .55 && Math.abs(p.z - was.z) < .09, `${bounced} at ${t.toFixed(2)}`); assert.ok(p.y > .2); was = p; }
-    s.t = FALL_LEN; const p = fallPose(s), turn = p.rx / (2 * Math.PI); assert.ok(Math.abs(p.y - .95) < 1e-6 && Math.abs(turn - Math.round(turn)) < 1e-6 && p.sc.roll === 0 && p.cam === 0); }
+  for (const bounced of [0, 1]) { const s = { ...fallNew(30, 0, 1), bounced }; const at = q => ({ y: q.y, rx: q.rx, z: q.z, cam: q.cam }); let was = at(fallPose(s)); assert.ok(Math.abs(was.y - .95) < 1e-9 && Math.abs(was.rx) < 1e-9 && was.cam === 0);
+    for (let t = DT; t <= FALL_LEN; t += DT) { s.t = t; const p = fallPose(s); assert.ok(Math.abs(p.y - was.y) < .13 && Math.abs(p.rx - was.rx) < .55 && Math.abs(p.z - was.z) < .09, `${bounced} at ${t.toFixed(2)}`); assert.ok(p.y > .13, 'sitting on the road the hips are a hand over it'); was = at(p); }
+    s.t = FALL_LEN; const p = fallPose(s), turn = p.rx / (2 * Math.PI); assert.ok(Math.abs(p.y - .95) < 1e-6 && Math.abs(turn - Math.round(turn)) < 1e-6 && Math.abs(p.sc.roll) < .14 && p.cam === 0); }   // the scooter all but upright, tipped a little to whoever holds it by the bar
+});
+test('a fall is a tumble and not a flight: never higher than they stood, the hands out before the head is down, over the shoulder, a rest on the ground, up over one knee with a hand on the bar', () => {
+  for (const bounced of [0, 1]) for (const side of [1, -1]) { const s = { ...fallNew(30, 0, side), bounced }, bar = side > 0 ? 'hl' : 'hr', other = side > 0 ? 'hr' : 'hl'; let top = 0, spin = 0, was = 0, rest = 0, out = null, kneel = 0, held = 0;
+    for (let t = 0; t <= FALL_LEN + 1e-9; t += DT) { s.t = t; const p = fallPose(s), a = p.am; top = Math.max(top, p.y); spin = Math.max(spin, Math.abs(p.rx - was)); was = p.rx; if (p.y < .17) rest += DT; if (out === null && a.hl > .9 && a.hr > .9) out = p.y; if (t > FALL.roll + FALL.lie && p.y > .35 && p.y < .6) kneel += DT; if (t > FALL.roll + .4) held = Math.max(held, a[bar]); }
+    assert.ok(top < .95 + .1, `thrown up to ${top}`); assert.ok(spin < .3, `${spin} rad a picture`); assert.ok(rest > FALL.lie + .05, `down for ${rest}`); assert.ok(out > .75, `hands out at ${out}`); assert.ok(kneel > .08, `${kneel}`); assert.ok(held < .25, `the bar let go of: ${held}`); assert.ok(fallPose(s).am[other] > .99); }
+  const a = { ...fallPose({ ...fallNew(30, 0, 1), t: .4 }).am }, b = { ...fallPose({ ...fallNew(30, 0, -1), t: .4 }).am }; assert.ok(Math.abs(a.px + b.px) < 1e-9 && Math.abs(a.yaw + b.yaw) < 1e-9 && Math.abs(a.hlx + b.hrx) < 1e-9 && Math.abs(a.fly - b.fry) < 1e-9 && Math.abs(a.pit - b.pit) < 1e-9, 'the same to either side');
+});
+test('the fall that ends a ride: stretched out over the bars, drawn up for the turn, open and flat at the end', () => {
+  const far = a => Math.min(Math.hypot(a.flx, a.fly, a.flz), Math.hypot(a.frx, a.fry, a.frz)), p = k => ({ ...flyPose(k, 1) }); assert.ok(p(.24).hly > .5 && p(.24).hry > .5, 'the hands ahead'); assert.ok(far(p(.5)) < .78 && p(.5).arc < -.7, 'small'); assert.ok(far(p(1)) > .9 && Math.abs(p(1).arc) < .1, 'flat'); const l = { ...flyPose(1, -1) }; assert.ok(Math.abs(l.hd + p(1).hd) < 1e-9); assert.ok(p(1.8).hp > .6, 'and the head comes up again');
 });
 test('getting up in front of something: beside it on the nearer side with room, where one is if nothing stands there', () => {
   const cone = { x: .2, z: -1.2, hx: .25, hz: .25, v: 0 }; assert.ok(Math.abs(clearOf(0, [cone], -4, 4) - (.2 - .67)) < 1e-9); assert.equal(clearOf(2, [cone], -4, 4), 2); assert.equal(clearOf(0, [{ ...cone, v: 11 }], -4, 4), 0, 'a car drives on by itself');
@@ -100,4 +110,8 @@ test('speed is gathered, not given: no shove over 1.6 g on the free ride, a boos
   const { gather, GATHER } = await import('../../js/ride.js'); const run = (v, to, rate, most, T) => { let top = 0; for (let t = 0; t < T; t += DT) { const n = v + gather(to - v, rate, DT, most); assert.ok(n >= v && n <= to + 1e-9); top = Math.max(top, (n - v) / DT); v = n; } return [v, top]; };
   const [v, a] = run(26, 45, 3.4, GATHER.ride, 1.2); assert.ok(a <= 1.6 * 9.81, `${(a / 9.81).toFixed(1)} g`); assert.ok(v > 40, 'and yet it is there after a second: ' + v.toFixed(1)); assert.ok(run(30, 50, 4.6, GATHER.boost, .5)[1] <= 3.1 * 9.81);
   const same = (x, y, m) => assert.ok(Math.abs(x - y) < 1e-9, m); same(gather(-10, 5, DT, GATHER.ride), -10 * 5 * DT, 'braked as hard as before'); same(gather(3, 1.6, DT, GATHER.ride), 3 * 1.6 * DT, 'the last bit eases in'); same(gather(20, 3.4, DT), 20 * 3.4 * DT, 'no limit given: as before');
+});
+
+test('a fall and the last crash say something about every part of the body and the scooter that a move may turn', () => {   // js/actors.js reads them all, in whatever way the rider is moved
+  for (const c of CH) for (const [n, p] of [['over the bars', flyPose(.5, 1, 0)], ['tipped over', flyPose(.5, -1, 1)], ['a fall', fallPose({ t: .5, side: 1, from: [0, 0, 0], v: 5 }).am]]) assert.ok(Number.isFinite(p[c]), n + ' leaves out ' + c);
 });

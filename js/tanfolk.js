@@ -14,6 +14,7 @@ import * as SS from './streamside.js';
 import * as SHADE from './shade.js';
 import * as RV from './riverside.js';
 import { thin } from './thin.js';
+import { glide, wrap, WALK as ONFOOT, RUN as ATARUN } from './carry.js';
 import { underBenches } from './tanbridges.js';
 import { CLAY } from './tanplaces.js';
 
@@ -41,7 +42,7 @@ const CAST = {
   ...(1 ? { w5: ['casual_m', 'walk'], w6: ['casual_f2', 'walk'], w7: ['jog_m', 'walk', 0, 0, 'pc'], w8: ['jog_f', 'walk', 0, 0, 'pc'] } : {})
 };
 const WALK = ['w1', 'w2', 'w3', 'w4'], WALK2 = ['w1', 'w2', 'w5', 'w6', 'w1', 'w2', 'w5', 'w6', 'w3', 'w4', 'w7', 'w8'], SEATS = ['sit1', 'sit2'];   // (the two elders in their bright jackets half as often: one sees at once that they are the same person again)
-const PACE = { walk: 1.28, run: 3 };   // the speed a clip is made for
+const PACE = { walk: ONFOOT * .89, run: ATARUN * .89 };   // the speed at which the feet of a clip stand still where they tread, on a figure of the middle height
 
 function darkest(mat, geo) {   // a point of the picture that is dark and plain, for what they carry
   try { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(mat.map.image, 0, 0, 64, 64); const D = g.getImageData(0, 0, 64, 64).data, u = geo.attributes.uv; let b = 0, v = 1e9; for (let i = 0; i < u.count; i += 7) { const x = Math.min(63, Math.max(0, Math.floor(u.getX(i) * 64))), q = mat.map.flipY ? 1 - u.getY(i) : u.getY(i), y = Math.min(63, Math.max(0, Math.floor(q * 64))), o = (y * 64 + x) * 4, l = D[o] + D[o + 1] + D[o + 2]; if (l < v) { v = l; b = i; } } return [u.getX(b), u.getY(b)]; } catch (e) { return [0, 0]; }
@@ -75,7 +76,7 @@ function make(key) {
     else { const fix = typeof act === 'string' ? act === 'kid' ? f => kidHead(f.b) : (f, k, g) => { if (f.y0 === undefined) f.y0 = f.root.position.y; f.root.position.y = f.y0; g.updateMatrixWorld(true); DO[act](f.b, k, g, f.root); } : undefined; s = CROWD.still(name, clip, keep, fix); if (!s) return null; rate = 1 / (dur || s.dur);
       if (key === 'golf') s = rods(s, k => { const a = [0, -1, 0, 1][k], h = [a * .42, .78 + Math.abs(a) * .3, .54]; return [[h, a ? [a * 1.05, 1.3, .5] : [0, .05, .86], .012], [a ? [a * 1.05, 1.3, .5] : [-.04, .05, .84], a ? [a * 1.1, 1.36, .56] : [.05, .05, .94], .03]]; }); }
   } catch (e) { console.warn('folk', key, e); return null; }
-  if (!s) return null; const m = new THREE.InstancedMesh(s.geo, CROWD.alive(s.mat, 1), 32), st = new THREE.InstancedBufferAttribute(new Float32Array(64), 2); st.setUsage(THREE.DynamicDrawUsage); s.geo.setAttribute('iStep', st); return add(key, m, st, rate);
+  if (!s) return null; const m = new THREE.InstancedMesh(s.geo, CROWD.alive(s.mat), 32), st = new THREE.InstancedBufferAttribute(new Float32Array(64), 2); st.setUsage(THREE.DynamicDrawUsage); s.geo.setAttribute('iStep', st); return add(key, m, st, rate);
 }
 function add(key, m, st, rate) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (st) m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.count = 0; m.visible = false; m.name = 'tanfolk'; scene.add(m); return { m, st, rate, n: 0, key }; }
 // made before the first ride on the trail begins
@@ -148,8 +149,10 @@ export function tick(dist, t, dt, dyn) {
         if (!o.lead) for (const [e, w] of near) { const z = e - o.d; if (Math.abs(z) < 3.2 && Math.abs(w - o.u - want) < .62) want = w > -4.75 ? w - .75 - o.u : w + .75 - o.u; }
         o.side += Math.max(-1.1 * dt, Math.min(1.1 * dt, want - o.side)); u = Math.min(-3.75, o.u + o.side); }
     } else d = o.d;
+    // they turn as people do, the feet with them: into a step aside, and round where their way ends (they were the other way round from one picture to the next)
+    const go = o.key !== 'dog' && o.walk ? Math.atan2(W * (o.side - (o.was ?? o.side)) / Math.max(dt, 1e-3), Math.max(.5, sp)) * Math.sign(-Math.cos(yaw) || 1) : 0; if (dt > 0) o.was = o.side; const yw = o.yw || (o.yw = { x: yaw, v: 0 }); yaw = glide(yw, yw.x + wrap(yaw - Math.max(-.7, Math.min(.7, go)) - yw.x), 7, dt, 4.5);
     o.at = u; const a = d - dist; if (a < -14 || a > AHEAD) continue; const K = KIND[o.key]; if (K.n >= K.m.instanceMatrix.count) continue; const x = CO.px(d) + W * u, e = Math.min(1, (AHEAD - a) / 6) * o.s;
-    K.m.setMatrixAt(K.n, _m.compose(_p.set(x, y, -a), _q.setFromAxisAngle(Y, yaw), _s.setScalar(e))); if (K.st) { K.st.setXY(K.n, o.ph, K.rate * (o.key[0] === 'w' || o.key === 'push' ? Math.max(.6, sp / PACE.walk / o.s) : o.key[0] === 'j' || o.key === 'kid' ? Math.max(.65, sp / PACE.run / o.s) : 1)); K.m.setColorAt(K.n, _c.setRGB(...o.c)); } K.n++;
+    K.m.setMatrixAt(K.n, _m.compose(_p.set(x, y, -a), _q.setFromAxisAngle(Y, yaw), _s.setScalar(e))); if (K.st) { o.w = ((o.w ?? o.ph) + dt * K.rate * (o.key[0] === 'w' || o.key === 'push' ? sp / PACE.walk / o.s : o.key[0] === 'j' || o.key === 'kid' ? Math.max(.4, sp / PACE.run / o.s) : 1)) % 1; K.st.setXY(K.n, o.ph, o.w); K.m.setColorAt(K.n, _c.setRGB(...o.c)); } K.n++;
     const dog = o.key === 'dog', low = dog ? .3 : o.key === 'pram' ? 1 : 1.68 * o.s; if (a < 44 && a > -8) SHADE.put(x, y - .02, -a, yaw, dog ? .1 : .2, dog ? .26 : .13, low, 0, 2); if (a < 64 && b < 120) { const w = dog ? .55 : 1.05 * o.s; shade.setMatrixAt(b++, _m.makeScale(w, 1, w).setPosition(x, y + .012, -a)); }
   }
   stats.n = 0; for (const k in KIND) { const K = KIND[k]; K.m.count = K.n; K.m.visible = K.n > 0; stats.n += K.n; if (K.n) { K.m.instanceMatrix.needsUpdate = true; if (K.st) K.st.needsUpdate = K.m.instanceColor.needsUpdate = true; } }

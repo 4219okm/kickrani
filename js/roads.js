@@ -16,6 +16,7 @@ import { layout } from './lines.js';
 import { JUNCTIONS, HS, R, GAP, junctionAt } from './junctions.js';
 export { JUNCTIONS };
 import { ROOMS, noCars } from './roomplan.js';
+import { corner as intoBend } from './carry.js';
 const crossings = () => CO.roomsOn() ? JUNCTIONS.filter(j => !CO.roomAt(j.d)) : JUNCTIONS;
 // where the ground is open for the rooms of the free ride, as [near, far] z
 function roomHoles(dist, back, ahead) { const out = [], lap = CO.LOOP; if (CO.roomsOn()) for (let k = Math.floor((dist - back) / lap); k <= Math.floor((dist + ahead) / lap); k++) for (const r of ROOMS) { const a = r.d0 + k * lap, b = r.d1 + k * lap; if (b > dist - back && a < dist + ahead) out.push([dist - a, dist - b]); } return out; }
@@ -494,8 +495,8 @@ export function flow(dist, dt, busy, shade) {
   if (!busy) for (let q = 0; q < 3; q++) { const V = FV[q]; for (let k = Math.floor((dist - 24 + V * ft) / FS); ; k++) {
     let d = k * FS + jit(q, k) - V * ft; if (d > dist + far) break; if (h01(k * 7 + q * 57 + 3) > .66 || TAKEN.has(q + ':' + k)) continue; const e = stretchAt(d); if (!e) continue;
     const [r, L] = e, low = AT - r, high = r - (L - AT); let x = FL[q], yaw = Math.PI, a = 0, rest = 0;
-    if (low > 0) { a = Math.min(Math.PI / 2, low / FARC); rest = Math.max(0, low - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += low - FARC * Math.sin(a); yaw -= a; }
-    else if (high > 0) { a = Math.min(Math.PI / 2, high / FARC); rest = Math.max(0, high - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += FARC * Math.sin(a) - high; yaw += a; }
+    if (low > 0) { const l = intoBend(low); a = Math.min(Math.PI / 2, l / FARC); rest = Math.max(0, l - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += low - FARC * Math.sin(a); yaw -= a; }
+    else if (high > 0) { const l = intoBend(high); a = Math.min(Math.PI / 2, l / FARC); rest = Math.max(0, l - FARC * Math.PI / 2); if (rest > 46) continue; x -= FARC * (1 - Math.cos(a)) + rest; d += FARC * Math.sin(a) - high; yaw += a; }
     const i = Math.floor(h01(k * 11 + q * 23 + 5) * FP.length), f = FP[i], z = dist - d; if (z > 14) continue; const s = Math.min(1, (dist + far - d) / 12);
     fput(d - dist < near ? f.N : f.F, x, 0, z, yaw, s, s, s); if (d - dist < 90) fput(FX.shade, x, .03, z, yaw, 1, 1, f.len + .35); if (d - dist < 70 && shade) shade(x, 0, z, yaw, .92, f.len / 2, 1.5);
     if (FX.lamp.m.material.visible && !a) fput(FX.lamp, x, .72, z + f.len / 2 + .04, 0, 1.5, 1.5, 1);

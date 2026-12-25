@@ -1,4 +1,4 @@
-/* 나드리육교: what lies between the market and the department store. In at the flower arch of a glasshouse beside the big road, between banks of flowers,
+/* 나드리육교: what lies between the offices and the department store. In at the flower arch of a glasshouse beside the big road, between banks of flowers,
    out at its back door and under the footbridge that is ridden next; up its ramp, three quarters of a circle round a mast in a garden of tulips, over the
    lane just ridden, over six lanes of traffic, across a gap where a piece of the deck hangs from a crane, round the lift tower and down the
    flower stairs to the square before the store.
@@ -165,12 +165,13 @@ const O = (x0, x1, f0, f1, h, seed, fam) => { FC.init(false); return FC.office([
 function town(P) {
   MAP.build(P, 84, 150, Q => { towers(Q, [O(2, 26, 146, 166, 40, 11, 'grid'), O(38, 58, 134, 156, 54, 12, 'sky'), O(56, 78, 100, 124, 34, 13, 'box'), FT(58, 72, 58, 88, 52, 14, 1)]); for (const [X, F, s] of [[8, 126, 1.3], [16, 130, 1.1], [24, 127, 1.4], [33, 123, 1.2], [41, 116, 1.3], [46, 107, 1.1], [48, 97, 1.35], [47, 87, 1.2], [44, 78, 1.1]]) round(Q, X, F, s); });
 }
-/* ---------- the glasshouse, the yard and the market as they lie below, once the rider is up ---------- */
+/* ---------- the glasshouse, the yard and the offices as they lie below, once the rider is up ---------- */
 function below(P) {
-  MAP.build(P, 146, 188, Q => { const { K, H: B } = Q, z0 = -OUT, z1 = -IN; yard(Q); flat(Q, -HALF, HALF, -10, 5, .0, G.SLAB, C.slab); flat(Q, -4, 4, 60, 78, .01, G.GRAIN, C.pale); flat(Q, -60, 60, -34, -10, .0, G.ASPH, C.asph); flat(Q, 46, 70, -10, 73, .0, G.GRASS, C.lawn); flat(Q, -8.6, 70, -90, -34, .0, G.SLAB, mul(C.slab, .8));
+  MAP.build(P, 146, 188, Q => { const { K, H: B } = Q, z0 = -OUT, z1 = -IN; yard(Q); flat(Q, -HALF, HALF, 0, 5, .0, G.SLAB, C.slab); flat(Q, -4, 4, 60, 78, .01, G.GRAIN, C.pale); flat(Q, -60, 60, -11, 0, .0, G.ASPH, C.asph); flat(Q, 46, 70, -10, 73, .0, G.GRASS, C.lawn); flat(Q, -60, 70, -98, -11, -.01, G.SLAB, mul(C.slab, .8)); flat(Q, -5.4, 5.4, -34, -11, .0, G.WEAVE, hex('#a9705c'));
     for (const s of [-1, 1]) { const at = x => [s * x, slope(x)], q = (a, b, c) => { const [p, y0] = at(a), [e, y1] = at(b), v = [[p, y0, z1], [e, y1, z1], [e, y1, z0], [p, y0, z0]]; B.quad(...(s > 0 ? v : v.reverse()), W.PLAIN, c); }; q(0, 1.5, C.glass); q(1.5, 2.7, hex('#b7a9d6')); q(2.7, 5.3, C.cream); q(5.3, 7, hex('#9db59c')); q(7, HALF, hex('#c99aa4')); B.box(s * HALF - .05, s * HALF + .05, 0, 4.6, z0, z1, W.PLAIN, C.glass, 'RL'); for (let F = IN; F < OUT + 1; F += 11) B.rod([s * HALF, ROOF[0] + .04, -F], [0, ROOF[1] + .04, -F], .09, W.PLAIN, C.white, 4); for (const x of [0, 2, 4.2, 6.4, HALF]) B.rod([s * x, slope(x) + .04, z0], [s * x, slope(x) + .04, z1], .05, W.PLAIN, C.white, 4); }
     B.quad([-HALF, 0, z0], [HALF, 0, z0], [HALF, 4.6, z0], [-HALF, 4.6, z0], W.PLAIN, C.glass); B.quad([HALF, 0, z0], [-HALF, 0, z0], [-HALF, 4.6, z0], [HALF, 4.6, z0], W.PLAIN, C.glass); B.quad([HALF, 4.6, z0], [-HALF, 4.6, z0], [0, 7.8, z0], [0, 7.8, z0], W.PLAIN, C.glass); B.box(-3.7, 3.7, 0, 4.3, z0 - .05, z0, W.PLAIN, hex('#6f7f6a'), 'B');
-    const cols = ['#c4502e', '#e3a428', '#2b8a86', '#27588f', '#e2d7bd', '#74803f']; for (const [X, F, w, l, h, k] of [[-14, -42, 12.2, 2.5, 5.2, 0], [-1, -42, 12.2, 2.5, 7.8, 1], [13, -42, 12.2, 2.5, 5.2, 2], [28, -44, 2.5, 12.2, 7.8, 3], [33, -46, 2.5, 12.2, 5.2, 0], [40, -40, 12.2, 2.5, 2.6, 4], [6, -56, 12.2, 2.5, 5.2, 5], [-9, -58, 12.2, 2.5, 7.8, 2], [22, -62, 12.2, 2.5, 5.2, 1], [44, -58, 12.2, 2.5, 5.2, 3]]) B.box(X - w / 2, X + w / 2, 0, h, -F - l / 2, -F + l / 2, W.SEAM, hex(cols[k]), 'FBRLT');
+    // the office houses one has come from (js/rooms/offices.js), the one on columns nearest
+    const up = O(-10.6, 14.6, -28.7, -11.5, 24, 351, 'teal'); for (const m of (up.g || up).children) m.geometry.translate(0, 10.6, 0); towers(Q, [up, O(14.6, 43.7, -65.7, -11.5, 57, 351, 'teal'), O(-28.3, -11.7, -39.7, -12.7, 63, 357, 'band'), O(-72, -47, -39.7, -13.7, 56, 331, 'code')]);
     towers(Q, [FT(-2, 30, -112, -98, 54, 21, 2), FT(48, 62, -60, -22, 62, 22, 4), O(52, 74, 8, 34, 38, 23, 'grid'), FT(-52, -40, -96, -62, 48, 24, 0)]); for (const [X, F, s] of [[44, 4, 1.2], [45, 18, 1.4], [44, 33, 1.1], [45, 48, 1.3], [40, 66, 1.2], [30, 69, 1]]) round(Q, X, F, s); }, { show: u => u >= UNDER });
 }
 

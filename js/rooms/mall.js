@@ -11,7 +11,7 @@ import * as BEND from '../bend.js';
 import * as TX from '../tex.js';
 import * as CITY from '../city.js';
 import { sheet as pictures, word, sign as put, mark } from './homes.js';
-import { standers } from './market.js';
+import { standers } from './people.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 const { KIT, G, W, HC, hex, mul, GLOW, CLOTH, mat, laid, strip, across, guard, guardX, tree, bed, vine } = T;
 const R = ROOMS.find(r => r.id === 'mall'), len = R.d1 - R.d0, wayY = u => lineAt(R, u)[1];

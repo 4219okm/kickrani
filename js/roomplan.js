@@ -19,12 +19,12 @@
 const Q = Math.PI / 2;
 export const ROOMS = [
   /* ---- 판교역로 again, where the lap closes: the first room of a ride, half a minute from the start. Wide, two square corners, the first leap ---- */
-  { id: 'market', d0: 0, d1: 190, name: '컨테이너 시장', sub: '컨테이너 속으로 · 지붕 위로', vmax: 31, wall: 1, col: '#e2703a',
-    // through two containers, round the court to the right, up a ramp onto the roofs, over the lane where people queue, a deck round to the left, down again
+  { id: 'offices', d0: 0, d1: 190, name: '사옥 벽돌길', sub: '유리 사옥 사이로 · 데크에서 훌쩍', vmax: 31, col: '#a9705c',
+    // up the brick way between two office houses, right before the one with the opening, a ramp onto the deck, over the delivery lane, round to the left, down and out under a house on columns
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
     corners: [[45, 78, Q, 27.5], [121.2, 156.4, -Q, 27.5]], leaps: [[98.2, 110, 5.2]] },
 
-  /* ---- on from the market: a glasshouse of flowers beside the big road, then the footbridge over it: up round three quarters of a circle, over the lane
+  /* ---- on from the offices: a glasshouse of flowers beside the big road, then the footbridge over it: up round three quarters of a circle, over the lane
      just ridden and over the traffic, a leap where a piece of the deck is out for repair, round the lift tower and down the wide stairs ---- */
   { id: 'bridge', d0: 190, d1: 512, name: '나드리육교', sub: '꽃시장 온실 · 돌아 오르는 길 · 끊긴 다리', vmax: 31, col: '#6a9fd8',
     keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 3.8], [172, 0, 6.4, 3.8], [196, 0, 6.4, 3.8], [197, 0, 6.4, 3.8, 'j'], [261, 0, 6.4, 3.8], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
@@ -103,11 +103,11 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.7], [19.2, 0, -2.25, 3.6, 'l'], [22.4, 0, -2.25, 3.6], [29.6, 0, -4.5, 3.6, 'l'], [116, 0, -4.5, 3.4], [174, 0, -4.5, 3.4], [206, 0, -4.5, 3.6], [252, 0, -4.5, 3.4], [274.5, 0, 0, 3.5, 'l'], [300, 0, 0, 3.8], [308, 0, 0, 4]],
     corners: [[86, 114, -Q], [176, 204, -Q]] },
 
-  /* ---- the end of the lap, and what a ride comes through first (22 s after its start): behind the offices, straight into the market ---- */
-  { id: 'dock', d0: 7608, d1: 7788, name: '하역장', sub: '셔터 밑으로 · 화물차를 뛰어넘어', vmax: 31, wall: 1, col: '#3f6f99', enter: [7.7, .16], deep: [38, 132, 0], out: [43, 64, 146, 4.9], lead: [7398, 7608, -Q],
-    // from the offices' pavement over the yard to the middle, in under the shutter, left, up a plate onto the lorry that stands across and off its other side
-    keys: [[0, 7.7, .16, 2.6], [36, 0, 0, 3.6], [60, 0, 0, 3.6], [91.5, 0, 0, 3.6], [99.2, 0, 1.15, 3.6, 'l'], [102.6, 0, 0, 3.6, 'j'], [126, 0, 0, 3.6], [146, 0, 0, 3.6], [180, 0, 0, 4]],
-    corners: [[46, 88, -Q, 27.5]], leaps: [[102.6, 113, 4]] }
+  /* ---- the end of the lap, and what a ride comes through first (22 s after its start): from the offices down to the stream and over it ---- */
+  { id: 'shore', d0: 7608, d1: 7788, name: '운중천 둔치', sub: '흰 다리 밑으로 · 물 위로 훌쩍', vmax: 31, col: '#3f7f8f', enter: [7.7, .16], deep: [6, 174, 40], lead: [7398, 7608, -Q],
+    // over the street and down the slope, under the white footbridge, left round the ball court, up a timber deck, over the stream and up the far bank
+    keys: [[0, 7.7, .16, 2.6], [44, 0, -2.9, 3.5], [88, 0, -2.9, 3.5], [97.5, 0, -1.7, 3.5, 'l'], [101, 0, -2.9, 3.5, 'j'], [126, 0, -2.9, 3.5], [160, 0, 0, 3.7], [180, 0, 0, 4]],
+    corners: [[46, 88, -Q, 27.5]], leaps: [[101, 113, 3.6]] }
 ];
 const ss = t => t * t * (3 - 2 * t);
 // the way of a room u metres in: [x, y, half width]

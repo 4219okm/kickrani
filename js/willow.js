@@ -45,7 +45,7 @@ function chain(d) {
 export const material = wind => once('mat', () => {
   const mips = chain(paint()), t = new THREE.DataTexture(mips[0].data, W, H); Object.assign(t, { mipmaps: mips, generateMipmaps: false, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, needsUpdate: true });
   const m = leafMat(t, null, null, new THREE.Color(.79, .72, .6), wind, { key: 'willow', vert: ' attribute vec3 aH; varying float vOpen;', frag: ' varying float vOpen;',
-    sway: `vOpen = aH.z; float ph = wx * .7 + position.x * .22 + position.z * .16 + aH.y, k = aH.x * sqrt( aH.x ) * .03, slow = sin( uWind * .8 + ph ) + .5 * sin( uWind * .37 + ph * .6 );
+    sway: `vOpen = aH.z; float ph = wx * .7 + wd * .31 + position.x * .22 + position.z * .16 + aH.y, k = aH.x * sqrt( aH.x ) * .038 * gust, slow = sin( uWind * .8 + ph ) + .5 * sin( uWind * .37 + ph * .6 );
         transformed.x += slow * k + sin( uWind * 2.1 - aH.x * 1.3 + aH.y * 3. ) * aH.x * .012; transformed.z += cos( uWind * .66 + ph * 1.4 ) * k * .7 + cos( uWind * 1.8 - aH.x * 1.1 + aH.y * 2. ) * aH.x * .012; transformed.y += abs( slow ) * k * .12;`,
     // a curtain of twigs is no wall: the shade on it is that of what stands 8 m and more before it (houses, other trees), its own crown's is reckoned by how open it hangs
     past: 80, thru: `reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.12, 1.26, .4 ) * ( pow( thr, 3. ) * .55 + wrap * .21 ) * RECIPROCAL_PI * vOpen; directLight.color *= .4 + .6 * vOpen;` });

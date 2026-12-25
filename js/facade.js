@@ -110,14 +110,14 @@ vec3 inside( vec2 p, vec3 rd, vec3 z, vec2 id, float on, float lob ) {
 
 /* ---------- the offices ---------- */
 // what is drawn at a point of an office front. uS: storey, height of the lobby, reflection straight on, how unevenly the panes sit
-// uM: pane, mullion, spandrel, kind of front (0 curtain wall, 1 with white and clear strips, 2 perforated metal, 3 deep frames)
+// uM: pane, mullion, spandrel, kind of front (0 curtain wall, 1 with white and clear strips, 2 perforated metal, 3 deep frames, 4 a chequer of white panels in folded glass: the two towers at exit 1)
 const OFFICE = `{
 	vec2 q = vMU, w = fwidth( q ) + 1e-4; float L = vW.x, H = vW.y, sd = vW.z, kd = vW.w, md = uM.w;
 	vec3 N = normalize( vWN ), T = normalize( cross( N, vec3( 0., 1., 0. ) ) ), V = normalize( vWP - cameraPosition ), e = vec3( dot( V, T ), V.y, max( - dot( V, N ), .045 ) ), s = vec3( dot( uSun, T ), uSun.y, dot( uSun, N ) );
 	float bs = uS.y, nf = max( floor( ( H - bs - 1.4 ) / uS.x + .5 ), 1. ), fh = ( H - bs - 1.4 ) / nf, lob = step( q.y, bs ), cap = step( H - 1.4, q.y );
 	float v = ( q.y - bs ) / fh, fi = floor( v ), y = ( v - fi ) * fh, np = max( floor( L / uM.x + .5 ), 1. ), pw = L / np, pu = q.x / pw, pi = floor( pu ), x = ( pu - pi - .5 ) * pw;
 	vec3 nA = texture2D( tGNoise, vec2( q.x / 7. + sd * 7., q.y / 95. ) ).rgb;
-	float so = 0., sp = 0., cl = 1.; vec3 wall = uCm, sh = vec3( 1. ); vec2 gp = vec2( x, y ), id = vec2( pi, fi * 2. );   // so: covered by something solid; sp: glass with a wall behind it; cl: clear glass
+	float so = 0., sp = 0., cl = 1., fold = 0., whi = 0.; vec3 wall = uCm, sh = vec3( 1. ); vec2 gp = vec2( x, y ), id = vec2( pi, fi * 2. );   // so: covered by something solid; sp: glass with a wall behind it; cl: clear glass
 	float ends = step( .5, kd ) * step( kd, 1.5 ), door = step( 1.5, kd ), up = ( 1. - lob ) * ( 1. - cap ) * ( 1. - door );
 	if ( up > .5 && ends > .5 ) {   // the end wall: dark slats, a strip of windows up the stair, louvres at the plant floors
 		float mid = abs( q.x - L * .5 ), win = step( mid, 1.6 ) * step( .7, y ) * step( y, fh - .55 ), plant = step( abs( fi - floor( nf * .55 ) ), .5 );
@@ -131,7 +131,7 @@ const OFFICE = `{
 		vec3 metal = uCw * ( .88 + .24 * nA.g ) * ( .94 + .12 * hs( vec2( floor( cq.x ), row ) ) ) * ( 1. - .25 * pt( q.y / fh, .02, w.y / fh ) ), jamb = uCw * mix( .5, .95, step( 0., - g.y ) );
 		wall = mix( mix( metal, jamb, hole ), uCw * .72, far ); so = mix( 1. - hole * in2, .82, far ); cl = .2; gp = vec2( x, y );
 		float sx = abs( q.x - L * ( .3 + .4 * fract( sd * 5. ) ) ), slot = step( sx, 1.7 ) * step( 14., L ); so = mix( so, max( step( 1.45, sx ), pt( pu, uM.y / pw, w.x / pw ) ), slot ); wall = mix( wall, vec3( .7, .69, .66 ), slot ); cl = max( cl, slot );
-	} else if ( up > .5 && md > 2.5 ) {   // a frame of pale stone two panes wide, the glass set deep in it: jambs, and the shadow the frame throws
+	} else if ( up > .5 && md > 2.5 && md < 3.5 ) {   // a frame of pale stone two panes wide, the glass set deep in it: jambs, and the shadow the frame throws
 		float nb = max( floor( L / ( uM.x * 2. ) + .5 ), 1. ), bw = L / nb, bu = q.x / bw, bi = floor( bu ); vec2 p = vec2( ( bu - bi - .5 ) * bw, y ); vec3 W = vec3( bw * .5 - .42, .5, fh - .42 ); float R = .62; vec2 g = p + R * e.xy / e.z;
 		float hole = aa( W.x - abs( p.x ), w.x ) * aa( p.y - W.y, w.y ) * aa( W.z - p.y, w.y ), gin = aa( W.x - abs( g.x ), w.x ) * aa( g.y - W.y, w.y ) * aa( W.z - g.y, w.y ), lit = 1.;
 		if ( s.z > .02 ) { vec2 o = g + R * s.xy / s.z; lit = aa( W.x - abs( o.x ), w.x + .04 ) * aa( W.z - o.y, w.y + .04 ); }
@@ -140,7 +140,11 @@ const OFFICE = `{
 	} else if ( up > .5 ) {   // glass from corner to corner: mullions, the line of each floor, and between the storeys glass over the slab
 		sp = aa( uM.z - y, w.y ); float mu = pt( pu + uM.y * .5 / pw, uM.y / pw, w.x / pw ), hz = max( pt( v + .035 / fh, .07 / fh, w.y / fh ), pt( v - ( uM.z - .035 ) / fh, .07 / fh, w.y / fh ) ); id.y += step( uM.z, y );
 		so = max( mu, hz ); wall = uCm;
-		if ( md > .5 ) { float k = hs( vec2( pi + floor( sd * 91. ), floor( fi / 2. ) + floor( hs( vec2( pi, 7. ) ) * 2. ) ) ); float pale = step( k, .34 ), frost = step( .34, k ) * step( k, .5 ); wall = mix( wall, vec3( .74, .76, .76 ) * ( .9 + .14 * nA.g ), pale * ( 1. - mu ) ); so = max( so, pale ); sp = max( sp, frost * .7 ); }
+		if ( md > .5 && md < 1.5 ) { float k = hs( vec2( pi + floor( sd * 91. ), floor( fi / 2. ) + floor( hs( vec2( pi, 7. ) ) * 2. ) ) ); float pale = step( k, .34 ), frost = step( .34, k ) * step( k, .5 ); wall = mix( wall, vec3( .74, .76, .76 ) * ( .9 + .14 * nA.g ), pale * ( 1. - mu ) ); so = max( so, pale ); sp = max( sp, frost * .7 ); }
+		if ( md > 3.5 ) {   // in every second bay of a floor, the others on the next, a white panel over a pane that leans out toward its foot; between them panes that lean back, with the bars of their opening lights. Runs of plain glass here and there, and at the corners
+			float ev = 1. - mod( pi + fi, 2. ), run = hs( vec2( floor( ( pi + floor( hs( vec2( fi, sd * 17. ) ) * 9. ) ) / 7. ), fi + floor( sd * 43. ) ) ), edge = step( 2.5, min( pi, np - 1. - pi ) ), on = ev * edge * step( .13, run ), far = smoothstep( .35, 1.1, max( w.x / pw, w.y / uM.z ) );
+			float pan = on * sp * ( 1. - mu ) * step( .05, y ); pan = mix( pan, .5 * .87 * edge * pt( v, uM.z / fh, w.y / fh ), far ); wall = mix( wall, vec3( .86, .87, .86 ) * ( .92 + .14 * nA.g ), step( .02, pan ) ); so = max( so * ( 1. - far * .6 ), pan ); whi = pan; sp *= 1. - on; fold = ( ev > .5 ? - .15 : .04 ) * ( 1. - sp ) * ( 1. - far );
+			float bar = ( 1. - ev ) * ( 1. - sp ) * max( aa( .035 - abs( y - uM.z - .5 ), w.y ), aa( .035 - abs( y - fh + .62 ), w.y ) ) * ( 1. - far ); wall = mix( wall, vec3( .03 ), bar * step( so, .5 ) ); so = max( so, bar ); sh *= 1. - .45 * ev * on * smoothstep( .5, 0., y - uM.z ) * step( uM.z, y ); }
 	} else if ( cap > .5 ) { so = 1.; wall = uCm * ( .8 + .3 * nA.g ) * ( 1. - .5 * step( q.y, H - 1.26 ) * step( H - 1.34, q.y ) ); }
 	else if ( lob > .5 ) {   // the lobby: two storeys of clear glass between stone, one bar across at the height of the doors
 		float bw = L / max( floor( L / 7.5 + .5 ), 1. ), bx = q.x / bw, dx = ( .5 - abs( fract( bx ) - .5 ) ) * bw, pier = aa( .42 - dx, w.x ) * step( 5., L ), hd = aa( q.y - bs + .75, w.y ), ft = aa( .18 - q.y, w.y );
@@ -167,12 +171,13 @@ const OFFICE = `{
 		}
 		c = mix( c, uCs * ( .1 + uDay * .75 ) + vec3( .02 ) * uNight, sp * ( 1. - big ) );
 		// each pane is set a hair differently and bellies a little; now and then one stands open
-		vec2 be = ( vec2( hs( id + 3.1 ), hs( id + 9.7 ) ) - .5 ) * uS.w + vec2( gp.x / pw, ( gp.y - fh * .5 ) / fh ) * .02; float op = step( .982, hs( id + 41. ) ) * vis * ( 1. - big ) * step( md, 1.5 ); be.y -= op * .2;
+		vec2 be = ( vec2( hs( id + 3.1 ), hs( id + 9.7 ) ) - .5 ) * uS.w + vec2( gp.x / pw, ( gp.y - fh * .5 ) / fh ) * .02; float op = step( .982, hs( id + 41. ) ) * vis * ( 1. - big ) * step( md, 1.5 ); be.y -= op * .2; be.y += fold;
 		vec3 n2 = normalize( N + T * be.x + vec3( 0., be.y, 0. ) ), R = reflect( V, n2 ); float F = mix( uS.z, .13, big ); F += ( 1. - F ) * pow( 1. - max( - dot( V, n2 ), 0. ), 5. );
 		vec3 rt = uCr * mix( vec3( .90, 1.03, 1. ), vec3( 1.08, .98, 1.04 ), fract( sd * 7.7 ) ), rf = mirror( R, q.x, N, T, sd ) * mix( rt, vec3( 1. ), big ); float hot = max( dot( R, uSun ), 0. );
 		rf += vec3( 1., .9, .72 ) * uDay * ( pow( hot, 1800. ) * 9. + pow( hot, 60. ) * .22 );
 		gGlow = ( mix( c * mix( uCt, vec3( .95, .97, .95 ), big ), c, sp ) * ( 1. - F ) + rf * F ) * ( 1. - op * .25 ) * gGl;
 	}
+	gGlow += uHaze * vec3( .30, .31, .32 ) * whi * ( .35 + .65 * uDay );   // the white panels lean back toward the sky and stay bright in the shade
 }`;
 let S = null;
 const hx = c => new THREE.Color(c), v3 = a => new THREE.Vector3(...a);
@@ -199,9 +204,10 @@ const FAM = {
   code: { glass: [.60, .84, .88], refl: [.66, .94, .98], slab: [.32, .46, .50], metal: '#b9c4c6', stone: '#d6d3cb', end: '#7a736b', pane: 1.2, span: .35, mode: 1, ends: 1, trim: '#d6dcdd' },
   box: { glass: [.5, .62, .68], refl: [.6, .8, .9], slab: [.05, .07, .08], metal: '#7a6d5e', stone: '#a98a68', end: '#8b7156', pane: 1.5, mode: 2, floor: 4.4, ends: 0, trim: '#b9997a', base: 8.2 },
   grid: { glass: [.52, .70, .82], refl: [.56, .80, .95], slab: [.03, .05, .06], metal: '#39424a', stone: '#d8d5cd', end: '#b9b4aa', pane: 2.1, mode: 3, floor: 4.2, ends: 0, trim: '#dedbd3' },
-  sky: { glass: [.72, .90, .96], refl: [.74, .97, 1.06], slab: [.12, .24, .30], metal: '#dbe3e6', stone: '#c9c7c0', end: '#8f9aa1', pane: 2.4, span: .55, f0: .42, tilt: .045, ends: 1, blade: [.42, .09], trim: '#d5dcdf' }
+  sky: { glass: [.72, .90, .96], refl: [.74, .97, 1.06], slab: [.12, .24, .30], metal: '#dbe3e6', stone: '#c9c7c0', end: '#8f9aa1', pane: 2.4, span: .55, f0: .42, tilt: .045, ends: 1, blade: [.42, .09], trim: '#d5dcdf' },
+  check: { glass: [.34, .50, .60], refl: [.40, .62, .84], slab: [.012, .03, .05], metal: '#a9b2b7', stone: '#55595c', end: '#3f444a', pane: 1.95, mull: .09, span: 1.3, mode: 4, floor: 4.1, base: 9.4, f0: .34, tilt: .05, ends: 0, trim: '#e4e5e2' }
 };
-export const FAMILIES = Object.keys(FAM);
+export const FAMILIES = Object.keys(FAM), COMMON = 7;   // the first seven are the town's; the last is worn by the two towers at exit 1 alone
 export function init(mob) {
   if (S) return; if (!GROUND.noise.value) GROUND.noise.value = noiseTex();
   S = { mob, trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .22, envMapIntensity: .9 }), fam: {}, flat: PAINT.map(flatMat) };

@@ -148,7 +148,7 @@ function home(r, f, front, cr, sr) {
 export function make(r, front) {
   const f = r.b.length === 7 ? [-r.b[5] / 2, -r.b[6] / 2, r.b[5] / 2, -r.b[6] / 2, r.b[5] / 2, r.b[6] / 2, -r.b[5] / 2, r.b[6] / 2] : r.b[5], k = hsh(r.i), j = Math.floor(k * 997);
   const cr = Math.cos(r.rot || 0), sr = Math.sin(r.rot || 0), road = [-r.side * cr, -r.side * sr];   // the way to the street, as the block sees it
-  if (r.t === 'o' && r.h > 17) return FC.office(f, r.h, r.i, WEAR.get(r.i) || FC.FAMILIES[Math.floor(hsh(r.i * 7 + 3) * FC.FAMILIES.length)], { rich: front, road, out: Math.max(.6, Math.min(2.6, r.near - (r.side > 0 ? 11.2 : 20.6))) });
+  if (r.t === 'o' && r.h > 17) return FC.office(f, r.h, r.i, WEAR.get(r.i) || FC.FAMILIES[Math.floor(hsh(r.i * 7 + 3) * FC.COMMON)], { rich: front, road, out: Math.max(.6, Math.min(2.6, r.near - (r.side > 0 ? 11.2 : 20.6))) });
   if (r.t === 'a') return home(r, f, front, cr, sr);
   const type = r.t === 'r' ? 'o' : S[r.t] ? r.t : 'o', set = S[type], style = j % set.length, o = ring(f), g = new THREE.Group(); g.userData.own = 1; g.userData.baked = 1;
   const wl = new Build(), tr = new Build(), sg = new Build(), aw = [], H = r.h;

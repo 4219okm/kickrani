@@ -8,6 +8,8 @@ import { mesh, labelMesh, C as CC, night } from './city.js';
 import * as PPL from './people.js';
 import { sim } from './rng.js';
 import { RAMPS, rampY } from './ride.js';
+import { Body } from './saddle.js';
+import { gait } from './carry.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -202,6 +204,9 @@ let CONTACT = null; const contact = () => CONTACT || (CONTACT = TX.canvasTex(128
   soft(0, .02, .39, .93, .62, .05); soft(0, .02, .19, .7, .62, .3); for (const z of [-.53, .55]) soft(0, z, .1, .22, .92, .4); }, { repeat: 1 }));
 const standing = () => { const m = new THREE.MeshBasicMaterial({ map: contact(), transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = min( diffuseColor.a * diffuse.g, .9 ) * vec4( 1., 1., 1., diffuse.r );').replace('#include <colorspace_fragment>', ''); }; m.customProgramCacheKey = () => 'standing'; return m; };   // kept in the alpha like js/shade.js's: the motion blur leaves it alone (its colour says r: whether so, not on polished ground, see js/shade.js; g: how dark: up in the air the wheels leave hardly a spot)
+// turns a bone so that what it carries looks where it is told: yaw to the left, pitch forward, roll to the left, out of the directions bq (at rest every bone of the trunk looks straight back over them)
+const _sq = new THREE.Quaternion(), _se = new THREE.Euler(), BACK = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+function stand(bone, bq, yaw, pitch, roll) { _sq.copy(bq).multiply(_q1.setFromEuler(_se.set(-pitch, yaw, roll, 'YXZ'))).multiply(BACK); bone.parent.getWorldQuaternion(_q3).invert(); bone.quaternion.copy(_q3.multiply(_sq)); bone.updateMatrixWorld(true); }
 export class Rider {
   constructor() {
     this.root = new THREE.Group();
@@ -212,7 +217,7 @@ export class Rider {
     m.rotation.y = Math.PI; // face down the road (-z)
     this.b = f.b; this.rest = {}; this.restP = {};
     for (const k in this.b) { this.rest[k] = this.b[k].quaternion.clone(); this.restP[k] = this.b[k].position.clone(); }
-    this.t = 0; this.crouch = 0; this.lean = 0; this.pitch = 0; this.wt = 0;
+    this.body = new Body(); this.gy = null; this.t = 0; this.crouch = 0; this.lean = 0; this.pitch = 0; this.wt = 0;
     const d = this.dim = f.dim; this.s = RIDER_H / d.height; m.scale.setScalar(this.s);
     const sc = this.sc = this.scooter.userData.dims;
     // how high the figure's root rides: whatever the length of its legs, the knees keep the same bend on the deck
@@ -241,62 +246,76 @@ export class Rider {
   }
   pose(dt, st) {
     // st: {lean, airborne, boost, crouch, ...}; low, give, sway, back, roll: what the body does by itself (js/saddle.js); am: how far it has let go of the scooter (js/airmoves.js)
-    const b = this.b, am = st.am && st.am.on ? st.am : null; this.t += dt; if (this.foot) this.keep(); this.reset(); this.part(am);
+    const b = this.b, am = st.am && st.am.on ? st.am : null; this.t += dt; this.gy = am && am.hw ? st.gy ?? 0 : null; if (this.foot) this.keep(); this.reset(); this.part(am);
     const sl = this.sl = (this.sl || 0) + ((st.slide || 0) - (this.sl || 0)) * Math.min(1, dt * 14);   // -1..1: sliding round a corner to the left or the right: low, the foot on that side out over the ground
-    const crouchT = Math.min(.36 + (st.tuck || 0) * .3 + (st.squash || 0) * .22 + Math.abs(sl) * .12, st.crouch + (st.squash || 0) * .16 + Math.abs(sl) * .2 + (st.boost ? .08 : 0) + (st.airborne ? .06 : 0));   // however much comes together the head stays over the bars: lower, and from behind they seem to hold their ears
+    const crouchT = Math.min(.36 + (st.tuck || 0) * .3 + (st.squash || 0) * .22 + Math.abs(sl) * .12, st.crouch + (st.squash || 0) * .16 + Math.abs(sl) * .2 + (st.boost ? .08 : 0));   // however much comes together the head stays over the bars: lower, and from behind they seem to hold their ears
     this.crouch += (crouchT - this.crouch) * Math.min(1, dt * 10);
-    const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip;
+    const sc = this.sc, [zf, zr] = sc.feet, [by, bz] = sc.bar, gx = sc.grip, W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s, dk = am && (am.whip || am.bar) && this.scooter.userData.deck, D = dk ? p => dk.localToWorld(p) : W, over = st.over ?? st.lean, tip = st.tip ?? st.lean, q = Math.abs(sl);   // over: how far the scooter leans over the ground beside it, tip: over the level (left positive, as the root turns)
     const tk = this.tuck = (this.tuck || 0) + ((st.tuck || 0) - (this.tuck || 0)) * Math.min(1, dt * 12);   // tk: drawn up small for a turn
-    const up = am ? am.up : 0, bend = this.crouch * (1 - .75 * Math.max(0, up)), low = (st.low || 0) * (1 - Math.abs(sl)) * (1 - Math.max(0, up));   // up: standing up out of the crouch; low: tucked down behind the bars
-    const skim = am || Math.abs(sl) < .3 ? 0 : st.skim || 0;   // the inner hand down to the road beside the wheel: the whole body hangs off to that side for it
-    const mp = this.model.position.set((st.sway || 0) + Math.sign(sl) * skim * .16, this.seat + (.03 + low * .07) * (1 - Math.abs(sl)) - bend * .5 - low * .06 - (st.give || 0) - Math.abs(sl) * DIP - skim * .08, sc.hip + (st.back || 0) + low * .05);
-    this.model.rotation.set(0, Math.PI + .28, 0); const bq = this.bq || (this.bq = Q()); bq.identity();
+    const up = am ? am.up : 0, U = Math.max(0, up), bend = this.crouch * (1 - .8 * U), low = (st.low || 0) * (1 - q) * (1 - U), fast = st.boost ? 1 - U : 0, fold = (st.fold || 0) * (am ? .3 : 1) * (1 - tk), draw = Math.max(0, fold), look = (st.look || 0) * (1 - U);   // fold, draw: in the air, the knees drawn up (more than 0) or the legs stretched; up: standing up out of the crouch; low: tucked down behind the bars
+    const k = clamp(-st.lean / .5, -1.2, 1.2) * (1 - q), a = Math.abs(k), push = st.push || 0, lead = this.over(dt, k) * (am ? .4 : 1) * (1 - q), swing = Math.abs(lead);   // k: carving, -1 left .. 1 right; lead: on the way over from one side to the other, and how briskly
+    this.st = q > .6 ? (this.st || 0) + dt : 0; const skim = am || q < .3 ? 0 : (st.skim || 0) * smooth(clamp((this.st - .06) / .16, 0, 1)) * (1 - smooth(clamp((this.st - .5) / .34, 0, 1)));   // the inner hand down to the road beside the wheel, the whole body hangs off to that side for it: once a corner, then they come up out of it
+    const brk = (st.brake || 0) * (1 - U) * (1 - q), go = (st.drive || 0) * (1 - U), rail = this.rail = (this.rail || 0) + ((st.rail || 0) - (this.rail || 0)) * Math.min(1, dt * 9), on = Math.abs(rail), wave = on * Math.sin(this.t * 3.1), wait = this.wait = (this.wait || 0) + ((st.wait || 0) - (this.wait || 0)) * Math.min(1, dt * 9);   // brake, drive: 0..1 how hard; rail: -1..1 across a rail, the scooter's nose to the left or right of the way; wave: finding their balance there, slowly; wait: standing still before the off, a foot down beside the deck, the weight on it
+    /* Where hips, chest and head want to be. They stand upright and square to the road, the shoulders level: hips, chest and head are each turned to a place of their own
+       (yaw: left, pitch: forward, roll: left, out of the scooter's frame), the back curves from the one to the other. Round a bend the hips go in and down, the chest stays more
+       upright than the scooter, the eyes level and where the way goes. Thrown over from one side to the other the hips and the eyes go first, the chest is turned and tipped against them
+       and follows, and between the two they come up off their knees for a moment. Braking sends the hips back and down, the chest hardly further over the bar: it is that which makes the arms long. None of it is there at once (Body) */
+    const pit = (.07 + bend * .66 + fast * .1 + low * .13 + (st.back || 0) * .5 + a * .06 + q * .16 + tk * .1 + fold * .13 + brk * .04 + go * .24 + on * .1 + (st.load || 0) * .2) * (1 - U) - Math.min(0, up) * .7, B = this.body.go(dt, [
+      k * .1 + lead * .07 + sl * (.03 + skim * .05) + wave * .035 + wait * .1, -bend * .34 - low * .025 - a * .075 + swing * .035 - q * DIP - skim * .05 - (fold > 0 ? .17 : .05) * fold - brk * .175 - go * .05 - on * .07 - wait * .185, draw * .05 + bend * .17 + low * .05 + q * .05 + (st.back || 0),
+      -.16 * (1 - q) - k * .2 - lead * .16 - sl * .3 + push * -.1 - rail * .12, pit * .6 + bend * .1, tip * .13 - lead * .1 - sl * skim * .3 + (am ? am.sid * -.35 : 0) - wave * .05 - wait * .07,
+      -k * .24 + lead * .2 - sl * .24 - rail * .24 + (am ? am.tw : 0), pit + (st.bow || 0) * .3 - (am ? am.arc : 0), -tip * (.36 - .06 * q) + lead * .12 - sl * skim * .62 + (st.roll || 0) + (am ? am.sid : 0) + wave * .09 + wait * .05,
+      -k * .42 - lead * .2 - sl * .5 - rail * .3 + (am ? am.hd + am.tw * .6 : 0) + wait * Math.sin(this.t * .9) * .22, .07 + bend * .16 + low * .04 + look * .2 + brk * .06 - (am ? am.hp + am.arc * .3 : 0), -tip * (.74 + .04 * q) + (am ? am.sid * .3 : 0)]);
+    const mp = this.model.position.set((st.sway || 0) + B[0], this.seat + TALL + B[1] - (st.give || 0), sc.hip + B[2]);
+    this.model.rotation.set(0, Math.PI, 0); const bq = this.bq || (this.bq = Q()); bq.identity();
     if (am) {   // the body away from its place, turned about the hips
-      if (am.pit || am.yaw || am.rol) { const h = V(mp.x, mp.y + this.hipY, mp.z); bq.setFromEuler(new THREE.Euler(am.pit, am.yaw, am.rol, 'YXZ')); mp.sub(h).applyQuaternion(bq).add(h); this.model.quaternion.premultiply(bq); }
-      mp.x += am.px; mp.y += am.py; mp.z += am.pz;
+      const hy = mp.y + this.hipY; if (am.pit || am.yaw || am.rol) { const h = V(mp.x, mp.y + this.hipY, mp.z); bq.setFromEuler(new THREE.Euler(am.pit, am.yaw, am.rol, 'YXZ')); mp.sub(h).applyQuaternion(bq).add(h); this.model.quaternion.premultiply(bq); }
+      mp.x += am.px; mp.y += am.py; mp.z += am.pz; if (am.hw) mp.y += (am.h - hy) * am.hw;   // h: the hips so high over the ground, whatever they stood on (a fall)
     }
+    // the scooter shaken under them (more roll than their lean: a knock, a rail): the legs and the arms take it, the body stays where it was
+    const jolt = st.tip === undefined || am && am.hw ? 0 : clamp(this.root.rotation.z - st.tip, -.3, .3) * .85; if (jolt) { const j = Q().setFromAxisAngle(V(0, 0, 1), -jolt); mp.applyQuaternion(j); this.model.quaternion.premultiply(j); bq.premultiply(j); }
     this.root.updateMatrixWorld(true); bq.premultiply(this.root.getWorldQuaternion(Q()));   // from now on: from the body's own directions to the world's
-    const W = p => this.scooter.localToWorld(p), ank = this.dim.ankle * this.s, over = st.over ?? st.lean, tip = st.tip ?? st.lean, q = Math.abs(sl), buzz = q * (Math.sin(this.t * 11) * .6 + Math.sin(this.t * 17.3 + 1) * .4);   // over: how far the scooter leans over the ground beside it, tip: over the level; buzz: the rubber let go of the road, it goes through all of them
-    // lean the torso forward over the bars
-    const right = V().set(1, 0, 0).applyQuaternion(bq), fwd = V().set(0, 0, -1).applyQuaternion(bq), tall = V(0, 1, 0); if (am) tall.applyQuaternion(this.root.getWorldQuaternion(Q()).invert()).applyQuaternion(bq);
-    const lean = (.3 + this.crouch * 1.2 * (1 - .75 * q) + (st.boost ? .15 : 0) + low * .06 + (st.back || 0) * 1.1) * (1 - Math.max(0, up)) - Math.min(0, up) * .8 + buzz * .025 + (st.bow || 0) * .34;   // round a corner they sit low with the back up, not bent over the bars: the head stays over the pack
-    const side = STANCE * (1 - .6 * Math.abs(sl)) * (1 - .5 * tk); rotWorld(b.Hips, tall, -.28 - side);   // the rear foot's hip hangs back: they stand half turned, and look ahead over the left shoulder
-    for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -lean / 3); rotWorld(b.Spine2, tall, side * .35); rotWorld(b.Neck, tall, side * .5);
-    rotWorld(b.Spine1, fwd, -st.lean * .42 * (1 - .7 * q) + (st.roll || 0) + buzz * .02); rotWorld(b.Hips, tall, (st.push || 0) * -.22 + sl * .3);   // the hips turn into the bend, the shoulders stay up
-    rotWorld(b.Neck, right, lean * .55 + low * .12); if (sl) { rotWorld(b.Spine2, tall, sl * .16); if (skim) rotWorld(b.Spine, fwd, sl * skim * .55), rotWorld(b.Neck, fwd, -sl * skim * .5); }
-    rotWorld(b.Neck, fwd, tip * (.22 + .16 * q)); rotWorld(b.Head, fwd, tip * (.12 + .1 * q)); if (sl) rotWorld(b.Neck, tall, -sl * .26 + buzz * .03), rotWorld(b.Head, tall, -sl * .2);   // however far they lean the eyes stay nearer the level, and sliding they look on into the corner
-    rotWorld(b.Head, right, lean * .2 + Math.sin(this.t * 1.3) * .03 - (st.nod || 0) * .5 + (st.bow || 0) * .1);
-    if (am) { if (am.tw) rotWorld(b.Spine1, tall, am.tw); if (am.hd) rotWorld(b.Neck, tall, am.hd * .8 - am.tw * .4), rotWorld(b.Head, tall, am.hd * .35); if (am.hp) rotWorld(b.Neck, right, am.hp); }
+    this.trunk(B, (st.nod || 0) * .4);
     // legs: front foot forward on the deck, rear foot back
-    const bob = Math.sin(this.t * 14) * .004, fy = sc.foot + ank + bob, fl = am ? am.fl : 0, fr = am ? am.fr : 0;
-    const ol = Math.max(0, -sl), or = Math.max(0, sl), rise = Math.tan(clamp(sl ? -Math.sign(sl) * over : Math.abs(over), -.2, .8)), hop = q * Math.abs(Math.sin(this.t * 19)) * .02, wide = skim * .2, F = [-.035 - ol * (.46 + wide), fy + ol * ((.46 + wide) * rise + hop), zf - ol * (.1 + wide * .4)], A = [.05 + or * (.48 + wide), fy + or * ((.48 + wide) * rise + hop), zr - or * (.42 + wide)];   // just over the ground, which is that much higher beside a leaning scooter
+    const fy = sc.foot + ank, fl = am ? am.fl : 0, fr = am ? am.fr : 0;
+    const ol = Math.max(0, -sl), or = Math.max(0, sl), rise = Math.tan(clamp(sl ? -Math.sign(sl) * over : Math.abs(over), -.2, .8)), out = (x, o, z) => [x + Math.sign(o) * (.6 + skim * .06) * Math.abs(o), fy + (ank + .012 - fy) * Math.abs(o) + Math.abs(x + Math.sign(o) * (.6 + skim * .06)) * rise * Math.abs(o), z], F = out(-.035, -ol, zf - ol * (.2 + skim * .06)), A = out(.05, or, zr - or * (.46 + skim * .06)); if (wait > .001) { A[0] += (.28 - A[0]) * wait; A[1] += (ank - A[1]) * wait + Math.sin(Math.PI * wait) * .05; A[2] += (zr - .1 - A[2]) * wait; }   // sliding, the inner foot goes over the ground beside the wheel, which is that much higher beside a leaning scooter
     // soles flat on the deck: the toe joint goes where it sits from the ankle at rest, along the way the foot points; a foot that has let go hangs from its shin
     const leg = (k, on, knee, hx, hz, off, x, y, z) => {
-      const hip = b[k + 'UpLeg'], foot = b[k + 'Foot'], to = W(V(...on)), pole = W(V(...knee));
-      if (off) { const h = hip.getWorldPosition(V()), free = V(x, y, z).multiplyScalar(this.leg).applyQuaternion(bq).add(h); if (st.wheels) { this.root.worldToLocal(free); free.y = Math.max(free.y, ank + Math.abs(free.x) * rise); this.root.localToWorld(free); } to.lerp(free, off); pole.lerp(V(x * .6 + (k === 'Left' ? -.12 : .12), y * .4 + .25, -1).applyQuaternion(bq).add(h), off); }
-      twoBone(hip, b[k + 'Leg'], foot, to, pole); if (off >= 1) return; const q = off ? foot.quaternion.clone() : null, l = Math.hypot(hx, hz);
-      aim(foot, b[k + 'ToeBase'], W(V(on[0] + hx / l * this.toeF, on[1] - this.toeD, on[2] + hz / l * this.toeF))); if (off) { foot.quaternion.slerp(q, off); foot.updateMatrixWorld(true); }
+      const hip = b[k + 'UpLeg'], foot = b[k + 'Foot'], to = D(V(...on)), pole = D(V(...knee));   // D: the deck, wherever it has been swung to: a sole on it goes with it
+      if (off) { const h = hip.getWorldPosition(V()), free = V(x, y, z).multiplyScalar(this.leg).applyQuaternion(bq).add(h); if (st.wheels || am.hw) { this.root.worldToLocal(free); free.y = Math.max(free.y, ank + Math.abs(free.x) * rise); this.root.localToWorld(free); } to.lerp(free, off); pole.lerp(V(x * .6 + (k === 'Left' ? -.12 : .12), y * .4 + .25, -1).applyQuaternion(bq).add(h), off); }
+      twoBone(hip, b[k + 'Leg'], foot, to, pole); if (off) rotWorld(foot, V(1, 0, 0).applyQuaternion(bq), -.5 * off * (1 - (am.sole || 0))); if (off >= 1) return; const q = off ? foot.quaternion.clone() : null, l = Math.hypot(hx, hz);
+      aim(foot, b[k + 'ToeBase'], D(V(on[0] + hx / l * this.toeF, on[1] - this.toeD, on[2] + hz / l * this.toeF))); if (off) { foot.quaternion.slerp(q, off); foot.updateMatrixWorld(true); }
     };
-    leg('Left', F, [-.1 - ol * 1.1, .9, -1.2], -.005 - ol * .1, -.22, fl, am && am.flx, am && am.fly, am && am.flz);
-    leg('Right', A, [.2 + or * 1.1, .9, -1.0], .08 + or * .1, -.18, fr, am && am.frx, am && am.fry, am && am.frz);
+    const wide = .16 + a * .1 + brk * .3 + (st.bow || 0) * .5 + on * .35 + draw * .2, inL = Math.max(0, -k), inR = Math.max(0, k);   // the knees: a little apart, wider the deeper they sink; round a bend the inner one opens into it, the outer one presses after it
+    leg('Left', F, [-.12 - wide - ol * .7 - inL * .75 + inR * .42, .9, -1.2], -.01 - ol * .1, -.22, fl, am && am.flx, am && am.fly, am && am.flz);
+    leg('Right', A, [.24 + wide + or * .7 + inR * .75 - inL * .42, .9, -1.0], .1 + or * .08, -.17, fr, am && am.frx, am && am.fry, am && am.frz);
     // hands on grips
     let hl = am ? am.hl : 0, hr = am ? am.hr : 0, gl = null, gr = null;
-    if (skim > .01) {   // straight down from the shoulder to the road, the fingertips on it, if it can reach
-      const g = Math.sign(sl), k = g < 0 ? 'Left' : 'Right', h = b[k + 'Arm'].getWorldPosition(V()), s = this.root.worldToLocal(h.clone()), nx = Math.sin(over), ny = Math.cos(over), high = s.x * nx + s.y * ny - .15 - buzz * .02, d = high / this.arm, w = skim * clamp((1.15 - d) / .12, 0, 1);
-      const to = this.root.localToWorld(V(s.x - nx * high, s.y - ny * high, s.z + .1 + buzz * .02)).sub(h).divideScalar(this.arm).applyQuaternion(Q().copy(bq).invert()); if (g < 0) hl = w, gl = to; else hr = w, gr = to;
+    if (skim > .01 || this.dab > .01) {   // straight down from the shoulder to the road, the fingertips on it, if it can reach
+      const g = Math.sign(sl) || 1, h = b[(g < 0 ? 'Left' : 'Right') + 'Arm'].getWorldPosition(V()), s = this.root.worldToLocal(h.clone()), nx = Math.sin(over), ny = Math.cos(over), high = s.x * nx + s.y * ny - .15, w = this.dab = (this.dab || 0) + (skim * smooth(clamp((1.3 - high / this.arm) / .24, 0, 1)) - (this.dab || 0)) * Math.min(1, dt * 11);
+      const to = this.root.localToWorld(V(s.x - nx * high, s.y - ny * high, s.z + .1)).sub(h).divideScalar(this.arm).applyQuaternion(Q().copy(bq).invert()); if (am) this.dab = 0; else if (g < 0) hl = w, gl = to; else hr = w, gr = to;
     }
+    // a hand that is off the bar and has hold of the deck by its tail
+    if (am) for (const [k, g, h] of [['Left', -1, am.hld], ['Right', 1, am.hrd]]) if (h > 0) { const t = V(am[g < 0 ? 'hlx' : 'hrx'], am[g < 0 ? 'hly' : 'hry'], am[g < 0 ? 'hlz' : 'hrz']).lerp(D(V(g * TAIL[0], sc.foot + TAIL[1], TAIL[2])).sub(b[k + 'Arm'].getWorldPosition(V())).divideScalar(this.arm).applyQuaternion(Q().copy(bq).invert()), h); if (g < 0) gl = t; else gr = t; }
     // elbows down beside the ribs; a landing spreads them
-    if (this.dim.grip) { const out = .22 + this.crouch * .12 - low * .06 + (st.bow || 0) * .3, dn = .9 - low * .1 - (st.bow || 0) * .3; this.hold('Left', -gx, V(-out - Math.max(0, st.push || 0) * .3, dn, .42), hl, hl && (gl || V(am.hlx, am.hly, am.hlz))); this.hold('Right', gx, V(out + Math.max(0, -(st.push || 0)) * .3, dn, .42), hr, hr && (gr || V(am.hrx, am.hry, am.hrz))); return this.settle(dt); }
+    if (this.dim.grip) { const out = .3 + bend * .5 + (st.bow || 0) * .3, dn = .86 - (st.bow || 0) * .3; this.hold('Left', -gx, V(-out - Math.max(0, k + sl) * .35, dn + Math.max(0, k + sl) * .3, .42), hl, hl && (gl || V(am.hlx, am.hly, am.hlz))); this.hold('Right', gx, V(out + Math.max(0, -k - sl) * .35, dn + Math.max(0, -k - sl) * .3, .42), hr, hr && (gr || V(am.hrx, am.hry, am.hrz))); return this.settle(dt); }
     twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, W(V(.04 - gx, by + .015, bz + .015)), W(V(-.7, .9, .2)));
     twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(gx - .04, by + .015, bz + .015)), W(V(.7, .9, .2)));
     aim(b.LeftHand, b.LeftHandMiddle1, W(V(-gx - .06, by - .02, bz - .03)));
     aim(b.RightHand, b.RightHandMiddle1, W(V(gx + .06, by - .02, bz - .03))); this.settle(dt);
   }
+  // how briskly they are going over from one side to the other (-1..1, to the right positive), out of where the lean stands: the speed of something that runs close after it
+  over(dt, k) { if (dt > 0) { const w = 24; this.kv = ((this.kv || 0) + w * w * (k - (this.kx ?? (this.kx = k))) * dt) / (1 + 2 * w * dt + w * w * dt * dt); this.kx += this.kv * dt; } return Math.tanh((this.kv || 0) * .1); }
+  // the back curved from the hips over the chest to the head (B: js/saddle.js Body)
+  trunk(B, nod = 0) {
+    const b = this.b, bq = this.bq, mix = (n, i, j, t) => stand(b[n], bq, B[i] + (B[j] - B[i]) * t, B[i + 1] + (B[j + 1] - B[i + 1]) * t, B[i + 2] + (B[j + 2] - B[i + 2]) * t);
+    mix('Hips', 3, 6, 0); mix('Spine', 3, 6, .36); mix('Spine1', 3, 6, .72); mix('Spine2', 3, 6, 1); mix('Neck', 6, 9, .45); stand(b.Head, bq, B[9], B[10] + Math.sin(this.t * 1.3) * .02 + nod, B[11]);
+  }
   // the scooter where it is by itself, away from under the rider (am: js/airmoves.js), or back in its place
   part(am) {
-    const s = this.scooter, w = am ? am.whip : 0; if (s.userData.whip) s.userData.whip(w);
+    const s = this.scooter, w = am ? am.whip : 0; if (s.userData.whip) s.userData.whip(am ? w - am.bar : 0); this.still = am && am.bar ? s.userData.deck : null;   // still: what has not turned while the bar has: the elbows stay on their own side
     if (!am) { if (this.off) { this.off = 0; this.upright(); } return; }
-    this.off = 1; s.position.set(am.sx, am.sy, am.sz); s.rotation.set(am.sp, am.sw, am.sr, 'YXZ');
+    this.off = 1; s.position.set(am.sx, am.sy, am.sz); s.rotation.set(am.sp + am.man, am.sw, am.sr, 'YXZ'); if (am.man) { const [y, z] = HUB, c = Math.cos(am.man), n = Math.sin(am.man); s.position.y += y - y * c + z * n; s.position.z += z - z * c - y * n; }   // the front wheel up: about the rear one's hub
+    if (am.bar && s.userData.turn) { const t = s.userData.turn, q = Q().setFromAxisAngle(t.uN.value, am.bar), o = t.uP.value.clone().sub(t.uP.value.clone().applyQuaternion(q)).applyQuaternion(s.quaternion); s.position.add(o); s.quaternion.multiply(q); }   // the bar turned by itself: all of it goes round the stem, and the deck as far back
   }
   // from walking beside the scooter to riding it, or off it (t s): the pose just drawn is remembered, and left over the next fifth of a second
   keep(t = .2) { const k = this.was || (this.was = { q: {}, p: V(), r: Q(), h: V() }), b = this.b; this.foot = 0; for (const n in b) (k.q[n] || (k.q[n] = Q())).copy(b[n].quaternion); k.h.copy(b.Hips.position); k.p.copy(this.model.position); k.r.copy(this.model.quaternion); this.fd = this.ft = t; }
@@ -304,21 +323,18 @@ export class Rider {
     if (!(this.fd > 0)) return 0; this.fd -= dt; const e = clamp(this.fd / this.ft, 0, 1), s = e * e * (3 - 2 * e), k = this.was, b = this.b; if (!s) return 0;
     for (const n in b) b[n].quaternion.slerp(k.q[n], s); b.Hips.position.lerp(k.h, s); this.model.position.lerp(k.p, s); this.model.quaternion.slerp(k.r, s); this.root.updateMatrixWorld(true); return s;
   }
-  // thrown off (js/ride.js fallPose p, t seconds in): the riding pose come loose and turned over about the hips; the scooter on its side. up: how
-  // far the root itself has been lifted. The lowest joint, less the flesh round it, stays on the ground at gy
-  tumble(p, t, up, hip, gy) {
-    const b = this.b, L = p.loose, m = this.model, sw = Math.sin(t * 13), right = V().set(1, 0, 0), fwd = V().set(0, 0, -1), inv = Q().copy(this.root.getWorldQuaternion(Q())); right.applyQuaternion(inv); fwd.applyQuaternion(inv);
-    if (L > .01) {
-      for (const k of ['Spine', 'Spine1', 'Spine2']) rotWorld(b[k], right, -.2 * L); rotWorld(b.Neck, right, -.3 * L);
-      rotWorld(b.LeftArm, fwd, (-.7 - sw * .35) * L); rotWorld(b.LeftArm, right, (.8 + sw * .5) * L); rotWorld(b.LeftForeArm, right, .5 * L);
-      rotWorld(b.RightArm, fwd, (.75 - sw * .4) * L); rotWorld(b.RightArm, right, (.5 - sw * .6) * L); rotWorld(b.RightForeArm, right, .6 * L);
-      rotWorld(b.LeftUpLeg, right, (.35 + sw * .4) * L); rotWorld(b.LeftLeg, right, -(.35 - sw * .3) * L); rotWorld(b.RightUpLeg, right, (.1 - sw * .45) * L); rotWorld(b.RightLeg, right, -(.6 + sw * .3) * L); rotWorld(b.RightUpLeg, fwd, .18 * L); rotWorld(b.LeftUpLeg, fwd, -.18 * L);
-    }
-    const q = Q().setFromEuler(new THREE.Euler(p.rx, p.ry, p.rz, 'XYZ'));
-    m.position.sub(hip).applyQuaternion(q).add(hip); m.position.y += p.y - hip.y - up; m.quaternion.premultiply(q); this.root.updateMatrixWorld(true);
-    let low = Infinity; for (const n in b) { const y = b[n].getWorldPosition(V()).y - (n.startsWith('Head') ? .12 : .06); if (y < low) low = y; }
-    if (low < gy) m.position.y += gy - low;
-    const s = this.scooter, c = p.sc, a = this.off ? s.position.clone() : null, r = a ? s.rotation.clone() : null; s.position.set(c.x, c.y - up, c.z - p.z); s.rotation.set(0, c.yaw, c.roll, 'YXZ'); if (a) { s.position.add(a); s.rotation.set(r.x, c.yaw + r.y, c.roll + r.z, 'YXZ'); } if (p.hand > 0) { this.root.updateMatrixWorld(true); this.reach(p.at < 0 ? 'Left' : 'Right', p.at * this.sc.grip, V(p.at * .3, .8, .42), 1 - p.hand); }   // getting up they take it by the bar (at: which grip) and stand it up; a: caught in the middle of a move, it comes back from where it was
+  // trunk and limbs of a body that has let go of everything (am: js/ride.js flyPose), however it is turned and wherever it hangs; first: out of the pose it was in, over the next moment. gy: the ground under it
+  free(dt, am, first, gy = null) {
+    if (first) { this.keep(.1); this.body.rest(); } const b = this.b, bq = this.bq || (this.bq = Q()); this.reset(); this.gy = gy; this.model.updateWorldMatrix(true, true); this.model.getWorldQuaternion(bq).multiply(_q2.copy(BACK).invert());
+    this.trunk(this.body.go(dt, [0, 0, 0, 0, 0, am.sid * -.35, am.tw, -am.arc, am.sid, am.hd + am.tw * .6, .07 - am.hp - am.arc * .3, am.sid * .3]));
+    for (const [k, x, y, z] of [['Left', am.flx, am.fly, am.flz], ['Right', am.frx, am.fry, am.frz]]) { const hip = b[k + 'UpLeg'], h = hip.getWorldPosition(V()); twoBone(hip, b[k + 'Leg'], b[k + 'Foot'], V(x, y, z).multiplyScalar(this.leg).applyQuaternion(bq).add(h), V(x * .6 + (k === 'Left' ? -.12 : .12), y * .4 + .25, -1).applyQuaternion(bq).add(h)); rotWorld(b[k + 'Foot'], V(1, 0, 0).applyQuaternion(bq), -.5); }
+    this.hold('Left', 0, V(), 1, V(am.hlx, am.hly, am.hlz)); this.hold('Right', 0, V(), 1, V(am.hrx, am.hry, am.hrz));
+    if (this.fd > 0) { this.fd -= dt; const s = smooth(clamp(this.fd / this.ft, 0, 1)), k = this.was; for (const n in b) b[n].quaternion.slerp(k.q[n], s); b.Hips.position.lerp(k.h, s); } this.root.updateMatrixWorld(true);
+  }
+  // in a fall (js/ride.js fallPose), after pose() has drawn it: nothing reaches under the ground at gy, and what they have come down on lies on it. dn: 0..1 how far it is the ground that holds them up
+  settleOn(gy, dn = 0) {
+    const b = this.b, m = this.model; this.root.updateMatrixWorld(true); let low = Infinity; for (const n in b) { const y = b[n].getWorldPosition(_t).y - gy - (n.startsWith('Head') ? .12 : THICK[n] || .05); if (y < low) low = y; }
+    m.position.y -= low < 0 ? low : low * dn; this.root.updateMatrixWorld(true);
   }
   // a hand from wherever it is now to the grip at x: off 1 there, 0 on the grip
   reach(side, x, pole, off) { const b = this.b; this.hold(side, x, pole, off, b[side + 'Hand'].getWorldPosition(V()).sub(b[side + 'Arm'].getWorldPosition(V())).divideScalar(this.arm).applyQuaternion(Q().copy(this.bq || Q()).invert())); this.root.updateMatrixWorld(true); }
@@ -330,8 +346,10 @@ export class Rider {
   hold(side, x, pole, off = 0, to) {
     const b = this.b, [u, d, tip] = this.dim.grip, s = this.s, c = Math.cos(tip), n = Math.sin(tip);
     const along = V(0, -n, -c), palm = V(0, -c, n), wrist = V(x, this.sc.bar[0], this.sc.bar[1]).addScaledVector(along, u * s - this.hand[side]).addScaledVector(palm, -d * s);
-    this.scooter.localToWorld(wrist); this.scooter.localToWorld(pole); const hand = b[side + 'Hand'];
-    if (off) { const h = b[side + 'Arm'].getWorldPosition(V()), g = side === 'Left' ? -1 : 1; pole.lerp(V(to.x * .5 + g * .45, to.y * .5 - .35, to.z * .5 + .3).applyQuaternion(this.bq).add(h), off); wrist.lerp(to.multiplyScalar(this.arm).applyQuaternion(this.bq).add(h), off); }
+    this.scooter.localToWorld(wrist); (this.still || this.scooter).localToWorld(pole); const hand = b[side + 'Hand'];
+    if (off) { const h = b[side + 'Arm'].getWorldPosition(V()), g = side === 'Left' ? -1 : 1; pole.lerp(V(to.x * .5 + g * .45, to.y * .5 - .35, to.z * .5 + .3).applyQuaternion(this.bq).add(h), off); wrist.lerp(to.multiplyScalar(this.arm).applyQuaternion(this.bq).add(h), off); if (this.gy !== null && wrist.y < this.gy + .07) wrist.y = this.gy + .07; }   // gy: the ground they have fallen on, which holds a hand
+    // the collar bone goes with the arm: up and forward with a hand held high or far ahead, a little down as it hangs
+    { const c = b[side + 'Shoulder'], g = side === 'Left' ? 1 : -1, d = wrist.clone().sub(b[side + 'Arm'].getWorldPosition(V())).applyQuaternion(Q().copy(this.bq || Q()).invert()).divideScalar(this.arm); rotWorld(c, V(0, 0, 1).applyQuaternion(this.bq || Q()), -g * clamp(d.y * .4 - .05, -.16, .42)); rotWorld(c, V(0, 1, 0).applyQuaternion(this.bq || Q()), -g * clamp(-d.z * .3, -.15, .25)); }
     twoBone(b[side + 'Arm'], b[side + 'ForeArm'], hand, wrist, pole); if (off >= 1) return;
     const q = this.scooter.getWorldQuaternion(Q()), loose = off ? hand.quaternion.clone() : null;
     frame(hand, V(side === 'Left' ? 1 : -1, 0, 0), V(0, -1, 0), along.applyQuaternion(q), palm.applyQuaternion(q)); if (off) { hand.quaternion.slerp(loose, off); hand.updateMatrixWorld(true); }
@@ -347,20 +365,22 @@ export class Rider {
   // walking beside the scooter: walk cycle on the body, right hand pushing the handlebar (two-bone IK). Coming off it they hop down to its left in a
   // third of a second and run along with it, leaning back against it, until it is no faster than a walk (ride: from riding, not in a building). True as the feet come down
   walkPose(dt, speed, ride) {
-    const b = this.b; if (ride && !this.foot) { this.keep(.35); this.wt = .3; } const was = this.fd, run = ride ? smooth(clamp((speed - 2.2) / 1.8, 0, 1)) : 0, back = clamp((speed - 3) / 24, 0, .34);
-    if (speed > .05) this.wt += dt * (clamp(speed / 1.5, .3, 1.6) * (1 - run) + clamp(speed / 3.4, .9, 1.7) * WALK / RUN * run);   // one clock for both: the same foot is down in either
+    const b = this.b; if (ride && !this.foot) { this.keep(.35); this.wt = .3; } const was = this.fd, run = ride ? smooth(clamp((speed - 2.2) / 1.8, 0, 1)) : 0, back = clamp((speed - 2.6) / 17, 0, .32);
+    if (speed > .05) this.wt += dt * (clamp(speed / 1.37, .3, 1.7) * (1 - run) + clamp(speed / 2.8, .9, 1.9) * WALK / RUN * run);   // one clock for both: the same foot is down in either. As fast as the ground goes by under it (measured: the foot that is down goes with the road, up to 5 m/s)
     this.part(null); this.foot = 1; this.reset(); this.walk(this.wt);
     if (run) { const k = this.w2 || (this.w2 = {}); for (const n in b) (k[n] || (k[n] = Q())).copy(b[n].quaternion); const h = b.Hips.position.clone(); this.reset(); this.jog(this.wt * RUN / WALK); for (const n in b) b[n].quaternion.slerp(k[n], 1 - run); b.Hips.position.lerp(h, 1 - run); }
     const [by, bz] = this.sc.bar, gx = this.sc.grip;
-    this.model.position.set(-.53, 0, bz + .28 + back * .9); this.model.rotation.set(back, Math.PI, 0);   // beside the deck, just behind the handlebar
-    this.root.updateMatrixWorld(true); const s = this.settle(dt); if (s) { this.model.position.y += Math.sin(Math.PI * clamp(this.fd / this.ft, 0, 1)) * .26; this.root.updateMatrixWorld(true); }
+    this.model.position.set(-.53, 0, bz + .28 - back * .95); this.model.rotation.set(back, Math.PI, 0);   // beside the deck, just behind the handlebar; leaning back against it their feet go ahead, the shoulders stay where the arm reaches the bar
+    this.root.updateMatrixWorld(true); { let low = 0; for (const n of FEET) low = Math.min(low, this.root.worldToLocal(b[n].getWorldPosition(_t)).y - (n.endsWith('Foot') ? .1 : .028)); this.model.position.y -= low; if (low) this.root.updateMatrixWorld(true); }   // leaning back, the foot behind would go into the road
+    const s = this.settle(dt); if (s) { this.model.position.y += Math.sin(Math.PI * clamp(this.fd / this.ft, 0, 1)) * .1; this.root.updateMatrixWorld(true); }
     const W = p => this.scooter.localToWorld(p), down = was > 0 && this.fd <= 0;
     if (this.dim.grip) { s ? this.reach('Right', .02 - gx, V(.2, .7, .4), s) : this.hold('Right', .02 - gx, V(.2, .7, .4)); return down; }
     twoBone(b.RightArm, b.RightForeArm, b.RightHand, W(V(.07 - gx, by + .015, bz + .015)), W(V(.2, .7, .4)));
     aim(b.RightHand, b.RightHandMiddle1, W(V(.17 - gx, by - .02, bz - .03)));
   }
 }
-const RIDER_H = 1.7, STANCE = .5, DIP = .1, WALK = .97, RUN = .7;   // STANCE: how far the hips are turned out on the deck (rad)
+const FEET = ['LeftFoot', 'LeftToeBase', 'RightFoot', 'RightToeBase'], THICK = { Hips: .11, Spine: .11, Spine1: .12, Spine2: .13, LeftUpLeg: .08, RightUpLeg: .08 };   // the flesh, and the pack, round a joint (m)
+const RIDER_H = 1.7, HUB = [.13, .55], TALL = .07, DIP = .18, WALK = .97, RUN = .7, TAIL = [.05, .02, .5];   // TAIL: where a hand takes the deck (to its side, over the soles, back); TALL: how much higher than on well bent knees they stand; DIP: how far they go down for a slide
 
 /* ---------- people on the street: office workers, shoppers, park walkers, joggers ---------- */
 // kind: 'office' | 'casual' | 'park' | 'jog' | 'staff' | 'any' ; returns a group that faces +z
@@ -369,6 +389,7 @@ export function person(kind = 'any', clipName = 'walk') {
   const mixer = new THREE.AnimationMixer(f.root); let cur = clipName, act = mixer.clipAction(PPL.clip(clipName)); act.play(); act.time = Math.random() * act.getClip().duration;
   g.userData.mixer = mixer; g.userData.bones = f.b; g.userData.fig = f;
   g.userData.play = name => { if (name === cur) return; cur = name; const nx = mixer.clipAction(PPL.clip(name)); nx.reset().play(); nx.crossFadeFrom(act, .3, false); act = nx; };
+  g.userData.gait = (v, dt) => { const [name, k] = gait(v, f.tall, cur); if (name !== cur) { const u = act.time / act.getClip().duration; g.userData.play(name); if (name !== 'idle') act.time = u * act.getClip().duration; } act.timeScale = k; mixer.update(dt); };   // on their feet at v m/s: their steps as long as the ground they cover (js/carry.js)
   g.userData.free = () => f.mesh.skeleton.dispose();
   mixer.update(0);   // in the pose from the first frame they are drawn, whether the ride runs or not (no arms held straight out)
   if (f.carry) { const hold = PPL.hang(), up = mixer.update.bind(mixer); mixer.update = dt => { up(dt); if (dt > 0) for (const [bn, q] of hold) f.b[bn].quaternion.slerp(q, .72); return mixer; }; }
@@ -805,14 +826,14 @@ export function gorani() {
     const g = new THREE.Group(); g.userData.kind = 'gorani'; g.add(D.root); g.userData.h = 1.2; g.userData.mirror = 1;
     const b = D.b, T = Math.PI * 2;
     g.userData.run = a => {
-      const s = (a * .9 / Math.PI) % 1, c = Math.cos(s * T), sn = Math.sin(s * T), lag = Math.cos(s * T - .5);   // c: 1 on the ground, -1 at the top
-      b.FLu.rotation.z = LEAN.FLu - c * .5; b.FRu.rotation.z = LEAN.FRu - lag * .5;            // fronts reach out at the top, fold back under
+      const s = (a * .9 / Math.PI) % 1, up = Math.min(1, a / 1.7), k = up * up * (3 - 2 * up), c = Math.cos(s * T) * k, sn = Math.sin(s * T) * k, lag = Math.cos(s * T - .5) * k;   // c: 1 on the ground, -1 at the top; k: out of its stand into the first bound
+      b.FLu.rotation.z = LEAN.FLu * k - c * .5; b.FRu.rotation.z = LEAN.FRu * k - lag * .5;            // fronts reach out at the top, fold back under
       b.FLl.rotation.z = -Math.max(0, c) * .7; b.FRl.rotation.z = -Math.max(0, lag) * .7;   // and tuck their hooves as they come down
-      b.HLu.rotation.z = LEAN.HLu + c * .45; b.HRu.rotation.z = LEAN.HRu + lag * .45;           // hinds push back at the top, swing under
+      b.HLu.rotation.z = LEAN.HLu * k + c * .45; b.HRu.rotation.z = LEAN.HRu * k + lag * .45;           // hinds push back at the top, swing under
       b.HLl.rotation.z = Math.max(0, c) * .4 - Math.max(0, -c) * .15; b.HRl.rotation.z = Math.max(0, lag) * .4 - Math.max(0, -lag) * .15;
       b.root.rotation.z = sn * .1;                                                            // nose up leaving the ground, down coming in
-      b.neck.rotation.set(0, -.3, -sn * .06); b.head.rotation.set(0, -.3, -sn * .06);          // half turned to where it runs, kept level
-      b.earL.rotation.x = -.5; b.earR.rotation.x = .5;                                          // ears laid back
+      b.neck.rotation.set(0, -.3 * k, -sn * .06); b.head.rotation.set(0, -.3 * k, -sn * .06);          // half turned to where it runs, kept level
+      b.earL.rotation.x = -.5 * k; b.earR.rotation.x = .5 * k;                                          // ears laid back
     };
     g.userData.idle = t => {   // stands and watches: breathing, a slow look about, now and then an ear
       b.root.rotation.z = Math.sin(t * 2.2) * .008; b.neck.rotation.y = Math.sin(t * .7) * .12; b.head.rotation.x = Math.sin(t * .9) * .05;

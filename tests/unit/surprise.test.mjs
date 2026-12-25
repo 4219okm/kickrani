@@ -10,11 +10,14 @@ test('it is laid out where nothing else stands, and leaves one way that is plain
   for (const r of HERE) { const s = S.SHOWS[r.id]; if (s.mine) continue; for (let k = 0; k < 40; k++) { const list = laid(r, k), side = k % 2 ? 1 : -1, say = `${r.id} seed ${k}`, mine = list.filter(q => q[1] !== 'cups' && q[3] && (q[3].show || (s.rows || []).length && (q[3].told === 1 || q[3].told === s.say))); assert.equal(mine.length, (s.own ? 1 : 0) + (s.rows || []).length, say);
     for (const q of list) if (q[1] !== 'cups' && !mine.includes(q) && !(q[3] && (q[3].stand || q[3].told))) assert.ok(q[0] < s.clear[0] || q[0] > s.clear[1], `${say}: ${q[1]} at ${q[0]}`);
     if (s.cups === undefined) continue; const c = list.find(q => q[1] === 'cups' && q[0] === s.u && q[3].n === 6), hw = lineAt(r, s.u)[2]; assert.ok(c, say); assert.ok(Math.abs(c[2]) < hw - .3); const over = side * (s.x ?? 1); if (s.x) assert.ok(Math.sign(c[2]) === -Math.sign(over) || !c[2], say);
-    const w = T.through(r, s.u, mine.filter(q => !['ball', 'balloons', 'vanes', 'sheets', 'dark', 'panes', 'truck'].includes(q[3].show)).map(q => q[1] === 'own' ? [q[0], { load: 'timbers', forklift: 'forklift' }[q[3].show] || 'own', q[2]] : q), DIM); assert.ok(w[1] - w[0] > 2.2 && c[2] > w[0] && c[2] < w[1], `${say}: ${w.map(v => v.toFixed(1))}, cups at ${c[2].toFixed(1)}`); } }
+    const w = T.through(r, s.u, mine.filter(q => !['ball', 'balloons', 'vanes', 'sheets', 'dark', 'panes', 'truck'].includes(q[3].show)).map(q => q[1] === 'own' ? [q[0], { load: 'timbers' }[q[3].show] || 'own', q[2]] : q), DIM); assert.ok(w[1] - w[0] > 2.2 && c[2] > w[0] && c[2] < w[1], `${say}: ${w.map(v => v.toFixed(1))}, cups at ${c[2].toFixed(1)}`); } }
 });
 test('no surprise stands in a wall or on a ledge, a gap or a square corner; without it the room is its old self', () => {
   for (const r of HERE) { const s = S.SHOWS[r.id]; if (s.mine) continue; const u = s.u; assert.ok(!(r.leaps || []).some(([a, b]) => u > a - 10 && u < b + 8) && !r.keys.some(k => k[4] === 'j' && Math.abs(k[0] - u) < 9), r.id); assert.ok(s.own === 'truck' || !(r.corners || []).some(([a, b]) => b - a < 60 && u > a - 2 && u < b + 2), `${r.id} in a corner`);
     assert.ok(!solid[r.id].some(([q, x, hx, hz]) => !(hx < .2 && hz > 2) && Math.abs(q - u) < hz + 4 && Math.abs(x) - hx < lineAt(r, u)[2] - .4), r.id); }
   for (const r of HERE) for (let k = 0; k < 10; k++) assert.ok(!laid(r, k, false).some(q => q[3] && q[3].show));
+});
+test('whatever comes with a surprise is known as part of it, so that a first ride can go without: things made for it and people alike', () => {
+  for (const r of HERE) { if (S.SHOWS[r.id].mine) continue; const old = new Set(MOD[r.id].rows(rng(5 + r.d0), 0).map(q => JSON.stringify(q))); for (const q of S.stage(r, MOD[r.id].rows(rng(5 + r.d0), 0), true, 1)) assert.equal(S.ofShow(q[1], q[3]), !old.has(JSON.stringify(q)) && q[1] !== 'cups', `${r.id}: ${q[1]} at ${q[0]}`); }
 });
 test('every word of theirs is known in English', () => { for (const s of Object.values(S.SHOWS)) if (s.say) assert.ok(S.EN[s.say]); });

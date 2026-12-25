@@ -86,8 +86,8 @@ export function leafMat(map, alpha, nor, tint, wind, o = {}) {
 			${o.thru || 'reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .5 + wrap * .22 ) * RECIPROCAL_PI * vColor.r;'} }
 		RE_Direct( directLight,`);
   m.onBeforeCompile = sh => {
-    sh.uniforms.uWind = wind; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind; uniform float uLampOn; uniform vec4 uLamps[ 8 ]; varying float vLamp;' + (o.vert || '')).replace('#include <project_vertex>', `#include <project_vertex>
+    sh.uniforms.uWind = wind; sh.uniforms.uWay = wind.way || { value: 0 }; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uWay; uniform float uLampOn; uniform vec4 uLamps[ 8 ]; varying float vLamp;' + (o.vert || '')).replace('#include <project_vertex>', `#include <project_vertex>
       vLamp = 0.;
       if ( uLampOn > .01 ) {
       #ifdef USE_INSTANCING
@@ -100,11 +100,13 @@ export function leafMat(map, alpha, nor, tint, wind, o = {}) {
       }`).replace('#include <begin_vertex>', `#include <begin_vertex>
       {
       #ifdef USE_INSTANCING
-        float wx = ( modelMatrix * vec4( instanceMatrix[3].xyz, 1. ) ).x;
+        vec3 at = ( modelMatrix * vec4( instanceMatrix[3].xyz, 1. ) ).xyz;
       #else
-        float wx = modelMatrix[3].x;
+        vec3 at = modelMatrix[3].xyz;
       #endif
-        ${o.sway || `float ph = wx * 1.7 + position.y * .45 + position.x * .5 + position.z * .5, k = smoothstep( 2.5, 9., position.y ) * .11;
+        // wx, wd: where it stands, across and along the way. A row of trees sways each in its own time, and the gusts run along it
+        float wx = at.x, wd = uWay - at.z, gust = .62 + .38 * sin( uWind * .43 + wd * .031 + 1.7 * sin( uWind * .17 + wd * .013 ) );
+        ${o.sway || `float ph = wx * 1.7 + wd * .83 + position.y * .45 + position.x * .5 + position.z * .5, k = smoothstep( 2.5, 9., position.y ) * .14 * gust;
         transformed.x += ( sin( uWind * 1.5 + ph ) + .4 * sin( uWind * 3.7 + ph * 2.3 ) ) * k; transformed.z += cos( uWind * 1.2 + ph * 1.3 ) * k; transformed.y += sin( uWind * 2.1 + ph * .7 ) * k * .4;`} }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLamp;' + (o.frag || '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 1., .74, .42 ) * vLamp * vColor.r;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace('#include <alphamap_fragment>', !alpha ? '' : `#include <alphamap_fragment>

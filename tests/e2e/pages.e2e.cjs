@@ -13,6 +13,7 @@ test('cardFirst: a mission from the list waits on its card, then counts 3, 2, 1;
   await listen(p); await p.click('#cGo'); a = await st(p); assert.equal(a.card, false); assert.equal(a.held, true); assert.equal(a.t, 0); await running(p); assert.deepEqual((await go(p, () => window.__said)).slice(0, 4), ['3', '2', '1', '출발!']); await p.waitForFunction(() => __K.run.t > .1); b = await st(p); assert.ok(b.v > 15, 'off at ' + b.v); assert.ok(b.t < 6); assert.deepEqual(errs, []);
 }, phone));
 test('cardBack: the card can be left again, with the button and with the key; Enter starts it', () => withGame(async p => {
+  p.setDefaultTimeout(90000);   // the first pictures of a mission's street take this computer 25 to 30 s
   await go(p, () => __K.openMission('1-1')); await p.click('#cBack'); let s = await st(p); assert.deepEqual([s.mode, s.run, s.held, s.shown], ['title', null, false, ['missions']]); await go(p, () => __K.openMission('T1')); await p.keyboard.press('Escape'); s = await st(p); assert.deepEqual([s.mode, s.d, s.shown], ['title', -830, ['missions']]);
   await go(p, () => __K.openMission('1-1')); await p.keyboard.press('KeyP'); assert.equal((await st(p)).card, true, 'nothing to pause'); await p.keyboard.press('Enter'); s = await st(p); assert.equal(s.card, false); assert.equal(s.held, true);
 }));

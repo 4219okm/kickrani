@@ -15,6 +15,7 @@ import { places } from './tanplaces.js';
 import { Kit, material as signMat } from './tansigns.js';
 import * as BRG from './tanbridges.js';
 import { STONES } from './tanrules.js';
+import { wrap, setOff } from './carry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = TC.WATER, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -304,9 +305,9 @@ export function tick(dist, t, dt, sun) {
   SS.sunOn(sun); if (!BIRDS) return;
   for (const { m, f, s, l, heron, r } of BIRDS) { l.forEach((b, i) => {
     if (b.d < dist - 30 || b.go > 9) { b.go = 0; const near = b.d < 0; b.d = dist + (near ? 25 : 150) + r() * (near ? 260 : 170); const [k, q] = kAt(b.d), K = k === mouthK ? mouthKind(MOUTH) : kindOf(k), e = edge(K, q); b.u = heron ? (r() < .6 ? e + .3 + r() * 1.4 : e + 6 + r() * 22) : e + 2.5 + r() * r() * 24; b.y = Math.max(LV - (heron ? .12 : .02), heron ? height(K, b.u, q) - .02 : LV - .02); if (heron && b.y < LV - .1) b.y = LV - .12; b.yaw = r() * 6.28; b.r = heron ? 0 : .5 + r() * .9; b.wait = r() * .5; }
-    const a = b.d - dist; if (!b.go && a < 15 && a > -3 && b.u < 26) { b.go = 1e-3; b.h = .95 + (r() - .5) * .5; }
+    const a = b.d - dist; if (!b.go && a < 15 && a > -3 && b.u < 26) { b.go = 1e-3; b.h = .95 + (r() - .5) * .5; const w = t * .16 + b.ph; b.off = b.r ? [Math.cos(w) * b.r, Math.sin(w) * b.r * 1.6, -w + Math.PI] : [0, 0, b.yaw]; }
     let x = CO.px(b.d) + W * b.u, y = b.y, z = -a, yaw = b.yaw, fl = 0, k = s;
-    if (b.go) { b.go += dt; const q = Math.max(0, b.go - b.wait), v = 6.5 * Math.min(1, q / .8); fl = Math.min(1, q * 5); x += W * Math.sin(b.h) * v * q * .8; z -= Math.cos(b.h) * v * q * .8 + q * 9; y += Math.min(18, q * q * .9 + q * 1.3); yaw = -b.h * W; }
+    if (b.go) { b.go += dt; const q = Math.max(0, b.go - b.wait), v = 6.5 * Math.min(1, q / .8); fl = Math.min(1, q * 5); x += W * Math.sin(b.h) * v * q * .8 + b.off[0]; z += b.off[1] - Math.cos(b.h) * v * q * .8 - setOff(q, .25) * 9; y += Math.min(18, q * q * .9 + setOff(q, .15) * 1.3); yaw = b.off[2] + wrap(-b.h * W - b.off[2]) * setOff(Math.min(1, q / .45), .3) / setOff(1, .3); }   // from where it was on its round, turning as it goes up
     else if (b.r) { const w = t * .16 + b.ph; x += Math.cos(w) * b.r; z += Math.sin(w) * b.r * 1.6; yaw = -w + Math.PI; y += Math.sin(t * 2.2 + b.ph) * .008; }
     m.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(fl * .2, yaw, 0)), _s.setScalar(k))); f.setXY(i, fl, b.ph); }); m.instanceMatrix.needsUpdate = f.needsUpdate = true; }
 }

@@ -201,9 +201,8 @@ export function spawnItems() {   // a trail of coffee down one lane now and then
 export function step(dt, dz) {
   const dist = X.dist, P = X.P;
   for (const o of X.dyn) {
-    if (o.t === 'cyclist' && !o.dead && Math.abs(o.g.position.z) < 160) o.g.userData.pedal?.(dt);
     if (o.t === 'pwalk' && !o.dead && W * o.off < -2.6 && stonesOn()) turnAtWater(o);
-    if (o.t === 'deer') { o.g.userData.idle?.(o.idle = (o.idle || 0) + dt); }
+    if (o.t === 'deer') o.idle = (o.idle || 0) + dt;
     if (o.t === 'item' && o.kind === 'gold' && o.got && !o.counted) { o.counted = 1; if (st) { st.cups++; X.bonus(1); } A.SFX.best?.(); X.pop('황금 컵 -1초', '#ffd23f', 1.2); X.gotItem('coffee', o.g, '#ffd23f'); }
   }
   if (st) {

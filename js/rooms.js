@@ -20,7 +20,7 @@ import { lay } from './roomsight.js'; import { setOf, vary, fewer, harvest, clea
 import { KIT } from './promenade.js';
 import * as BEND from './bend.js';
 import * as TX from './tex.js';
-import * as market from './rooms/market.js';
+import * as offices from './rooms/offices.js';
 import * as alley from './rooms/alley.js';
 import * as estate from './rooms/estate.js';
 import * as garage from './rooms/garage.js';
@@ -36,13 +36,13 @@ import * as sky from './rooms/sky.js';
 import * as sunken from './rooms/sunken.js';
 import * as grove from './rooms/grove.js';
 import * as metro from './rooms/metro.js';
-import * as dock from './rooms/dock.js';
+import * as shore from './rooms/shore.js';
 import * as link from './rooms/link.js';
 import * as mall from './rooms/mall.js';
 import * as bridge from './rooms/bridge.js';
 import { THINGS } from './rooms/things.js'; import { init as fleet } from './rooms/fleet.js';
 
-const MAKERS = { market, alley, estate, garage, hill, roofs, park, under, site, stream, weir, campus, sky, sunken, grove, metro, dock, link, bridge, mall };
+const MAKERS = { offices, alley, estate, garage, hill, roofs, park, under, site, stream, weir, campus, sky, sunken, grove, metro, shore, link, bridge, mall };
 for (const k in MAKERS) Object.assign(THINGS, MAKERS[k].things || {});
 // what the rooms say, in English (js/i18n.js)
 export const EN = Object.assign({}, SAYS, ...Object.values(MAKERS).map(m => m.en || {}), ...Object.values(THINGS).map(t => t.en ? { [t.say]: t.en[0], [t.why[0]]: t.en[1], [t.why[1]]: t.en[2] } : {}));
