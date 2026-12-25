@@ -13,7 +13,7 @@
    leaps: [[u0, u1, lift], ...]: a gap from u0 to u1: a key 'j' at u0 takes the way down to the height it lands on (or stays level); the rider is carried
    across at any pace; lift: the least they leave the edge with, m/s up. A fourth number: how long the slow motion over it is (.3, js/main.js)
    indoor: all of it has walls and a roof; deep: [u0, u1, ahead] where it lies below the street (the town's ground is not drawn from ahead (90) metres before it to its end); wall: its sides are walls
-   out: [a, from, at, w, far] what its closed walls hide (wayOut, below)
+   out: [a, from, at, w, far] what its closed walls hide (wayOut, below)   hold: until there the houses about it hide the next place (roomsTill)
    street: 0: no street runs across its ends, so no car drives up to it (noCars)
    The turns of a group of rooms add up to what the road there turned (whole turns apart), so that 판교 lies the right way round behind them */
 const Q = Math.PI / 2;
@@ -28,7 +28,7 @@ export const ROOMS = [
      ridden, a leap over the open court to the ring's next stretch, round the lift house and down the wide stairs ---- */
   { id: 'bridge', d0: 190, d1: 512, name: '판교역 공중 보행로', sub: '광장을 두르는 둥근 길 · 은빛 통로 · 유리 피라미드', vmax: 31, col: '#7fa79f',
     keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 4.2], [172, 0, 6.4, 4.2], [196, 0, 6.4, 4.2], [197, 0, 6.4, 4.2, 'j'], [261, 0, 6.4, 4.2], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
-    corners: [[80, 175, 3 * Q, 26], [222, 255, Q, 27.5]], leaps: [[197, 210, 5.6]] },
+    corners: [[80, 175, 3 * Q, 26], [222, 255, Q, 27.5]], leaps: [[197, 210, 5.6]], hold: 100 },
 
   /* ---- the department store: up its escalator, along the first gallery, over the atrium, down between two escalators, out onto the terrace ---- */
   { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '에스컬레이터 위로 · 아트리움을 뛰어넘어', vmax: 31, wall: 1, out: [16, 226, 296, 12.5, 92], col: '#d6a04a',
@@ -155,4 +155,4 @@ export function hourAt(d, loop = 7788, out = []) {
 // the way out alone, or not at all (shut). ahead: metres to it; null: anything may be seen (js/main.js unfold hides the rest: a phone need not draw a town behind a wall)
 export const wayOut = (r, u) => { const o = r && r.out; return !o || u < o[0] || u > o[2] - 12 ? null : { ahead: o[2] - u, w: o[3], shut: u < o[1] }; };
 // metres ahead beyond which no other room is in sight from this one: none past the way out before that is seen itself, then as far as said (1e9: all may be)
-export const roomsTill = (r, u) => r && r.out && r.out[4] ? r.out[2] + (u < r.out[1] ? 0 : r.out[4]) - u : 1e9;
+export const roomsTill = (r, u) => r && u < r.hold ? r.d1 - r.d0 - u : r && r.out && r.out[4] ? r.out[2] + (u < r.out[1] ? 0 : r.out[4]) - u : 1e9;
