@@ -318,7 +318,7 @@ function last(P) {
 
 // fewer draws: the rails' steel goes into the piece's own small things, on phones the stems of the pines into its walls (as reddish wood)
 const thrift = P => { const own = P.own, red = hex('#8a5a42'), stem = Object.create(P.H); stem.vert = (x, y, z, a, b, c, t, u, v) => P.H.vert(x, y, z, a, b, c, mul(red, t[0] * .9), u * 4, v, W.WOOD); P.own = (m, o) => m === T.mat.steel() ? P.D : P.mob && m === GR.bark() ? stem : own.call(P, m, o); };
-const finish = (f, at) => P => { thrift(P); f(P); H.carsUp(P); gone(P, P.mob ? P.b + 10 : at); GR.done(P, GR.leafy('brook', 0xffffff)); };
+const finish = (f, at) => P => { thrift(P); f(P); H.carsUp(P); gone(P, P.mob ? P.b + 6 : at); GR.done(P, GR.leafy('brook', 0xffffff)); };
 export const pieces = [[0, 72, P => { first(P); second(P); }, 104], [72, 114, third, 146], [114, 160, crest, 232], [160, 216, terrace, 246], [216, 292, P => { corner(P); last(P); }, 326]].map(([a, b, f, at]) => [a, b, H.tidy(finish(f, at))]);
 export const roof = u => u > 263.4 && u < 267 ? 3.1 : undefined;   // under the bridge between the last houses
 export const rails = [{ u: 164, len: 48, x: -3.65, h: .95, name: '전망 길 난간', kind: 'steel', rise: 1 }, { u: 248, len: 26, x: 3.6, h: .95, name: '정원 담장', kind: 'steel', rise: 1 }];
