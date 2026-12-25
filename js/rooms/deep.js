@@ -94,7 +94,7 @@ ${kind === 'floor' ? `	if ( kd > 2.5 ) { vec2 s = vec2( vCP.x + .6, u0 ) / 1.2, 
 		if ( r.y > .03 ) { float t = ( uRowS.x - yr ) / r.y; diffuseColor.rgb += ( uRowS.w > 0. && u0 > uRowS.w ? vec3( .96, 1., 1. ) : uRowA ) * F * uRowS.y * aw * lampAt( vec2( vCP.x + r.x * t, u0 - r.z * t ), .05 + t * .03 ) * smoothstep( 14., 7., t ); } diffuseColor.rgb += vLit.rgb * F * .25; }`}`);
       }; const key = 'deep' + kind + n; m.customProgramCacheKey = () => key;
       m.onBeforeRender = (r, sc, cam) => this.now(sc, cam); return m; };
-    this.M = { wall: make('wall', w, {}), floor: make('floor', g, { transparent: true }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }) };
+    this.M = { wall: make('wall', w, {}), floor: make('floor', g, { transparent: true }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), shut: new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }) };
     return this.M;
   }
   // what moves with the rider, taken from their headlight as it stands in the scene
@@ -119,7 +119,9 @@ ${kind === 'floor' ? `	if ( kd > 2.5 ) { vec2 s = vec2( vCP.x + .6, u0 ) / 1.2, 
     d.S.shift = d.N.shift = d.F.shift = dc % 48; build(d); P.tick(u => { this.u = u; });
     const put = (g, m, order) => { const o = new THREE.Mesh(BEND.split(g, P.max), m); if (order) o.renderOrder = order; o.geometry.computeBoundingSphere(); return o; }, hw = u => P.line(u)[2];
     this.cull(d.S, hw); this.cull(d.N, hw); for (const k of [d.S, d.N, d.F]) this.bake(k); this.mirror(d.S);
-    if (d.S.i.length) P.stand(put(this.shape(d.S), M.wall), 0, 0, dc); if (d.F.i.length) P.stand(put(this.shape(d.F), M.floor, -6), 0, 0, dc);
+    if (d.S.i.length) P.stand(put(this.shape(d.S), M.wall), 0, 0, dc); if (d.F.i.length) { const f = P.stand(put(this.shape(d.F), M.floor, -6), 0, 0, dc);
+      // where the shade in corners is reckoned from the depth (gfx.js, not on a phone), the floor shuts off what is mirrored beneath it: else the mirrored ceiling's corners darken the floor
+      if (this.shiny && !P.mob) P.stand(Object.assign(new THREE.Mesh(f.geometry, M.shut), { renderOrder: 8 }), 0, 0, dc); }
     if (d.N.i.length) { const l = new THREE.LOD(); l.addLevel(put(this.shape(d.N), M.wall), 0); l.addLevel(new THREE.Object3D(), P.mob ? 92 : 130); P.stand(l, 0, 0, dc); }
     if (d.X.i.length) P.stand(put(this.shape(d.X), M.glow, 3), 0, 0, dc);
   }
