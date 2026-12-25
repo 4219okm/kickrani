@@ -36,7 +36,11 @@ export class Flock {
     this.o = { px, py, loop }; this.f = new Flight(); const g = shape(); this.beat = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); g.setAttribute('aB', this.beat); this.time = { value: 0 };
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }), T = this.time;
     m.onBeforeCompile = s => { s.uniforms.uBeat = T; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aW;\nattribute vec2 aB;\nuniform float uBeat;').replace('#include <color_vertex>', '#include <color_vertex>\nif ( aB.y > 50. ) vColor.rgb = mix( vColor.rgb, vec3( .82, .83, .84 ), .8 );').replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float w = abs( aW ), a = aB.x * ( .25 + sin( uBeat * 34. + aB.y ) * 1.05 ) - ( 1. - aB.x ) * 1.2; transformed.x -= sign( aW ) * w * ( 1. - cos( a ) ); transformed.y += w * sin( a ) * ( aB.x > .01 ? 1. : .35 ); }`); }; m.customProgramCacheKey = () => 'flock';
+      { float w = abs( aW ), a = aB.x * ( .25 + sin( uBeat * 34. + aB.y ) * 1.05 ) - ( 1. - aB.x ) * 1.2; transformed.x -= sign( aW ) * w * ( 1. - cos( a ) ); transformed.y += w * sin( a ) * ( aB.x > .01 ? 1. : .35 );
+        #ifdef USE_INSTANCING
+        transformed *= smoothstep( 2.4, 4.6, length( ( modelViewMatrix * instanceMatrix * vec4( 0., 0., 0., 1. ) ).xyz ) );   // one that comes at the lens shrinks away before it fills the picture
+        #endif
+      }`); }; m.customProgramCacheKey = () => 'flock';
     this.mesh = new THREE.InstancedMesh(g, m, N); this.mesh.frustumCulled = false; this.mesh.visible = false; this.at = null; this.still = -1;
   }
   // the flock nearest ahead, `dist` metres into the course; view: what the picture lies between two steps
