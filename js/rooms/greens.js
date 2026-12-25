@@ -1,4 +1,4 @@
-/* What the green rooms and the building site share (js/rooms/park.js, grove.js, site.js): ground that rises and falls beside the way, trunks with a bark
+/* What the green rooms share, and others with a tree in them (js/rooms/park.js, grove.js, site.js): ground that rises and falls beside the way, trunks with a bark
    of their own, crowns put together from the scanned bunches of leaves (js/trees.js), water, spray, light that falls in shafts, things that float
    in the air. Everything is built into the plot of a piece (js/rooms.js Plot): one draw for each material. Every picture here is painted in code. */
 import * as THREE from 'three';

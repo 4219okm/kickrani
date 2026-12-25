@@ -14,7 +14,7 @@ export const AIR = {
   roofs: { echo: 0, shut: 0, hum: ['gust', .1], cam: [.1, -.02, 4], now: ['flap', 2.2] },
   park: { echo: 0, shut: 0, hum: ['water', .03], cam: [.3, -.15, 1], now: ['bird', 1.4, 'duck', 5] },
   under: { echo: .95, shut: .8, hum: ['road', .08], cam: [-.75, -.42, 6], now: ['drip', 1.1, 'joint', 1.9] },
-  site: { echo: .1, shut: 0, hum: ['engine', .05], cam: [.35, .1, 1], now: ['clank', 1.5, 'beep', 3.2] },
+  site: { echo: .16, shut: 0, hum: ['water', .05], cam: [.35, .1, 1], now: ['step', 1.8, 'bird', 3] },
   stream: { echo: .36, shut: .55, hum: ['water', .06], cam: [-.1, -.1, 3], now: ['bird', 1.6, 'duck', 3.4] },
   weir: { echo: .06, shut: 0, hum: ['water', .13], cam: [.15, -.2, 3], now: ['bird', 2.2] },
   campus: { echo: .3, shut: .25, hum: ['fan', .025], cam: [0, -.25, 2], now: ['step', .9] },

@@ -33,7 +33,7 @@ const EN = {
   '먹자골목': 'Food Alley', '김 나는 부엌 사이로': 'between steaming kitchens', '초롱 아래': 'under the lanterns', '노래방 통과': 'through the singing rooms', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
   '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '꽃담 골목': 'a lane of flowers', '전망 길': 'a view', '계단': 'steps',
   '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
-  '공사장': 'Building Site', '관 속으로': 'through a pipe', '흙더미 도약': 'off the dirt heap', '짓다 만 건물': 'a half-built house', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
+  '수공간 광장': 'Water Court', '물 위의 돌판': 'slabs on the water', '자작나무 섬': 'islands of birches', '굽은 데크': 'a curved deck', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
   '운중천 징검다리': 'Stepping Stones', '물가로': 'down to the water', '돌에서 돌로': 'from stone to stone', '다리 밑': 'under the bridge', '운중천 여울': 'The Weir', '억새': 'silver grass', '보를 뛰어넘어': 'over the weir', '물 위로': 'across the shallows',
   '공중 정원': 'Sky Garden', '유리 다리': 'glass bridges', '지상 9m': '9 m up', '선큰 광장': 'Sunken Plaza', '강철 틈새로': 'between steel blades', '대숲': 'a bamboo court', '분수 광장': 'fountains below the street', '계단 아래': 'down the steps', '분수': 'fountains', '식당가': 'food court',
   '뒷산 숲길': 'Hill Trail', '등불 흙길': 'a lantern trail', '출렁다리': 'swing bridge', '자작나무': 'birches', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',

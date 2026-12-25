@@ -15,7 +15,7 @@ export const SHOWS = {
   roofs: { u: 207, clear: [197, 216], say: '빨래가 날려요!', en: 'Flying washing!', own: 'sheets', x: 0, cups: 0 },
   park: { u: 375, clear: [358, 392], say: '오리 가족!', en: 'Ducks!', own: 'ducks', x: 1.2, cups: -2.1 },
   under: { u: 118, clear: [104, 132], own: 'truck', x: 0 },   // it rumbles by overhead: heard and felt, nothing to go round
-  site: { u: 60, clear: [44, 76], say: '크레인 조심!', en: 'Crane load!', own: 'load', x: 1.7, cups: -1.9 },
+  site: { u: 47, clear: [33, 61], say: '왜가리가 날아요!', en: 'Herons taking off!', own: 'herons', x: 3.8, cups: -1.7 },
   stream: { u: 246, clear: [228, 270], say: '자전거 행렬!', en: 'Bike convoy!', cups: -1.7, rows: [0, 1, 2, 3].map(i => [i * 3.6, 'own', 1.5 + (i % 2) * .6, { show: 'bicycle', toward: 3.4 }]) },
   weir: { u: 262, clear: [246, 286], say: '달리기 모임!', en: 'Running club!', cups: -1.9, rows: [[0, 1.1], [1.8, 2], [3.4, 1.2], [5.2, 2.1], [6.8, 1.4]].map(([u, x]) => [u, 'walk', x, { to: 1, jog: 1 }]) },
   campus: { u: 214, clear: [200, 232], say: '로봇 행렬!', en: 'Robots!', cups: -1.5, rows: [0, 1, 2, 3, 4].map(i => [i * 2.3, 'robot', 1.7 - (i % 2) * .35, {}]) },
