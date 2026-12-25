@@ -1,11 +1,14 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { RP, RS, MOD, DIM, rng, ceil } from './rooms-node.mjs';
+import { RP, RS, MOD, DIM, THINGS, rng, ceil } from './rooms-node.mjs';
 import { tight } from '../../js/tightline.js';
 const { ROOMS, lineAt } = RP, hard = q => q[1] !== 'cups' && q[1] !== 'ramp', SEEDS = 60, each = fn => { for (const r of ROOMS) for (let s = 1; s <= SEEDS; s++) fn(r, RS.lay(r, MOD[r.id].rows(rng(s * 31 + (s % 3) * 977 + r.d0), s % 3), DIM, ceil), s); };
 test('nothing stands or moves in a room that is not in sight for 1.2 seconds at the pace ridden there, unless it announces itself', () => {
   let n = 0; each((r, list, s) => { for (const q of list.filter(hard)) { n++; if (q[1] === 'pbike' || q[3] && q[3].told) continue; const t = RS.timeTo(r, q, DIM, ceil); assert.ok(t >= RS.SIGHT - 1e-6, `${r.id} ${q[1]} at ${q[0].toFixed(1)}: ${t.toFixed(2)} s (seed ${s})`); } }); assert.ok(n > 5000, String(n));
 });
 test('the pace it is judged by is one really ridden: well over what the room is laid out for', () => { for (const r of ROOMS) assert.ok(RS.PACE[r.id] >= r.vmax, r.id); assert.ok(RS.pace({ vmax: 30 }) > 35 && RS.pace(null) > 30); });
+test('whatever a row asks for, somebody makes: the things a room borrows from another one too', () => {
+  const made = new Set(['cups', 'ramp', 'walk', 'pbike', 'robot', 'cone', 'car', 'own', ...Object.keys(THINGS)]); each((r, list) => { for (const q of list) assert.ok(made.has(q[1]), `${r.id} ${q[1]} at ${q[0].toFixed(1)}`); });
+});
 test('every room still has something to go round, and its rows have room between them', () => {
   const N = {}; each((r, list) => { const h = list.filter(hard); N[r.id] = (N[r.id] || 0) + h.length / SEEDS; const rows = []; for (const q of h) if (!rows.length || q[0] - rows[rows.length - 1] > 6) rows.push(q[0]); for (let i = 1; i < rows.length; i++) assert.ok(rows[i] - rows[i - 1] > 8, `${r.id} ${rows[i - 1]} ${rows[i]}`); });
   for (const r of ROOMS) assert.ok(N[r.id] >= Math.min(4, (r.d1 - r.d0) / 75), `${r.id} ${N[r.id]}`);   // a short room has fewer

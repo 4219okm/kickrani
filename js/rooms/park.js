@@ -42,7 +42,7 @@ function lawns(P, a, b) {
   const col = (x, u, y) => { const n = noise(x * .13, u * .13), m = noise(x * .045 + 9, u * .045), w = wetness(x, u); let c = blend(C.lawn, C.lawn2, clamp(n * .8 + m * .5 - .15, 0, 1)); if (m > .68) c = blend(c, C.dry, (m - .68) * 1.3); if (w > -1) c = blend(c, C.bed, sm((w + 1) / 1.1)); return mul(c, .86 + .26 * noise(x * .5, u * .5)); };
   GR.land(P, P.K, steps(a, b, 2.5), xs, { y: ground, col, lay: (x, u) => { if (wetness(x, u) > 1.5 || over(u) && Math.abs(x - X(u)) < HWAY(u) + .4 || paved(u) && Math.abs(x - PX(u)) < PW - .1 || u > PERG[0] && u < PERG[1] && Math.abs(x) < HWAY(u) + .4) return null; return G.GRASS; } });
   // before the blocks begin: grass worn off where everybody walks
-  if (a < BEGIN + 4) GR.strip(P, GR.trail('lawn', '#c6a36c', '#94713f', 14), steps(a, b, 2.5).filter(u => u > 24 && u < BEGIN + 5), [-1.5, -.7, .7, 1.5].map(v => u => PX(u) + v + .5 * Math.sin(u * .11) * (1 - sm((u - 80) / 16))), ground, 9);
+  if (a < BEGIN + 4) GR.strip(P, GR.trail('lawn', '#c6a36c', '#94713f', 14), steps(a, b, 2.5).filter(u => u > 24 && u < BEGIN), [-1.5, -.7, .7, 1.5].map(v => u => PX(u) + v + .5 * Math.sin(u * .11) * (1 - sm((u - 80) / 16))), ground, 9);
 }
 // the blocks between their two rows of pale edging
 function path(P, a, b) {
@@ -108,7 +108,7 @@ function leapOff(P) {
   bench(P, 6.9, 49, ground(6.9, 49) + .02, 1); post(P, -5.9, 40.5, ground(-5.9, 40.5), 1); GR.herbs(P, F => { grass(F, P, 28, 62, P.mob ? 420 : 800, { h: .2, w: 8, fl: .05 }); });
 }
 function crests(P) {
-  const r = P.r, a = 62, b = 116; lawns(P, a, b); path(P, BEGIN, b); P.floor(BEGIN - .35, BEGIN, u => PX(u) - PW, u => PX(u) + PW, u => Y(u) + .03, G.GRAIN, C.kerb);
+  const r = P.r, a = 62, b = 116; lawns(P, a, b); path(P, BEGIN, b); P.floor(BEGIN - .75, BEGIN + .02, u => PX(u) - PW - .4, u => PX(u) + PW + .4, u => Y(u) + .03, G.GRAIN, C.kerb);
   belt(P, a, b, -74, -34, 9); belt(P, a, b, 30, 72, 14);
   pines(P, [[-7.6, 66, 13, .5], [-9.6, 70.6, 14.4, -.6], [-7.2, 74.6, 12.4, -.3], [8.1, 77, 13.6, .5], [10.4, 80.6, 14.2, -.5], [8.6, 84.4, 12.6, .3], [-12.4, 78, 13, .4]]);
   for (const [x, u] of [[-6.4, 86], [6.7, 92], [-6.3, 96.5], [6.4, 101.5], [-13, 90], [14, 97], [-6.4, 108], [6.6, 113], [15.4, 109], [-17, 82]]) staked(P, x, u);
