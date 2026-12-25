@@ -1,4 +1,4 @@
-/* 화랑공원: off the last roof, over the crowns of the trees in blossom, down onto the hill and over its crests; a long bend round the pond along a row of
+/* 화랑공원: off the last terrace, over the crowns of the trees in blossom, down onto the hill and over its crests; a long bend round the pond along a row of
    benches; a boardwalk through the reeds, a gate of water, the arched bridge that throws the rider off its top; through the pavilion, under the willows
    and out down the avenue of tall cedars. An April day: pink, yellow, new green, blue. */
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ import * as TX from '../tex.js';
 import { thin } from '../thin.js';
 import { birdGeo } from '../streamside.js';
 import * as GR from './greens.js';
+import { brink } from './roofs.js';
 const { G, W, HC, hex, mul, LAMP, SIGN } = KIT, { lerp, sm, clamp, noise, blend, steps, TAU } = GR, R = ROOMS.find(r => r.id === 'park'), LEN = 450;
 const L0 = [], X = u => lineAt(R, clamp(u, 0, LEN), L0)[0], Y = u => lineAt(R, clamp(u, 0, LEN), L0)[1], HWAY = u => lineAt(R, clamp(u, 0, LEN), L0)[2];
 const C = { lawn: hex('#7f9c46'), lawn2: hex('#5f8238'), dry: hex('#a39a5c'), dirt: hex('#a88c68'), dirt2: hex('#8b7152'), track: hex('#8d5a49'), side: hex('#a8987c'), line: hex('#e4dfd2'), kerb: hex('#a9a69c'), sand: hex('#c2ab84'), bed: hex('#54513a'), plank: hex('#9a7a58'), plank2: hex('#7d6248'), beam: hex('#5f4a37'), rope: hex('#cdbd98'), lacquer: hex('#9b3527'), green: hex('#2f6e5c'), tile: hex('#4d555b'), granite: hex('#aeaaa0'), asph: hex('#6a6a6c'), slab: hex('#b09c82'), iron: hex('#2e3336') };
@@ -81,21 +82,12 @@ function carp(P, spots) {
 const BM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide });
 function ducks(P, l, heron) { const g = birdGeo(heron); g.userData.shared = 1; const m = new THREE.InstancedMesh(g, BM, l.length), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(); let t = 0; const go = dt => { t += dt; l.forEach(([x, u, yaw, k = 1.3], i) => { const w = heron ? 0 : t * .16 + i; m.setMatrixAt(i, M4.compose(p.set(x + Math.sin(w) * .8, (heron ? WY - .12 : WY - .02) + (heron ? 0 : Math.sin(t * 2 + i) * .012), P.z(u) + Math.cos(w * .8) * .8), q.setFromAxisAngle(up, yaw + (heron ? Math.sin(t * .3 + i) * .3 : -w)), s.setScalar(k))); }); m.instanceMatrix.needsUpdate = true; }; go(0); m.computeBoundingSphere(); m.boundingSphere.radius += 2; m.castShadow = false; P.add.push(m); P.tick((u, dt) => go(dt)); }
 
-/* ---------- the roof the rider comes from ---------- */
-function lastRoof(P) {
-  const { K, H, D } = P, wall = hex('#b8a48c'); P.floor(-.05, 4.6, -9, 9, 12.02, G.GRAIN, hex('#8c9a86')); H.box(-9, 9, 11.4, 12.02, P.z(5), P.z(4.6), W.CONC, HC.conc, 'FBTD'); P.floor(4.55, 5, -9, 9, 12.03, G.GRAIN, HC.conc);
-  for (const s of [-1, 1]) { H.box(s > 0 ? 4.7 : -9, s > 0 ? 9 : -4.7, 12, 12.95, P.z(5), P.z(4.72), W.STUCCO, wall, 'FBRLT'); H.box(s > 0 ? 4.6 : -9.1, s > 0 ? 9.1 : -4.6, 12.95, 13.04, P.z(5.06), P.z(4.66), W.PLAIN, HC.coping, 'FBRLT'); P.wall(0, 5, s * 9, 0, 13, -s, W.STUCCO, wall); P.wall(0, 4.7, s * 8.8, 12, 13, s, W.STUCCO, wall); P.hard(s * 6.9, 4.85, 2.2, .2, 12, 13); }
-  // its back: windows, balconies, pipes: what somebody in the park sees behind the rider
-  H.quad([9, 0, P.z(5)], [-9, 0, P.z(5)], [-9, 12, P.z(5)], [9, 12, P.z(5)], W.STUCCO, wall); for (let f = 0; f < 4; f++) for (let i = 0; i < 4; i++) { const x = -6.6 + i * 4.4, y = .9 + f * 2.9, z = P.z(5) - .03; H.quad([x + 1, y, z], [x - 1, y, z], [x - 1, y + 1.5, z], [x + 1, y + 1.5, z], KIT.PANE, [1, 1, 1], [.006, .49, .244, .49, .244, .01, .006, .01]); D.box(x - 1.1, x + 1.1, y - .1, y, z - .14, z, W.PLAIN, HC.coping, 'BTD'); }
-  // two planks out over the edge, a strip of yellow
-  for (const x of [-1.5, 1.5]) P.box(D, x, 4.9, 1.3, .7, 12.03, 12.1, W.WOOD, HC.wood, 'FBRLT'); for (let i = 0; i < 10; i++) P.floor(4.1, 4.3, -4.5 + i * .9, -4.05 + i * .9, 12.045, G.GRAIN, hex('#d8ac2c'));
-}
 /* ---------- the pieces ---------- */
 const pinkTree = (P, x, u, sy, s = 1, hard) => { const t = GR.tree(P, x, u, ground(x, u), { lm: GR.PINK(), type: Math.floor(P.r() * 2), s, hard }); if (sy) t.userData.tree.sy = sy; return t; };
 const belt = (P, a, b, x0, x1, n, o = {}) => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, (i + r()) / n), x = lerp(x0, x1, r()); if (wetness(x, u) > -1.5) continue; const k = r(); GR.tree(P, x, u, ground(x, u), { s: .95 + r() * .35, type: Math.floor(r() * (o.gink ? 5 : 3)), lm: k < (o.pink || 0) ? GR.PINK() : k < (o.pink || 0) + (o.maple || 0) ? GR.MAPLE() : k > 1 - (o.fresh || 0) ? GR.FRESH() : undefined }); } };
 
 function leapOff(P) {
-  const r = P.r; lastRoof(P); lawns(P, 5, 62);
+  const r = P.r; brink(P); lawns(P, 5, 62);
   // the path at the hill's foot, and the trees in blossom the rider flies over
   P.floor(14, 17, -60, 60, 3.44, G.WEAVE, C.slab, 1.5);
   for (const [x, u, sy] of [[-2.6, 10.5, .74], [2.2, 12, .78], [-.4, 21, .82], [4.4, 20.5, .8], [-4.6, 22, .84], [.8, 26.5, .62]]) pinkTree(P, x, u, sy);

@@ -53,10 +53,10 @@ export const ROOMS = [
     keys: [[0, 0, 0, 3.6], [8, 0, 0, 3.4], [40, 0, -4.2, 3.4, 'l'], [127, 0, -4.2, 3.5], [129, 0, -4.04, 3.5], [131, 0, -4.2, 3.5], [146, 0, -4.2, 3.5], [196, 0, -7, 3.3], [226, 0, -7, 3.5], [284, 0, 0, 3.5, 'l'], [288, 0, 0, 4]],
     corners: [[82, 108, Q], [146, 171, -Q], [171, 196, -Q]] },
 
-  /* ---- 동판교로: up a hill of houses, over their roofs, down into the park; an underpass, a building site ---- */
+  /* ---- 동판교로: up a hill of houses, along the decks of the terraced houses, down into the park; an underpass, a building site ---- */
   { id: 'hill', d0: 2318, d1: 2610, name: '언덕 주택가', sub: '꽃담 골목 · 전망 길 · 계단', vmax: 30, wall: 1, street: 0, col: '#c98f5a',
     keys: [[0, 0, 0, 4], [8, 0, 0, 3.3], [22, 0, 0, 3.2], [40, 0, 1.5, 3.2, 'l'], [45, 0, 1.5, 3.2], [46, 0, 0, 3.2, 'j'], [66, 0, 0, 3.3], [72, 0, 0, 3.4], [85, 0, 0, 3.4], [112, 0, 3.3, 3.2, 'l'], [132, 0, 3.3, 3.5], [162, 0, 3.3, 3.4], [179, 0, 5, 3.3, 'l'], [190, 0, 5, 3.3], [194, 0, 5.9, 3.3, 'l'], [216, 0, 5.9, 3.4], [246, 0, 5.9, 3.2], [275, 0, 5.7, 3.2], [292, 0, 7, 3.6]], corners: [[132, 158, Q], [216, 242, -Q]], leaps: [[46, 57, 3]] },
-  { id: 'roofs', d0: 2610, d1: 2900, name: '옥상 길', sub: '건물 사이를 뛰어넘기', vmax: 32, col: '#d9b23a',
+  { id: 'roofs', d0: 2610, d1: 2900, name: '테라스하우스 단지', sub: '2층 공동 데크 · 유리 현관방 · 계단식 지붕 정원', vmax: 32, col: '#d9b23a',
     keys: [[0, 0, 7, 3.6], [30, 0, 11.2, 3.6, 'l'], [60, 0, 11.2, 3.8], [61, 0, 10.2, 3.8, 'j'], [88, 0, 10.2, 3.6], [113, 0, 10.2, 3.6], [116, 0, 10.2, 2.9], [127, 0, 10.2, 2.9], [131, 0, 10.2, 3.6], [171, 0, 10.2, 3.8], [172, 0, 8.4, 3.8, 'j'], [221, 0, 8.4, 3.8], [229.4, 0, 9.7, 3.6, 'l'], [230, 0, 9.7, 3.6, 'j'], [256, 0, 9.7, 3.8], [270, 0, 12, 3.8, 'l'], [290, 0, 12, 4]],
     corners: [[88, 113, Q], [135, 160, -Q]], leaps: [[61, 73, 3.4], [172, 192, 6], [230, 243, 5]] },
 
@@ -135,7 +135,7 @@ export function standable(d, loop = 7788, rooms = ROOMS) {
   return Math.abs(lineAt(r, u + 2)[1] - lineAt(r, u - 2)[1]) < .3;
 }
 // the hours of a lap through the rooms: [metres, time of day (js/main.js DAY; 1: a day on), the sun's bearing to where the way goes as a whole]. Two days go by: down into the car park
-// in the forenoon and up in the afternoon, a clear sky over the hill, sunset over the roofs, the last pink light by the pond, out of the underpass into the next morning, clear and blue; then the glass bridge late in the day, and the wood by night
+// in the forenoon and up in the afternoon, a clear sky over the hill, sunset over the terraced houses, the last pink light by the pond, out of the underpass into the next morning, clear and blue; then the glass bridge late in the day, and the wood by night
 export const HOURS = [[0, .16, 56], [900, .2, 56], [1490, .25, 54], [1758, .462, -36], [2390, .468, -34], [2560, .478, -30], [2675, .597, -17], [2880, .628, -13], [2960, .652, -13], [3350, .676, -13], [3490, .69, -13], [3688, 1.09, 40], [4060, 1.15, 26], [4218, 1.18, 14], [4867, 1.37, -28], [5030, 1.46, -40],
   [5380, 1.505, -31], [5690, 1.565, -17], [5890, 1.62, -14], [6060, 1.7, -13], [6190, 1.78, -20], [6508, 1.92, 0], [6700, 1.985, 40], [6808, 2.02, 43], [6958, 2.09, 48], [7464, 2.125, 53], [7788, 2.16, 56]];
 // the same places on the second lap: sunset over the back alley, then a town by night, its first light behind the wood; and on the third: daybreak all the way round. The fourth is the
