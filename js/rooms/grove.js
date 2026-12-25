@@ -13,7 +13,7 @@ import * as HM from './homes.js';
 import * as T from './glass.js';
 const { G, W, HC, hex, mul, LAMP } = KIT, { lerp, sm, clamp, noise, blend, steps, TAU } = GR, R = ROOMS.find(r => r.id === 'grove'), LEN = 320;
 const L0 = [], X = u => lineAt(R, clamp(u, 0, LEN), L0)[0], Y = u => lineAt(R, clamp(u, 0, LEN), L0)[1], HWAY = u => lineAt(R, clamp(u, 0, LEN), L0)[2];
-const C = { duff: hex('#8a6a42'), duff2: hex('#4f4a2a'), moss: hex('#4e6a2e'), wood: hex('#8d6b47'), wood2: hex('#6b4f35'), dark: hex('#33291f'), stone: hex('#8d8a80'), stone2: hex('#6c6a62'), iron: hex('#2c3133'), glow: hex('#f2c67a'), pave: hex('#9a9082'), steel: hex('#a7abad'), blue: hex('#2f6f9a'), yel: hex('#c9962e'), green: hex('#3f7a5a') };
+const C = { duff: hex('#8a6a42'), duff2: hex('#4f4a2a'), moss: hex('#4e6a2e'), wood2: hex('#6b4f35'), dark: hex('#33291f'), stone: hex('#8d8a80'), iron: hex('#2c3133'), glow: hex('#f2c67a'), pave: hex('#9a9082'), steel: hex('#a7abad'), blue: hex('#2f6f9a'), yel: hex('#c9962e'), green: hex('#3f7a5a') };
 const WARM = [1, .75, .48], SOFT = [1, .82, .58];
 const BR = [125.6, 156.4], STEP = [264.2, 284], LOG = [210, 24, 2.15];   // the walk of planks, the flight of sleepers, the log fence: from, how long, x
 const PAV = [-9.6, 113, 5.35], GYM = [10.6, 114, 3.75];   // the pavilion and the machines: x, u, how high they stand
