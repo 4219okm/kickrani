@@ -312,7 +312,7 @@ function last(P) {
   // the walk of planks on its white steel, as the terraced houses have it
   const Y2 = u => Y(u); deck(P, 275, 292.05, -3.78, 3.78, u => Y(u) + .02); across(P, 'tact', 273.6, 274.3, -3.3, 3.3, u => Y(u) + .045, 11); for (const s of [-1, 1]) { P.wall(275, 292, s * 3.84, u => y - .3, u => Y2(u) + .05, -s, W.PLAIN, hex('#cfccc4'), B, 9); P.wall(275, 292, s * 3.84, u => y - .3, u => Y2(u) + .05, s, W.PLAIN, hex('#cfccc4'), B, 9); frost(P, 275.3, 292, s * 3.8, Y2); }
   { P.box(D, -4.6, 274.9, .035, .035, y, y + 2.3, W.PLAIN, C.frame, 'FBRL'); H.sign(P, S, 'roof', P.frame(0, -4.6, 274.85, y), 0, 1.85, 1.25, .42, 0); }
-  { const q = site(P, -1, 5.4, 277, 13); steep(q, y, y, { m: ['g', 'w', 'w'], roof: hex('#5a5f62'), car: 2 }); } { const q = site(P, 1, 6, 277.6, 13); over(q, y, y, { m: ['i', 'k'], out: 1, car: 2 }); } pine(P, -5, 276, y, 6.6, { lean: 1 }); pine(P, 5.2, 291, y, 6, { lean: -1 }); lamp(P, 4.3, 275.4, y + .5); for (const [x, u, k, sc] of [[-6.4, 260.4, 0, .7], [8.6, 276, 1, .8]]) tree(P, x, u, k, y, sc);
+  { const q = site(P, -1, 5.4, 277, 13); steep(q, y, y, { m: ['g', 'w', 'w'], roof: hex('#5a5f62'), car: 2 }); } { const q = site(P, 1, 6, 277.6, 13); over(q, y, y, { m: ['i', 'k'], out: 1, car: 2 }); } pine(P, -5, 276, y, 6.6, { lean: 1 }); pine(P, 5.2, 291, y, 6, { lean: -1 }); lamp(P, 4.3, 275.4, y + .5); if (!P.mob) for (const [x, u, k, sc] of [[-6.4, 260.4, 0, .7], [8.6, 276, 1, .8]]) tree(P, x, u, k, y, sc);
   for (const [x, u, w, l, n, m] of [[-24, 254, 11, 12, 2, 'k'], [-25, 270, 10, 12, 2, 'g'], [27, 254, 11, 12, 2, 'i'], [28, 270, 11, 12, 2, 'w']]) plain(P, x, u, w, l, y - 1, n, { m });
 }
 
