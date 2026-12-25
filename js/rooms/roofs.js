@@ -24,8 +24,8 @@ const S = H.sheet([
 /* ---------- the slope: on the map ---------- */
 const BASE = [[-20, 5.7], [57, 5.7], [62, 4.6], [72, 4.4], [76, 4], [110, 4], [120, 3], [130, 1.8], [152, 1.6], [186, 1.2], [191, .7], [203, .6], [214, .2], [260, 0]];
 const base = F => { let i = 1; while (i < BASE.length - 1 && BASE[i][0] < F) i++; const [a, p] = BASE[i - 1], [b, q] = BASE[i]; return lerp(p, q, sm((F - a) / (b - a))); };
-// the hill of pines lies to the west of all the groups; east of them it goes down to the town
-function LAND(X, F) { const w = lerp(-19, 6, sm((F - 118) / 46)), a = lerp(17, 8, sm((F - 105) / 70)) * sm((F + 14) / 40) * (1 - .8 * sm((F - 215) / 40)), e = lerp(sm((X - 17) / 30), sm((X - 78) / 26), sm((F - 84) / 14)); return lerp(base(F), 0, e) + a * sm((w - X) / 46) + (noise(X * .07, F * .07) - .5) * 1.1 * sm((Math.abs(X - (F < 112 ? 0 : X3)) - 15) / 12); }
+// the hill of pines lies to the west of all the groups; it ends at x -165, east of them it goes down to the town
+function LAND(X, F) { const w = lerp(-19, 6, sm((F - 118) / 46)), a = lerp(17, 8, sm((F - 105) / 70)) * sm((F + 14) / 40) * (1 - .8 * sm((F - 215) / 40)), e = lerp(sm((X - 17) / 30), sm((X - 78) / 26), sm((F - 84) / 14)); return (lerp(base(F), 0, e) + a * sm((w - X) / 46)) * sm((X + 165) / 48) + (noise(X * .07, F * .07) - .5) * 1.1 * sm((Math.abs(X - (F < 112 ? 0 : X3)) - 15) / 12); }
 const tone = (X, F) => { const n = noise(X * .12, F * .12), hill = sm((lerp(-19, 6, sm((F - 118) / 46)) - X + 4) / 9); return mul(GR.blend(GR.blend(C.green2, C.green, n), GR.blend(C.wood, C.litter, n * .4), hill), .7 + .4 * noise(X * .5, F * .5)); };
 // a net over it in the metres of one leg: at(x, u) gives the place on the map
 const slope = (P, a, b, xs, at, step = 5, hole = null) => GR.land(P, P.K, steps(a, b, step), xs, { y: (x, u) => LAND(...at(x, u)), col: (x, u) => tone(...at(x, u)), lay: (x, u) => hole && hole(x, u) ? null : G.GRASS });
@@ -128,7 +128,7 @@ function foot(P, u, x0, x1, y0, y, m, str) { const { H: B } = P, [L, c] = M[m], 
 
 /* ================= 0-62: the ramped walk, the first deck ================= */
 function first(P) {
-  const { H: B, D, r } = P, y = 11.2; slope(P, -4, 62, NET, ONE);
+  const { H: B, D, r } = P, y = 11.2; slope(P, -4, 62, [-165, -146, -126, -106, ...NET], ONE);
   // the walk up: planks on white steel, frosted panes to both sides
   deck(P, 0, 30, -3.78, 3.78, u => Y(u) + .02); for (const s of [-1, 1]) { P.wall(0, 30, s * 3.84, u => Y(u) - .4, u => Y(u) + .05, -s, W.PLAIN, C.white, B, 9); P.wall(0, 30, s * 3.76, u => Y(u) - .4, u => Y(u) + .05, s, W.PLAIN, C.white, B, 9); frost(P, .2, 29.8, s * 3.8, Y); for (let u = 3; u < 30; u += 6) B.rod([s * 3.4, 4.8, P.z(u)], [s * 3.4, Y(u) - .3, P.z(u)], .1, W.PLAIN, C.white, 8); }
   // the houses beside it: cubes that step up with it
@@ -245,7 +245,7 @@ export function brink(P) {
   B.box(-10, 10, 0, t - .42, P.z(5), P.z(0), L, c, 'BRL'); P.on(P.frame(2, 0, 5, 0), () => { for (let k = 0; k < 3; k++) bays(P, 20, ['wWdWlw', 'WlWWsW', 'WWlWWs'][k], { up: .35 + k * 3.5 }); });
 }
 const finish = (f, at) => P => { f(P); if (at) gone(P, at); GR.done(P, GR.leafy('brook', 0xffffff)); };
-export { door, shrub, gone, deck, lip, frost };   // the street of houses that leads up to it (hill.js) is built with them too
+export { door, shrub, gone, deck, lip, frost, LAND };   // the street of houses that leads up to it (hill.js) is built with them too
 export const pieces = [[0, 62, first, 97], [62, 116, second, 152], [116, 172, third, 188], [172, 230, garden, 246], [230, 290, last]].map(([a, b, f, at]) => [a, b, H.tidy(finish(f, at))]);
 export const rails = [{ u: 34.5, len: 17.5, x: 3.8, h: .9, name: '공동 데크 난간', kind: 'steel', rise: 1 }, { u: 194.5, len: 12, x: -3.85, h: .85, name: '지붕 정원 난간', kind: 'steel', rise: 1 }, { u: 271.5, len: 17.5, x: -3.95, h: .9, name: '꼭대기 난간', kind: 'steel', rise: 1 }];
 export const folk = [
