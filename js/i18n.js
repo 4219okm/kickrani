@@ -30,7 +30,7 @@ const EN = {
   '지하상가': 'Underground Arcade', '계단 아래로': 'down the steps', '피아노 치는 모퉁이': 'the piano corner',
   '운중천 둔치': 'Unjungcheon Bank', '흰 다리 밑으로': 'under the white bridge', '물 위로 훌쩍': 'one leap over the water',
   '사옥 벽돌길': 'Office Row', '유리 사옥 사이로': 'between glass offices', '데크에서 훌쩍': 'off the deck in one leap',
-  '먹자골목': 'Food Alley', '김 나는 부엌 사이로': 'between steaming kitchens', '초롱 아래': 'under the lanterns', '노래방 통과': 'through the singing rooms', '직각 모퉁이': 'square corners', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
+  '벽돌 상가 거리': 'Brick Shopping Street', '붉은 벽돌 아치': 'red-brick arches', '주황 차양': 'orange awnings', '가운데 꽃밭': 'flower beds down the middle', '아파트 단지': 'The Flats', '필로티': 'under the blocks', '놀이터': 'playground', '주차장': 'car park',
   '지하주차장': 'Underground Garage', '전조등을 켜고': 'headlight on', '천장 조심': 'mind the ceiling', '언덕 주택가': 'Hillside Houses', '꽃담 골목': 'a lane of flowers', '전망 길': 'a view', '계단': 'steps',
   '옥상 길': 'Rooftops', '건물 사이를 뛰어넘기': 'leap from house to house', '꽃나무 위로': 'over the blossoms', '벤치': 'benches', '연못 다리': 'pond bridge', '토끼굴': 'The Rabbit Hole', '고가 밑 굴다리': 'under the expressway',
   '공사장': 'Building Site', '관 속으로': 'through a pipe', '흙더미 도약': 'off the dirt heap', '짓다 만 건물': 'a half-built house', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',

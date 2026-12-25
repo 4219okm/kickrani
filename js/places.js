@@ -27,11 +27,12 @@ function tree(g, x, y, s, a, b, trunk = '#4a3728') { box(g, x - s * .06, y - s *
 // a hand-off's ring standing on the road, with its light
 function ring(g, x, y, r) { g.save(); const q = g.createLinearGradient(0, y - r * 4.4, 0, y); q.addColorStop(0, 'rgba(158,255,20,0)'); q.addColorStop(1, 'rgba(158,255,20,.42)'); g.fillStyle = q; g.fillRect(x - r * .8, y - r * 4.4, r * 1.6, r * 4.4); g.strokeStyle = 'rgba(158,255,20,.35)'; g.lineWidth = r * .5; g.beginPath(); g.ellipse(x, y, r, r, 0, 0, TAU); g.stroke(); g.strokeStyle = '#b9ff3c'; g.lineWidth = r * .2; g.stroke(); g.restore(); }
 function cup(g, x, y, s, a = '#ffd23f', b = '#d79a00', lid = '#fff3bf') { poly(g, [x - s * .34, y - s * .42, x + s * .34, y - s * .42, x + s * .24, y + s * .5, x - s * .24, y + s * .5], a); poly(g, [x + s * .1, y - s * .42, x + s * .34, y - s * .42, x + s * .24, y + s * .5, x + s * .06, y + s * .5], b); poly(g, [x - s * .32, y - s * .1, x + s * .32, y - s * .1, x + s * .28, y + s * .24, x - s * .28, y + s * .24], 'rgba(255,255,255,.5)'); box(g, x - s * .4, y - s * .54, s * .8, s * .14, lid, s * .05); }
-// a narrow lane of shops: two walls running to the end, signs and awnings on both sides, a string of lanterns
-function alley(g, cs, wall, signs) {
-  sky(g, cs, 60); poly(g, [0, 0, 38, 34, 38, 62, 0, 100], wall[0]); poly(g, [100, 0, 64, 34, 64, 62, 100, 100], wall[1]); poly(g, [0, 100, 38, 62, 64, 62, 100, 100], '#8b8f96'); box(g, 42, 40, 18, 22, 'rgba(255,240,200,.5)');
-  [[0, .34], [.4, .66], [.72, .92]].forEach(([a, b], i) => { for (const m of [0, 1]) { const X = u => m ? 100 - 36 * u : 38 * u, T = (u, v) => 34 * u + v * (100 - 72 * u), c = signs[(i * 2 + m) % signs.length]; poly(g, [X(a), T(a, .3), X(b), T(b, .3), X(b), T(b, .42), X(a), T(a, .42)], c); poly(g, [X(a), T(a, .5), X(b), T(b, .5), X(b), T(b, .92), X(a), T(a, .92)], 'rgba(255,228,170,.85)'); const w = (m ? -1 : 1) * 7 * (1 - a * .7); box(g, X(b) - (w < 0 ? -w : 0), T(b, .02), Math.abs(w), 13 * (1 - a * .6), signs[(i * 2 + m + 1) % signs.length], 1); } });
-  line(g, [0, 16, 50, 26, 100, 14], .7, '#3a2f3a'); for (let i = 1; i < 10; i++) disc(g, i * 10, 16 + 10 * Math.sin(i / 10 * Math.PI) + 2, 1.9, '#ff6a4d', 2.4);
+// the brick shopping street: two rows running to the end, arches with pale rims above, a pale band, dark shops with awnings below, a round bed in the middle. aw: the awnings
+function alley(g, cs, brick, pale, glass, aw) {
+  sky(g, cs, 60); tower(g, 42, 44, 14, 34, '#e6e2d8', '#b9b3a6', '#5f9a94'); poly(g, [0, 0, 38, 34, 38, 62, 0, 100], brick[0]); poly(g, [100, 0, 64, 34, 64, 62, 100, 100], brick[1]); poly(g, [0, 100, 38, 62, 64, 62, 100, 100], '#b8ad9e'); box(g, 38, 44, 26, 5, '#a4a5a1'); box(g, 38, 50.5, 26, 2, '#a4a5a1');
+  for (const m of [0, 1]) { const X = u => m ? 100 - 36 * u : 38 * u, T = (u, v) => 34 * u + v * (100 - 72 * u), at = (u, v) => [X(u), T(u, v)], quad = (a, b, v0, v1, c) => poly(g, [...at(a, v0), ...at(b, v0), ...at(b, v1), ...at(a, v1)], c);
+    [[.02, .3], [.38, .58], [.65, .8], [.85, .95]].forEach(([a, b], i) => { const arch = (e, v, c) => { const p = [...at(a - e, .48)]; for (let k = 0; k <= 8; k++) { const t = k / 8; p.push(...at(a - e + (b - a + e * 2) * t, .26 - v - .13 * Math.sin(t * Math.PI))); } poly(g, [...p, ...at(b + e, .48)], c); }; arch(.035, .025, pale); arch(0, 0, glass); quad(a, b, .39, .405, '#1f2327'); quad(a, b, .43, .445, '#1f2327'); quad(a, b, .6, .97, glass); if ((i + m) % 3 !== 2) { const w = (m ? -1 : 1) * 9 * (1 - a * .75), y = T(a, .6), z = T(b, .6); poly(g, [X(a), y, X(b), z, X(b) + w * .7, z + 7 * (1 - b * .7), X(a) + w, y + 9 * (1 - a * .7)], i === 0 && m ? aw[1] : aw[0]); } }); quad(0, 1, .485, .535, pale); }
+  disc(g, 50, 68, 3.4, '#4f7a3c'); disc(g, 48.6, 67, 1, '#d9582f'); disc(g, 51.6, 68.6, 1, '#d9582f');
 }
 // a bus from its side: x, y the foot of its rear end, w long
 function bus(g, x, y, w, a, b, win = '#223548') { const h = w * .36; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x + w / 2, y + h * .16, w * .52, h * .12, 0, 0, TAU); g.fill(); box(g, x, y - h, w, h, a, h * .14); box(g, x, y - h * .3, w, h * .22, b); box(g, x + w * .04, y - h * .86, w * .92, h * .42, win, h * .06); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + w * .1, y - h * .84, w * .12, h * .38); g.fillRect(x + w * .5, y - h * .84, w * .08, h * .38); g.fillStyle = a; for (const u of [.24, .44, .64]) g.fillRect(x + w * u, y - h * .86, w * .014, h * .42); box(g, x + w * .8, y - h * .86, w * .1, h * .8, 'rgba(255,255,255,.35)', h * .03); for (const u of [.2, .74]) { disc(g, x + w * u, y, h * .19, '#14171c'); disc(g, x + w * u, y, h * .09, '#8d949c'); } }
@@ -69,11 +70,11 @@ const ART = {
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; line(g, [50 + Math.cos(a) * 25, 44 + Math.sin(a) * 25, 50 + Math.cos(a) * 31, 44 + Math.sin(a) * 31], 1.8, 'rgba(255,240,180,.9)'); } cup(g, 50, 45, 36);
   },
   // the runs through the places (js/roomruns.js)
-  R1(g) {   // noon in the food alley
-    alley(g, ['#5fb0e6', '#cfeaf5'], ['#d8b48c', '#c99a72'], ['#e2574c', '#2f8f6b', '#f0a733', '#3a6fb5']); ring(g, 52, 66, 9); rider(g, 38, 95, 34);
+  R1(g) {   // noon in the brick shopping street
+    alley(g, ['#5fb0e6', '#cfeaf5'], ['#b5694a', '#a65c40'], '#ddd3c3', '#2c3136', ['#e8822a', '#cf3b2e']); ring(g, 52, 74, 9); rider(g, 38, 96, 32);
   },
-  R2(g) {   // the same alley at dusk, cups down the middle
-    alley(g, ['#4b3a7c', '#ef8f73'], ['#8c6470', '#70485a'], ['#ffcf5a', '#ff7a5c', '#7fe0c8', '#ffd98f']); glow(g, 50, 60, 40, 'rgba(255,200,110,.7)'); cup(g, 45, 74, 13); cup(g, 57, 60, 8); cup(g, 60, 84, 24);
+  R2(g) {   // the same street at dusk, cups on both sides of the beds
+    alley(g, ['#4b3a7c', '#ef8f73'], ['#7d4644', '#6d3b3e'], '#cbb0a6', '#e9b765', ['#c9692c', '#a83440']); glow(g, 50, 60, 40, 'rgba(255,200,110,.6)'); cup(g, 38, 76, 13); cup(g, 57, 62, 8); cup(g, 64, 86, 24);
   },
   R3(g) {   // from roof to roof into the sunset
     sky(g, ['#4c3b86', '#e0687a', '#ffb25e', '#ffe3a1'], 74); glow(g, 60, 52, 50, 'rgba(255,220,140,.95)'); disc(g, 60, 52, 9, '#fff2c4'); for (const [x, w, h] of [[2, 12, 20], [17, 9, 14], [74, 11, 18], [88, 12, 28]]) box(g, x, 74 - h, w, h, '#7b4a77');

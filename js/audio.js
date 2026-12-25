@@ -75,7 +75,7 @@ export function drive(speed, boost, air, rain, on, o = {}) {
 }
 
 // the air of a place (js/roomair.js): its echo, the noise that is always there
-const HUM = { sizzle: ['highpass', 5200, .5], fan: ['bandpass', 330, 1.6], gust: ['bandpass', 560, .9], water: ['highpass', 1900, .4], road: ['bandpass', 300, .8], engine: ['bandpass', 280, 2.4], leaves: ['bandpass', 3300, .5], crowd: ['bandpass', 640, 1.1] };
+const HUM = { fan: ['bandpass', 330, 1.6], gust: ['bandpass', 560, .9], water: ['highpass', 1900, .4], road: ['bandpass', 300, .8], engine: ['bandpass', 280, 2.4], leaves: ['bandpass', 3300, .5], crowd: ['bandpass', 640, 1.1] };
 export function air(a, on) {
   if (!ac || !echoG) return; const t = now(), h = on && a.hum; echoG.gain.setTargetAtTime(on ? a.echo * 1.5 : 0, t, .12);
   if (h && humK !== h[0]) { humK = h[0]; const [ty, f, q] = HUM[humK]; humF.type = ty; humF.frequency.setTargetAtTime(f, t, .05); humF.Q.setTargetAtTime(q, t, .05); }

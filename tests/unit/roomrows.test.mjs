@@ -16,7 +16,7 @@ test('a row always leaves one way through: a gap as wide as a rider with room to
     assert.ok(best > .5 || at.some(p => (DIM[p[1]] || [0, 0, 2])[2] <= 1.05), `${r.id} ${q[1]} at ${q[0].toFixed(1)}: ${best.toFixed(2)} m (seed ${s})`); } });
 });
 test('a row that would come too suddenly is put where it is seen, or left out; its cups stay', () => {
-  const alley = ROOMS.find(r => r.id === 'alley'), in1 = [[99, 'crates', -2.1], [100, 'kegs', 0], [99, 'cups', 2.1, { n: 4 }]], far = RS.lay(alley, in1, DIM, ceil); assert.equal(far.length, 3); assert.ok(far[0][0] >= 112 && far[1][0] - far[0][0] === 0 || far.every(q => q[0] >= 112), JSON.stringify(far));
+  const alley = ROOMS.find(r => r.id === 'alley'), in1 = [[99, 'crates', -2.1], [100, 'board', 0], [99, 'cups', 2.1, { n: 4 }]], far = RS.lay(alley, in1, DIM, ceil); assert.equal(far.length, 3); assert.ok(far[0][0] >= 112 && far[1][0] - far[0][0] === 0 || far.every(q => q[0] >= 112), JSON.stringify(far));
   const near = RS.lay(alley, [...in1, [122, 'bins', 0]], DIM, ceil); assert.deepEqual(near.map(q => q[1]), ['cups', 'bins'], 'no room before the next one'); assert.equal(near[0][0], 99);
   assert.deepEqual(RS.lay(alley, [[40, 'crates', 0]], DIM, ceil), [[40, 'crates', 0]], 'on the straight it stays where it was put');
 });

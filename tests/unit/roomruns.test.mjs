@@ -39,9 +39,9 @@ test('a cup run is won by its cups and its time together: five without a fall, f
 test('it says what was missing for the medal above', () => {
   assert.deepEqual(cupMedal(9, M, 3, 5, 0), { medal: 'silver', next: 'gold', cups: 1, secs: 0, clean: 0 }); assert.deepEqual(cupMedal(9, M, 0, 5, 2), { medal: 'bronze', next: 'silver', cups: 3, secs: 0, clean: 0 });
   assert.deepEqual(cupMedal(13.3, M, 5, 5, 0), { medal: 'silver', next: 'gold', cups: 0, secs: 1.3, clean: 0 }); assert.equal(cupMedal(9, M, 5, 5, 1).clean, 1); assert.equal(cupMedal(9, M, 5, 5, 0).next, undefined);
-  const m = { name: { ko: '골목 컵 줍기', en: 'Alley Cups' } }, line = (t, got, falls, lang, pay) => { const lack = cupMedal(t, M, got, 5, falls); return stripText(m, { time: t, cups: got, of: 5, medal: lack.medal, lack, pay }, lang); };
-  assert.equal(line(9, 3, 0, 'ko', 6000), '골목 컵 줍기 · 컵 3/5 · 은메달 · 금까지 1개 · +6,000'); assert.equal(line(9, 3, 0, 'en'), 'Alley Cups · cups 3/5 · Silver · 1 more for gold');
-  assert.equal(line(9, 5, 1, 'ko'), '골목 컵 줍기 · 컵 5/5 · 금메달 · 개발자까지 안 넘어지기'); assert.equal(line(13.3, 5, 0, 'ko'), '골목 컵 줍기 · 컵 5/5 · 은메달 · 금까지 1.3초'); assert.equal(line(9, 5, 0, 'ko'), '골목 컵 줍기 · 컵 5/5 · 개발자 메달');
+  const m = { name: { ko: '상가 거리 컵 줍기', en: 'Brick Street Cups' } }, line = (t, got, falls, lang, pay) => { const lack = cupMedal(t, M, got, 5, falls); return stripText(m, { time: t, cups: got, of: 5, medal: lack.medal, lack, pay }, lang); };
+  assert.equal(line(9, 3, 0, 'ko', 6000), '상가 거리 컵 줍기 · 컵 3/5 · 은메달 · 금까지 1개 · +6,000'); assert.equal(line(9, 3, 0, 'en'), 'Brick Street Cups · cups 3/5 · Silver · 1 more for gold');
+  assert.equal(line(9, 5, 1, 'ko'), '상가 거리 컵 줍기 · 컵 5/5 · 금메달 · 개발자까지 안 넘어지기'); assert.equal(line(13.3, 5, 0, 'ko'), '상가 거리 컵 줍기 · 컵 5/5 · 은메달 · 금까지 1.3초'); assert.equal(line(9, 5, 0, 'ko'), '상가 거리 컵 줍기 · 컵 5/5 · 개발자 메달');
 });
 test('a run is judged by its own rule: cups in a cup run, seconds in a delivery', () => {
   const cups = all.find(m => m.cups), to = all.find(m => !m.cups), ride = (def, t, got, falls = 0) => { const r = createRun(def); tick(r, t); for (let i = 0; i < got; i++) def.cups ? cup(r) : handoff(r, 'GOOD'); for (let i = 0; i < falls; i++) fall(r); return finish(r); };

@@ -9,8 +9,9 @@ const over = (lead, from, to) => from + (to - from) * smooth(clamp((1.55 - lead)
 const MAKE = {
   // a hand cart that has got away from somebody
   cart(c, o) { const g = c.thing('trolley', 1), s = o.side, x1 = c.x, x0 = c.mid + s * (o.hw - .2); g.rotation.y = Math.PI / 2; let was = x0; return { g, t: 'trolley', x: x0, mv(q, ahead) { const l = c.lead(ahead), x = over(l, x0, x1); g.position.x = q.x = x; g.rotation.y = Math.PI / 2 + Math.sin(x * 2.2) * .22; g.position.y = c.y + Math.abs(Math.sin(x * 9)) * .02 * (x !== was ? 1 : 0); was = x; } }; },
-  // out of a shop's front, across the lane, and it stops at the other side: that is where the arrow points (wx), or who dodged it would ride into it
-  scooter(c, o) { const g = c.ACT.deliveryBike(), s = -o.side, x1 = c.x, x0 = c.mid + s * (o.hw - .1); return { g, t: 'bike', why: 'pbike', wtxt: o.told, wx: x1, x: x0, mv(q, ahead) { const l = c.lead(ahead), k = clamp((1.55 - l) / .8, 0, 1), x = over(l, x0, x1); g.position.x = q.x = x; g.rotation.y = (s > 0 ? 1 : -1) * (k <= 0 ? 1.1 : 1.45 - 1.15 * smooth(clamp((k - .55) / .45, 0, 1))); g.rotation.z = s * .16 * Math.sin(k * Math.PI); } }; },
+  // a cafe's parasol, blown over: it rolls on its rim from the tables across to the other side and lies there, rocking
+  parasol(c, o) { const g = new THREE.Group(), q = c.thing('parasol', 0), R = 1.02, s = o.side, x1 = c.x, x0 = c.mid - s * (o.hw + .9), tip = Math.asin(R / 2.15); g.add(q); let was = x0, a = 0, t = 0;
+    return { g, t: 'parasol', wx: x1, x: x0, mv(p, ahead, dt) { const l = c.lead(ahead), x = over(l, x0, x1); t += dt; if (was === x0 && x !== x0) c.SFX.whoosh(1.1, -s); a -= (x - was) / R; was = x; const rest = l < .72 ? Math.sin((.72 - l) * 7) * .1 * Math.max(0, l + .3) : 0; g.position.x = p.x = x; g.position.y = c.y + R * Math.cos(tip); q.rotation.set(tip, 0, 0, 'XYZ'); q.rotateZ(a + rest); } }; },
   // one of a bunch on shared bikes, coming the other way
   bicycle(c) { const g = c.ACT.cyclist('any', c.CITY.PROPS && c.CITY.PROPS.pubbike); g.rotation.y = Math.PI; g.userData.pedal?.(.1); return { g, t: 'cyclist', why: 'cyclist', v: -3.4, off: c.x - c.mid, face: Math.PI, path: 1 }; },
   // a toy train on its round through the store, coming the other way at a walking pace: puffs of cotton wool, a bell
