@@ -77,7 +77,9 @@ function stones(P, a, b, n) { const r = P.r; for (let i = 0, k = 0; i < n * 14 &
 
 /* ---------- trees ---------- */
 const crown = (P, x, u, sy, s = 1, hard, fresh = P.r() < .55) => { const t = GR.tree(P, x, u, ground(x, u), { lm: fresh ? GR.FRESH() : undefined, type: P.mob ? 0 : Math.floor(P.r() * 2), s, hard }); if (sy) t.userData.tree.sy = sy; return t; };
-const belt = (P, a, b, x0, x1, n) => { const r = P.r; if (P.mob) n = Math.ceil(n * .72); for (let i = 0; i < n; i++) { const u = lerp(a, b, (i + r()) / n), x = lerp(x0, x1, r()); if (wetness(x, u) > -1.5 || x > CENTRE[0] - 6 && u > CENTRE[2] - 5 && u < CENTRE[3] + 5 && x < CENTRE[1] + 4 || x > PLAY[0] - 2 && x < PLAY[1] + 2 && u > PLAY[2] - 3 && u < PLAY[3] + 3) continue; GR.tree(P, x, u, ground(x, u), { s: .95 + r() * .35, type: P.mob ? (r() < .3 ? 3 : 0) : Math.floor(r() * 4), lm: r() < .4 ? GR.FRESH() : undefined }); } };
+const belt = (P, a, b, x0, x1, n) => { const r = P.r; if (P.mob) n = Math.ceil(n * .6); for (let i = 0; i < n; i++) { const u = lerp(a, b, (i + r()) / n), x = lerp(x0, x1, r()); if (wetness(x, u) > -1.5 || x > CENTRE[0] - 6 && u > CENTRE[2] - 5 && u < CENTRE[3] + 5 && x < CENTRE[1] + 4 || x > PLAY[0] - 2 && x < PLAY[1] + 2 && u > PLAY[2] - 3 && u < PLAY[3] + 3) continue; GR.tree(P, x, u, ground(x, u), { s: .95 + r() * .35, type: P.mob ? (r() < .3 ? 3 : 0) : Math.floor(r() * 4), lm: r() < .4 ? GR.FRESH() : undefined }); } };
+// on a phone every third of a list of trees that nobody can touch is left out
+const some = (P, l) => P.mob ? l.filter((q, i) => i % 3 !== 1) : l;
 // a young one tied to its three poles
 const staked = (P, x, u, s = .9) => { young(P, x, u, ground(x, u) + .02, s); const t = P.extra[P.extra.length - 1][0].userData.tree; t.sy = Math.min(t.sy, 1.02); if (P.r() < .6) t.lm = GR.FRESH(); };
 const pines = (P, list) => { for (const [x, u, h, l] of list) { GR.pine(P, x, ground(x, u), u, h, { lean: l, pads: P.mob ? 5 : 7, wide: .95, bend: .9, r: h * .0155, cards: P.mob ? 12 : 15, tint: [.56, .76, .54] }); if (Math.abs(x) < 8.4) P.hard(x, u, .26, .26, ground(x, u), ground(x, u) + 5, 'tree'); } };
@@ -122,7 +124,7 @@ function pondside(P) {
   const r = P.r, a = 116, b = 206; lawns(P, a, b); path(P, a, 204); pond(P, 108, 206);
   for (const [u0, l] of FENCE) { fence(P, u0, u0 + l, () => EDGE, Y); for (let u = u0; u < u0 + l - .5; u += 3) P.hard(EDGE, u + 1.5, .07, 1.5, Y(u) - .1, Y(u) + .8, 'fence'); }
   // the lawn's side: young trees, benches that look over the water, beds, lamps
-  for (const [x, u] of [[6.7, 121], [7, 131], [6.9, 145], [7.1, 157.5], [7, 171], [6.8, 184], [6.9, 197]]) staked(P, x, u); for (const [x, u, sy] of [[9.8, 126, 1.05], [10.4, 138, 1.15], [9.7, 151, 1], [10.6, 164, 1.1], [9.6, 177.5, 1], [10.8, 190, 1.15]]) crown(P, x, u, sy, 1.1);
+  for (const [x, u] of [[6.7, 121], [7, 131], [6.9, 145], [7.1, 157.5], [7, 171], [6.8, 184], [6.9, 197]]) staked(P, x, u); for (const [x, u, sy] of some(P, [[9.8, 126, 1.05], [10.4, 138, 1.15], [9.7, 151, 1], [10.6, 164, 1.1], [9.6, 177.5, 1], [10.8, 190, 1.15]])) crown(P, x, u, sy, 1.1);
   for (const u of [125.4, 139.5, 152, 178, 191]) bench(P, HWAY(u) + 1.1, u, Y(u), 1); for (const u of [119, 148.5, 187.5]) post(P, HWAY(u) + .8, u, Y(u), -1); for (const u of [134.4, 165]) solar(P, HWAY(u) + .9, u, Y(u), -1); arm(P, HWAY(148.5) + .8, 148.5, Y(148.5), -1); post(P, -5.75, 164, Y(164), 1);
   clipped(P, 127, 136, u => HWAY(u) + 2.6, 2); clipped(P, 127.6, 135.4, u => HWAY(u) + 3.5, 2); clipped(P, 154, 163, u => HWAY(u) + 2.5, 1); clipped(P, 154.4, 162.6, u => HWAY(u) + 3.4, 1); clipped(P, 180, 189, u => HWAY(u) + 2.5, 3); clipped(P, 198, 204, u => HWAY(u) + 1.6, 1); clipped(P, 161.6, 167, () => -5.7, 1, { h: .5 });
   belt(P, a, b, 22, 44, 14); pines(P, [[13, 143, 13, .4], [15.4, 146.4, 14, -.5], [12.6, 149.6, 12.4, .3], [15, 171, 13.6, .4], [17.4, 174, 12.6, -.4]]);
@@ -208,7 +210,7 @@ function last(P) {
   const { K, H, D } = P, r = P.r, a = 362, b = 436; lawns(P, a, b); path(P, a, b); playground(P);
   // metasequoias in a row to the left, close by the way, a second row behind them
   let k = 0; for (let u = 366; u < 434; u += 4.4 + r() * .5, k++) { const x = -(HWAY(u) + 1.15 + r() * .2); GR.spire(P, x, ground(x, u), u, 13.4 + r() * 2.4, 2.15 + r() * .3, P.mob ? 62 : 78, blend([1.15, 1.4, .56], [1.3, 1.42, .5], r()), { low: 2.9, sides: 6 }); P.hard(x, u, .26, .26, 0, 4, 'tree'); if (k % 2) { const x2 = -(11.6 + r()); GR.spire(P, x2, ground(x2, u + 2), u + 2, 13 + r() * 3, 2.4, P.mob ? 34 : 48, [1.08, 1.28, .52], { low: 2.2, sides: 5 }); } }
-  for (const u of [368, 378, 408.5, 418, 428]) staked(P, HWAY(u) + 1.9 + (u % 3) * .3, u, .9); for (const [x, u, sy] of [[13, 372, 1.05], [16, 379, 1], [14, 411, 1.1], [12.6, 420, 1], [18, 426, 1.1]]) crown(P, x, u, sy); for (const u of [373, 396, 413.5, 431]) post(P, HWAY(u) + .75, u, Y(u), -1); solar(P, HWAY(384.5) + .8, 384.5, Y(384), -1);
+  for (const u of [368, 378, 408.5, 418, 428]) staked(P, HWAY(u) + 1.9 + (u % 3) * .3, u, .9); for (const [x, u, sy] of some(P, [[13, 372, 1.05], [16, 379, 1], [14, 411, 1.1], [12.6, 420, 1], [18, 426, 1.1]])) crown(P, x, u, sy); for (const u of [373, 396, 413.5, 431]) post(P, HWAY(u) + .75, u, Y(u), -1); solar(P, HWAY(384.5) + .8, 384.5, Y(384), -1);
   clipped(P, 386, 395, u => HWAY(u) + 1.7, 1); clipped(P, 398, 405, u => HWAY(u) + 1.7, 1); clipped(P, 420, 427, u => HWAY(u) + 1.6, 2); clipped(P, 420.4, 426.6, u => HWAY(u) + 2.5, 2); for (const u of [370.6, 382, 406.5, 424.6]) bench(P, HWAY(u) + (u > 420 ? 3.4 : 1), u, Y(u), 1);
   belt(P, 366, 432, 28, 66, 14); belt(P, 366, 432, -72, -17, 20); GR.herbs(P, F => grass(F, P, a, 434, P.mob ? 420 : 780, { h: .1, w: 6 }));
   // the pavement and the street
