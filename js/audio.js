@@ -75,14 +75,13 @@ export function drive(speed, boost, air, rain, on, o = {}) {
 }
 
 // the air of a place (js/roomair.js): its echo, the noise that is always there
-const HUM = { sizzle: ['highpass', 5200, .5], fan: ['bandpass', 330, 1.6], gust: ['bandpass', 560, .9], water: ['highpass', 1900, .4], road: ['bandpass', 300, .8], engine: ['bandpass', 280, 2.4], leaves: ['bandpass', 3300, .5], crowd: ['bandpass', 640, 1.1] };
+const HUM = { fan: ['bandpass', 330, 1.6], gust: ['bandpass', 560, .9], water: ['highpass', 1900, .4], road: ['bandpass', 300, .8], engine: ['bandpass', 280, 2.4], leaves: ['bandpass', 3300, .5], crowd: ['bandpass', 640, 1.1] };
 export function air(a, on) {
   if (!ac || !echoG) return; const t = now(), h = on && a.hum; echoG.gain.setTargetAtTime(on ? a.echo * 1.5 : 0, t, .12);
   if (h && humK !== h[0]) { humK = h[0]; const [ty, f, q] = HUM[humK]; humF.type = ty; humF.frequency.setTargetAtTime(f, t, .05); humF.Q.setTargetAtTime(q, t, .05); }
   const w = !h ? 0 : humK === 'gust' || humK === 'leaves' ? .7 + .5 * Math.sin(t * 1.7) * Math.sin(t * .6 + 1) : humK === 'engine' ? .8 + .3 * Math.sin(t * 9) : 1; humG.gain.setTargetAtTime(h ? h[1] * w : 0, t, .18);
 }
 let GR = null;   // the grind's running sound
-let PIANO = 0;
 export const SFX = {
   start() { seq([440, 554, 659, 880], .14, 'sawtooth', .04, .08); noise(.6, .12, 600, 'bandpass', .25, undefined, 1, 3000); },
   jump() { noise(.18, .12, 900, 'bandpass', 0, undefined, 1, 2000); tone(180, .15, 'sine', .1, 120); },
@@ -153,7 +152,6 @@ export const SFX = {
     else if (k === 'step') n(2, i => noise(.03, .06, 2100, 'bandpass', i * .27, p, 2, 0, .5));
     else if (k === 'peck') n(7, i => noise(.02, .1, 1300, 'bandpass', i * .055, p, 3, 0, .2));
     else if (k === 'chime') seqTo([784, 659, 988], .32, .03, .24, p);
-    else if (k === 'piano') seqTo([[262, 392, 523, 659], [220, 330, 523, 659], [175, 262, 440, 523], [196, 294, 392, 587]][PIANO++ % 4], .55, .034, .14, p);   // four chords, one after another, as long as one rides by
     else if (k === 'gate') n(1 + Math.floor(r * 2), i => tone(1760, .06, 'square', .016, 0, i * .18, p, .4));
   },
   // into another place: the air closes round the ears; out into the open: it opens

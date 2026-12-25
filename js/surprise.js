@@ -8,7 +8,7 @@ export const LEAD = 1.6;   // s before the rider is there
 export const SHOWS = {
   offices: { u: 179, clear: [160, 190], say: '손수레 조심!', en: 'Runaway cart!', own: 'cart', x: 1.35, cups: -1.5 },
   bridge: { u: 150, clear: [134, 168], say: '바람개비가 날려요!', en: 'Loose pinwheels!', own: 'vanes', x: 0, cups: 0 },
-  alley: { u: 36, clear: [22, 50], say: '스쿠터 조심!', en: 'Scooter!', own: 'scooter', x: 1.9, cups: -1.4 },
+  alley: { u: 160, clear: [151, 169], say: '파라솔이 굴러요!', en: 'Rolling parasol!', own: 'parasol', x: 1.9, cups: -1.6 },
   estate: { u: 24, clear: [16, 31], say: '공이 와요!', en: 'A ball!', own: 'ball', x: 0, cups: 1.6 },
   garage: { mine: 1 },   // a car backs out of its bay: a row of the room's own (opts.show)
   hill: { u: 202, clear: [192, 218], say: '귤이 쏟아져요!', en: 'Tangerines!', own: 'fruit', x: 1.5, cups: -1.6 },
@@ -23,7 +23,7 @@ export const SHOWS = {
   sunken: { u: 260, clear: [246, 278], say: '분수 조심!', en: 'Fountains!', own: 'jets', x: 1.3, cups: -2.3 },
   grove: { u: 112, clear: [84, 166], say: '불이 나가요!', en: 'Lights out!', own: 'dark', x: 0, cups: 0 },
   shore: { u: 134, clear: [122, 150], say: '점심 산책!', en: 'Lunch-hour walkers!', cups: -1.9, rows: [[0, 1], [1.6, 2.1], [3.2, 1.2], [4.9, 2.2], [6.4, 1.3]].map(([u, x]) => [u, 'walk', x, { to: 1, who: 'office' }]) },
-  link: { u: 82, clear: [67, 98], say: '풍선이 날려요!', en: 'Balloons!', own: 'balloons', x: 0, cups: 0 },
+  link: { u: 82, clear: [67, 98], say: '가방이 굴러가요!', en: 'Runaway suitcase!', own: 'suitcase', x: 1.7, cups: -1.6 },
   mall: { u: 281, clear: [268, 294], say: '장난감 기차!', en: 'Toy train!', cups: -1.8, rows: [[0, 'own', 1.5, { show: 'toytrain', toward: 2.4 }]] },
   metro: { u: 164, clear: [150, 186], say: '열차 도착!', en: 'Train is in!', cups: -1.9, rows: [[0, .7], [1.7, 2.2], [3.3, 1.3], [5, 2.7], [6.6, .6], [8.2, 1.9]].map(([u, x], i) => [u, 'walk', x, { to: 1, who: 'office' }]) },
 };
