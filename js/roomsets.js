@@ -9,7 +9,7 @@ export const PLACES = {
   roofs: [[9, 28], [83, 94], [198, 217], [252, 254]], park: [[120, 163], [198, 206], [312, 438]], under: [[9, 11], [70, 83]], site: [[16, 90], [236, 248], [342, 351]], stream: [[9, 26], [47, 62], [189, 216], [234, 280], [306, 313]], weir: [[10, 74], [101, 128], [186, 210], [238, 316]], campus: [[9, 39], [52, 58], [71, 82], [114, 118], [179, 262]],
   sky: [[9, 20], [112, 132], [167, 206], [328, 332]], sunken: [[9, 15], [204, 281], [313, 357]], grove: [[9, 23], [30, 46], [52, 67], [146, 152], [180, 185], [303, 311]], metro: [[82, 92], [157, 180], [246, 270]],
 };
-const FREE = new Set(['cups', 'ramp']), FIXED = new Set(['own', 'car', 'bollard', 'turnstile', 'flap', 'pbike']), FIRST = new Set(['hurdle', 'dam']);   // the building's; what is laid out for the first set alone
+const FREE = new Set(['cups', 'ramp']), FIXED = new Set(['own', 'car', 'bollard', 'turnstile', 'flap', 'pbike']), FIRST = new Set(['mend', 'dam']);   // the building's; what is laid out for the first set alone
 const HALF = .28, SIDEWAYS = 4, OPEN = 1.5, NEAR = 5, L = [], hwAt = (r, u) => lineAt(r, u, L)[2];   // half a rider; m/s they get across the way; m: the least a way through is wide; what belongs together
 const aside = q => !!(q[3] && q[3].stand) && Math.abs(q[2]) > 4.5, loose = q => !FREE.has(q[1]) && !FIXED.has(q[1]) && !(q[3] && q[3].told) && !aside(q);
 // i: which room of the ride it is; ride: its seed; lap: -1 (from the start line to the end of the first round), 0, 1, ...; first: a player's first ride has the rooms as they were laid out by hand, whatever their number

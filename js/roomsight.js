@@ -41,7 +41,7 @@ export function seenFor(D, u, h, v, toward = 0, ceil, room) { let t = .1; for (;
 // a row's thing: [u, kind, off, opts] from the room's module; dims[kind]: [half width, half depth, height]. What is no thing in the way always stays
 const FREE = new Set(['cups', 'ramp']);
 // what belongs to the building, or lies there for a reason: it stays where it is, or it is not there at all
-const FIXED = new Set(['own', 'car', 'bollard', 'turnstile', 'flap', 'hurdle', 'dam']);
+const FIXED = new Set(['own', 'car', 'bollard', 'turnstile', 'flap', 'mend', 'dam']);
 export const toward = (k, o = {}) => k === 'walk' ? o.stand ? 0 : (o.to || 1) * (o.jog ? 3 : 1.25) : k === 'pbike' ? o.v || 5 : k === 'robot' ? 1 : o.toward || 0;
 export const timeTo = (r, [u, k, off, o = {}], dims, ceil) => { const d = dims[k] || [.5, .5, 1.2]; return (HID[r.id] || []).some(([a, b]) => u > a && u < b) ? .8 : seenFor(r.d0 + u - d[1], off, o.h || d[2], pace(r), toward(k, o), ceil, r); };
 // told: it is announced by a word and a sound 1.6 s ahead (js/main.js), as a delivery bike always is

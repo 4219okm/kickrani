@@ -53,7 +53,7 @@ export const ROOMS = [
     keys: [[0, 0, 0, 3.6], [8, 0, 0, 3.4], [40, 0, -4.2, 3.4, 'l'], [127, 0, -4.2, 3.5], [129, 0, -4.04, 3.5], [131, 0, -4.2, 3.5], [146, 0, -4.2, 3.5], [196, 0, -7, 3.3], [226, 0, -7, 3.5], [284, 0, 0, 3.5, 'l'], [288, 0, 0, 4]],
     corners: [[82, 108, Q], [146, 171, -Q], [171, 196, -Q]] },
 
-  /* ---- 동판교로: up a hill of houses, along the decks of the terraced houses, down into the park; an underpass, a building site ---- */
+  /* ---- 동판교로: up a hill of houses, along the decks of the terraced houses, down into the park; an underpass, the court of water ---- */
   { id: 'hill', d0: 2318, d1: 2610, name: '언덕 주택가', sub: '꽃담 골목 · 전망 길 · 계단', vmax: 30, wall: 1, street: 0, col: '#c98f5a',
     keys: [[0, 0, 0, 4], [8, 0, 0, 3.3], [22, 0, 0, 3.2], [40, 0, 1.5, 3.2, 'l'], [45, 0, 1.5, 3.2], [46, 0, 0, 3.2, 'j'], [66, 0, 0, 3.3], [72, 0, 0, 3.4], [85, 0, 0, 3.4], [112, 0, 3.3, 3.2, 'l'], [132, 0, 3.3, 3.5], [162, 0, 3.3, 3.4], [179, 0, 5, 3.3, 'l'], [190, 0, 5, 3.3], [194, 0, 5.9, 3.3, 'l'], [216, 0, 5.9, 3.4], [246, 0, 5.9, 3.2], [275, 0, 5.7, 3.2], [292, 0, 7, 3.6]], corners: [[132, 158, Q], [216, 242, -Q]], leaps: [[46, 57, 3]] },
   { id: 'roofs', d0: 2610, d1: 2900, name: '테라스하우스 단지', sub: '2층 공동 데크 · 유리 현관방 · 계단식 지붕 정원', vmax: 32, col: '#d9b23a',
@@ -69,8 +69,9 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.4], [42, 0, -3.6, 3.4, 'l'], [72, 0, -3.6, 3.5], [170, 0, -3.6, 3.5], [207, 0, 0, 3.4, 'l'], [220, 0, 0, 4]],
     corners: [[78, 106, Q], [138, 166, -Q]] },
 
-  { id: 'site', d0: 3700, d1: 4060, name: '공사장', sub: '관 속으로 · 흙더미 도약 · 짓다 만 건물', vmax: 31, col: '#e0a030',
-    keys: [[0, 0, 0, 4], [10, 0, 0, 4.2], [54, 0, 0, 4.2], [62, 0, .05, 3], [104, 0, .05, 3], [112, 0, 0, 4.2], [150, 0, 0, 4], [168, 0, 2.3, 3.8], [174.8, 0, 3.2, 3.8, 'l'], [176, 0, .9, 4.2, 'j'], [197, 0, 3.4, 4.4], [254.9, 0, 3.4, 4.4], [256, 0, 0, 4.4, 'j'], [284, 0, 0, 4], [330, 0, 0, 3.8], [360, 0, 0, 4]],
+  { id: 'site', d0: 3700, d1: 4060, name: '수공간 광장', sub: '물 위의 돌판 · 자작나무 섬 · 굽은 데크', vmax: 31, col: '#6f9a94',
+    // over the slabs, narrow under the curved deck, right where the slabs lie awash, up a ramp, over the water stair onto the upper deck, off its edge, left and out
+    keys: [[0, 0, 0, 4], [10, 0, 0, 4], [18, 0, 0, 3.6], [54, 0, 0, 3.6], [62, 0, 0, 3], [104, 0, 0, 3], [112, 0, 0, 3.8], [117, 0, -.1, 3.8], [142, 0, -.1, 3.8], [147, 0, 0, 4], [151, 0, 0, 4], [174.8, 0, 3.2, 3.8, 'l'], [176, 0, .9, 4.2, 'j'], [197, 0, 3.4, 4.4], [254.9, 0, 3.4, 4.4], [256, 0, 0, 4.4, 'j'], [284, 0, 0, 4], [330, 0, 0, 3.8], [360, 0, 0, 4]],
     corners: [[108, 148, Q], [286, 326, -Q]], leaps: [[176, 200, 4.6]] },
 
   /* ---- 판교로: down to the water. Over the stones, under the road bridge; over the weir, through the shallows, up again ---- */
@@ -81,12 +82,12 @@ export const ROOMS = [
     keys: [[0, 0, -3.1, 3.2], [20, 0, -3.1, 3.1], [66, 0, -3.1, 3.1], [80, 0, -3.1, 3.4], [100, 0, -3.1, 3.4], [124, 0, -3.1, 3.1], [141, 0, -.85, 3, 'l'], [142, 0, -.85, 3, 'j'], [160, 0, -.85, 3.6], [206, 0, -.85, 3.6], [240, 0, -.85, 3.4], [272, 0, 0, 3.2, 'l'], [300, 0, 0, 3.3], [327, 0, 0, 4]],
     corners: [[70, 98, -Q], [206, 234, Q]], leaps: [[142, 158, 4.5]] },
 
-  /* ---- 테크노밸리: through a lobby, over a glass bridge, a sunken square, a wood, the station below ground ---- */
+  /* ---- 테크노밸리: through a lobby, over the footbridges between the towers, a sunken square, a wood, the station below ground ---- */
   { id: 'campus', d0: 5030, d1: 5310, name: '사옥 필로티', sub: '기둥 사이 · 로비 통과', vmax: 31, col: '#5b93c9',
     keys: [[0, 0, 0, 4], [15, 0, 0, 3.8], [31, 0, 1.2, 3.8], [66, 0, 1.2, 3.9], [76, 0, 1.2, 3.5], [90, 0, 1.2, 3.55], [112, 0, 1.2, 3.4], [140, 0, 1.2, 3.4], [158, 0, 1.2, 3.7], [186, 0, 1.2, 3.7], [197, 0, 1.2, 3.4], [208, 0, 1.2, 3.9], [246, 0, 1.2, 3.9], [264, 0, 0, 3.9], [280, 0, 0, 4]],
     corners: [[112, 140, -Q]] },
 
-  { id: 'sky', d0: 5310, d1: 5650, name: '공중 정원', sub: '유리 다리 · 지상 9m', vmax: 32, col: '#58b7c9',
+  { id: 'sky', d0: 5310, d1: 5650, name: '공중 보행교', sub: '지상 9m · 버스길 위로 · 열린 층', vmax: 32, col: '#58b7c9',
     keys: [[0, 0, 0, 4], [6, 0, 0, 3.9], [56, 0, 9, 3.6], [62, 0, 9, 3.4], [102, 0, 9, 3.4], [108, 0, 9, 3.6], [144, 0, 9, 3.6], [145, 0, 8.5, 3.6, 'j'], [232, 0, 8.5, 3.6], [244, 0, 8.5, 3.6], [245, 0, 8.2, 3.8, 'j'], [264, 0, 8.2, 3.8], [276, 0, 9.2, 3.6], [277, 0, 0, 4, 'j'], [340, 0, 0, 4]],
     corners: [[14, 54, Q], [202, 232, -Q]], leaps: [[145, 157, 3], [245, 254, 2.6], [277, 296, 2.4]] },
 
@@ -135,7 +136,7 @@ export function standable(d, loop = 7788, rooms = ROOMS) {
   return Math.abs(lineAt(r, u + 2)[1] - lineAt(r, u - 2)[1]) < .3;
 }
 // the hours of a lap through the rooms: [metres, time of day (js/main.js DAY; 1: a day on), the sun's bearing to where the way goes as a whole]. Two days go by: down into the car park
-// in the forenoon and up in the afternoon, a clear sky over the hill, sunset over the terraced houses, the last pink light by the pond, out of the underpass into the next morning, clear and blue; then the glass bridge late in the day, and the wood by night
+// in the forenoon and up in the afternoon, a clear sky over the hill, sunset over the terraced houses, the last pink light by the pond, out of the underpass into the next morning, clear and blue; then the footbridges late in the day, and the wood by night
 export const HOURS = [[0, .16, 56], [900, .2, 56], [1490, .25, 54], [1758, .462, -36], [2390, .468, -34], [2560, .478, -30], [2675, .597, -17], [2880, .628, -13], [2960, .652, -13], [3350, .676, -13], [3490, .69, -13], [3688, 1.09, 40], [4060, 1.15, 26], [4218, 1.18, 14], [4867, 1.37, -28], [5030, 1.46, -40],
   [5380, 1.505, -31], [5690, 1.565, -17], [5890, 1.62, -14], [6060, 1.7, -13], [6190, 1.78, -20], [6508, 1.92, 0], [6700, 1.985, 40], [6808, 2.02, 43], [6958, 2.09, 48], [7464, 2.125, 53], [7788, 2.16, 56]];
 // the same places on the second lap: sunset over the back alley, then a town by night, its first light behind the wood; and on the third: daybreak all the way round. The fourth is the
