@@ -7,7 +7,7 @@ export const LEAD = 1.6;   // s before the rider is there
 // rows: what the rooms have anyway: [metres on, kind, x (times the side), opts]
 export const SHOWS = {
   offices: { u: 179, clear: [160, 190], say: '손수레 조심!', en: 'Runaway cart!', own: 'cart', x: 1.35, cups: -1.5 },
-  bridge: { u: 150, clear: [134, 168], say: '바람개비가 날려요!', en: 'Loose pinwheels!', own: 'vanes', x: 0, cups: 0 },
+  bridge: { u: 150, clear: [134, 168], say: '비눗방울이 날아와요!', en: 'Soap bubbles!', own: 'bubbles', x: 0, cups: 0 },
   alley: { u: 160, clear: [151, 169], say: '파라솔이 굴러요!', en: 'Rolling parasol!', own: 'parasol', x: 1.9, cups: -1.6 },
   estate: { u: 24, clear: [16, 31], say: '공이 와요!', en: 'A ball!', own: 'ball', x: 0, cups: 1.6 },
   garage: { mine: 1 },   // a car backs out of its bay: a row of the room's own (opts.show)
