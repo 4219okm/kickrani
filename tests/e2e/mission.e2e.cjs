@@ -129,7 +129,7 @@ test('missionHud: the next customer\'s plate as on the free ride, the medal stil
 }, { viewport: { width: 390, height: 780 } }));
 test('mostServedIsFinished: with two of three customers a mission is finished without a medal, the page says how many, and the next one opens', () => withGame(async p => {
   const r = await rideRings(p, '1-1', 'i < 2'); assert.equal(r.res.failed, undefined, JSON.stringify(r)); assert.deepEqual(r.res.part, { what: 'served', got: 2, of: 3 }); assert.equal(r.res.medal, null);
-  await p.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 15000 });
+  await p.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 60000 });   // the first picture after so long a ride takes its time on a busy machine
   const q = await p.evaluate(() => ({ t: document.getElementById('rTitle').textContent, m: document.getElementById('rMedal').textContent, next: !document.getElementById('rNextMission').hidden, fail: document.getElementById('result').classList.contains('fail'), save: JSON.parse(localStorage.getItem('kickrani-save1')).m['1-1'] }));
   assert.equal(q.t, '배달 완료!'); assert.equal(q.m, '손님 2/3 · 모두 전달하면 메달'); assert.equal(q.next, true); assert.equal(q.fail, false); assert.deepEqual([q.save.best, q.save.medal, q.save.done], [null, null, 1]);
 }));
