@@ -84,6 +84,8 @@ function climb(P) {
     for (const [x0, x1, f0, f1] of [[6.5, 22, 3, 9], [-26, -7, 26, 33], [-20, -4, 48, 55], [10, 27, 47, 53]]) garden(P, Q, x0, x1, f0, f1); shops(Q, HM.frame(-14, 0, -65.9, 0), 34, 4); }, NEAR(P));
   for (const [X, F, s] of [[14, 6, .8], [-20, 29.4, .95], [-11, 30, .85], [-15, 51.6, 1], [15, 50, .9], [23, 50.4, .8], [-24, 14, 1], [-26, 44, 1.05]]) { const q = on(X, F, 0, 130); GR.tree(P, q[0], q[1], .3, { s, type: 0 }); }
   for (const s of [-1, 1]) lamp(P, s * 5.6, 3, 0, s);
+  // its name on a board between two posts, where the ramp begins
+  T.sign(P, P.frame(0, 6.4, 7), 6, -1.15, 1.15, 1.9, 2.47, .04); P.box(P.H, 6.4, 7, 1.2, .03, 1.86, 2.51, W.PLAIN, C.frame, 'FBRLT'); for (const x of [5.35, 7.45]) P.H.rod([x, 0, P.z(7)], [x, 1.9, P.z(7)], .035, W.PLAIN, C.frame, 6);
 }
 // a bed with a low wall of pale stone, grasses and bushes in it
 function garden(P, Q, x0, x1, f0, f1, h = .45) { const r = P.r, { H, L } = Q; slab(H, x0, x1, f0, f1, 0, h, W.STONE, C.cap, 'FBRL'); for (const [a, b, c, d] of [[x0, x1, f0, f0 + .3], [x0, x1, f1 - .3, f1], [x0, x0 + .3, f0, f1], [x1 - .3, x1, f0, f1]]) slab(H, a, b, c, d, h - .01, h, W.STONE, C.cap, 'T'); Q.K.quad([x0 + .3, h - .08, -f0 - .3], [x1 - .3, h - .08, -f0 - .3], [x1 - .3, h - .08, -f1 + .3], [x0 + .3, h - .08, -f1 + .3], G.GRASS, C.grass);
