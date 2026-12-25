@@ -31,7 +31,8 @@ const put = (P, id, f, x, y, w, h, z = .03) => HM.sign(P, SG, id, f, x, y, w, h,
 /* ---------- its parts ---------- */
 const side = (s, a, b) => s > 0 ? [a, b] : [-b, -a];
 // a ceiling, a wall along the way and one across it (s: 1 seen by who comes, -1 by who has passed), of a material of their own
-export function over(P, m, a, b, x0, x1, y, c = [1, 1, 1], step = 0) { const K = own(P, m, { cast: false }), n = Math.max(1, Math.ceil((b - a) / (step || P.max))), Y1 = typeof y === 'function' ? y : () => y; for (let i = 0; i < n; i++) { const u = a + (b - a) * i / n, v = a + (b - a) * (i + 1) / n, p = P.z(u), q = P.z(v); K.quad([x0, Y1(v), q], [x1, Y1(v), q], [x1, Y1(u), p], [x0, Y1(u), p], 0, c); } }
+export function over(P, m, a, b, x0, x1, y, c = [1, 1, 1], step = 0) { const K = own(P, m, { cast: false }), n = Math.max(1, Math.ceil((b - a) / (step || P.max))), w = P.max < 5 ? Math.ceil((x1 - x0) / 2.6) : 1, Y1 = typeof y === 'function' ? y : () => y;   // in a corner cut across too, or its joints break along each face's diagonal
+  for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) { const u = a + (b - a) * i / n, v = a + (b - a) * (i + 1) / n, p = P.z(u), q = P.z(v), e = x0 + (x1 - x0) * j / w, f = x0 + (x1 - x0) * (j + 1) / w; K.quad([e, Y1(v), q], [f, Y1(v), q], [f, Y1(u), p], [e, Y1(u), p], 0, c); } }
 const face = (P, m, a, b, x, y0, y1, s, c = [1, 1, 1]) => P.wall(a, b, x, y0, y1, s, 0, c, own(P, m));
 export const wall = (P, m, x0, x1, u, y0, y1, s = 1, c = [1, 1, 1]) => { const z = P.z(u), [a, b] = s > 0 ? [x0, x1] : [x1, x0]; own(P, m).quad([a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z], 0, c); };
 // a round column in slabs of granite on a steel foot, a dark gap where it meets the ceiling

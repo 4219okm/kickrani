@@ -10,6 +10,7 @@ import * as BB from './bamboo.js';
 import * as HM from './homes.js';
 import { clad } from './mall.js';
 import { granite } from './alley.js';
+import { pebble } from './site.js';
 import { column, over, drain, soffit, veneer, wall } from './campus.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 const { KIT, G, W, HC, hex, mul, GLOW, CLOTH, mat, laid, strip, own, sheet, across, guard, guardX, tower, tree, bed, bench, lane, sitters } = T;
@@ -112,7 +113,7 @@ function bend(P) {
   P.wall(a, b, -w, F, .02, -1, 0, slabs, own(P, clad()), 2); for (const u of [139.5, 148.6, 157.6]) { P.box(H, -w + .02, u, .02, 1.5, F + 1, F + 3, W.PLAIN, HC.black, 'R'); for (let y = F + 1.05; y < F + 2.95; y += .17) P.box(P.D, -w + .05, u, .03, 1.5, y, y + .09, W.PLAIN, C.steel, 'RT'); P.box(H, -w + .05, u, .05, 1.56, F + 3, F + 3.06, W.PLAIN, C.frame, 'RTD'); } P.box(H, -w + .5, 144, .3, 2.6, F, F + .44, W.STONE, C.rim, 'FBRT'); P.box(H, -w + .5, 153, .3, 2.6, F, F + .44, W.STONE, C.rim, 'FBRT');
   for (const s of [-1, 1]) { const x = s > 0 ? w + 3.9 : w; P.box(H, s * (x + .12), (a + b) / 2, .22, (b - a) / 2, 0, .3, W.PLAIN, C.panel, 'RLT'); guard(P, a, b, s * (x + .02), .3, .9, { len: 2.4, bare: 1 }); P.floor(a, b, s > 0 ? x : -13, s > 0 ? 40 : -x, .02, G.WEAVE, C.walk, 2.4);
     // the walls step back to the wide square
-    const [p, q] = side(s)(w, WX); wall(P, clad(), p, q, b, F, .02, -1); P.wall(b, e, s * WX, F, SLAB, s, 0, slabs, own(P, clad()), 4); for (const u of [170, 176.5]) { P.box(H, s * (WX - .02), u, .02, 1.7, F + .9, F + 2.9, W.PLAIN, HC.black, 'RL'); for (let y = F + .95; y < F + 2.85; y += .17) P.box(P.D, s * (WX - .05), u, .03, 1.7, y, y + .09, W.PLAIN, C.steel, 'RLT'); } planter(P, s * 9.6, 172, 1.2, s > 0 ? 3 : 0, .62); }
+    const [p, q] = side(s)(w, WX); wall(P, clad(), p, q, b, F, .02, -1); P.wall(b, e, s * WX, F, SLAB, s, 0, slabs, own(P, clad()), 4); for (const u of [169, 176]) { P.box(H, s * (WX - .02), u, .02, 1.7, F + .9, F + 2.9, W.PLAIN, HC.black, 'RL'); for (let y = F + .95; y < F + 2.85; y += .17) P.box(P.D, s * (WX - .05), u, .03, 1.7, y, y + .09, W.PLAIN, C.steel, 'RLT'); } planter(P, s * 9.6, 166.4, 1.2, s > 0 ? 3 : 0, .62); planter(P, s * 9.6, 177.6, 1.2, s > 0 ? 0 : 3, .66); bench(P, s * 7.8, 172, 3, F); }
   upstairs(P, b, e, WX); tower(P, 33, 66, 160, 180, 26, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, 'navy', { door: 1 }); void K;
 }
 // a square planter of granite with a tree in it
@@ -134,6 +135,7 @@ function food(P) {
   for (const [x0, x1, u0, u1] of [[4.75, 5.4, 221.4, 223], [-5.4, -4.75, 225.4, 227], [4.75, 5.4, 234.6, 236.2], [-5.4, -4.75, 239, 240.6]]) bed(P, x0, x1, u0, u1, F, .5, 'bush', { n: 7, d: 9, c: C.rim, w: .1 }), P.hard((x0 + x1) / 2, (u0 + u1) / 2, .32, (u1 - u0) / 2, F, F + .6);
   sit(P);
   over(P, soffit(), B0, B1, -30, 30, SLAB - .1); for (const [u, k] of [[B0, 'F'], [B1, 'B']]) { P.box(H, 0, u, 30, .16, SLAB - .16, .3, W.PLAIN, C.panel, k + 'TD'); guardX(P, -WX, WX, u, .3, .95); } for (const s of [-1, 1]) for (const u of [B0 + 2, B1 - 2]) column(P, s * 6.6, u, F, SLAB - .1, .42);
+  for (const s of [-1, 1]) for (const [x, u, q] of [[8.3, 249.4, .34], [9.6, 251, .42], [8.6, 253, .3], [10.6, 253.6, .36], [9.2, 255.6, .4], [11.2, 250.2, .32]]) pebble(D, s * x, F, P.z(u + s * .5), q * 1.15, q * .7, q, hex('#6f7272'), u * 2, P.mob ? 7 : 11, P.mob ? 4 : 5);   // round grey stones to sit on, in the shade
   P.floor(B0, B1, -95, 95, .03, G.ASPH, C.asph, 60); for (let x = -40; x < 42; x += 7) P.floor((B0 + B1) / 2 - .06, (B0 + B1) / 2 + .06, x, x + 3.4, .045, G.GRAIN, C.line, 60); lane(P, B0 + 3.2, .04, 8, 84, 5, 11); lane(P, B1 - 3.2, .04, -7, 84, 4, 12); for (const s of [-1, 1]) P.wall(B0, B1, s * 12.6, F, SLAB, s, 0, slabs, own(P, clad()));
   put(P, 'shops', P.frame(0, 0, B0 - .2), 0, SLAB - .02, 1.9, .57); for (const s of [-1, 1]) for (const u of [219, 233]) tree(P, s * (17.6 + r() * 1.5), u, 0, 1.05, s > 0 ? 0 : 3); tower(P, 29, 64, 218, 244, 44, 'band', { door: -1 }); tower(P, -68, -29, 220, 244, 56, 'grid', { rich: !P.mob, door: 1 }); void D;
 }
@@ -178,7 +180,7 @@ export const mood = u => u > 30 && u < 101 ? { k: .9 * sm((u - 30) / 12) * sm((1
 export const rails = [{ u: 109.5, len: 20, x: 4.4, h: .54, name: '화단 턱', kind: 'stone' }];
 export const folk = [
   { u: 4, x: -6, y: .02, at: 'w', v: 1.2 }, { u: 7, x: 8, y: .02, at: 's', yaw: 1 }, { u: 18, x: -13, y: .02, at: 's', yaw: 1.6 }, { u: 46, x: 4.6, y: -6.78, at: 's', yaw: -1.4 }, { u: 57, x: -4.7, y: -6.78, at: 's', yaw: -1.6 }, { u: 60.6, x: -4.8, y: -6.78, at: 's', yaw: 1.5 }, { u: 80, x: 4.8, y: -6.78, at: 's', yaw: -1.2 },
-  { u: 104, x: 6.4, y: F, at: 's', yaw: -1.6 }, { u: 105, x: 5.8, y: F, at: 's', yaw: 2 }, { u: 132, x: 5.7, y: F, at: 's', yaw: -1.4 }, { u: 170, x: 7, y: F, at: 'w', v: 1.1 }, { u: 175, x: -7, y: F, at: 's', yaw: 1.5 },
+  { u: 104, x: 6.4, y: F, at: 's', yaw: -1.6 }, { u: 105, x: 5.8, y: F, at: 's', yaw: 2 }, { u: 132, x: 5.7, y: F, at: 's', yaw: -1.4 }, { u: 170, x: 6.2, y: F, at: 'w', v: 1.1 }, { u: 174.6, x: -9.4, y: F, at: 's', yaw: 1.5 },
   ...[[184, -9], [186, 8.6], [189, -9.4], [199, -9], [202, 9.2], [210, -8], [211.6, 8.4], [212, 10]].map(([u, x], i) => ({ u, x, y: F, at: i % 3 ? 's' : 'w', v: 1.1, yaw: x > 0 ? 1.57 : -1.57 })),
   ...[216, 219.6, 223, 227.4, 231, 234.6, 238, 242].flatMap((u, i) => [{ u, x: i % 2 ? 8.6 : -8.7, y: F, at: i % 3 ? 's' : 'w', v: i % 2 ? 1.1 : -1.1, yaw: i % 2 ? 1.57 : -1.57 }, { u: u + 1.4, x: i % 2 ? -10.4 : 10.4, y: F, at: i % 2 ? 's' : 'w', v: 1.2, yaw: i % 2 ? -1.57 : 1.57 }]), { u: 251, x: -9.2, y: F, at: 's', yaw: 1.4 }, { u: 255, x: 9, y: F, at: 'w', v: 1.2 },
   ...[[265, 0], [269.4, 2], [275, 3], [278, 0], [283, 2], [289, 3]].flatMap(([u, i], k) => [-1, 1].filter(s => k % 3 || s > 0).map(s => ({ u: u + (s > 0 ? 0 : 1.3), x: s * (6.1 + i * 1.65 + 1.1), y: F + .45 * (i + 1), at: 's', yaw: -s * 1.57 }))),
