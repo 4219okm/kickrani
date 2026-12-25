@@ -4,11 +4,13 @@
    brown houses, round to the left, over the well of a stair to the last deck, and off it over the broad steps down to the square. Built in metres along the way (P) or, what stands
    square to the streets, in those of the map (MAP: X to the right, F ahead, as the way starts). */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIT } from '../promenade.js';
 import { ROOMS, lineAt } from '../roomplan.js';
 import { World, towers } from './world.js';
 import * as FC from '../facade.js';
 import * as TX from '../tex.js';
+import * as BEND from '../bend.js';
 import * as GR from './greens.js';
 import * as HM from './homes.js';
 import * as T from './glass.js';
@@ -156,7 +158,7 @@ function hill(P, Q) {
     for (const f of [-w * .5, w * .42]) for (const [k, q] of [[h - 1.9, 0], [h - 4.5, 1]]) H.box(X - d - .05, X - d, k, k + 1.2, -F - f - .6, -F - f + .6, (i + q) % 4 ? W.PLAIN : ROOM + W.PLAIN, (i + q) % 4 ? C.frame : hex('#6a5a40'), 'L');
     const q = 1.9 + r() * 1.3; GR.egg(Q, X - d - 1.5 - r() * 3, y + q * .9, -F - w - q * .8, q, q * 1.1, P.mob ? 9 : 16, q * .62, [.8, .92, .6]); }
   // the nearest trees on its slope and along its ridge
-  for (let i = 0; i < (P.mob ? 66 : 120); i++) { const t = r(), X = 254 + t * t * 66, F = -96 + r() * 170, q = 3 + r() * 2.4, k = .72 + r() * .45; GR.egg(Q, X, top(X, F) + q * .35, -F, q, q * 1.05, P.mob ? 6 : 10, q * .72, [.78 * k + r() * .1, .9 * k, .56 * k]); }
+  for (let i = 0, n = P.mob ? 96 : 150; i < n; i++) { const top2 = i % 5 < 2, X = top2 ? 300 + r() * 20 : 250 + r() * 54, F = -84 + (i + r()) / n * 164, q = (P.mob ? 4.4 : 3.2) + r() * 2.2, k = .72 + r() * .45; GR.egg(Q, X, top(X, F) + q * .3, -F, q * 1.15, q, P.mob ? 6 : 11, q * (P.mob ? .84 : .7), [.78 * k + r() * .1, .9 * k, .56 * k]); }
 }
 
 /* ---------- 245-277: over the well of the stair, along the last deck ---------- */
@@ -190,7 +192,13 @@ function down(P) {
   P.floor(ST, LEN + .05, -60, 60, .008, G.ASPH, C.asph, 5); P.floor(ST + .2, ST + 3.8, -60, 60, .014, G.ASPH, C.red, 5); for (let i = 0; i < 9; i++) P.floor(ST + .8, LEN - .6, -4.2 + i * .98, -3.7 + i * .98, .024, G.GRAIN, C.line, 9);
   for (const s of [-1, 1]) { P.box(H, s * 4.7, 320, .24, 6, 0, .45, W.STONE, C.cap); P.hard(s * 4.7, 320, .24, 6, 0, .45, 'wall'); for (const u of [301, 307, 325]) young(P, s * 8.4, u, 0, .72 + r() * .1); lamp(P, s * 6, 328, 0, s); }
 }
-const finish = f => P => { f(P); GR.done(P, GR.leafy('brook', 0xffffff)); };
+// what is built along the way goes into the mesh of the same material that stands on the map: a third fewer things to draw
+function join(P) {
+  const on2 = P.add.filter(g => g.isGroup).flatMap(g => g.children.filter(m => m.isMesh && !m.isInstancedMesh)); for (const [K, mat, cast, own] of [[P.K, KIT.M.ground, true], [P.H, KIT.M.wall, true], ...P.mine.map(q => [q.K, q.mat, q.o.cast ?? true, 1])]) { const t = on2.find(m => m.material === mat); if (!t || !K.i.length) continue; const g = BEND.split(K.mesh(mat, cast).geometry, P.max);
+    if (own) { const x = g.attributes.tx, uv = new Float32Array(x.count * 2); for (let i = 0; i < x.count; i++) { uv[i * 2] = x.getX(i); uv[i * 2 + 1] = -x.getY(i); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+    const all = mergeGeometries([t.geometry, g]); if (!all) continue; all.computeBoundingSphere(); t.geometry = all; t.castShadow ||= cast; t.receiveShadow = true; Object.assign(K, { p: [], n: [], c: [], x: [], i: [] }); }
+}
+const finish = f => P => { f(P); join(P); GR.done(P, GR.leafy('brook', 0xffffff)); };
 // (the guests of the next room are made ready where there is little else to do)
 export const pieces = [[0, 58, climb], [58, 104, over], [104, 157, through], [157, 206, second], [206, 244, bend], [244, TOP, P => { third(P); T.warm(P, 0, 2); }], [TOP, LEN, P => { down(P); T.warm(P, 1, 3); }]].map(([a, b, f]) => [a, b, finish(f)]);
 
