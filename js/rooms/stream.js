@@ -1,132 +1,100 @@
-/* 운중천 징검다리: off the street and down between a wall of boulders and the open valley, round the bend with the water, out over the big stepping stones in three
-   leaps with the stream on both sides, up over the pebble bank and down into the dark under the road bridge, where the water throws nets of light at the
-   ceiling; out again round the next bend. A cool morning: wet stone, green water, white foam. Heights: 0 the street, WL the water. */
-import * as THREE from 'three';
+/* 운중천 징검다리: from the street down the long green bank into the valley, the offices standing in a row along its other side; right along the stream, which winds
+   three times under the way: there one goes over it on two rows of squared stepping stones, from one tongue of land to the next; up over the shoulder of the bank
+   and down under the girders of the street's bridge; out again round the next bend, on along the reeds. Heights: 0 the street, WL the water, the meadow about 3 m below the street. */
 import { KIT } from '../promenade.js';
 import { ROOMS, lineAt } from '../roomplan.js';
-import * as TX from '../tex.js';
+import { World } from './world.js';
 import * as GR from './greens.js';
 import * as HM from './homes.js';
 import * as B from './brook.js';
-const { G, W, HC, hex, mul, LAMP } = KIT, { lerp, sm, clamp, noise, steps, TAU } = GR, { C, TINT } = B, R = ROOMS.find(r => r.id === 'stream'), LEN = R.d1 - R.d0;
-const L0 = [], X = u => lineAt(R, clamp(u, 0, LEN), L0)[0], Y = u => lineAt(R, clamp(u, 0, LEN), L0)[1], HW = u => lineAt(R, clamp(u, 0, LEN), L0)[2];
-const WL = -3.3, MOUTH = 13, B0 = 222, B1 = 264, FB = 141, CEIL = -.35;   // the water; where the ramp begins; the road bridge; the footbridge; the bridge's underside
-export const STONES = [[118, 134], [149, 165]], PIER = [97, 104.4], LAND = 181;    // what stands in the water between the leaps
+const { G, W, HC, hex, mul } = KIT, { lerp, sm, clamp, TAU } = GR, { C } = B, R = ROOMS.find(r => r.id === 'stream'), LEN = R.d1 - R.d0, MAP = new World(R);
+const L0 = [], way = u => lineAt(R, clamp(u, 0, LEN), L0), X = u => way(u)[0], Y = u => way(u)[1], HW = u => way(u)[2];
+const WL = -3.3, B0 = 222, B1 = 264, CEIL = -.35, ROAD = 1.25, GAPS = [[104.4, 118], [134, 149], [165, 181]];   // the water; the bridge, its girders' underside, the road on it; where one flies over the water
 /* ---------- the lie of the land ---------- */
-// the banks (left, right) and the water's edges between them: it lies on the left of the way, widens to both sides under the stones, and goes on along the right
-const wallL = u => lerp(-15, -5, sm((u - 158) / 34)), wallR = u => lerp(4.7, 15, sm((u - 92) / 34));
-const shoreL = u => u > B0 - 1 && u < B1 + 1 ? -4.98 : lerp(-14.4, 5.5, sm((u - 160) / 27)), shoreR = u => lerp(-5.7, 14.4, sm((u - 90) / 24));
-function ground(x, u) {
-  const a = Math.max(shoreL(u) - x, x - shoreR(u)), bed = WL - .55, on = Math.abs(x) < HW(u) + .5 ? Y(u) - .03 : Math.min(Y(u) - .03, lerp(Y(u), WL + .9, .55));
-  if (a < 0) return lerp(WL - .1, bed, sm(-a / 1.6)); return lerp(WL - .1, on + (noise(x * .7, u * .7) - .5) * .12 * sm((Math.abs(x) - HW(u)) / 1.5), sm(a / 1.5));
-}
-const wood = { ...C };
-const strandCol = (x, u) => { const a = Math.max(shoreL(u) - x, x - shoreR(u)), n = noise(x * .5, u * .5); return mul(GR.blend(C.bed, C.mud, sm(a / 1.4)), .75 + .5 * n); };
-// the bank under and beside the trail, and the trail on it
-function land(P, a, b) {
-  const u0 = Math.max(a, MOUTH), us = steps(u0, b, 1.9), xs = [u => wallL(u) - .1, u => lerp(wallL(u), -HW(u), .5), u => -HW(u) - 1.4, u => -HW(u) - .5, u => -HW(u), -1.4, 0, 1.4, u => HW(u), u => HW(u) + .5, u => HW(u) + 1.4, u => lerp(HW(u) + 1.4, wallR(u), .5), u => wallR(u) + .1];
-  GR.land(P, B.pebbles(P), us, xs, { t: 1, y: ground, lay: (x, u) => Math.max(shoreL(u) - x, x - shoreR(u)) > -2.6 ? 0 : null, col: strandCol });
-}
-// what one rides on: broad flat stones with moss between them, an edge of long pale ones
-const trail = (P, a, b, o = {}) => { const st = 2.2; B.flags(P, a, b, X, u => Y(u) + .012, HW, o.tone, o.wet); for (const s of [-1, 1]) { const e = (u, i) => X(u) + s * (HW(u) + i); s > 0 ? P.floor(a, b, u => e(u, -.02), u => e(u, .3), u => Y(u) + .045, G.GRAIN, C.edge, st) : P.floor(a, b, u => e(u, .3), u => e(u, -.02), u => Y(u) + .045, G.GRAIN, C.edge, st); } };
-const S = HM.sheet([['name', 512, 128, HM.board('운중천', '#2e4d57', '#f1efe6')], ['down', 512, 128, HM.board('산책로 입구', '#2e4d57', '#f1efe6')], ['flood', 256, 256, HM.board(['비 오면', '들어가지', '마세요'], '#d9b32c', '#2a2620', { round: 26 })], ['head', 512, 128, HM.board('머리 조심  2.7 m', '#e0b52e', '#23211c')], ['mural', 1024, 256, mural]], 1024);
-// carp swimming up the wall under the bridge, painted long ago
-function mural(g, w, h, r) { g.clearRect(0, 0, w, h); const fish = (x, y, l, c, a) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(-l * .3, -l * .42, l * .55, -l * .06); g.lineTo(l, -l * .3); g.lineTo(l * .86, 0); g.lineTo(l, l * .3); g.lineTo(l * .55, l * .06); g.quadraticCurveTo(-l * .3, l * .42, -l, 0); g.fill(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-l * .5 + i * l * .24, 0, l * .16, -1.1, 1.1); g.stroke(); } g.fillStyle = '#f4f1e6'; g.beginPath(); g.arc(-l * .72, -l * .05, l * .05, 0, 7); g.fill(); g.restore(); };
-  for (let k = 0; k < 5; k++) { g.strokeStyle = ['#3f7f8c', '#5a9aa0', '#2f6272'][k % 3]; g.lineWidth = 9 + r() * 7; g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, h * (.16 + .17 * k) + Math.sin(x * .018 + k * 1.7) * 12); g.stroke(); }
-  for (const [x, y, l, c, a] of [[130, 90, 70, '#c9512f', .15], [330, 170, 58, '#d9a13a', -.1], [540, 84, 76, '#b8412c', .08], [740, 176, 64, '#e2ddcf', -.12], [920, 96, 62, '#d27a35', .1]]) fish(x, y, l, c, a); }
+// the stream's middle: from under the street over to the way, along its left, then in three bows across it, and on along its right
+const wave = (u, a, b, p, q) => lerp(p, q, .5 - .5 * Math.cos(Math.PI * clamp((u - a) / (b - a), 0, 1)));
+const mid = u => u < 60 ? lerp(-27, -11, sm((u - 4) / 56)) : u < 96 ? -11 : u < 126 ? wave(u, 96, 126, -11, 10.6) : u < 157.4 ? wave(u, 126, 157.4, 10.6, -10.6) : u < 189 ? wave(u, 157.4, 189, -10.6, 10.6) : lerp(10.6, 9.8, sm((u - 189) / 20));
+const under = u => u > B0 + .3 && u < B1 - .3;
+const V = new B.Valley(R, { way, c: mid, h: u => lerp(4.2, 3.3, sm((u - 92) / 10) * (1 - sm((u - 186) / 14))), wl: WL,
+  toe: (u, s) => s < 0 ? u < 168 ? 6.9 - mid(Math.min(u, 96)) : lerp(17.9, 4.5, sm((u - 168) / 24)) : lerp(4.3, 18.6, sm((u - 88) / 20)), run: (u, s) => s > 0 ? 11.8 : u > 170 ? 10.6 : 14,
+  low: (u, s) => s > 0 && u < 88 || s < 0 && u > 192 ? Math.min(-.02, Y(u) - .05) : -2.95, soft: u => 1.8 * Math.max(0, Y(u) + 2.9), gap: u => GAPS.some(([a, b]) => u > a + .4 && u < b - .4) });
+{ const bare = V.bare; V.bare = function (x, u) { const h = bare.call(this, x, u); return under(u) && Math.abs(x) < 30 ? Math.min(h, -.55) : h; }; }
+V.skin = (x, u) => under(u) && V.dry(x, u) > .3 ? [G.SETT, mul(C.conc, .5 + .3 * GR.noise(x, u))] : null;   // no grass grows in the shade: bare blocks
+export const valley = V;
+const S = HM.sheet([['name', 512, 128, HM.board('운중천', '#2f5a80', '#f1efe6')], ['km', 256, 256, HM.paint(['0.8', 'km'], '#f3f0e6')], ['slow', 256, 256, HM.paint(['천', '천', '히'], '#f3f0e6')], ['bike', 128, 256, B.bikeMark], ['feet', 128, 256, B.feetMark]], 1024);
 
 /* ---------- the pieces ---------- */
+const OFF = [['grid', -76, -50, 132, 152, 37], ['band', -38, -14, 130, 152, 42], ['teal', -3, 21, 131, 153, 34], ['sky', 31, 57, 129, 151, 46], ['box', 66, 88, 131, 153, 30], ['navy', 97, 124, 129, 152, 50], ['teal', 134, 156, 131, 153, 39]];
+const FLATS = [[58, 74, 104, 122, 58, 1], [66, 82, 142, 160, 62, 1], [58, 74, 182, 200, 56, 4]];
 function mouth(P) {
-  const { K, H, D } = P; B.street(P, 0, 8, 1); P.floor(8, MOUTH, u => X(u) - HW(u) - .4, u => X(u) + HW(u) + .4, .13, G.WEAVE, C.walk);
-  // two pillars of stone, the stream's name between them on a beam; the railings that keep people from the edge
-  for (const s of [-1, 1]) { P.box(H, s * 4.5, 12, .42, .42, 0, 3.5, W.STONE, C.cope, 'FBRLT'); P.box(H, s * 4.5, 12, .5, .5, 3.5, 3.66, W.STONE, mul(C.cope, .8), 'FBRLTD'); P.hard(s * 4.5, 12, .42, .42, 0, 3.6, 'pole'); } P.box(H, 0, 12, 4.5, .16, 3.72, 4.32, W.WOOD, C.wood, 'FBTD'); HM.sign(P, S, 'name', P.frame(0, 0, 11.84), 0, 3.76, 1.9, .5, .02);
-  HM.sign(P, S, 'flood', P.frame(0, 5.7, 11), 0, 1.5, .8, .8, .03); H.rod([5.7, 0, P.z(11.05)], [5.7, 2.3, P.z(11.05)], .035, W.PLAIN, C.rail, 6); P.railingX = 0;
-  for (const [a, b] of [[-15.5, -5], [5, 15]]) for (let x = a; x < b; x += 2) { H.rod([x, .13, P.z(12.4)], [x, 1.2, P.z(12.4)], .035, W.PLAIN, C.rail, 5); for (const y of [.5, .85, 1.2]) D.rod([x, y, P.z(12.4)], [Math.min(b, x + 2), y, P.z(12.4)], .022, W.PLAIN, C.rail, 4); }
-  H.quad([-4.4, WL - 1, P.z(MOUTH - .01)], [-58, WL - 1, P.z(MOUTH - .01)], [-58, .1, P.z(MOUTH - .01)], [-4.4, .1, P.z(MOUTH - .01)], W.CONC, C.conc); GR.tree(P, -9, 11, .1, { s: 1 }); GR.tree(P, 9, 11, .1, { s: 1.05 }); GR.tree(P, 18, 11, .1, { s: .95 });
+  const { H } = P; B.street(P, 0, 8, 1); P.floor(8, 13, u => X(u) - HW(u) - .4, u => X(u) + HW(u) + .4, .1, G.WEAVE, C.brick); V.ground(P, 8, 13); B.fence(P, 11, 13, u => X(u) - HW(u) - .7, u => V.top(u)); B.fence(P, 11.6, 12, () => 0, () => -9);
+  HM.sign(P, S, 'name', P.frame(0, 5.9, 11.4), 0, 1.55, 1.7, .43, .05); for (const s of [-.6, .6]) H.rod([5.9 + s, 0, P.z(11.5)], [5.9 + s, 2.1, P.z(11.5)], .04, W.PLAIN, C.pole, 6); B.barrier(P, -HW(13) - .75, 12.6, -.05);
+  for (const [x, u, s] of [[-9, 10.4, .95], [9.6, 10.6, 1], [18, 10.4, .9], [-19, 10.6, 1]]) GR.tree(P, x, u, .1, { s, type: 0 });
 }
-// down: boulders on the right, on the left a railing and the valley
-function ramp(P, a, b) {
-  const { H, L } = P, r = P.r; trail(P, a, b); land(P, a, b);
-  B.bank(P, a, b, 4.6, u => Y(u) - .1, .02, 1, { cope: 1 }); P.hard(4.85, (a + b) / 2, .3, (b - a) / 2, WL, 1.2, 'wall'); B.top(P, a, b, 1, 5.1, 7.6, 30, { trees: 7 });
-  // its own wall down to the stream, the railing on it
-  B.bank(P, a, b, u => -HW(u) - .45, WL - .5, u => Y(u) + .1, 1, { green: 4 }); P.hard(-HW(30) - .75, (a + b) / 2, .12, (b - a) / 2, WL, 1.2, 'fence'); B.railing(P, a, 46, u => -HW(u) - .72, u => Y(u) + .24);
-  far(P, a, b); for (let u = a + 3; u < b; u += 6) L.tuft(-HW(u) - 1.6, WL - .1, P.z(u + r() * 3), .8, 1 + r() * .7, r() < .3 ? 6 : 1, [.62, .8, .38], r, .7); GR.willow(P, -9.5, WL + .2, 41, 9, 4.2, TINT.willow, { boughs: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.2 : WL + .6 });
+// down the bank on the red path, a fence on the side of the valley, stones and shrubs set into the slope on the other; the offices beyond
+function down(P) {
+  const a = 13, b = 58, r = P.r; B.path(P, V, a, b); V.ground(P, a, b); V.water(P, a + 2, b); B.fence(P, a, b, u => X(u) - HW(u) - .6, u => V.lie(X(u) - HW(u) - .6, u));
+  B.studs(P, V, 18, b, (u, r) => 5.2 + r() * 7, 34); B.rim(P, V, 16, b, 1, { trees: 6.5 }); B.rim(P, V, a, b, -1, {}); B.riprap(P, a + 4, b, u => V.shore(u, 1) + .3, WL, 1.3, .24, .6);
+  B.green(P, V, a, b, { edge: 260, reed: 300, wild: 420, brush: 160 }, { brush: s => s > 0 }); B.bushes(P, V, a + 4, b, 22, (x, u) => x < 0 || x > 8); B.azaleas(P, V, 20, 52, 1, 5.4); HM.mark(P, S, 'bike', X(18) - 1.2, 18, 1.05, 2.1, Y); HM.mark(P, S, 'feet', X(18) + 2.4, 18, .9, 1.8, Y); HM.mark(P, S, 'slow', X(41) - .9, 41, 1.7, 3.2, Y);
+  B.birds(P, false, [[-12, WL, 47], [-10.6, WL, 49], [-13, WL, 50.4]], { near: 30 }); B.offices(P, MAP, 0, 150, OFF.slice(0, 4), u => u < 170, .8); B.grown(P, MAP, 40, 100, [-31, -22, -14, -5, 3, 12, 20, 28].map((x, i) => [x, 111.6 + (i * 7 % 5) * .5, .85 + (i * 3 % 5) * .08]));
 }
-// the bank across the water, its walk and trees; the houses behind
-function far(P, a, b, o = {}) { B.bank(P, a, b, wallL, WL - .4, .02, -1); B.riprap(P, a, b, u => wallL(u) + .9, WL, 1.4, .25, .7); B.top(P, a, b, -1, u => wallL(u) - .3, u => wallL(u) - 3.4, -40, { trees: 7, ...o }); }
-const stream = (P, a, b, o = {}) => B.water(P, a, b, shoreL, shoreR, WL, { cells: 8, foam: (x, u) => Math.max(0, .5 - Math.abs(Math.min(x - shoreL(u), shoreR(u) - x)) * .8) * noise(x, u * .7), rough: (x, u) => .1 + .5 * sm((noise(u * .11, 3) - .45) * 4), ...o });
-function down(P) { ramp(P, 13, 58); stream(P, 13.05, 58); B.birds(P, false, [[-8, WL, 32], [-9.4, WL, 33.6], [-7.6, WL, 35], [-10.4, WL, 36]], { near: 30 });
-  B.flats(P, 0, 40, [[-62, -44, 20, 34, 52, 1], [24, 40, 22, 36, 24, 2]]); }
-// the bend: the water runs round its outside; straight ahead the far bank, its trees, the flats behind them; the last stones by the way are cut as seats
+// round the bend beside the water: a low row of rough stones holds the path; where the stream swings over, the red path turns off and up the bank
 function bend(P) {
-  const a = 58, b = 97; trail(P, a, b); land(P, a, b); stream(P, a, b); far(P, a, b); B.bank(P, a, b, wallR, u => Y(u) - .1, .02, 1); P.hard(4.95, 75, .3, 17, WL, 1.2, 'wall'); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 2.6, u => wallR(u) + 3.9, { trees: 6, back: 0 });
-  for (let u = a + 1.5; u < b - 8; u += 2.9) { const x = -HW(u) - .85; B.flat(P, x, u, .45, .62 + P.r() * .3, Y(u) - .3, Y(u) + .34, { n: 7 }); } P.hard(-HW(74) - .85, 74, .45, 15, WL, Y(74) + .34, 'wall');
-  B.birds(P, true, [[-8.2, WL - .06, 84, 1.2, -1]], { near: 38 }); B.riprap(P, a, b, u => shoreR(u) - .6, WL, 1.1); P.L.r = 0;
-  B.spires(P, 48, 74, 97, -30, 30); B.flats(P, 48, 74, [[-30, -10, 176, 192, 54, 1], [30, 50, 160, 176, 60, 3]]);
+  const a = 58, b = 97, r = P.r; B.path(P, V, a, 88); V.ground(P, a, b); V.water(P, a, b); B.path(P, V, 88, b, 'walk'); fork(P, 86.5, b);
+  for (let u = 60.5; u < 86.5; u += 1.75) B.block(P, -HW(u) - 1.02 + (r() - .5) * .06, u, .26, .82, Y(u) - .5, Y(u) + .34 + (r() - .5) * .05, -9, (r() - .5) * .05, mul(C.granite, .9)); P.hard(-HW(74) - 1, 73.5, .28, 13.2, WL, Y(74) + .34, 'wall');
+  B.riprap(P, a, b, u => V.shore(u, 1) + .3, WL, 1.1, .26, .62); B.rim(P, V, a, b, 1, { fence: 1 }); B.rim(P, V, a, b, -1, {}); B.studs(P, V, a, 84, (u, r) => 5 + r() * 5.5, 22);
+  B.green(P, V, a, b, { edge: 200, reed: 320, wild: 260, brush: 120 }, { brush: s => s > 0 }); B.bushes(P, V, a, b, 14, (x, u) => x < 0 || u > 90); B.birds(P, true, [[-9.6, WL - .06, 84, 1.2, -1]], { near: 38 }); HM.mark(P, S, 'km', X(68) - .9, 68, 1.5, 1.7, Y);
+  B.facing(P, V, a, 90, -1, 12); B.flats(P, 100, 100, FLATS.slice(0, 2)); B.offices(P, MAP, 90, 330, OFF.slice(4), u => u < 262, .8);
 }
-// the stones: broad slabs in rows with the water running between them, then a gap one has to fly over, and small ones in it that only the brave step on
-function slabs(P, u0, u1) { const r = P.r; for (let u = u0 + .1, j = 0; u < u1 - .6; j++) { const l = 1.7 + r() * .55, m = Math.min(u + l, u1) - u, w = HW(u), n = j % 2 ? 2 : 3, W = (w * 2 + .5) / n; for (let i = 0; i < n; i++) B.flat(P, -w - .25 + W * (i + .5) + (r() - .5) * .08, u + m / 2 + (r() - .5) * .16, W * .49, m * .5 - .02, WL - .6, Y(u) + (r() - .5) * .035, { n: 10, wet: WL + .16 }); u += m + .14; } for (const s of [-1, 1]) for (let k = 0; k < 3; k++) B.boulder(P, s * (HW(u0) + 1 + r() * 1.6), lerp(u0, u1, r()), WL - .05, .4 + r() * .4, { tone: .6 }); }
-const gapStones = (P, u0, u1) => { const r = P.r; for (let u = u0 + 1.8; u < u1 - 1.2; u += 2.5) B.flat(P, (r() - .5) * 2.6, u, .55, .5, WL - .6, WL + .06 + r() * .1, { n: 8, wet: WL + .3, tone: .7 }); };
-const nearStone = (x, u) => { let k = 0; for (const [a, b] of [PIER, ...STONES]) for (const e of [a, b]) k = Math.max(k, (1 - Math.abs(u - e) / 2.6) * sm((HW(u) + 1.4 - Math.abs(x)) / 1)); return Math.max(0, k); };
-const lively = { cells: 16, step: 1.3, foam: (x, u) => clamp(nearStone(x, u) * .95 + Math.max(0, noise(x * .6, u * .35) - .62) * 1.6, 0, 1), rough: (x, u) => .32 + .6 * nearStone(x, u) };
-// people sit on the steps down to the water; reeds in the shallows
-function seats(P, a, b) { const n = 5; for (let i = 0; i < n; i++) { const x = u => wallR(u) - .5 - (n - 1 - i) * .85, y = WL + .25 + i * .52; P.wall(a, b, x, i ? y - .52 : WL - .5, y, 1, W.STONE, mul(C.cope, .8 + .06 * (i % 2)), P.H, 5); P.floor(a, b, x, u => x(u) + .85, y, G.GRAIN, mul(C.cope, .95), 5); } }
-function reeds(P, a, b, at, n, o = {}) { GR.herbs(P, F => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, r()), [x, y, h] = at(u, r); const v = .5 + r() * .35; F.tuft(x, y - .05, P.z(u), .7 + r() * .5, h * (.7 + r() * .6), r() < (o.plume ?? .2) ? 6 : Math.floor(r() * 4), [v * .55, v * .92, v * .36], r() * 3.14, (r() - .5) * .22); } }, 90); }
-// a heap of boulders in the stream with a willow on it that hangs over the way
-function isle(P, x, u, s) { const r = P.r; for (let i = 0; i < 9; i++) B.boulder(P, x + (r() - .5) * 3, u + (r() - .5) * 4.4, WL, .5 + r() * .6, { tone: 1 }); GR.willow(P, x - s * .4, WL + .5, u, 9.4, 6.4, s > 0 ? TINT.willow : [1.02, .98, .42], { boughs: 12, lean: s * 2.2, low: X0 => Math.abs(X0) < 4.3 ? Y(u) + 3.1 + r() * .5 : WL + .5 }); reeds(P, u - 2.6, u + 2.6, () => [x + (r() - .5) * 3.6, WL, 1.4], 40); }
+// the red path goes on without the rider, along the foot of the right bank
+const side = u => lerp(1.2, 20.6, sm((u - 84) / 26));
+function fork(P, a, b) { const y = (x, u) => V.lie(x, u) + .05, n = Math.ceil((b - a) / 1.5); for (let k = 0; k < n; k++) { const p = lerp(a, b, k / n), q = lerp(a, b, (k + 1) / n), e = u => Math.max(HW(u) + .35 - 6 * (1 - sm((u - 84) / 9)), side(u) - 1.5), f = u => side(u) + 1.5; if (f(q) < HW(q) + .4) continue; const l = [Math.max(HW(p) + .35, e(p)), Math.max(HW(q) + .35, e(q))]; P.K.quad([l[0], y(l[0], p), P.z(p)], [f(p), y(f(p), p), P.z(p)], [f(q), y(f(q), q), P.z(q)], [l[1], y(l[1], q), P.z(q)], G.GRAIN, C.red); } }
+/* the stones: two rows of squared granite through the water, worn pale on top; the tongues of land between them are laid with big rough slabs up to a quay of blocks at the water */
+function stones(P, a, b) { const r = P.r; for (let u = a + 1; u < b - .8; u += 1.42) for (const s of [-1, 1]) { const x = s * .82 + (r() - .5) * .12, v = u + (r() - .5) * .14 + s * .12, y = Math.max(WL + .3, ...[-.5, .5].flatMap(i => [-.4, .4].map(j => V.lie(x + i, v + j) + .03))); B.block(P, x, v, .52 + r() * .07, .42 + r() * .06, y - .9, y + r() * .05, WL, (r() - .5) * .14); } }
+function quay(P, u, s) { const r = P.r, w = HW(u) + .5, n = 6, d = 2 * w / n; for (let i = 0; i < n; i++) B.block(P, -w + d * (i + .5), u + s * .36, d / 2 - .02, .36, WL - .6, Y(u + s) + .02, WL, 0, mul(C.granite, .84 + r() * .14)); }
+function slabs(P, a, b) {
+  const r = P.r, w = u => HW(u) + .1; P.floor(a, b, u => -w(u), u => w(u), u => Y(u) - .045, G.GRASS, mul(C.grass, .7), .8); for (let u = a + .04; u < b - .3;) { const l = Math.min(b - u, .85 + r() * .7), n = r() < .5 ? 4 : 5, C0 = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n + (r() - .5) * .09), e = [0, ...C0, 1]; for (let i = 0; i < n; i++) { const W0 = w(u) * 2, x0 = -w(u) + e[i] * W0 + .035, x1 = -w(u) + e[i + 1] * W0 - .035, t = .58 + r() * .32, j = () => (r() - .5) * .05; P.K.quad([x0, Y(u) + .012, P.z(u + .035)], [x1 + j(), Y(u) + .012, P.z(u + .035)], [x1, Y(u + l) + .012, P.z(u + l - .035)], [x0 + j(), Y(u + l) + .012, P.z(u + l - .035)], G.GRAIN, mul(C.granite, t)); } u += l; }
+}
+const swift = (x, u) => { let k = 0; for (const [a, b] of GAPS) k = Math.max(k, sm((u - a) / 2) * sm((b - u) / 2) * (1 - sm((Math.abs(x) - 1.2) / 2.6))); return k; };   // where it is squeezed between the stones
+const lively = { cells: 14, step: 1.4, foam: (x, u) => clamp(swift(x, u) * .8 + .5 * Math.max(0, GR.noise(x * .6, u * .35) - .6), 0, 1), rough: (x, u) => .18 + .5 * swift(x, u) };
+function tongue(P, a, b) { slabs(P, a + .7, b - .7); quay(P, a, 1); quay(P, b, -1); for (const s of [-1, 1]) for (const e of [a, b]) for (let i = 0; i < 4; i++) { const u = e + (e === a ? 1 : -1) * (.6 + i * .9 + P.r()), x = s * (HW(u) + .9 + P.r() * .7); B.boulder(P, x, u, Math.max(WL, V.lie(x, u)) - .06, .3 + P.r() * .3, { tone: .8 }); } }
 function stonesA(P) {
-  const a = 97, b = 141.5, r = P.r; stream(P, a, b, lively); land(P, a, 112); far(P, a, b, { trees: 9 }); trail(P, a, a + .6); slabs(P, ...PIER); gapStones(P, 104.4, 118); slabs(P, ...STONES[0]); gapStones(P, 134, 141.5);
-  B.bank(P, a, 122, wallR, WL - .4, .02, 1); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 3.6, 40, { trees: 8 }); seats(P, 122, b); P.box(P.H, 13.2, 121.9, 2.3, .15, WL - .5, .1, W.STONE, C.cope, 'F'); P.hard(9, 100, .5, 6, WL, 1, 'wall');
-  reeds(P, 100, 122, (u, r) => { const x = shoreR(u) - .3 + r() * 1.8; return [x, Math.max(WL - .1, ground(x, u)), 1.5]; }, 130); reeds(P, 97, b, (u, r) => [-13.9 + r() * r() * 2.4, WL - .1, 1.7], 200); GR.willow(P, -12.6, WL + .1, 114, 10, 5, TINT.willow, { boughs: 10, low: () => WL + .5 });
-  B.birds(P, false, [[6.8, WL, 124], [8, WL, 125.4], [7.4, WL, 127], [9.4, WL, 128], [-7, WL, 131], [-8.4, WL, 132]], { near: 36 }); B.birds(P, true, [[-6.4, WL - .08, 122, .4, -1]], { near: 40 }); B.flats(P, 100, 120, [[44, 62, 112, 128, 60, 4]]); isle(P, -7.9, 127, 1);
+  const a = 97, b = 141.5; V.water(P, a, b, lively); V.ground(P, a, b); slabs(P, a, 103.7); quay(P, 104.4, -1); stones(P, ...GAPS[0]); tongue(P, 118, 134); stones(P, 134, 141.5 + .6); red(P, a, b);
+  B.rim(P, V, a, b, 1, {}); B.rim(P, V, a, b, -1, {}); B.riprap(P, a, b, u => V.shore(u, 1) + .3, WL, 1.6, .24, .55); B.studs(P, V, a, b, (u, r) => 23 + r() * 5, 18, .4);
+  B.green(P, V, a, b, { edge: 260, reed: 560, wild: 300, brush: 160 }, { keep: off }); B.bushes(P, V, a, b, 19, (x, u, k) => off(x, u, k)); GR.willow(P, -13.4, -3, 128, 9, 4.8, B.TINT.willow, { boughs: 10, low: () => WL + .7 });
+  B.birds(P, false, [[8, WL, 122], [9.6, WL, 124], [8.8, WL, 126]], { near: 36 }); B.birds(P, true, [[-9, WL - .08, 143, .4, -1]], { near: 40 }); bench(P, 20.6 - 2.6, 108, 1);
 }
-// the white footbridge over the middle of it, people leaning on its rail
-function footbridge(P, u) { const { K, H, D } = P, y = x => .25 + 1.15 * (1 - (x / 16) ** 2), w = 1.35, n = 20, c = hex('#c9cfcd'); for (let i = 0; i < n; i++) { const p = lerp(-16, 16, i / n), q = lerp(-16, 16, (i + 1) / n), z0 = P.z(u - w), z1 = P.z(u + w); K.quad([p, y(p), z0], [q, y(q), z0], [q, y(q), z1], [p, y(p), z1], G.PLANK, C.wood); H.quad([q, y(q) - .3, z0], [p, y(p) - .3, z0], [p, y(p) - .3, z1], [q, y(q) - .3, z1], W.SEAM, mul(c, .8));
-  for (const [z, s] of [[z0, 1], [z1, -1]]) { const e = [[p, y(p) - .34, z], [q, y(q) - .34, z], [q, y(q) + .06, z], [p, y(p) + .06, z]]; s > 0 ? H.quad(...e, W.PLAIN, c) : H.quad(e[1], e[0], e[3], e[2], W.PLAIN, c); H.rod([p, y(p) + 1.1, z], [q, y(q) + 1.1, z], .04, W.PLAIN, c, 5); for (const h of [.35, .7]) D.rod([p, y(p) + h, z], [q, y(q) + h, z], .016, W.PLAIN, c, 3); H.box(p - .03, p + .03, y(p), y(p) + 1.1, z - .03, z + .03, W.PLAIN, c, 'FBRL'); } }
-  // the bow it hangs from
-  const at = i => { const t = i / 16, x = lerp(-15.5, 15.5, t); return [x, .2 + 5.2 * Math.sin(t * Math.PI), 0]; }; for (const s of [-1, 1]) { const z = P.z(u + s * 1.5); for (let i = 0; i < 16; i++) { const p = at(i), q = at(i + 1); H.rod([p[0], p[1], z], [q[0], q[1], z], .13, W.PLAIN, c, 7); if (i && p[1] > y(p[0]) + 1.2) D.rod([p[0], p[1], z], [p[0], y(p[0]), z], .018, W.PLAIN, HC.zinc, 4); } } for (const i of [4, 8, 12]) { const p = at(i); H.rod([p[0], p[1], P.z(u - 1.5)], [p[0], p[1], P.z(u + 1.5)], .08, W.PLAIN, c, 6); } }
+const off = (x, u, k = 0) => x < 0 || Math.abs(x - side(u)) > 1.9 + k;   // clear of the red path
+const red = (P, a, b) => { fork(P, a, b); };
+const bench = (P, x, u, s) => B.seat(P, x, u, V.lie(x, u), s);
 function stonesB(P) {
-  const a = 141.5, b = 194, r = P.r; stream(P, a, b, lively); land(P, 158, b); gapStones(P, a, 149); slabs(P, ...STONES[1]); gapStones(P, 165, 178); far(P, a, b, { trees: 8 }); footbridge(P, FB + 1.8); seats(P, a, 176); P.box(P.H, 13.2, 176.1, 2.3, .15, WL - .5, .1, W.STONE, C.cope, 'B'); B.bank(P, 176, b, wallR, WL - .4, .02, 1); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 3.6, 44, { trees: 8 });
-  trail(P, 179, b); for (let u = 178.4, i = 0; i < 3; i++) B.flat(P, -2.4 + i * 2.4, u, 1.15, .8, WL - .5, Y(181) + .02, { wet: WL + .15 }); reeds(P, 166, b, (u, r) => { const x = shoreL(u) - .1 - r() * 1.6; return [Math.abs(x) < HW(u) + .5 ? -HW(u) - .9 - r() : x, WL + .1, 1.3]; }, 120); reeds(P, a, b, (u, r) => [14 - r() * r() * 1.8, WL - .1, u > 176 ? 1.6 : .01], 90);
-  P.hard(-6.4, 186, .6, 8, WL, 1.2, 'wall'); GR.willow(P, -8.6, WL + .3, 176, 9.5, 4.4, TINT.willow, { boughs: 10, low: (x, u) => Math.abs(x) < 4.4 ? Y(u) + 3.3 : WL + .7 }); B.birds(P, false, [[7, WL, 170], [8.4, WL, 171.5], [6.6, WL, 173], [9, WL, 174]], { near: 34 }); B.flats(P, 160, 170, [[-58, -40, 160, 176, 56, 2]]); isle(P, 7.9, 158, -1);
+  const a = 141.5, b = 194; V.water(P, a, b, lively); V.ground(P, a, b); stones(P, 134 + 7.4, 149); tongue(P, 149, 165); stones(P, ...GAPS[2]); quay(P, 181, 1); slabs(P, 181.7, b); red(P, a, b);
+  B.rim(P, V, a, b, 1, {}); B.rim(P, V, a, b, -1, {}); B.riprap(P, a, b, u => V.shore(u, -1) - .3, WL, 1.6, .24, .55); B.studs(P, V, a, b, (u, r) => 23 + r() * 5, 20, .4);
+  B.green(P, V, a, b, { edge: 260, reed: 600, wild: 320, brush: 180 }, { keep: off }); B.bushes(P, V, a, b, 21, (x, u, k) => off(x, u, k)); B.birds(P, false, [[-7, WL, 163], [-8.4, WL, 164.6], [-7.6, WL, 166.4]], { near: 34 }); B.flats(P, 100, 180, FLATS.slice(2));
 }
-// over the pebble bank and down under the road
+// up over the shoulder of the bank, a fence toward the water, and down to the bridge
 function bank(P) {
-  const a = 194, b = B0, { H, D, K } = P, r = P.r; trail(P, a, b); land(P, a, b); stream(P, a, b, { foam: (x, u) => .8 * Math.max(0, noise(x * .7, u * .5) - .55), rough: () => .45 }); B.bank(P, a, b, wallL, u => Math.min(Y(u), -2.4) - .3, .02, -1); P.hard(-5.3, (a + b) / 2, .3, (b - a) / 2, WL, 1.2, 'wall'); B.top(P, a, b, -1, u => wallL(u) - .4, u => wallL(u) - 3.2, -36, { trees: 7 }); B.bank(P, a, b, wallR, WL - .4, .02, 1); B.top(P, a, b, 1, u => wallR(u) + .4, u => wallR(u) + 3.6, 40, { trees: 7 }); B.riprap(P, a, b, u => shoreL(u) - .5, u => WL + .05, .8, .2, .5);
-  reeds(P, a, b, (u, r) => [-HW(u) - .75 - r() * .5, Y(u) - .1, .7], 60); reeds(P, a, b, (u, r) => [14.2 - r() * r() * 2, WL - .1, 1.6], 90);
-  // the bridge's near face: its beam, the railing and lamps of the road on it, the plate that tells how high it is
-  face(P, B0, 1); HM.sign(P, S, 'head', P.frame(0, 0, B0 - .72), 0, CEIL + .16, 2.6, .5, .02);
+  const a = 194, b = B0; B.path(P, V, a, b, 'walk'); V.ground(P, a, b); V.water(P, a, b, { rough: () => .24 }); red(P, a, b); B.fence(P, a, b - .5, u => X(u) + HW(u) + .6, u => V.lie(X(u) + HW(u) + .6, u)); B.rim(P, V, a, b, -1, { no: u => u > 215 }); B.rim(P, V, a, b - 2, 1, { no: u => u > 214 });
+  B.riprap(P, a, b, u => V.shore(u, -1) - .3, WL, .9, .28, .7); B.studs(P, V, a, b, (u, r) => -5.4 - r() * 6, 26, .36); B.green(P, V, a, b, { edge: 190, reed: 260, wild: 240, brush: 160 }, { keep: off, brush: s => s < 0 }); B.bushes(P, V, a, b - 1, 10, (x, u, k) => off(x, u, k)); B.azaleas(P, V, 198, 216, -1, 5.2); bench(P, -HW(206) - 1.15, 206.4, -1);
 }
-const DECK = 1.55;   // the road's height
-function face(P, u, s) { const { H, K, D } = P, z = P.z(u), k = s > 0 ? 'F' : 'B', c = hex('#a5a49d'); H.box(-24, 24, CEIL, DECK, z - .6, z + .6, W.CONC, c, 'FBD'); H.box(-24, 24, DECK - .25, DECK + .05, z - .72, z + .72, W.PLAIN, mul(c, 1.1), 'FBTD'); void k; for (let x = -24; x <= 24; x += 2) H.box(x - .05, x + .05, DECK, DECK + 1.1, z - .05, z + .05, W.PLAIN, C.rail, 'FBRL'); for (const y of [.35, .7, 1.1]) H.rod([-24, DECK + y, z], [24, DECK + y, z], .035, W.PLAIN, C.rail, 5); for (let i = 0; i < 7; i++) { const x = -21 + i * 7 + P.r(); D.box(x - .03, x + .06, CEIL - .02, CEIL + .9 + P.r() * .5, z + s * .605, z + s * .61, W.PLAIN, hex('#5d594e'), k); } }
-// the dark: beams overhead one after another, the water beside, its light on everything
-function under(P) {
-  const a = B0, b = B1, lamp = u => 1 + Math.max(0, 1 - Math.abs(((u - a - 6 + 4.5) % 9 + 9) % 9 - 4.5) / 4.2), half = v => 1 + (v - 1) * .3, N = P.own(B.netsM(), { cast: true }), { H, D } = P, r = P.r; for (let u = a - .6; u < b; u += 2.02) for (let i = 0; i < 2; i++) { const w = HW(u) + .06; B.flat(P, (i - .5) * w + (r() - .5) * .06, u + 1, w * .5 - .02, .98, WL - .5, Y(u + 1) + (r() - .5) * .02, { n: 8, wet: WL + .12, tone: .9 + r() * .3 }); } P.K.quad([-5, WL - .5, P.z(a)], [HW(a) + 3, WL - .5, P.z(a)], [HW(b) + 3, WL - .5, P.z(b)], [-5, WL - .5, P.z(b)], G.PEB, C.bed); stream(P, a - .02, b + .02, { cells: 10, step: 2, wide: 9, rough: () => .2, foam: () => 0 });
-  // the walls at both ends of the beams, the ceiling between them; g: how much of the water's light reaches it
-  for (let u = a; u < b - .1; u += 3) { const p = lamp(u), q = lamp(u + 3); P.wall(u, Math.min(b, u + 3), -5.05, WL - .5, CEIL, -1, 0, [[1, .55, half(p)], [1, .55, half(q)], [1, .9, q], [1, .9, p]], N, 3); } P.wall(a, b, 15.2, WL - .6, CEIL, 1, 0, [[.6, 1.2, 1], [.6, 1.2, 1], [1, 1, 1], [1, 1, 1]], N, 3); P.hard(-5.3, (a + b) / 2, .3, (b - a) / 2, WL, 1, 'wall');
-  for (const s of [0]) for (let u = a; u < b - .1; u += 3) if (Math.abs(u + 1.5 - 243) > 1.7) { const z0 = P.z(u), z1 = P.z(Math.min(b, u + 3)); const p = lamp(u), q = lamp(u + 3), y = CEIL + .55; N.quad([-5.1, y, z1], [2, y, z1], [2, y, z0], [-5.1, y, z0], 0, [[.8, .75, q], [.8, .92, half(q)], [.8, .92, half(p)], [.8, .75, p]]); N.quad([2, y, z1], [15.3, y, z1], [15.3, y, z0], [2, y, z0], 0, [[.8, .92, half(q)], [.8, 1.25, 1], [.8, 1.25, 1], [.8, .92, half(p)]]); void s; }
-  for (let u = a + 2.4; u < b - 1; u += 3.35) if (Math.abs(u - 243) > 1.6) { const z = P.z(u), l = lamp(u); for (const [p, q] of [[z + .27, 1], [z - .27, -1]]) { const e = [[-5.1, CEIL, p], [15.3, CEIL, p], [15.3, CEIL + .56, p], [-5.1, CEIL + .56, p]], t = [[.9, .5, l], [.9, 1, 1], [.7, .8, 1], [.7, .4, l]]; q > 0 ? N.quad(...e, 0, t) : N.quad(e[1], e[0], e[3], e[2], 0, [t[1], t[0], t[3], t[2]]); } N.quad([-5.1, CEIL, z - .27], [15.3, CEIL, z - .27], [15.3, CEIL, z + .27], [-5.1, CEIL, z + .27], 0, [[1, .7, l], [1, 1.5, 1], [1, 1.5, 1], [1, .7, l]]); }
-  // round columns between the way and the water, wet at their feet, a yellow band to be seen by
-  for (let u = a + 4; u < b; u += 7.2) { const z = P.z(u), x = 5.0; N.rod([x, WL - .6, z], [x, CEIL, z], .42, 0, [.95, 1.1, 1], 14); H.rod([x, -2.5, z], [x, -2.2, z], .43, W.PLAIN, hex('#c79d2c'), 14); P.hard(x, u, .42, .42, WL, CEIL, 'pole'); N.rod([12.6, WL - .6, z], [12.6, CEIL, z], .42, 0, [.8, 1.3, 1], 12); }
-  // where the two halves of the bridge part, day falls in, and ivy hangs down
-  for (const [u, q] of [[241.3, 1], [244.7, -1]]) { const z = P.z(u); q > 0 ? H.quad([15.3, CEIL, z], [-5.1, CEIL, z], [-5.1, DECK, z], [15.3, DECK, z], W.CONC, C.conc) : H.quad([-5.1, CEIL, z], [15.3, CEIL, z], [15.3, DECK, z], [-5.1, DECK, z], W.CONC, C.conc); }
-  for (const [x, w] of [[-2.6, 2.2], [2.4, 2.8], [8.5, 3]]) GR.shaft(P, [x + 1.1, DECK + .6, P.z(242.4)], [x, WL + .2, P.z(243.6)], w, .16, 0xdff0e4); for (let i = 0; i < 26; i++) { const x = -4.6 + r() * 19, u = r() < .5 ? 241.45 : 244.55, l = .5 + r() * 1.2, y = Math.abs(x) < 3.6 ? CEIL + .25 : CEIL - .1 - r() * .6; for (let k = 0; k < 4; k++) P.L.card([x + (r() - .5) * .3, lerp(DECK, y, (k + .5) / 4), P.z(u)], [.16, 0, 0], [0, l * .22, 0], [1, 7][k % 2], [.4, .62, .3], [0, .5, .8], .3); }
-  HM.sign(P, S, 'mural', P.frame(-1, -4.96, 233), 0, WL + .75, 12, 1.9, .02, [.85, .85, .85]); HM.sign(P, S, 'mural', P.frame(-1, -4.96, 254), 0, WL + .75, 12, 1.9, .02, [.85, .85, .85]);
-  for (let u = a + 6; u < b; u += 9) { P.box(H, -4.9, u, .1, .5, CEIL - .5, CEIL - .38, W.PLAIN, HC.zinc, 'FBRLTD'); P.box(D, -4.78, u, .03, .45, CEIL - .5, CEIL - .4, LAMP, hex('#ffe9c0'), 'R'); } B.riprap(P, a, b, -4.6, WL - .1, 1.6, .18, .36);
+function beneath(P) {
+  const a = B0, b = B1; V.ground(P, a, b); V.water(P, a - .02, b + .02, { cells: 9, step: 3, rough: () => .14, foam: () => 0 }); for (let u = a, i = 0; u < b - .1; u += 3, i++) { const t = .8 + .16 * (i % 2) + P.r() * .08; P.floor(u + .02, u + 2.98, v => X(v) - HW(v), v => X(v) + HW(v), v => Y(v) + .012, G.GRAIN, mul(C.conc, t), 1.5); } P.floor(a, b, u => X(u) - HW(u) - .1, u => X(u) + HW(u) + .1, u => Y(u) - .015, G.GRAIN, hex('#3f3f3c'), 3);
+  B.bridge(P, a, b, { low: CEIL, top: ROAD, x0: -11.4, x1: 27, lampX: -3.9, cols: [[5.05, a + 3.4, 6.9], [15.6, a + 3.4, 6.9]], foot: (x, u) => Math.min(V.lie(x, u), WL) }); bench(P, -HW(240) - 1.3, 240, -1); bench(P, -HW(248) - 1.3, 248, -1); B.riprap(P, a, b, u => V.shore(u, -1) - .2, WL - .02, 1.4, .2, .4);
 }
-// out into the light: the bend, with the bank across the water straight ahead, and a willow over the way
+// out into the light on the dark path of the valley's upper half, round the bend; the street's houses stand beyond the bank ahead
 function out(P) {
-  const a = B1, b = LEN + .05, r = P.r; trail(P, a, b); land(P, a, b); stream(P, a, b, { rough: (x, u) => .16 + .5 * sm((u - 300) / 20), foam: (x, u) => .7 * Math.max(0, noise(x * .7, u * .5) - .6) }); face(P, B1, -1); B.bank(P, a, b, -5, u => Y(u) - .1, .02, -1); P.hard(-5.3, (a + b) / 2, .3, (b - a) / 2, WL, 1.2, 'wall'); B.top(P, a, b, -1, -5.4, -7.4, u => u > 272 && u < 308 ? -8.4 : -34, { trees: 6, back: 0 });
-  B.bank(P, a, b, 15, WL - .4, .02, 1); B.top(P, a, b, 1, 15.4, 18.6, 40, { trees: 7 }); B.riprap(P, a, b, 14, WL, 1.2, .25, .7); reeds(P, a, b, (u, r) => [r() < .5 ? HW(u) + .9 + r() * .8 : 14.2 - r() * r() * 1.6, WL + .02, r() < .5 ? .9 : 1.5], 240); GR.willow(P, -6.5, .1, 310, 8, 4.6, TINT.willow, { boughs: 9, low: (x, u) => Math.abs(x) < 4.6 ? Y(u) + 3.1 : -1.6, lean: 1.2 });
-  B.birds(P, true, [[8.6, WL - .06, 296, -.6, 1], [10.4, WL - .06, 314, .9, 1]], { near: 42 }); for (const [x, u] of [[9, 288], [7.4, 304], [11, 281]]) B.flat(P, x, u, 1 + r() * .5, .8, WL - .6, WL + .2 + r() * .15, { wet: WL + .12 });
-  B.spires(P, 266, 290, 314, -24, 30, 3.8, 13); B.flats(P, 266, 292, [[-26, -6, 380, 396, 58, 3]]);
+  const a = B1, b = LEN; B.path(P, V, a, b + .05, 'dark'); V.ground(P, a, b); V.water(P, a, b + .05, { rough: (x, u) => .16 + .2 * sm((u - 300) / 20) }); B.rim(P, V, a + 1.5, b, -1, { no: u => u < 272 }); B.rim(P, V, a + 1.5, b, 1, { no: u => u < 270 }); B.riprap(P, a, b, u => V.shore(u, -1) - .3, WL, 1, .26, .62);
+  B.studs(P, V, a + 2, b, (u, r) => u < 306 && r() < .7 ? 19 + r() * 9 : -5.2 - r() * 5, 44, .42); B.green(P, V, a + 1, b, { edge: 280, reed: 460, wild: 380, brush: 420 }); B.bushes(P, V, a + 3, b, 21); B.azaleas(P, V, 270, 300, 1, 25); GR.willow(P, 17.6, -2.9, 312, 8.6, 4.4, B.TINT.willow, { boughs: 9, low: () => WL + .7 });
+  B.facing(P, V, 276, 306, 1, 11); B.birds(P, true, [[8.6, WL - .06, 298, -.6, 1]], { near: 42 }); B.grown(P, MAP, 250, 322, [52, 60, 69, 77, 86, 95, 104].map((f, i) => [257.6 + (i * 7 % 5) * .5, f, .85 + (i * 3 % 5) * .08])); B.flats(P, 250, 290, [[-30, -10, 356, 372, 54, 1], [4, 26, 350, 368, 60, 4], [40, 58, 344, 362, 57, 1]]);
 }
-export const pieces = [[0, MOUTH, mouth], [MOUTH, 58, down], [58, 97, bend], [97, 141.5, stonesA], [141.5, 194, stonesB], [194, B0, bank], [B0, B1, under], [B1, LEN, out]].map(([a, b, f]) => [a, b, B.finish(f)]);
-export const mood = u => u > B0 - 1 && u < B1 + 1 ? { k: .78 * sm((u - B0 + 1) / 5) * sm((B1 + 1 - u) / 5), expo: 1.3, hemi: 1, env: .8, gloss: .3 } : null;
-export const roof = u => u > B0 - .6 && u < B1 + .6 && Math.abs(u - 243) > 1.7 ? CEIL - Y(u) : Math.abs(u - FB - 1.8) < 1.5 ? 1.05 - Y(u) : undefined;
-export const wet = u => u > PIER[0] && u < LAND + 3 || u > B0 && u < B1 ? 1 : 0;   // where spray flies from the wheels
+export const pieces = [[0, 13, mouth], [13, 58, down], [58, 97, bend], [97, 141.5, stonesA], [141.5, 194, stonesB], [194, B0, bank], [B0, B1, beneath], [B1, LEN, out]].map(([a, b, f]) => [a, b, B.finish(f)]);
+export const mood = u => u > B0 - 1 && u < B1 + 1 ? { k: .33 * sm((u - B0 + 1) / 5) * sm((B1 + 1 - u) / 5), expo: 1.25, hemi: 1, env: .8, gloss: .12 } : null;
+export const roof = u => u > B0 - .6 && u < B1 + .6 ? CEIL - Y(u) : undefined;
+export const wet = u => GAPS.some(([a, b]) => u > a && u < b + 3) ? 1 : 0;   // where spray flies from the wheels
 export const rails = [{ u: 60, len: 27, x: -4.45, h: .36, name: '물가 돌턱', kind: 'stone' }];
-export const folk = [...[[18, 6.4], [30, 6.2], [41, 6.6]].map(([u, x], i) => ({ u, x, y: .13, v: i % 2 ? 1.2 : -1.2 })), ...[20, 34, 49, 66, 78, 90, 104, 118].map((u, i) => ({ u, x: -17 - (i % 2), y: .13, at: i % 3 === 1 ? 'j' : 'w', v: i % 2 ? 1.3 : -1.3 })), ...[124, 126.4, 129, 133, 137, 144, 147, 153, 157, 161, 168].map((u, i) => ({ u, x: 11.4 + (i % 3) * .85, y: WL + .25 + (1 + i % 3) * .52 - .02, at: 's', yaw: -1.57, low: 1 })), ...[0, 1, 2].map(i => ({ u: FB + 1.2 + i * .5, x: -4 + i * 5, y: 1.36, lo: -9 + i, hi: 9 - i, low: 1 })), { u: FB + 1.1, x: 2.4, y: 1.4, at: 's', yaw: 0, low: 1 }, ...[200, 214, 280, 300].map((u, i) => ({ u, x: 17.4, y: .13, v: i % 2 ? 1.2 : -1.2 }))];
+const seen = (u, x, o) => ({ u, x, y: V.lie(x, u) + .03, ...o });
+export const folk = [...[20, 31, 44, 63, 80].map((u, i) => seen(u, V.brink(u, 1) + 2.1 + (i % 2) * .8, { v: i % 2 ? 1.2 : -1.2 })), ...[22, 38, 54, 72, 92, 112, 131, 152, 171].map((u, i) => seen(u, -V.brink(u, -1) - 2 - (i % 2) * .8, { at: i % 3 === 1 ? 'j' : 'w', v: i % 2 ? 1.3 : -1.3 })),
+  ...[112, 124, 137, 150, 163, 178, 192, 208].map((u, i) => seen(u, side(u) + (i % 2 ? .7 : -.7), { at: i % 2 ? 'j' : 'w', v: i % 2 ? 1.5 : -1.2, low: 1 })), seen(110, 18, { at: 's', yaw: -1.3, low: 1 }), ...[207.8, 241.7, 249.8].map(u => seen(u, -HW(u) - 1.35, { at: 's', yaw: 1.3, low: 1 })), ...[284, 306].map((u, i) => seen(u, 32.4, { v: i ? 1.2 : -1.2 }))];
 const box = (K, x0, x1, y0, y1, z0, z1, c, l = W.PLAIN, f = 'FBRLT') => K.box(x0, x1, y0, y1, z0, z1, l, c, f);
 export const things = {
   drift: { dim: [1.0, .4, .42], n: 3, say: '떠내려온 나무에 걸림', why: ['떠내려온 나무에 걸림', '큰물에 밀려온 나무예요. 낮으니 뛰어넘으세요.'], en: ['Caught on driftwood', 'Caught on driftwood', 'High water left it there. It is low: jump it.'], make(K, r) { K.rod([-.96, .14, .06], [.1, .2, -.06], .13, W.WOOD, hex('#8a7a62'), 8, .11); K.rod([.1, .2, -.06], [.98, .13, .12], .11, W.WOOD, hex('#8a7a62'), 8, .05); for (let i = 0; i < 6; i++) { const x = -.7 + i * .27; K.rod([x, .18, 0], [x + .2 - r() * .4, .3 + r() * .14, (r() - .5) * .7], .028, W.WOOD, hex('#75664f'), 4, .01); } for (let i = 0; i < 9; i++) { const x = (r() - .5) * 1.7, z = (r() - .5) * .5; K.quad([x - .14, .24, z], [x + .14, .2, z + .05], [x + .1, .05, z + .16], [x - .18, .06, z + .12], W.PLAIN, mul(hex('#6d6a3a'), .7 + r() * .5)); } } },
@@ -139,6 +107,5 @@ export function rows(r) {
   put(31, any([0, 1, 2]), ['walk', 'floodgate', 'walk']); if (r() < .5) out.push([49, 'pbike', any([-1.9, 1.9]), { v: 5 }]); out.push([72, 'cups', 1.4, { n: 4 }]);
   // over the water: a bow of cups for every leap
   for (const [a, y0, s] of [[104, 0, 0], [134, 0, any([-1.5, 1.5])], [165, 0, 0]]) for (let i = 0; i < 4; i++) { const t = i / 3; out.push([a + 2 + t * 11, 'cups', s, { n: 1, y: .55 + y0 + 3.1 * t * (1 - t) }]); }
-  out.push([200, 'cups', any(LN), { n: 3 }]); { const h = any([0, 1, 2]); put(208, h, ['river', 'drift', 'river']); if (r() < .4) out.push([208, 'drift', LN[h], { turn: 0 }]); } { const h = any([0, 1, 2]); put(238, h, ['river', 'drift', 'floodgate']); put(256, h === 1 ? any([0, 2]) : 1, ['walk', 'floodgate']); } out.push([268, 'cups', 0, { n: 3 }], [290, 'cups', -1.3, { n: 4 }]); return out;
+  out.push([200, 'cups', any(LN), { n: 3 }]); { const h = any([0, 1, 2]); put(208, h, ['river', 'drift', 'river']); if (r() < .4) out.push([208, 'drift', LN[h], { turn: 0 }]); } { const h = any([0, 1, 2]); put(238, h, ['river', 'drift']); put(256, h === 1 ? any([0, 2]) : 1, ['walk', 'river']); } out.push([268, 'cups', 0, { n: 3 }], [290, 'cups', -1.3, { n: 4 }]); return out;
 }
-void THREE; void TX; void wood;
