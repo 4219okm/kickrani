@@ -2161,7 +2161,8 @@ function stepIn(dt) {
   if (!run && !zoneRide && !TW.active()) { if (!first || dist > FR.QUIET) AC.step(dist - rideFrom); if (MFX.def) MFX.step(dt); }
   // zone & weather
   const z = zoneIdx(dist);
-  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; { const r = ZONES[z].room, nw = r && !run && PL.reach(r); ML.push('place', { t: L(ZONES[z].name), no: nw ? `${PL.found.size}/${PL.list.length}` : '' }); if (nw) A.SFX.best(); } ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
+  if (z !== zi) { if (zi >= 0) { if (ZONES[z].gantry && CO.onRoad(dist - SP) && clearOfSets(dist - SP) && !CO.riding(1, dist - SP)) { let gz = SP; while (LN.flight(dist - gz)) gz -= 8; place(ROAD.sign(ZONES[z].name), gz, [{ x: 5.4, hx: .25, hz: .25, h: 99, why: 'pole' }]); } A.SFX.zone(); } zi = z; { const r = ZONES[z].room, nw = r && !run && PL.reach(r); if (r || !ZONES.some(q => q.room && (q.at - dist % LOOP + LOOP) % LOOP < 70)) ML.push('place', { t: L(ZONES[z].name), no: nw ? `${PL.found.size}/${PL.list.length}` : '' });   // (a street one leaves again at once is not announced)
+    if (nw) A.SFX.best(); } ZONES.forEach((_, i) => $('z' + i).classList.toggle('on', i === z)); }
   warnT = Math.max(0, warnT - dt);
   weatherNext -= dz;
   if (weatherNext <= 0 && !run) { weather = RS.lap < 2 ? 'clear' : pick(RS.lap < 3 ? ['clear', 'clear', 'cloudy', 'cloudy', 'rain'] : ['clear', 'clear', 'cloudy', 'rain', 'rain']); weatherNext = rnd(1200, 2000); if (weather === 'rain') { pop('비가 내리기 시작해요', '#bfe3ff'); thunderT = rnd(8, 14); } }
