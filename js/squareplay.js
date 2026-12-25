@@ -32,10 +32,10 @@ function mats(uneven) {
 float h1( vec2 p ) { p = fract( p * vec2( .1031, .1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 float n1( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h1( i ), h1( i + vec2( 1., 0. ) ), f.x ), mix( h1( i + vec2( 0., 1. ) ), h1( i + 1. ), f.x ), f.y ); }
 void main() { float s = floor( vU.x * .5 ), x = fract( vU.x * .5 ) * 2., t = vU.y, e = 1. - abs( x - 1. );
-	float a = n1( vec2( x * 2.2 + s * 7., t * 26. - uT * 26. ) ), b = n1( vec2( x * 5. + s * 3., t * 70. - uT * 60. ) ), br = smoothstep( .25, 1., t );
-	float d = smoothstep( 0., .5, e ) * mix( .62 + .38 * a, smoothstep( .38 + .1 * br, .72, a * .6 + b * .5 ), .25 + .75 * br );
-	vec3 day = mix( uHaze * vec3( .82, .92, 1. ), vec3( .95, .98, 1. ), .35 + .65 * b ) * ( .72 + .5 * a ), nig = mix( vec3( 1., .74, .42 ), vec3( .5, .72, 1. ), t ) * ( .5 + .9 * a ) * ( 1. - .5 * t );
-	gl_FragColor = vec4( mix( nig, day, clamp( uDay, 0., 1. ) ), d * ( 1. - vF ) * ( .74 - .2 * br ) );
+	float a = n1( vec2( x * 2.2 + s * 7., t * 26. - uT * 26. ) ), b = n1( vec2( x * 5. + s * 3., t * 70. - uT * 60. ) ), br = smoothstep( .1, .75, t );
+	float d = smoothstep( 0., .9, e ) * mix( .5 + .5 * a, smoothstep( .42 + .12 * br, .8, a * .6 + b * .5 ), .3 + .7 * br );
+	vec3 day = mix( uHaze * vec3( .72, .84, .94 ), vec3( .95, .98, 1. ), .15 + .75 * b * b ) * ( .72 + .5 * a ), nig = mix( vec3( 1., .74, .42 ), vec3( .5, .72, 1. ), t ) * ( .5 + .9 * a ) * ( 1. - .5 * t );
+	gl_FragColor = vec4( mix( nig, day, clamp( uDay, 0., 1. ) ), d * ( 1. - vF ) * ( .5 - .08 * br ) );
 	#include <colorspace_fragment>
 }` });
   Object.assign(jet.uniforms, { uT: CITY.C.wind, uDay: U.uDay, uHaze: U.uHaze }); return M = { stone, steel, wet, jet };

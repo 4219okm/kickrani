@@ -17,10 +17,12 @@ vec3 phSky( vec3 d, vec3 s ){
 	if ( phK.z > .003 ) c = mix( c, phPic( phO, u, el, 35., 35. ), phK.z );
 	c = mix( c, dot( c, vec3( .3, .5, .2 ) ) * vec3( .055, .075, .15 ), phDark ) * phTint;
 	// clouds and blue held apart from the glare round the sun, as an eye does it; not under grey cloud, not by night
-	{ float l = max( dot( c, vec3( .3, .5, .2 ) ), .001 ), w = ( 1. - phDark ) * ( 1. - phK.z ); c = max( mix( vec3( l ), c, 1. + .4 * w ), 0. ) * mix( 1., .85, w ) * pow( clamp( l / 1.3, .04, 1.6 ), .3 * w ); }
+	{ float l = max( dot( c, vec3( .3, .5, .2 ) ), .001 ), w = ( 1. - phDark ) * ( 1. - phK.z ); c = max( mix( vec3( l ), c, 1. + .14 * w ), 0. ) * mix( 1., .92, w ) * pow( clamp( l / 1.3, .04, 1.6 ), .16 * w ); }
+	// the deep blue high up is a light one over a town: haze takes the navy out of it (cloud, gold and grey are left as they are)
+	{ float b = smoothstep( .3, .75, ( c.b - c.r ) / max( c.b, .001 ) ) * ( 1. - phDark ) * ( 1. - phK.z ), l = dot( c, vec3( .3, .5, .2 ) ); c = mix( c, vec3( .3, .53, .86 ) * max( l * 2.1, .34 ), b * .72 ); }
 	// what is not the sun itself is held down round it, and high up away from it the sky turns blue again: gold stands against blue; the disc shows
 	{ float l = max( dot( c, vec3( .3, .5, .2 ) ), .001 ), q = dot( d, s ), w = ( 1. - phDark ) * ( 1. - phK.z ), far = smoothstep( .9985, .9, q );
-		c *= 1. - .44 * w * mix( .45, 1., far ) * smoothstep( .35, 1.5, l ); c *= mix( vec3( 1. ), vec3( .9, .975, 1.11 ), w * far * smoothstep( .1, .9, el / 60. + .2 ) );
+		c *= 1. - .44 * w * mix( .45, 1., far ) * smoothstep( .35, 1.5, l ); c *= mix( vec3( 1. ), vec3( .95, .99, 1.06 ), w * far * smoothstep( .1, .9, el / 60. + .2 ) );
 		c += vec3( 1., .86, .62 ) * w * ( smoothstep( .99955, .9998, q ) * 5. + pow( max( q, 0. ), 700. ) * .8 + pow( max( q, 0. ), 60. ) * .12 ); }
 	return mix( c, phFog, smoothstep( .11, -.012, d.y ) * phK.w );
 }`;

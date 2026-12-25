@@ -79,11 +79,12 @@ export function leafCopy(L) {
 // past: only what stands this many times the shadow's own allowance (.1 m, js/main.js) nearer the sun throws shade on it.
 // Without alpha and nor the picture's own alpha is the leaves' outline, its smaller copies kept as full as it is
 export function leafMat(map, alpha, nor, tint, wind, o = {}) {
-  const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha, normalMap: nor, color: tint, alphaTest: .42, side: THREE.DoubleSide, roughness: .62, metalness: 0, envMapIntensity: .55, vertexColors: true });
+  const m = new THREE.MeshStandardMaterial({ map, alphaMap: alpha, normalMap: nor, color: tint, alphaTest: .42, side: THREE.DoubleSide, roughness: .72, metalness: 0, envMapIntensity: .85, vertexColors: true });
   m.alphaToCoverage = true; m.normalScale.set(.85, .85);
   m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: alpha, map: alpha ? null : map, alphaTest: .4, side: THREE.DoubleSide });
   const LB = THREE.ShaderChunk.lights_fragment_begin, cut = LB.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), head = LB.slice(0, cut), tail = LB.slice(cut).replace('directionalLightShadow.shadowBias', m => o.past ? `${m} * ${o.past.toFixed(1)}` : m).replace('RE_Direct( directLight,', `{ float thr = saturate( dot( geometryViewDir, - directLight.direction ) ), wrap = saturate( .35 - .65 * dot( geometryNormal, directLight.direction ) );
 			${o.thru || 'reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.3, .35 ) * ( pow( thr, 5. ) * .5 + wrap * .22 ) * RECIPROCAL_PI * vColor.r;'} }
+		directLight.color *= .72;   // a leaf in full sun is green, not white
 		RE_Direct( directLight,`);
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = wind; sh.uniforms.uWay = wind.way || { value: 0 }; sh.uniforms.uLamps = LAMPS_LIT; sh.uniforms.uLampOn = LAMP_ON;

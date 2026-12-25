@@ -13,7 +13,7 @@ let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {}, FOL
    how tall they are meant to stand, m]. Where a kind has some, most people of that kind are drawn from them; the rest are still
    drawn up in code, which keeps the street varied */
 // the pictures of the people are painted louder than cloth is: what is very colourful is brought nearer to grey (skin and hair stay)
-export const CALM = `{ vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( c, vec3( y ) * vec3( 1., 1., 1.04 ), .5 * smoothstep( .55, .95, sat ) * step( c.r * 1.05, c.b ) ); }`;
+export const CALM = `{ diffuseColor.rgb = diffuseColor.rgb * .95 + .016; vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( c, vec3( y ) * vec3( 1., 1., 1.04 ), .5 * smoothstep( .55, .95, sat ) * step( c.r * 1.05, c.b ) ); }`;
 /* How the light lies on somebody: the side toward the sun warm and bright, the side away from it cool and dark, and a broad soft edge of light all
    round when the sun stands ahead (cloth lets it through and is furred with it). In shade, indoors and after dark the sky's even light is held back, so
    that what lamps there are show. How much sun reaches a point is read off the light as the street's shadow map has left it: no uniform, no texture */
@@ -27,7 +27,9 @@ export const LIGHT = `#include <lights_fragment_end>
 		float wrap = max( pow( clamp( ( nl + .5 ) / 1.5, 0., 1. ), 1.5 ) - clamp( nl, 0., 1. ), 0. ), edge = pow( 1. - nv, 1.25 ) * smoothstep( - .8, .4, nl );
 		reflectedLight.directDiffuse += sunC * lit * RECIPROCAL_PI * ( material.diffuseColor * wrap * .9 + ( material.diffuseColor * .75 + .05 ) * edge * ahead * 1.05 ); reflectedLight.directSpecular *= 1. - .75 * ahead; }   // (no hard line of sheen round the edge)
 #endif`;
-const calm = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + CALM).replace('#include <lights_fragment_end>', LIGHT); }; m.customProgramCacheKey = () => 'folk'; };
+// the people of the street: dark cloth in the shade is still seen to be cloth (the rider, always near, needs no such help)
+export const FOLK_LIGHT = LIGHT.replace('vec3( .7, .73, .78 )', 'vec3( 1.45, 1.5, 1.56 )');
+const calm = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + CALM).replace('#include <lights_fragment_end>', FOLK_LIGHT); }; m.customProgramCacheKey = () => 'folk'; };
 export const FOLK_SET = { office_m: ['office', 1.76], office_f: ['office', 1.63], casual_m: ['casual', 1.75], casual_f: ['casual', 1.62], elder_f: ['park', 1.55], jog_m: ['jog', 1.76], jog_f: ['jog', 1.65], elder_m: ['park', 1.68], office_m2: ['office', 1.78], office_f2: ['office', 1.65], casual_m2: ['casual', 1.76], casual_f2: ['casual', 1.64], delivery_m: ['delivery', 1.80], staff_f: ['staff', 1.63], staff_m: ['staff', 1.75], delivery_m2: ['delivery', 1.78] };
 // how many of a kind are modelled people: more of them the more models the kind has to choose from (one .7, two .85, three or more .92)
 const FOLK_SHARE = n => Math.min(.92, .55 + .15 * n), FR = TX.rng(5150);   // its own dice: the course's (Math.random) stay as they were
