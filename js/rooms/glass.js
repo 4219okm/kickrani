@@ -38,9 +38,6 @@ export const mat = {
   // see-through glass: a little of it straight on, the sky in it the flatter one looks along it
   pane: () => once('pane', () => swap(new THREE.MeshStandardMaterial({ color: 0x8fb4b8, transparent: true, opacity: .16, roughness: .05, metalness: .1, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 'pane', sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a = mix( diffuseColor.a, .72, pow( 1. - abs( dot( normalize( vViewPosition ), normal ) ), 3. ) );\n\t#include <opaque_fragment>`); })),
-  // glass one stands on: greener, scratched, its dots against slipping
-  tread: () => once('tread', () => swap(new THREE.MeshStandardMaterial({ map: TX.canvasTex(256, 256, (g, w) => { g.clearRect(0, 0, w, w); g.fillStyle = 'rgba(58,104,112,.17)'; g.fillRect(0, 0, w, w); g.fillStyle = 'rgba(214,234,234,.42)'; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.beginPath(); g.arc((x + .5 + (y % 2) * .5) * w / 8 % w, (y + .5) * w / 8, 3.2, 0, 7); g.fill(); } g.fillStyle = 'rgba(200,226,226,.5)'; g.fillRect(0, 0, w, 3); }, { repeat: 1 }), vertexColors: true, transparent: true, roughness: .1, metalness: 0, envMapIntensity: 1.2, depthWrite: false }), 'tread', sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a = mix( diffuseColor.a, .8, pow( 1. - abs( dot( normalize( vViewPosition ), normal ) ), 5. ) );\n\t#include <opaque_fragment>`); })),
   // mirror-polished steel, brushed steel
   chrome: () => once('chrome', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .07, metalness: 1, envMapIntensity: 1.35 })),
   steel: () => once('steel', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .82, envMapIntensity: 1.15 })),
@@ -70,7 +67,7 @@ export const mat = {
     const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .35, roughness: .45, vertexColors: true }); CITY.night.signs.push(m); return m; })
 };
 // what the signs of the three rooms say: Korean, English, board, letters. Only trades and public places
-export const SIGNS = [['안내', 'INFORMATION', '#e9e6df', '#2b3136'], ['커피', 'COFFEE', '#2c2a27', '#f2e6d0'], ['국수', 'NOODLES', '#8e2f22', '#fbeed6'], ['분식', 'SNACKS', '#e0a22c', '#3a1f12'], ['약국', 'PHARMACY', '#f1f1ec', '#1f7a46'], ['선큰 광장', 'SUNKEN SQUARE', '#26313a', '#f3f1ea'], ['공중 정원', 'SKY GARDEN', '#2f4a42', '#f3f1ea'], ['출구', 'EXIT', '#1f7a4c', '#ffffff'],
+export const SIGNS = [['안내', 'INFORMATION', '#e9e6df', '#2b3136'], ['커피', 'COFFEE', '#2c2a27', '#f2e6d0'], ['국수', 'NOODLES', '#8e2f22', '#fbeed6'], ['분식', 'SNACKS', '#e0a22c', '#3a1f12'], ['약국', 'PHARMACY', '#f1f1ec', '#1f7a46'], ['선큰 광장', 'SUNKEN SQUARE', '#26313a', '#f3f1ea'], ['공중 보행교', 'SKYWALK', '#2f4a42', '#f3f1ea'], ['출구', 'EXIT', '#1f7a4c', '#ffffff'],
   ['김밥', 'GIMBAP', '#35523a', '#f3f0df'], ['돈가스', 'CUTLETS', '#f0e6d2', '#5e2320'], ['빵집', 'BAKERY', '#e9dfc9', '#5a3421'], ['꽃집', 'FLOWERS', '#3c5a49', '#f6ecdf'], ['책방', 'BOOKS', '#23303d', '#efe9dc'], ['식당가', 'FOOD COURT', '#c8562f', '#fff4df'], ['미끄럼 주의', 'WET FLOOR', '#e8b820', '#262626'], ['', '', '#1c2024', '#ffffff']];
 export const sign = (P, f, i, x0, x1, y0, y1, z, near = false) => { const K = P.own(mat.sign(), { near }), u = i % 2 / 2, v = Math.floor(i / 2) / 8, was = K.at; K.at = f; K.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], 0, [1, 1, 1], [u + .002, v + .1235 - 1, u + .498, v + .1235 - 1, u + .498, v + .0015 - 1, u + .002, v + .0015 - 1]); K.at = was; };
 

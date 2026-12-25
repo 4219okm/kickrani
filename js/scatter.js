@@ -5,7 +5,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 const CRATE = ['#3d6f9e', '#a8483c', '#4f7a4a', '#c08a34'], CARD = ['#b98d5e', '#a67c4e', '#c79f6e', '#8f6f4a'];
 export const LIGHT = {
   crates: { n: 6, s: [.28, .14, .2], c: CRATE }, parcels: { n: 6, s: [.21, .15, .17], c: CARD }, boxes: { n: 4, s: [.22, .17, .2], c: ['#2f6f9a', '#c2473a', '#9a6b43', '#e4e0d4'] },
-  cone: { w: .85 }, board: {}, table: { w: 1.5 }, stool: { w: .9 }, pouf: { w: 1.2 }, bins: { w: 1.4 }, case: {}, slip: { w: .85 }, wetsign: { w: .85 }, notice: { w: .9 }, hurdle: { w: .9 }, sacks: { w: 1.3 }, trays: { w: 1.6 }, cart: { w: 1.7 }, trolley: { w: 1.6 }, barrow: { w: 1.6 }, sweeper: { w: 1.8 }, lounger: { w: 1.5 }
+  cone: { w: .85 }, board: {}, table: { w: 1.5 }, stool: { w: .9 }, pouf: { w: 1.2 }, bins: { w: 1.4 }, case: {}, slip: { w: .85 }, wetsign: { w: .85 }, notice: { w: .9 }, sacks: { w: 1.3 }, trays: { w: 1.6 }, cart: { w: 1.7 }, trolley: { w: 1.6 }, mend: { w: .9 }, boards: { w: 1.5 }, cleaning: { w: 1.6 }, sweeper: { w: 1.8 }
 };
 export const isLight = t => !!LIGHT[t];
 // the pieces of a thing hit at v m/s. dim: half its width, half its depth, its height; side: which way the rider goes off it (it goes the other); up: how hard it is
