@@ -182,9 +182,13 @@ function close(P, u, s) {
   for (const e of [-1, 1]) for (let i = 0; i < 4; i++) B.rod([e * pts[i][0], y + pts[i][1], z], [e * pts[i + 1][0], y + pts[i + 1][1], z], .13, W.PLAIN, C.white, 6); B.rod([-w, y - .05, z], [w, y - .05, z], .13, W.PLAIN, C.white, 6); B.rod([-w + .7, y - d, z], [w - .7, y - d, z], .13, W.PLAIN, C.white, 6);
   P.floor(s > 0 ? u - .75 : u + .1, s > 0 ? u - .1 : u + .75, -E, E, y + .034, G.GRAIN, C.yel); for (const e of [-1, 1]) { B.rod([e * (E + .16), y + .16, z], [e * (E + .16), y + 1.36, z], .07, W.PLAIN, C.white, 8); B.rod([e * (E + .16), y + 1.2, z], [e * (E + .16), y + 1.3, z], .085, GLOW, C.lamp, 8); }
 }
+// the steel handrail inside the glass, right where it can be ridden (rails, below)
+function handrail(P, a, b, h, x = 3.6) {
+  const st = T.own(P, T.mat.steel(), {}), m = Math.round((b - a) / 2.1), at = i => lerp(a, b, i / m), top = i => [x, Y(at(i)) + h, P.z(at(i))]; for (let i = 0; i <= m; i++) { st.rod([x, Y(at(i)), P.z(at(i))], top(i), .028, 0, C.rim, 5); if (i < m) st.rod(top(i), top(i + 1), .04, 0, C.rim, 7); }
+}
 function court(P) {
   const { K, H: B, D } = P, [a, b] = [GAP[0] + .15, GAP[1] - .15], y = Y(200), across = (x0, x1, u0, u1, h, L, c) => K.quad([x0, h, P.z(u0)], [x1, h, P.z(u0)], [x1, h, P.z(u1)], [x0, h, P.z(u1)], L, c);
-  deck(P, 176, a); deck(P, b, 222); close(P, a, 1); close(P, b, -1); H.mark(P, S, 'up', 0, 192.4, 2.6, 3.9, y + .05);
+  deck(P, 176, a); deck(P, b, 222); handrail(P, 178, 194, .9); close(P, a, 1); close(P, b, -1); H.mark(P, S, 'up', 0, 192.4, 2.6, 3.9, y + .05);
   // its ground: the square goes on under the ring, dark with thin lines, to the trees and the street behind
   lay(P, 176, 222, -4.2, 62, 0); lay(P, 186, 222, -30, -4.2, -.012); lay(P, 196, 212, -3.6, 26, .012, DK); for (let x = -1.2; x < 26; x += 2.4) across(x, x + .14, 196, 212, .022, G.GRAIN, C.stripe); across(62, 96, 176, 222, -.02, G.ASPH, hex('#5a5b5e'));
   // round beds in the court, seats round them
@@ -214,7 +218,7 @@ function stairs(P) {
     // beds that go down with it, step by step, grass and clipped shrubs in them
     for (let i = 0; i < 6; i++) { const p = lerp(a, b, i / 6), q = lerp(a, b, (i + 1) / 6), h = Y(q) + .12, [e, g] = s > 0 ? [E + .4, E + 3.8] : [-E - 3.8, -E - .4]; B.box(e, g, 0, h, P.z(q), P.z(p), W.STONE, C.beige, 'FBRLT'); if (h < .3) continue; for (let u = p + .4; u < q - .1; u += .8) for (const t of [.25, .75]) { const x = lerp(e, g, t), v = .8 + r() * .3; (i + (t > .5)) % 2 ? L.dome(x, h + .12, P.z(u), .72, .5, .5, 12, 1, .4, r, { base: -.3, seg: 5, ring: 2, tint: [.66 * v, .84 * v, .46 * v] }) : L.tuft(x, h - .05, P.z(u), .9, .8, 4, [1.02 * v, .84 * v, .5 * v], r, .3); } } }
   // the handrail that divides the flight
-  { const st = T.own(P, T.mat.steel(), {}), x = 3.6, h = .85, m = 9; for (let i = 0; i < m; i++) { const p = lerp(262, 281, i / m), q = lerp(262, 281, (i + 1) / m); st.rod([x, Y(p) + h, P.z(p)], [x, Y(q) + h, P.z(q)], .04, 0, C.rim, 7); st.rod([x, Y(p), P.z(p)], [x, Y(p) + h, P.z(p)], .028, 0, C.rim, 5); } st.rod([x, Y(281), P.z(281)], [x, Y(281) + h, P.z(281)], .028, 0, C.rim, 5); }
+  handrail(P, 262, 281, .85);
 }
 // the house where cars are kept: storeys of dark slots behind a lattice of white triangles
 function carhouse(P) {
