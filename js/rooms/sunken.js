@@ -102,7 +102,7 @@ function court(P) {
   // long planters: bamboo on the left, pines and azaleas on the right with a shaft for the garage's air; the right one's edge is for sliding along
   bed(P, -9.2, -5.4, a + 3, b - 2, F, .5, 'grass', { n: 26, tall: .3, c: C.rim, w: .3 }); { const n = P.mob ? 34 : 50; for (let i = 0; i < n; i++) BB.culm(P, -6 - r() * 2.7, a + 3.8 + (b - a - 6.6) * (i + r() * .8) / n, F + .45, 6.2 + r() * 3.6, { n: P.mob ? 10 : 13, from: .3 }); BB.done(P); }
   bed(P, 4.25, 8.8, 109, 130, F, .5, 'bush', { n: 22, c: C.rim, w: .55 }); P.hard(4.55, 119.5, .3, 10.5, F, F + .5, 'bench'); for (const [u, h] of [[111.5, 5.4], [119, 6.4], [127.5, 5.8]]) HM.pine(P, 6.7, u, h, F + .4, { lean: .14, low: .5 }); vent(P, 7, 115.2, .8, 1.2, F + .4, 1.7); vent(P, 7.2, 123.4, .7, .9, F + .4, 1.4); bench(P, 7.6, 103, 2.8, F);
-  tower(P, 20, 48, 99, 130, 34, 'grid', { door: -1 }); tower(P, -52, -19, 98, 131, 42, 'code', { rich: !P.mob, door: 1 });
+  tower(P, 20, 48, 99, 130, 34, P.mob ? 'code' : 'grid', { door: -1 }); tower(P, -52, -19, 98, 131, 42, 'code', { rich: !P.mob, door: 1 });
 }
 
 /* ---------- 4: round the bend, past terraces of green ---------- */
@@ -114,7 +114,7 @@ function bend(P) {
   for (const s of [-1, 1]) { const x = s > 0 ? w + 3.9 : w; P.box(H, s * (x + .12), (a + b) / 2, .22, (b - a) / 2, 0, .3, W.PLAIN, C.panel, 'RLT'); guard(P, a, b, s * (x + .02), .3, .9, { len: 2.4, bare: 1 }); P.floor(a, b, s > 0 ? x : -13, s > 0 ? 40 : -x, .02, G.WEAVE, C.walk, 2.4);
     // the walls step back to the wide square
     const [p, q] = side(s)(w, WX); wall(P, clad(), p, q, b, F, .02, -1); P.wall(b, e, s * WX, F, SLAB, s, 0, slabs, own(P, clad()), 4); for (const u of [169, 176]) { P.box(H, s * (WX - .02), u, .02, 1.7, F + .9, F + 2.9, W.PLAIN, HC.black, 'RL'); for (let y = F + .95; y < F + 2.85; y += .17) P.box(P.D, s * (WX - .05), u, .03, 1.7, y, y + .09, W.PLAIN, C.steel, 'RLT'); } planter(P, s * 9.6, 166.4, 1.2, s > 0 ? 3 : 0, .62); planter(P, s * 9.6, 177.6, 1.2, s > 0 ? 0 : 3, .66); bench(P, s * 7.8, 172, 3, F); }
-  upstairs(P, b, e, WX); tower(P, 33, 66, 160, 180, 26, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, 'navy', { door: 1 }); void K;
+  upstairs(P, b, e, WX); tower(P, 33, 66, 160, 180, 26, 'band', { door: -1 }); tower(P, -66, -30, 162, 184, 60, P.mob ? 'band' : 'navy', { door: 1 }); void K;
 }
 // a square planter of granite with a tree in it
 function planter(P, x, u, q, kind, s) { bed(P, x - q, x + q, u - q, u + q, F, .48, 'bush', { n: 9, d: 3, c: C.rim, w: .26 }); tree(P, x, u, F + .4, s, kind, false); P.hard(x, u, q, q, F, F + .5); }
