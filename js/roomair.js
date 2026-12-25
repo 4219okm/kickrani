@@ -4,7 +4,7 @@
 // echo 0..1, shut 0..1 (under its roof), hum: [kind of the running noise, gain], cam: [metres further back, higher, degrees wider], now: [small sound, seconds between, ...]
 export const OPEN = { echo: 0, shut: 0, hum: null, cam: [0, 0, 0], now: null };
 export const AIR = {
-  bridge: { echo: .08, shut: 0, hum: ['engine', .035], cam: [.2, .25, 4], now: ['bird', 2.6, 'joint', 3.4] },
+  bridge: { echo: .08, shut: 0, hum: ['crowd', .03], cam: [.2, .25, 4], now: ['bird', 2.6, 'joint', 3.4] },
   mall: { echo: .45, shut: .5, hum: ['crowd', .05], cam: [.05, .05, 4], now: ['chime', 6, 'step', 1.7] },
   offices: { echo: .2, shut: 0, hum: ['gust', .035], cam: [.1, -.2, 4], now: ['step', 1.5, 'bird', 3.4] },
   alley: { echo: .16, shut: 0, hum: ['sizzle', .035], cam: [-.35, -.2, 2], now: ['dish', 2.6, 'bell', 5] },

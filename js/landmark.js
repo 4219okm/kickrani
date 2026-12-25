@@ -67,6 +67,8 @@ export function init({ mob, water, pave }) {
     glass: FC.patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .4, metalness: .4, emissive: 0xffffff }), {}, '', GALLERY, 'gallery1') };
 }
 
+// the same metal, white and glass for the ring that is ridden (js/rooms/bridge.js); drum: one of its round towers
+export const mats = () => M;
 /* ---------- the tube ---------- */
 // its section, half of it: how far out, how high above the soffit. The belly and the top are metal, the glass sits a hand's breadth back between them
 const BELLY = [[2.5, 0], [3.05, .1], [3.5, .42], [3.8, .95], [3.92, 1.6], [3.92, 1.78]], TOP = [[3.92, 4.52], [3.86, 5.0], [3.6, 5.62], [3.1, 6.16], [2.35, 6.56], [1.3, 6.8], [0, 6.88]], GL = 3.78;
@@ -92,7 +94,7 @@ function tube(at, n, y, sk, wh, gl, closed, seed) {
   }
 }
 // a round glass tower the tube rests on, 10 m across: stone foot, a white collar under the tube, a flat white lid above it
-function drum(x, z, y0, y1, gl, wh, seed) {
+export function drum(x, z, y0, y1, gl, wh, seed) {
   const n = 24, R = 5, p = i => [x + Math.cos(i / n * TAU) * R, z + Math.sin(i / n * TAU) * R]; for (let i = 0; i < n; i++) gl.wall(p(i), p(i + 1), y0, y1, [31.4, y1, FC.hsh(seed), 1], i * 1.309);
   const disc = (r, a, b, c) => { wh.tint(c); const g = new THREE.CylinderGeometry(r, r, b - a, MOB ? 20 : 32).translate(x, (a + b) / 2, z); wh.add(g); }; const from = wh.t.length; disc(5.5, y0 - .02, y0 + .42, '#a9a498'); disc(5.3, y1, y1 + .55, '#eceeee'); disc(2.2, y1 + .55, y1 + 1.9, '#c9cdd0'); disc(5.16, 8.7, 9.25, '#e4e7e8'); wh.t.fill(0, from);
 }

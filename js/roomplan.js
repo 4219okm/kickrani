@@ -24,10 +24,10 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.5], [37, 0, 0, 3.5], [46, 0, 0, 3.7], [74, 0, 0, 3.6], [86, 0, 2.6, 3.5, 'l'], [98.2, 0, 2.6, 3.5, 'j'], [122, 0, 2.6, 3.6], [155, 0, 2.6, 3.7], [156, 0, 0, 3.7, 'j'], [178, 0, 0, 3.8], [190, 0, 0, 4]],
     corners: [[45, 78, Q, 27.5], [121.2, 156.4, -Q, 27.5]], leaps: [[98.2, 110, 5.2]] },
 
-  /* ---- on from the offices: a glasshouse of flowers beside the big road, then the footbridge over it: up round three quarters of a circle, over the lane
-     just ridden and over the traffic, a leap where a piece of the deck is out for repair, round the lift tower and down the wide stairs ---- */
-  { id: 'bridge', d0: 190, d1: 512, name: '나드리육교', sub: '꽃시장 온실 · 돌아 오르는 길 · 끊긴 다리', vmax: 31, col: '#6a9fd8',
-    keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 3.8], [172, 0, 6.4, 3.8], [196, 0, 6.4, 3.8], [197, 0, 6.4, 3.8, 'j'], [261, 0, 6.4, 3.8], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
+  /* ---- on from the offices: the square before the station, then the walk in the air that rings it: up round three quarters of a circle, over the lane just
+     ridden, a leap over the open court to the ring's next stretch, round the lift house and down the wide stairs ---- */
+  { id: 'bridge', d0: 190, d1: 512, name: '판교역 공중 보행로', sub: '광장을 두르는 둥근 길 · 은빛 통로 · 유리 피라미드', vmax: 31, col: '#7fa79f',
+    keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 4.2], [172, 0, 6.4, 4.2], [196, 0, 6.4, 4.2], [197, 0, 6.4, 4.2, 'j'], [261, 0, 6.4, 4.2], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
     corners: [[80, 175, 3 * Q, 26], [222, 255, Q, 27.5]], leaps: [[197, 210, 5.6]] },
 
   /* ---- the department store: up its escalator, along the first gallery, over the atrium, down between two escalators, out onto the terrace ---- */
