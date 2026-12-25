@@ -36,7 +36,7 @@ const EN = {
   '수공간 광장': 'Water Court', '물 위의 돌판': 'slabs on the water', '자작나무 섬': 'islands of birches', '굽은 데크': 'a curved deck', '사옥 필로티': 'Office Undercroft', '기둥 사이': 'between the pillars', '로비 통과': 'through the lobby',
   '운중천 징검다리': 'Stepping Stones', '물가로': 'down to the water', '돌에서 돌로': 'from stone to stone', '다리 밑': 'under the bridge', '운중천 여울': 'The Weir', '억새': 'silver grass', '보를 뛰어넘어': 'over the weir', '물 위로': 'across the shallows',
   '공중 보행교': 'Skywalk', '버스길 위로': 'over the bus lanes', '열린 층': 'through an open storey', '지상 9m': '9 m up', '선큰 광장': 'Sunken Plaza', '강철 틈새로': 'between steel blades', '대숲': 'a bamboo court', '분수 광장': 'fountains below the street', '계단 아래': 'down the steps', '분수': 'fountains', '식당가': 'food court',
-  '뒷산 숲길': 'Hill Trail', '등불 흙길': 'a lantern trail', '출렁다리': 'swing bridge', '자작나무': 'birches', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',
+  '낙생대공원 숲길': 'Naksaeng Park Woods', '소나무 흙길': 'a pine trail', '언덕 위 정자': 'hilltop pavilion', '침목 계단': 'sleeper steps', '판교역 지하통로': 'Pangyo Station Underpass', '개찰구': 'ticket gates', '무빙워크': 'moving ramp', '1번 출구': 'Exit 1',
   '화랑공원': 'Hwarang Park', '산책로 질주': 'Race the park trail', '조깅하는 시민 주의': 'Watch for joggers',
   '운중천': 'Unjung Stream', '고라니 출몰 지역': 'Water deer territory',
   '백현동 카페거리': 'Baekhyeon Cafe Street', '보행자 거리': 'A street for walkers', '개울을 끼고': 'Along the little stream',
