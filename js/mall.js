@@ -47,16 +47,15 @@ const STORE = `{
 		}
 	} else {   // a shop front upstairs: glass between white posts, a coloured band over it, its goods on lit shelves
 		float n = max( floor( L / 7. + .5 ), 1. ), bw = L / n, bu = q.x / bw, bi = floor( bu ); vec2 id = vec2( bi, sd * 31. ), g = vec2( ( bu - bi - .5 ) * bw, q.y ); float hw = bw * .5 - .32, hd = 3.7; float ho = hs( id ), h2 = hs( id + 5. );
-		vec3 band = ho < .22 ? vec3( .10, .11, .12 ) : ho < .4 ? vec3( .42, .30, .20 ) : ho < .55 ? vec3( .20, .30, .27 ) : ho < .7 ? vec3( .58, .46, .44 ) : vec3( .72, .71, .68 );
+		vec3 band = ho < .22 ? vec3( .10, .11, .12 ) : ho < .4 ? vec3( .38, .32, .26 ) : ho < .55 ? vec3( .50, .49, .46 ) : ho < .7 ? vec3( .60, .56, .51 ) : vec3( .72, .71, .69 );
 		float hole = aa( hw - abs( g.x ), w.x ) * aa( hd - q.y, w.y ) * aa( q.y - .12, w.y ), mu = max( aa( .03 - abs( abs( g.x ) - 1.2 ), w.x ), aa( .03 - abs( q.y - 2.7 ), w.y ) * step( 1.2, abs( g.x ) ) );
 		wall = mix( wall, band, aa( hw + .1 - abs( g.x ), w.x ) * step( hd, q.y ) * step( q.y, H - .35 ) ); wall *= 1. - .25 * smoothstep( H - .1, H, q.y ); so = 1. - hole * ( 1. - mu ); wall = mix( wall, vec3( .12 ), hole ); gGlow = vec3( 1., .9, .74 ) * aa( .035 - abs( q.y - hd - .05 ), w.y ) * aa( hw - abs( g.x ), w.x ) * .9;
 		if ( so < .99 ) {
 			vec3 rm = vec3( hw * 2., hd + .1, 5. ); vec2 tt = vec2( ( e.x > 0. ? hw - g.x : hw + g.x ) / max( abs( e.x ), 1e-3 ), ( e.y > 0. ? rm.y - q.y : q.y ) / max( abs( e.y ), 1e-3 ) ); float t = min( min( tt.x, tt.y ), rm.z / e.z ); vec3 h = vec3( g.x, q.y, 0. ) + e * t; vec3 base = mix( vec3( .80, .77, .72 ), band * .5 + .4, .5 );
 			if ( t == tt.y ) c = e.y > 0. ? vec3( .7 ) + vec3( 1.4, 1.25, 1. ) * step( abs( fract( h.z / 1.6 ) - .5 ), .14 ) * step( abs( fract( h.x / 1.4 ) - .5 ), .32 ) : vec3( .46, .42, .37 );
-			else { vec2 b = vec2( t == tt.x ? h.z : h.x, h.y ), cs = b * vec2( 2.6, 1.9 ), ci = floor( cs ); float gd = hs( ci + id * 3.1 ), sh = step( .3, b.y ) * step( b.y, 2.5 ); vec3 pal = .5 + .5 * cos( 6.283 * ( h2 + .13 * floor( gd * 4. ) + vec3( 0., .33, .67 ) ) ); pal = mix( vec3( dot( pal, vec3( .33 ) ) ), pal, .5 ) * .8 + .08;
+			else { vec2 b = vec2( t == tt.x ? h.z : h.x, h.y ), cs = b * vec2( 2.6, 1.9 ), ci = floor( cs ); float gd = hs( ci + id * 3.1 ), sh = step( .3, b.y ) * step( b.y, 2.5 ); vec3 pal = .5 + .5 * cos( 6.283 * ( h2 + .13 * floor( gd * 4. ) + vec3( 0., .33, .67 ) ) ); pal = mix( vec3( dot( pal, vec3( .33 ) ) ), pal, .2 ) * vec3( .74, .69, .62 ) + .04;
 				c = base * ( .75 + .25 * smoothstep( 0., 3., b.y ) ); vec2 f = fract( cs ); c = mix( c, pal, sh * step( .2, gd ) * step( .12, f.x ) * step( f.x, .88 ) * step( .1, f.y ) * step( f.y, .45 + .4 * fract( gd * 9. ) ) ); c *= 1. - .45 * sh * step( f.y, .08 ); }
-			vec2 a = g + e.xy * .8 / e.z; float k = floor( a.x / 1.05 ), h1 = hs( vec2( k, bi + sd * 7. ) ), x = ( fract( a.x / 1.05 ) - .5 ) * 1.05, y = a.y; float bd = max( max( step( abs( x ), .2 ) * step( .75, y ) * step( y, 1.45 ), step( abs( abs( x ) - .09 ), .06 ) * step( 0., y ) * step( y, .8 ) ), step( length( vec2( x, ( y - 1.62 ) * .8 ) ), .11 ) ); c = mix( c, mix( vec3( .12, .13, .17 ), vec3( .62, .55, .46 ), fract( h1 * 13. ) ), bd * step( .62, h1 ) * step( 1.2, abs( a.x ) ) * step( abs( a.x ), hw ) );
-			c *= vec3( 1.06, 1., .92 ) * 1.15; F = .05; rf = vec3( .5 ); }
+			c *= vec3( 1.02, .98, .92 ); F = .05; rf = vec3( .5 ); }
 	}
 	gGl = 1. - so; diffuseColor.rgb = mix( wall, vec3( .012 ), gGl ); gGlow *= so; gGlow += wall * so * inl * ( .10 + uDay * .42 ) * vec3( 1., .985, .955 ) + ( c * ( 1. - F ) + rf * F ) * gGl;
 }`;
@@ -68,7 +67,7 @@ function hallWhite() {
     Object.assign(sh.uniforms, FC.uniforms); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSU; varying float vHY;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSU = uv; vHY = position.y;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSU; varying float vHY; uniform float uDay, uNight;')
       .replace('#include <emissivemap_fragment>', `float sf = step( 100., vSU.x ), li = sf * smoothstep( .10, .06, abs( vSU.y - .5 ) ), dl = sf * smoothstep( .13, .09, length( vec2( ( fract( vSU.x / 2.4 ) - .5 ) * 2.4, vSU.y - 1.7 ) ) );
-	totalEmissiveRadiance = diffuseColor.rgb * mix( vec3( 1., .985, .95 ), vec3( 1., .88, .7 ), uNight ) * ( ( uDay * .62 + .06 ) * mix( .42, 1., smoothstep( 0., 17., vHY ) ) + uNight * .2 ) + vec3( 1., .93, .8 ) * ( li + dl ) * 1.5;`);
+	totalEmissiveRadiance = diffuseColor.rgb * mix( vec3( 1., .99, .97 ), vec3( 1., .9, .75 ), uNight ) * ( ( uDay * .62 + .06 ) * mix( .42, 1., smoothstep( 0., 17., vHY ) ) + uNight * .2 ) + vec3( 1., .93, .8 ) * ( li + dl ) * 1.5;`);
   };
   m.customProgramCacheKey = () => 'hallwhite'; return m;
 }
@@ -91,16 +90,11 @@ function mats(floor, cx) {
   return M;
 }
 
-// the same white, the same shop fronts and the same petals for the store as a room (js/rooms/mall.js): white(): uv.x of 100 or more is a soffit (hallWhite); fronts(list): one mesh of
-// walls [[x, z], [x, z], foot, height, seed, kind, { L, H, u, v }: the whole wall it is a part of, and where in it], seen from the side they run along from right to left; petals(at, n, geo): at(i) puts one: { x, y, z, rx, ry, rz, s, c }
+// the same white and the same shop fronts for the store as a room (js/rooms/mall.js): white(): uv.x of 100 or more is a soffit (hallWhite); fronts(list): one mesh of
+// walls [[x, z], [x, z], foot, height, seed, kind, { L, H, u, v }: the whole wall it is a part of, and where in it], seen from the side they run along from right to left
 const OWN = {}, own = (k, f) => OWN[k] || (OWN[k] = f());
 export const white = () => own('white', hallWhite), storeMat = () => own('store', () => FC.patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7, metalness: 0, emissive: 0xffffff }), {}, '', STORE, 'store1'));
 export function fronts(list) { const b = new Build(); for (const [p, q, y, h, sd, kd, o = {}] of list) { const n = b.p.length, v = o.v || 0; b.wall(p, q, v, v + h, [o.L ?? Math.hypot(q[0] - p[0], q[1] - p[1]), o.H ?? h, sd, kd], o.u || 0); for (let i = n + 1; i < b.p.length; i += 3) b.p[i] += y - v; } return b.mesh(storeMat(), true, true); }
-export function petals(n, at, mob) {
-  const mat = own('petal', () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .15, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: .1, envMapIntensity: 1.3 }));
-  const geo = new THREE.PlaneGeometry(1.05, .5, 3, 2), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setXYZ(i, x, y * Math.sqrt(Math.max(.02, 1 - Math.pow(Math.abs(x) / .56, 2.2))), .26 * x * x + .7 * y * y); } geo.computeVertexNormals(); const m = new THREE.InstancedMesh(geo, mat, n);
-  for (let i = 0; i < n; i++) { const o = at(i); m.setMatrixAt(i, _m.compose(_p.set(o.x, o.y, o.z), _q.setFromEuler(_e.set(o.rx, o.ry, o.rz)), _s.setScalar(o.s))); m.setColorAt(i, o.c); } _s.setScalar(1); m.castShadow = !mob; m.receiveShadow = false; m.computeBoundingSphere(); return m;
-}
 
 /* ---------- shoppers who stand still: posed once, thinned out to a few hundred triangles, all of a kind in one draw ---------- */
 function still(kind, r, pose, t, cell) {

@@ -26,7 +26,7 @@ const EN = {
   '판교테크노밸리': 'Pangyo Techno Valley', '삼평동 IT 캠퍼스': 'Sampyeong-dong IT campus', '오피스 타워 숲': 'A forest of office towers',
   // the places of the new course (js/roomplan.js) and the line under each name
   '판교역 공중 보행로': 'Pangyo Station Skywalk', '광장을 두르는 둥근 길': 'a ring round the square', '은빛 통로': 'a silver tube', '유리 피라미드': 'a glass pyramid',
-  '백화점': 'Department Store', '에스컬레이터 위로': 'up the escalator', '아트리움을 뛰어넘어': 'a leap over the atrium',
+  '백화점': 'Department Store', '흰 회랑': 'white galleries', '엇갈린 에스컬레이터': 'crossing escalators', '둥근 바를 뛰어넘어': 'a leap over the round bar',
   '지하상가': 'Underground Arcade', '계단 아래로': 'down the steps', '피아노 치는 모퉁이': 'the piano corner',
   '운중천 둔치': 'Unjungcheon Bank', '흰 다리 밑으로': 'under the white bridge', '물 위로 훌쩍': 'one leap over the water',
   '사옥 벽돌길': 'Office Row', '유리 사옥 사이로': 'between glass offices', '데크에서 훌쩍': 'off the deck in one leap',

@@ -30,8 +30,8 @@ export const ROOMS = [
     keys: [[0, 0, 0, 4], [9, 0, 0, 3.15], [59, 0, 0, 3.15], [70, 0, 0, 3.8], [84, 0, 0, 4.2], [172, 0, 6.4, 4.2], [196, 0, 6.4, 4.2], [197, 0, 6.4, 4.2, 'j'], [261, 0, 6.4, 4.2], [282, 0, 0, 3.9, 'l'], [300, 0, 0, 4], [322, 0, 0, 4]],
     corners: [[80, 175, 3 * Q, 26], [222, 255, Q, 27.5]], leaps: [[197, 210, 5.6]], hold: 100 },
 
-  /* ---- the department store: up its escalator, along the first gallery, over the atrium, down between two escalators, out onto the terrace ---- */
-  { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '에스컬레이터 위로 · 아트리움을 뛰어넘어', vmax: 31, wall: 1, out: [16, 226, 296, 12.5, 92], col: '#d6a04a',
+  /* ---- the department store: up the broad stair, along the first gallery, over the atrium and its round bar, down between two escalators, out onto the plaza behind it ---- */
+  { id: 'mall', d0: 512, d1: 865, name: '백화점', sub: '흰 회랑 · 엇갈린 에스컬레이터 · 둥근 바를 뛰어넘어', vmax: 31, wall: 1, out: [16, 226, 296, 12.5, 92], col: '#c9a878',
     keys: [[0, 0, 0, 4], [12, 0, 0, 3.8], [25, 0, 0, 3.6], [44, 0, 6, 3.4, 'l'], [52, 0, 6, 3.05], [84, 0, 6, 3.05], [90, 0, 6, 3.35], [100, 0, 6, 3.35], [107, 0, 6, 3.6], [108, 0, 4, 3.8, 'j'], [141, 0, 4, 3.8], [146.5, 0, 3.4, 3.7, 'l'], [158, 0, 3.4, 3.6], [204, 0, 3.4, 3.7], [227, 0, 0, 3.6], [265, 0, 0, 3.6], [296, 0, 0, 3.6], [304, 0, 0, 3.8], [353, 0, 0, 4]],
     corners: [[158, 191, Q, 27.5], [232, 265, -Q, 27.5]], leaps: [[108, 136, 5, .75]] },
 
