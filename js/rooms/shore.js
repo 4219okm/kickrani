@@ -9,6 +9,8 @@ import * as FC from '../facade.js';
 import * as GR from './greens.js';
 import * as HM from './homes.js';
 import * as B from './brook.js';
+import { seat, lamp, young } from './brook.js';
+export { seat, lamp, young };
 const { G, W, HC, hex, mul, LAMP } = KIT, { lerp, sm, clamp, noise, steps } = GR, R = ROOMS.find(r => r.id === 'shore'), LEN = R.d1 - R.d0;
 const L0 = [], X = u => lineAt(R, clamp(u, 0, LEN), L0)[0], Y = u => lineAt(R, clamp(u, 0, LEN), L0)[1], HW = u => lineAt(R, clamp(u, 0, LEN), L0)[2];
 const MAP = new World(R), [X2, F2] = MAP.at(88), LOW = -2.95, WL = -3.45;   // where the second leg begins: it runs on toward -X at F2
@@ -43,12 +45,8 @@ function path(P, a, b) {
 }
 // two rails of round timber on posts, as the park has them
 function fence(P, a, b, x, y = u => Y(u) - .1) { const n = Math.max(1, Math.round((b - a) / 1.9)); for (let i = 0; i <= n; i++) { const u = lerp(a, b, i / n), v = lerp(a, b, Math.min(n, i + 1) / n), p = [x(u), y(u), P.z(u)], q = [x(v), y(v), P.z(v)]; P.H.rod([p[0], p[1] - .2, p[2]], [p[0], p[1] + 1, p[2]], .075, W.WOOD, C.brown, 7); if (i < n) for (const h of [.48, .84]) P.H.rod([p[0], p[1] + h, p[2]], [q[0], q[1] + h, q[2]], .048, W.WOOD, mul(C.brown, 1.12), 6); } }
-export const seat = (P, x, u, y, s) => { const { H, r } = P; for (let i = 0; i < 4; i++) P.box(H, x - .21 + i * .14, u, .058, .88, y + .4, y + .45, W.WOOD, mul(hex('#8a4f38'), .9 + r() * .25)); for (const e of [-.94, .94]) P.box(H, x, u + e, .3, .07, y, y + .62, W.STONE, C.kerb); for (const q of [.58, .74]) P.box(H, x + s * .27, u, .025, .88, y + q, y + q + .1, W.WOOD, hex('#8a4f38')); };   // red-brown slats between grey ends; s: the side its back is on
-export const lamp = (P, x, u, y, s) => { const { H, D } = P, z = P.z(u); H.rod([x, y - .1, z], [x, y + 4.4, z], .055, W.PLAIN, C.pole, 7); H.box(Math.min(x, x - s * .9), Math.max(x, x - s * .9), y + 4.32, y + 4.4, z - .07, z + .07, W.PLAIN, C.pole); D.box(Math.min(x - s * .3, x - s * .85), Math.max(x - s * .3, x - s * .85), y + 4.29, y + 4.32, z - .05, z + .05, LAMP, hex('#fff0cf'), 'D'); };
-// young trees tied to three poles each
-export const young = (P, x, u, y, s = .72) => { GR.tree(P, x, u, y, { s, bg: 1, type: P.mob ? 0 : undefined }); const z = P.z(u); for (let i = 0; i < 3; i++) { const a = i * 2.094 + .4; P.D.rod([x + Math.cos(a) * .75, y - .1, z + Math.sin(a) * .75], [x + Math.cos(a) * .09, y + 1.5, z + Math.sin(a) * .09], .028, W.WOOD, hex('#a5845c'), 5); } };
-const S = HM.sheet([['name', 512, 128, HM.board('운중천', '#2e4d57', '#f1efe6')], ['bike', 128, 256, (g, w, h) => { g.strokeStyle = '#f3f0e6'; g.lineWidth = 9; g.lineCap = 'round'; for (const y of [.26, .74]) { g.beginPath(); g.arc(w / 2, h * y, 34, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(w / 2, h * .26); g.lineTo(w * .62, h * .5); g.lineTo(w / 2, h * .74); g.lineTo(w * .4, h * .5); g.lineTo(w * .62, h * .36); g.moveTo(w * .4, h * .5); g.lineTo(w * .62, h * .5); g.moveTo(w * .3, h * .22); g.lineTo(w * .62, h * .3); g.stroke(); }],
-  ['feet', 128, 256, (g, w, h) => { g.fillStyle = '#f7f4ea'; g.beginPath(); g.arc(w / 2, h * .16, 17, 0, 7); g.fill(); g.strokeStyle = '#f7f4ea'; g.lineCap = 'round'; g.lineWidth = 20; g.beginPath(); g.moveTo(w / 2, h * .3); g.lineTo(w / 2, h * .56); g.stroke(); g.lineWidth = 13; g.beginPath(); g.moveTo(w / 2, h * .56); g.lineTo(w * .3, h * .86); g.moveTo(w / 2, h * .56); g.lineTo(w * .7, h * .84); g.moveTo(w / 2, h * .32); g.lineTo(w * .26, h * .5); g.moveTo(w / 2, h * .32); g.lineTo(w * .74, h * .48); g.stroke(); }],
+const S = HM.sheet([['name', 512, 128, HM.board('운중천', '#2e4d57', '#f1efe6')], ['bike', 128, 256, B.bikeMark],
+  ['feet', 128, 256, B.feetMark],
   ['slow', 256, 256, HM.paint(['천', '천', '히'], '#f3f0e6')], ['flood', 256, 256, HM.board(['비 오면', '들어가지', '마세요'], '#d9b32c', '#2a2620', { round: 26 })]], 1024);
 const flat = (Q, x0, x1, f0, f1, y, L, c) => Q.K.quad([x0, y, -f0], [x1, y, -f0], [x1, y, -f1], [x0, y, -f1], L, c);
 const studs = (P, a, b, at, n, k = .3) => { const r = P.r; for (let i = 0; i < n; i++) { const u = lerp(a, b, (i + r()) / n), [x, y] = at(u, r); B.boulder(P, x, u, y, k * (.7 + r() * .8), { n: 6, tone: .95 }); } };
