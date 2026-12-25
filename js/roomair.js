@@ -19,7 +19,7 @@ export const AIR = {
   weir: { echo: .06, shut: 0, hum: ['water', .13], cam: [.15, -.2, 3], now: ['bird', 2.2] },
   campus: { echo: .3, shut: .25, hum: ['fan', .025], cam: [0, -.25, 2], now: ['step', .9] },
   sky: { echo: 0, shut: 0, hum: ['gust', .08], cam: [.55, .55, 5], now: ['bird', 3] },
-  sunken: { echo: .35, shut: 0, hum: ['water', .09], cam: [.45, .4, 0], now: ['dish', 2, 'step', 1.4] },
+  sunken: { echo: .35, shut: .1, hum: ['crowd', .05], cam: [.45, .4, 0], now: ['dish', 2, 'step', 1.4] },
   grove: { echo: 0, shut: 0, hum: ['leaves', .05], cam: [-.5, -.42, 4], now: ['scops', 2.4, 'step', 1.5] },
   metro: { echo: .7, shut: .7, hum: ['crowd', .07], cam: [-.45, -.32, 3], now: ['chime', 5, 'gate', 1.6] },
   shore: { echo: .06, shut: 0, hum: ['water', .05], cam: [.1, -.15, 3], now: ['bird', 1.7, 'duck', 4] },

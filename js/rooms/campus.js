@@ -72,7 +72,7 @@ function forecourt(P) {
   for (let u = 15; u < 31; u += 4) { P.floor(u, u + 3.6, -4.05, 4.05, v => y(v) + .02, G.GRAIN, C.gran, 1.2); P.floor(u + 3.6, u + 4, -4.05, 4.05, v => y(v) + .02, G.SETT, C.band, .4); }
   for (const s of [-1, 1]) { const X = (a, b) => side(s, a, b); for (let i = 0; i < 9; i++) { const [a, b] = X(4.4 + i * 6, 10.4 + i * 6); slab([[a, 15], [b, 15], [b, 26.8], [a, 26.8]], .1); } drain(P, 26.5, 26.72, ...X(4.4, 58), .106);
     for (let i = 0; i < 8; i++) { const a = 26.8 + i * .42, h = .1 + (i + 1) * (Y - .1) / 8, [x0, x1] = X(4.4, 58), c = i % 2 ? C.gran : mul(C.gran, .94); K.box(x0, x1, h - (Y - .1) / 8, h, P.z(a + .5), P.z(a), G.GRAIN, c, 'F'); P.floor(a, a + .42, x0, x1, h, G.GRAIN, c, 60); P.floor(a, a + .05, x0, x1, h + .004, G.GRAIN, C.dark, 60); }
-    P.floor(30.16, 37, ...X(4.05, 58), Y, G.GRAIN, C.gran);
+    P.floor(30.16, 37, ...X(4.05, 58), Y, G.GRAIN, C.gran); if (s > 0) slab([[-4.05, 31], [4.05, 31], [4.05, 37], [-4.05, 37]], Y);
     // the low walls of the ramp: their edges are for sliding along
     P.wall(15, 31, s * 4.0, u => y(u) - .1, u => y(u) + .42, s, 0, [1, 1, 1], own(P, clad()), 2); P.wall(15, 31, s * 4.4, 0, u => y(u) + .42, -s, 0, [1, 1, 1], own(P, clad()), 2); const [a, b] = X(4, 4.4); for (let u = 15; u < 31; u += 2) H.quad([a, y(u) + .42, P.z(u)], [b, y(u) + .42, P.z(u)], [b, y(u + 2) + .42, P.z(u + 2)], [a, y(u + 2) + .42, P.z(u + 2)], W.STONE, C.rim); H.quad([a, -.1, P.z(15)], [b, -.1, P.z(15)], [b, .42, P.z(15)], [a, .42, P.z(15)], W.STONE, C.rim); P.hard(s * 4.3, 23, .2, 8, 0, 1, 'furn');
     for (const x of [8, 14, 22, 32]) { const p = [s * x, .1, P.z(26.5)], q = [s * x, Y, P.z(30.3)]; D.rod([p[0], p[1] + .9, p[2]], [q[0], q[1] + .9, q[2]], .025, W.PLAIN, C.steel, 5); for (const e of [p, q]) D.rod(e, [e[0], e[1] + .9, e[2]], .022, W.PLAIN, C.steel, 5); } }
@@ -144,7 +144,7 @@ function lounge(P) {
 
 /* ---------- 3: the court behind ---------- */
 function court(P) {
-  const { K, H, D } = P, r = P.r, a = OUT + .4, b = 246, slab = granite(P), y = u => P.line(u)[1];
+  const { K, H, D } = P, r = P.r, a = OUT + .4, b = 246, slab = granite(P), y = u => P.line(u)[1]; P.floor(OUT - .6, a, -S, SC, Y + .004, G.GRAIN, C.band, 9);
   for (let x = -13.2; x < 15.3; x += 4.4) slab([[x, a], [Math.min(15.4, x + 4.4), a], [Math.min(15.4, x + 4.4), b], [x, b]], Y); for (let u = a + 1.2; u < b; u += 5.6) P.floor(u, u + .5, -13.2, 15.4, Y + .01, G.SETT, C.band, 9); for (const x of [-4.0, 4.0]) drain(P, a, b, x - .08, x + .08, Y + .014);
   wall(P, clad(), SC, 15.35, OUT, Y - .1, Y + 2.3, -1);
   // long planters of granite with trees in them: their rims are for sliding along

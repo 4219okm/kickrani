@@ -1,5 +1,5 @@
-/* Bamboo, for the court on the way down into 선큰 광장 (js/rooms/descent.js): pale-green stems with their joints, long narrow leaves in fans that hang from thin twigs (a sheet drawn here,
-   two fans side by side), and the light that falls through them. A grove is two meshes a piece: the stems, the leaves */
+/* Bamboo, as it stands in long planters and behind glass in 사옥 필로티 and 선큰 광장 (js/rooms/campus.js, sunken.js): pale-green stems with their joints, long narrow leaves in fans that
+   hang from thin twigs (a sheet drawn here, two fans side by side). A grove is two meshes a piece: the stems, the leaves */
 import * as THREE from 'three';
 import * as TX from '../tex.js';
 import * as CITY from '../city.js';
@@ -31,8 +31,3 @@ export function culm(P, x, u, y, h, o = {}) {
     C.card([X, Y, p[2] + e * q], [-e * ww, 0, c * ww], [-c * hh * .42, hh * .92, -e * hh * .42], i % 2, [c * .55, .7, e * .55], [l * 1.12, l * 1.1, l * .8]); }
 }
 export function done(P) { if (!P.fans) return; const m = P.fans.mesh(leaves(), true); if (m) P.add.push(m); P.fans = null; }
-// spots of sun on the ground under them, gone at night: laid over the floor from a to b, hw to each side
-const spots = () => once('spots', () => new THREE.MeshBasicMaterial({ map: TX.canvasTex(512, 512, (g, w, h) => { const r = TX.rng(810); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); const wrap = (x, y, f) => { for (const a of [-w, 0, w]) for (const b of [-h, 0, h]) { g.save(); g.translate(x + a, y + b); f(); g.restore(); } };
-  g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 84; i++) { const x = r() * w, y = r() * h, R = 9 + r() * r() * 38, k = .3 + r() * .5, t = r() * 3; wrap(x, y, () => { g.rotate(t); g.scale(1, .55); const q = g.createRadialGradient(0, 0, R * .3, 0, 0, R); q.addColorStop(0, `rgba(255,226,170,${k})`); q.addColorStop(1, 'rgba(255,200,130,0)'); g.fillStyle = q; g.fillRect(-R, -R, R * 2, R * 2); }); }
-  g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 110; i++) { const x = r() * w, y = r() * h, t = r() * TAU, l = 40 + r() * 60; g.fillStyle = `rgba(0,0,0,${.45 + r() * .4})`; wrap(x, y, () => { g.rotate(t); lance(g, l, 5 + r() * 3, 6); }); } }, { repeat: 1 }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 }));
-export function dapple(P, a, b, hw, y) { const m = spots(); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; const K = P.own(m, { cast: false, recv: false, order: 2 }), T = 6; for (let u = a; u < b - .01; u += 2) { const v = Math.min(b, u + 2); K.quad([-hw, y, P.z(u)], [hw, y, P.z(u)], [hw, y, P.z(v)], [-hw, y, P.z(v)], 0, [1, 1, 1], [0, -u / T, 2 * hw / T, -u / T, 2 * hw / T, -v / T, 0, -v / T]); } P.tick(() => m.color.setScalar(lerp(.62, .02, Math.min(1, FC.uniforms.uNight.value * 1.6)))); }
