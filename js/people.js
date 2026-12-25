@@ -13,7 +13,7 @@ let SRC = null, MAT = null, HERO = null; const J = {}, INV = [], CLIPS = {}, FOL
    how tall they are meant to stand, m]. Where a kind has some, most people of that kind are drawn from them; the rest are still
    drawn up in code, which keeps the street varied */
 // the pictures of the people are painted louder than cloth is: what is very colourful is brought nearer to grey (skin and hair stay)
-export const CALM = `{ diffuseColor.rgb = diffuseColor.rgb * .95 + .016; vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( c, vec3( y ) * vec3( 1., 1., 1.04 ), .5 * smoothstep( .55, .95, sat ) * step( c.r * 1.05, c.b ) ); }`;
+export const CALM = `{ diffuseColor.rgb = diffuseColor.rgb * .92 + vec3( .034, .035, .038 ); vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) ); diffuseColor.rgb = mix( c, vec3( y ) * vec3( 1., 1., 1.04 ), .5 * smoothstep( .55, .95, sat ) * step( c.r * 1.05, c.b ) ); }`;
 /* How the light lies on somebody: the side toward the sun warm and bright, the side away from it cool and dark, and a broad soft edge of light all
    round when the sun stands ahead (cloth lets it through and is furred with it). In shade, indoors and after dark the sky's even light is held back, so
    that what lamps there are show. How much sun reaches a point is read off the light as the street's shadow map has left it: no uniform, no texture */

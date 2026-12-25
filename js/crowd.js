@@ -40,7 +40,7 @@ export function alive(mat) {   // the picture of the figure, its shape blended b
       vec3 transformed = stepW < 1. ? mix( position, pose1, stepF ) : stepW < 2. ? mix( pose1, pose2, stepF ) : stepW < 3. ? mix( pose2, pose3, stepF ) : mix( pose3, position, stepF );`);
     // the same figure in other clothes: what is blue or violet on its picture is dyed navy, moss, stone, wine or left as it is
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vWho;').replace('#include <map_fragment>', `#include <map_fragment>
-      { diffuseColor.rgb = diffuseColor.rgb * .95 + .016; vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) );
+      { diffuseColor.rgb = diffuseColor.rgb * .92 + vec3( .034, .035, .038 ); vec3 c = diffuseColor.rgb; float hi = max( c.r, max( c.g, c.b ) ), sat = ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, .001 ), y = dot( c, vec3( .3, .59, .11 ) );
         vec3 dye = vWho < .2 ? vec3( .42, .55, 1.05 ) : vWho < .4 ? vec3( .95, 1.05, .6 ) : vWho < .6 ? vec3( 1.7, 1.62, 1.5 ) : vWho < .75 ? vec3( 1.35, .5, .55 ) : vec3( .75, 1.05, 1.5 );
         diffuseColor.rgb = mix( c, dye * y * 1.25, .85 * smoothstep( .35, .6, sat ) * step( c.r * 1.1, c.b ) ); }`).replace('#include <lights_fragment_end>', PPL.FOLK_LIGHT); };
   m.customProgramCacheKey = () => 'crowd'; return m;
