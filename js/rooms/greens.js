@@ -1,5 +1,5 @@
 /* What the green rooms share, and others with a tree in them (js/rooms/park.js, grove.js, site.js): ground that rises and falls beside the way, trunks with a bark
-   of their own, crowns put together from the scanned bunches of leaves (js/trees.js), water, spray, light that falls in shafts, things that float
+   of their own, crowns put together from the scanned bunches of leaves (js/trees.js), light that falls in shafts, things that float
    in the air. Everything is built into the plot of a piece (js/rooms.js Plot): one draw for each material. Every picture here is painted in code. */
 import * as THREE from 'three';
 import { KIT } from '../promenade.js';
@@ -7,7 +7,6 @@ import * as TX from '../tex.js';
 import * as CITY from '../city.js';
 import * as GFX from '../gfx.js';
 import { SCAN, leafMat, leafCopy } from '../trees.js';
-import { waterMat } from '../plaza.js';
 import * as WL from '../willow.js';
 const { G, GT, hex, mul } = KIT;
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t), TAU = Math.PI * 2;
@@ -124,18 +123,6 @@ export function tree(P, x, u, y = 0, o = {}) { const t = CITY.tree(x, o.s || 1, 
 /* ---------- grass, reeds, flowers: the verge's scanned blades, only near by ---------- */
 export function herbs(P, fn, far = 85) { const F = CITY.flora(); fn(F); const g = F.done(); if (!g) return; const l = new THREE.LOD(); l.addLevel(g, 0); l.addLevel(new THREE.Group(), far); P.add.push(l); }
 
-/* ---------- water ---------- */
-export const water = () => once('water', waterMat);
-// it lies where wet(x, u) says so
-export function pond(P, us, xs, y, wet) { const K = P.own(water(), { cast: false }); land(P, K, us, xs, { y: () => y, col: () => [1, 1, 1], lay: (x, u) => wet(x, u) ? 0 : null, t: 1 }); }
-// drops thrown up or blown about: strips with streaks that run along them. tick moves the picture
-export const spray = () => once('spray', () => { const t = TX.canvasTex(64, 256, (g, w, h) => { const r = TX.rng(9); g.clearRect(0, 0, w, h); for (let i = 0; i < 300; i++) { const x = w * (.5 + (r() + r() - 1) * .46), y = r() * h, l = 5 + r() * 26; g.strokeStyle = `rgba(255,255,255,${.2 + r() * .55})`; g.lineWidth = .7 + r() * 1.4; for (const o of [-h, 0, h]) { g.beginPath(); g.moveTo(x, y + o); g.lineTo(x, y + o + l); g.stroke(); } } }, { repeat: 1 }); t.wrapT = THREE.RepeatWrapping;
-  return new THREE.MeshStandardMaterial({ map: t, color: 0xeaf4f8, transparent: true, opacity: .8, roughness: .4, envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide, vertexColors: true }); });
-let sprayT = 0; export function flowing(P, v = 1.7) { spray(); P.tick((u, dt) => { sprayT += dt; spray().map.offset.y = (sprayT * v / 2) % 1; }); }
-// a jet from a with speed (vx, vy, vz) for t seconds, w wide at its end
-export function jet(P, a, v, t, w, n = 7, g = 9.8) { const K = P.own(spray(), { cast: false, recv: false, order: 3 }), at = s => [a[0] + v[0] * s, a[1] + v[1] * s - g / 2 * s * s, a[2] + v[2] * s]; let run = 0; const hx = Math.hypot(v[0], v[2]) || 1, sx = v[2] / hx, sz = -v[0] / hx;
-  for (const [ox, oz] of [[sx, sz], [v[0] / hx * .6, v[2] / hx * .6]]) { run = 0; let p = at(0), q0 = .3; for (let i = 1; i <= n; i++) { const s = t * i / n, q = at(s), l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), w0 = w * q0, q1 = lerp(.3, 1, i / n), w1 = w * q1; K.quad([p[0] - ox * w0, p[1], p[2] - oz * w0], [p[0] + ox * w0, p[1], p[2] + oz * w0], [q[0] + ox * w1, q[1], q[2] + oz * w1], [q[0] - ox * w1, q[1], q[2] - oz * w1], 0, [1, 1, 1], [0, -run / 1.6, 1, -run / 1.6, 1, -(run + l) / 1.6, 0, -(run + l) / 1.6]); run += l; p = q; q0 = q1; } } }
-
 /* ---------- light in the air ---------- */
 // a beam of light from a to b, w wide: soft at its sides and its lower end. k: how strong; c: its colour
 export const beam = c => once('beam' + c, () => { const t = TX.canvasTex(64, 128, (g, w, h) => { const I = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.sin(Math.PI * (x + .5) / w) ** 1.6 * sm((y + .5) / h * 3.2) * (1 - sm((y / h - .35) / .65)), o = (y * w + x) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = 255 * a; I.data[o + 3] = 255; } g.putImageData(I, 0, 0); }, { repeat: 1 }); return new THREE.MeshBasicMaterial({ map: t, color: c, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); });
@@ -171,6 +158,3 @@ export const trail = (k, c, dark, stones = 260) => decal('trail' + k, 512, 1024,
 const hexs = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 // loose things on the ground, thick at the left edge of the strip and thinner to its right
 export const litter = (k, cols, n, len, wid, o) => decal('litter' + k, 512, 512, (g, w, h) => { const r = TX.rng(63); g.clearRect(0, 0, w, h); for (let i = 0; i < n; i++) { const x = w * r() * r() * .96, y = r() * h, a = r() * TAU, l = len * (.6 + r() * .8), q = wid * (.6 + r() * .8); g.fillStyle = cols[Math.floor(r() * cols.length)]; for (const v of [-h, 0, h]) { g.save(); g.translate(x + 3, y + v); g.rotate(a); g.beginPath(); g.ellipse(0, 0, l, q, 0, 0, 7); g.fill(); g.restore(); } } }, { alphaTest: .12, ...o });
-// birds going home over the water: n of them in a ragged line, from one side to the other and round again
-export function flock(P, n, a, b, secs, size = 1) { const r = P.r, pos = new Float32Array(n * 18), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const m = new THREE.Mesh(g, once('flock', () => new THREE.MeshBasicMaterial({ color: 0x3a332f, side: THREE.DoubleSide }))); m.frustumCulled = false; const o = Array.from({ length: n }, (_, i) => { const s = i % 2 ? 1 : -1, k = Math.ceil(i / 2); return [s * k * 1.5 + (r() - .5) * .6, (r() - .5) * .6, k * 1.25 + (r() - .5) * .5, r() * 6]; }); let t = r() * secs; const dx = b[0] - a[0], dz = P.z(b[2]) - P.z(a[2]), l = Math.hypot(dx, dz), f = [dx / l, dz / l], sd = [-f[1], f[0]];
-  P.tick((u, dt) => { t += dt; const k = (t % secs) / secs, X = lerp(a[0], b[0], k), Y = lerp(a[1], b[1], k), Z = lerp(P.z(a[2]), P.z(b[2]), k); o.forEach(([s, h, back, ph], i) => { const x = X + sd[0] * s - f[0] * back, y = Y + h + Math.sin(t * .9 + ph) * .2, z = Z + sd[1] * s - f[1] * back, w = Math.sin(t * 7 + ph) * .55, q = i * 18; for (const [j, e] of [[0, 1], [9, -1]]) { pos.set([x + f[0] * .42 * size, y, z + f[1] * .42 * size, x - f[0] * .42 * size, y, z - f[1] * .42 * size, x + sd[0] * e * .95 * size - f[0] * .1, y + w * size * .8, z + sd[1] * e * .95 * size - f[1] * .1], q + j); } }); g.attributes.position.needsUpdate = true; }); P.add.push(m); }
