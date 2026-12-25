@@ -457,7 +457,7 @@ uniform sampler2D tScene, tBloom, tAO, tRays, tDepth; uniform float wetK, camH; 
       if ( m > .02 ) {
         vec3 w = normalize( camW * vec3( ( uv0 * 2. - 1. ) * uProj.xy, -1. ) ); float wn = dot( w, gN );
         if ( wn < -.004 ) {
-          float s0 = camH / - wn, F = .03 + .97 * pow( 1. + wn, 5. ), n = h( gl_FragCoord.xy * .031 + time ) - .5, sum = 0.; vec3 acc = vec3( 0. ), up = reflect( w, gN );
+          float s0 = camH / - wn, F = .03 + .97 * pow( 1. + wn, 5. ), n = ign( gl_FragCoord.xy ) - .5, sum = 0.; vec3 acc = vec3( 0. ), up = reflect( w, gN );
           for ( int i = 0; i < 8; i ++ ) { float t = ( float( i ) + .5 + n ) / 8., k = mix( .55, 1.9, t * t ), far = max( 34., s0 * 1.7 );
             vec3 q = w * s0 + normalize( vec3( up.x, up.y * k, up.z ) ) * far; q = q * camW; if ( q.z > -.1 ) continue;
             vec2 u = q.xy / ( - q.z * uProj.xy ) * .5 + .5; float ed = smoothstep( 0., .04, u.x ) * smoothstep( 1., .96, u.x ), y = min( u.y, .985 ); vec4 sc = texture2D( tScene, vec2( clamp( u.x, .01, .99 ), y ) );
