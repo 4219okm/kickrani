@@ -177,7 +177,7 @@ function out(P, d) {
     for (let i = 0; i < 7; i++) T.vine(P, s * (X0 - .02), .16, z(OUT + 1 + i * 2.1 + r()), .12, .3 + r() * .16, .7, P.mob ? 14 : 22, 1, .28, [.6, .78, .42]);
   }
   P.floor(UP - .02, len + .05, -4.1, 4.1, u => base(u) + .02, G.WEAVE, C.block, 3); for (const s of [-1, 1]) P.floor(UP - .02, len + .05, s > 0 ? 4.1 : -4.26, s > 0 ? 4.26 : -4.1, .07, G.GRAIN, C.graniteL, 5);
-  for (const [x, u, s] of [[-7.6, 196, .9], [7.8, 200, .95], [-8.2, 206, 1], [8, 211, .9], [-7.4, 216, .95], [13.5, 194, 1.05], [-14, 201, 1.1], [14.6, 206, 1], [-15, 213, 1.05]]) GR.tree(P, x, u, .02, { s, type: P.mob ? 0 : u % 2, lm: u % 3 ? GR.FRESH() : undefined });
+  for (const [x, u, s] of [[-7.6, 196, .9], [7.8, 200, .95], [-8.2, 206, 1], [8, 211, .9], [-7.4, 216, .95], [13.5, 194, 1.05], [-14, 201, 1.1], [14.6, 206, 1], [-15, 213, 1.05]].slice(0, P.mob ? 4 : 9)) GR.tree(P, x, u, .02, { s, type: P.mob ? 0 : u % 2, lm: u % 3 ? GR.FRESH() : undefined });
   for (const [x, u] of [[-4.75, 199], [4.85, 214]]) { const s = x > 0 ? -1 : 1; H.rod([x, 0, z(u)], [x, .5, z(u)], .09, W.PLAIN, C.steelD, 8, .07); H.rod([x, .5, z(u)], [x, 3.9, z(u)], .055, W.PLAIN, C.steelD, 7); H.box(Math.min(x, x + s * .95), Math.max(x, x + s * .95), 3.9, 3.99, z(u) - .1, z(u) + .1, W.PLAIN, C.steelD); D.box(Math.min(x + s * .35, x + s * .9), Math.max(x + s * .35, x + s * .9), 3.87, 3.9, z(u) - .08, z(u) + .08, LAMP, hex('#fff2dc'), 'D'); }
   for (let i = 0; i < 30; i++) { const s = r() < .5 ? -1 : 1, v = .62 + r() * .36; L.tuft(s * (5.5 + r() * r() * 12), .02, z(OUT + r() * 29), .45, .2 + r() * .26, Math.floor(r() * 4), [v * .78, v, v * .46], r); }
 }
