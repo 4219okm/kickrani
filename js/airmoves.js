@@ -74,6 +74,12 @@ export const MOVES = {
 };
 // what comes when: at a hop, at the second tap in the air, at a third in big air, on a long clear stretch
 export const POOLS = { hop: ['nohand', 'onefoot', 'grab', 'rodeo'], third: ['superman', 'cancan', 'nacnac', 'click'], send: ['send'], tweak: ['tweak'], leap: ['nohand', 'onefoot', 'rodeo'], second: ['stepoff', 'whip', 'varial', 'nofoot', 'heelwhip', 'barspin'], clear: ['tall', 'onehand', 'surf', 'manual'], rival: ['stepoff', 'varial', 'whip', 'nohand', 'nofoot'] };
+// what a trick is called on the picture, by those who do them
+export const NAMES = { nohand: '노핸더', onefoot: '원풋', grab: '테일 그랩', rodeo: '로데오', superman: '슈퍼맨', cancan: '캔캔', nacnac: '낵낵', click: '힐 클릭', send: '보내고 타기', tweak: '킥아웃', stepoff: '낫싱', whip: '테일윕', varial: '바디 버리얼', nofoot: '노풋', heelwhip: '힐윕', barspin: '바스핀' };
+// name: what js/moves.js says of a landing; flown: the tricks the body did in that flight. The plain word gives way to what was seen: the last of them, as many as counted
+export function called(name, flown) {
+  return name.replace(/(더블 |트리플 )?공중 묘기/, (all, k) => { const n = k ? k[0] === '더' ? 2 : 3 : 1, f = flown.filter(q => NAMES[q]).slice(-n); return f.length < n ? all : f.every(q => q === f[0]) ? (k || '') + NAMES[f[0]] : f.map(q => NAMES[q]).join(' + '); });
+}
 const SWAP = CH.map(k => { const m = { l: 'r', r: 'l' }[k[1]]; return /^[hf][lr]/.test(k) ? AT[k[0] + m + k.slice(2)] : AT[k]; }), FLIP = CH.map(k => /x$/.test(k) || ['yaw', 'rol', 'tw', 'hd', 'sid', 'sw', 'sr', 'whip', 'bar'].includes(k) ? -1 : 1);
 // a smooth line through a channel's keys that never swings past them (Fritsch and Carlson)
 function slopes(u, v) {
@@ -90,9 +96,11 @@ for (const k in MOVES) {   // every key with every channel, and the slopes throu
 }
 export class AirMoves {
   // rnd: chance (never the ride's own: js/main.js fxRnd); calm: less motion: hands and feet only
-  constructor({ rnd = Math.random, calm = false } = {}) { this.rnd = rnd; this.calm = calm; this.last = {}; this.bag = {}; this.v = new Float64Array(N); this.a = new Float64Array(N); this.b = new Float64Array(N); this.out = { on: 0 }; this.rest(); }
+  constructor({ rnd = Math.random, calm = false } = {}) { this.rnd = rnd; this.calm = calm; this.last = {}; this.bag = {}; this.v = new Float64Array(N); this.a = new Float64Array(N); this.b = new Float64Array(N); this.out = { on: 0 }; this.flown = []; this.rest(); }
   rest() { this.now = null; this.u = 0; this.gt = 1e9; this.k = 1; this.caught = null; this.queue = 0; this.next = null; this.at = 0; CH.forEach((k, c) => { this.v[c] = c >= FREE ? HOME[k] : 0; }); this.say(); }
   say() { const o = this.out; let on = 0; for (let c = 0; c < N; c++) { o[CH[c]] = this.v[c]; if (c < FREE && Math.abs(this.v[c]) > 1e-7) on = 1; } o.on = on; return o; }
+  // the wheels are down: the tricks of this flight, in their order
+  landed() { const f = this.flown; this.flown = []; return f; }
   get busy() { return this.now !== null; }
   get apart() { return this.out.on === 1; }
   // the next of a pool, shuffled, never one twice running, nor the one named in not. Returns its name, or null: none this time, or no room for one
@@ -107,6 +115,7 @@ export class AirMoves {
   play(name, { left = Infinity, side = 0, n = 1 } = {}) {
     const m = MOVES[name], D = m.air ? Math.min(m.D[1], left - (m.safe ?? SAFE)) : m.D[1]; if (D < m.D[0]) return false;
     this.a.set(this.v); for (const c of ROUND) this.a[c] -= Math.round(this.a[c] / TAU) * TAU; this.gt = this.apart ? 0 : 1e9;
+    if (m.air) { this.flown.push(name); if (this.flown.length > 8) this.flown.shift(); }
     this.now = name; this.u = 0; this.D = D; this.mir = m.mir && (side || (this.rnd() < .5 ? -1 : 1)) < 0; this.queue = n - 1; this.next = null; this.caught = null; if (m.from) { this.gt = 1e9; this.read(); this.say(); } return true;
   }
   // held at the first moment of a move that starts from somewhere else than the riding pose (getting up beside the scooter), k of the way there from riding

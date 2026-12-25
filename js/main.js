@@ -74,7 +74,7 @@ import * as FR from './firstride.js';
 import { Count, BEAT, QUICK } from './count.js';
 import { picture, townMap, wayPoint, loopWay } from './places.js';
 import { drawGesture } from './gesture.js';
-import { AirMoves, MOVES as BODY, CH as BODY_CH } from './airmoves.js';
+import { AirMoves, MOVES as BODY, CH as BODY_CH, called } from './airmoves.js';
 import { get as fetched, images } from './again.js';
 import { trickFits, flick, KERB, kerbHold, kerbBack, kerbDrag, RAMPS, rampY, rampRise, flightTime, arcY, giveWay, airPitch, shove, shoveAt, SHOVE, FALL as FALLT, FALL_LEN, fallNew, fallStep, fallOver, fallPose, flyPose, touchdown, clearOf, guardStep, SCRAPE, scrapeHold, bedSlope, headroom, underTop, EyeLead, leanRoom, gather, GATHER } from './ride.js';
 BEND.install(THREE);
@@ -1318,7 +1318,7 @@ const OR = new Orders();
 const EV_BUSY = d => EV.busy(RIDE.cur, d) || !RIDE.cur && RIDE.next && EV.busy(RIDE.next.def, d - RIDE.next.off);   // where nothing of the lines may be put: an event's own pieces
 const CARVE_COL = [0xffc070, 0x66c8ff, 0xffa030, 0xff5ad0];
 function landed(vy) {
-  const leapt = RD.big || RD.far, e = MV.land(RD.air), hard = Math.min(1, -vy / 14), t = e.k === 'land' && !P.walk && touchdown(vy, P.vx, RD.air, RD.big || RD.far); RD.air = 0; RD.big = RD.far = RD.sent = 0; RD.landT = .4;
+  const leapt = RD.big || RD.far, flown = AM.landed(), e = MV.land(RD.air, s => called(s, flown)), hard = Math.min(1, -vy / 14), t = e.k === 'land' && !P.walk && touchdown(vy, P.vx, RD.air, RD.big || RD.far); RD.air = 0; RD.big = RD.far = RD.sent = 0; RD.landT = .4;
   if (e.k === 'wobble') { RD.wob = 1; RD.kick = 0; speed *= .72; A.SFX.wobble(); shake = Math.max(shake, .5); FEEL.r.kick(.35 * CALM); if (e.lost) pop('착지 실패 · 연속 끊김', '#ff8a6a', 1.1); burst(P.x, P.gy + .1, .3, 30, 1.8); }
   else if (e.k === 'clean') { goal('flip', e.n); RD.kick = Math.max(RD.kick, 4 + e.n * 1.5); fill(.16 + .08 * e.n); A.SFX.clean(e.n); A.SFX.chain(MV.n); pop(withPts(e.name, e.pts), '#ffd23f', 1.35); FEEL.z.kick(1 * CALM); burst(P.x, P.gy + .1, .3, 34, 2.2, 0xffe2a0); }
   if (t && t.kick) { RD.kick = Math.max(RD.kick, t.kick); fill(.05); A.SFX.clean(1); FEEL.z.kick(.8 * CALM); }   // set down straight after a big leap: it pushes on

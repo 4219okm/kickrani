@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { AirMoves, MOVES, POOLS, CH, SAFE, GATHER } from '../../js/airmoves.js';
+import { AirMoves, MOVES, POOLS, CH, SAFE, GATHER, NAMES, called } from '../../js/airmoves.js';
 const DT = 1 / 60, TAU = Math.PI * 2, OFF = ['hl', 'hr', 'fl', 'fr'], POS = ['px', 'py', 'pz', 'sx', 'sy', 'sz'], ANG = ['yaw', 'whip', 'bar'];
 const seq = s => () => (s = (s * 16807) % 2147483647) / 2147483647, near0 = (o, e = 1e-6) => [...OFF, ...POS, 'up', 'pit', 'rol', 'sp', 'sw', 'sr', 'tw', 'hd', 'hp', 'arc', 'sid', 'man', 'hld', 'hrd'].every(k => Math.abs(o[k]) < e) && ANG.every(k => Math.abs(o[k] / TAU - Math.round(o[k] / TAU)) < e);
 const AIR = Object.keys(MOVES).filter(k => MOVES[k].air), HELD = ['tweak'], LOOSE = AIR.filter(k => !HELD.includes(k)), COPY = o => { const r = {}; for (const k of CH) r[k] = o[k]; return r; };
@@ -73,4 +73,15 @@ test('a tailwhip goes with the back foot and a heelwhip the other way, once roun
 });
 test('sent ahead, the scooter is never further off than somebody stretched out could follow, and it is caught at the length of the arms', () => {
   const a = new AirMoves({ rnd: seq(3) }); a.play('send', { left: 1.6, side: 1 }); let far = 0, at = null; for (let i = 0; a.now; i++) { a.step(DT, 1.6 - i * DT); const o = a.out, gap = o.pz - o.sz; far = Math.max(far, gap); if (at === null && a.u > .5 && o.hl < .5) at = gap; } assert.ok(far > .9 && far < 1.4, 'gap ' + far); assert.ok(at > .35 && at < .75, 'caught at ' + at);
+});
+test('a landed air trick is called by what the body did: the last ones of the flight, a plain word where nothing is known', () => {
+  assert.equal(called('공중 묘기', ['nohand', 'superman']), '슈퍼맨');
+  assert.equal(called('더블 공중 묘기', ['nohand', 'superman', 'cancan']), '슈퍼맨 + 캔캔');
+  assert.equal(called('360 스핀 + 공중 묘기', ['click']), '360 스핀 + 힐 클릭');
+  assert.equal(called('더블 공중 묘기', ['click', 'click']), '더블 힐 클릭');
+  assert.equal(called('공중 묘기', []), '공중 묘기'); assert.equal(called('더블 공중 묘기', ['superman']), '더블 공중 묘기'); assert.equal(called('360 스핀', ['superman']), '360 스핀');
+  for (const p of ['hop', 'leap', 'second', 'third', 'tweak']) for (const k of POOLS[p]) assert.ok(NAMES[k], k);
+});
+test('it keeps the tricks of one flight, and forgets them when asked', () => {
+  const m = new AirMoves({ rnd: () => .3 }); m.play('nohand', { left: 2 }); m.play('superman', { left: 2 }); m.play('fist'); assert.deepEqual(m.flown, ['nohand', 'superman']); assert.deepEqual(m.landed(), ['nohand', 'superman']); assert.deepEqual(m.flown, []);
 });

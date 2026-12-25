@@ -57,14 +57,14 @@ export class Moves {
     if (this.n && ground) { this.left -= dt; if (this.left <= 0) { if (this.pot) out.push(this.bank()); else this.lose(); } }
     return out;
   }
-  // the wheels are down again after air seconds. Nearly round counts as round
-  land(air) {
+  // the wheels are down again after air seconds. Nearly round counts as round. as: says what the tricks are called, from the plain words (js/airmoves.js called)
+  land(air, as = s => s) {
     if (this.now && this.u > .8) this.done.push(this.now);
     const bad = this.now && !TRICKS[this.now].safe && this.u <= .8 && this.u > .12, d = this.done; this.now = this.next = null; this.u = 0; this.yaw = this.pitch = 0; this.done = [];
     if (bad) { const lost = this.lose(); this.flow = Math.max(0, this.flow - FLOW.wobble); return { k: 'wobble', lost }; }
     if (!d.length) return { k: 'land', air };
     const by = {}; for (const t of d) by[t] = (by[t] || 0) + 1; const names = Object.keys(by).map(t => TRICKS[t].name(by[t])), kinds = Object.keys(by).length;
-    const pts = d.reduce((a, t, i) => a + TRICKS[t].pts * (1 + i * .5), 0) * (kinds > 1 ? 1.3 : 1), name = names.join(' + ');
+    const pts = d.reduce((a, t, i) => a + TRICKS[t].pts * (1 + i * .5), 0) * (kinds > 1 ? 1.3 : 1), name = as(names.join(' + '));
     return { k: 'clean', name, n: d.length, pts: this.add([...new Set(Object.keys(by).map(t => TRICKS[t].kind))].sort().join('+') + d.length, name, pts) };
   }
   grindOn(name) { this.gr = { name, m: 0 }; }
